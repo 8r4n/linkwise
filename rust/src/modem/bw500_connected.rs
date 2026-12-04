@@ -22,8 +22,13 @@ pub struct Lead {
 
 impl Lead {
     pub fn caller(caller: &str) -> Option<Self> {
+        Self::station(Bandwidth::Hz500, caller, false)
+    }
+
+    /// Both station streams are keyed to the original calling station.
+    pub fn station(bandwidth: Bandwidth, caller: &str, responder: bool) -> Option<Self> {
         Some(Self {
-            random: control::lead_stream(Bandwidth::Hz500, caller, false)?,
+            random: control::lead_stream(bandwidth, caller, responder)?,
         })
     }
 
@@ -41,11 +46,16 @@ impl Lead {
             7 => 44,
             _ => return None,
         };
+        Some(self.take_draws(draws))
+    }
+
+    /// Consume the training cells of one keyed burst, including a retry.
+    pub fn take_draws(&mut self, draws: usize) -> u32 {
         let state = self.random.0;
         for _ in 0..draws {
             self.random.advance();
         }
-        Some(state)
+        state
     }
 }
 
@@ -202,15 +212,9 @@ impl<'a> Delivery<'a> {
             self.state = State::Finished;
             return Some(Answer::Closed);
         }
-        let steps = [
-            (Reply::SameLevel, 0),
-            (Reply::IncreaseOne, 1),
-            (Reply::IncreaseTwo, 2),
-            (Reply::IncreaseThree, 3),
-            (Reply::IncreaseFour, 4),
-            (Reply::DecreaseOne, -1),
-        ];
-        let (_, step) = steps.into_iter().find(|(reply, _)| matches(*reply))?;
+        let (_, step) = Reply::LEVEL_STEPS
+            .into_iter()
+            .find(|(reply, _)| matches(*reply))?;
         let next_level = level.checked_add_signed(step)?;
         self.offset += payload_len;
         if !(FIRST_LEVEL..=LAST_LEVEL).contains(&next_level) {

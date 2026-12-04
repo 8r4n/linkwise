@@ -32,10 +32,17 @@ pub(super) fn encode_frame<const BYTES: usize, const CELLS: usize>(
     channel: &[usize],
     turbo: &[usize],
 ) -> Option<[u8; CELLS]> {
-    if BYTES < 2 || turbo.len() / 8 != BYTES || channel.len() != CELLS {
+    if channel.len() != CELLS {
         return None;
     }
-    let (body, checksum) = frame.split_at(BYTES - 2);
+    encode_wire(frame, channel, turbo)?.try_into().ok()
+}
+
+pub(super) fn encode_wire(frame: &[u8], channel: &[usize], turbo: &[usize]) -> Option<Vec<u8>> {
+    if frame.len() < 2 || turbo.len() / 8 != frame.len() {
+        return None;
+    }
+    let (body, checksum) = frame.split_at(frame.len() - 2);
     if crc(body).to_be_bytes() != checksum {
         return None;
     }
@@ -45,8 +52,8 @@ pub(super) fn encode_frame<const BYTES: usize, const CELLS: usize>(
         .collect();
     information.resize(turbo.len(), 0);
     whiten(&mut information);
-    let coded = encode(&information, turbo, CELLS)?;
-    Some(std::array::from_fn(|position| coded[channel[position]]))
+    let coded = encode(&information, turbo, channel.len())?;
+    Some(channel.iter().map(|&i| coded[i]).collect())
 }
 
 pub(super) fn decode_frame<const BYTES: usize, const CELLS: usize>(
@@ -54,21 +61,29 @@ pub(super) fn decode_frame<const BYTES: usize, const CELLS: usize>(
     channel: &[usize],
     turbo: &[usize],
 ) -> Option<[u8; BYTES]> {
-    if BYTES < 2 || turbo.len() / 8 != BYTES || channel.len() != CELLS {
+    if turbo.len() / 8 != BYTES {
         return None;
     }
-    let mut coded = [0.0; CELLS];
+    decode_wire(cells, channel, turbo)?.try_into().ok()
+}
+
+pub(super) fn decode_wire(cells: &[f64], channel: &[usize], turbo: &[usize]) -> Option<Vec<u8>> {
+    let bytes = turbo.len() / 8;
+    if bytes < 2 || cells.len() != channel.len() {
+        return None;
+    }
+    let mut coded = vec![0.0; cells.len()];
     for (position, &cell) in channel.iter().zip(cells) {
         coded[*position] = cell;
     }
     decode(&coded, turbo, |bits| {
         let mut information = bits.to_vec();
         whiten(&mut information);
-        let mut frame = [0; BYTES];
+        let mut frame = vec![0; bytes];
         for (byte, bits) in frame.iter_mut().zip(information.as_chunks::<8>().0) {
             *byte = bits.iter().fold(0, |value, bit| (value << 1) | bit);
         }
-        let (body, checksum) = frame.split_at(BYTES - 2);
+        let (body, checksum) = frame.split_at(bytes - 2);
         (crc(body).to_be_bytes() == checksum).then_some(frame)
     })
 }

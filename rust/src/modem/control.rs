@@ -26,6 +26,13 @@ pub enum Message {
     Bw500Recovery,
     Bw500Confirm,
     WideConfirm(Bandwidth),
+    /// The caller confirms and sets the responder's initial DATA level (4–6).
+    ConfirmAt(u8),
+    /// Long, single-tone DATA verdict indexed by the answering station role.
+    DataReply {
+        responder: bool,
+        step: Bw500IntermediateReply,
+    },
     WideSetupNak(Bandwidth),
     QueryMissingData,
     Bw500DataNakQuery,
@@ -86,6 +93,25 @@ impl Message {
             }
             Self::WideConfirm(Hz2300) => (&[62][..], 15, 1551, 91, 29, 5, true),
             Self::WideConfirm(Hz2750) => (&[62][..], 15, 1551, 91, 22, 6, true),
+            Self::ConfirmAt(level @ 4..=6) => (
+                &[62][..],
+                15,
+                1551,
+                1 + 30 * u32::from(level - 1),
+                50,
+                2,
+                false,
+            ),
+            Self::ConfirmAt(_) => return None,
+            Self::DataReply { responder, step } => (
+                &[74][..],
+                31,
+                if responder { 288 } else { 60 },
+                1 + 62 * step.frame() as u32,
+                50,
+                2,
+                false,
+            ),
             Self::Bw500KeepaliveA => (&[74][..], 31, 1550, 187, 50, 2, false),
             Self::Bw500KeepaliveB => (&[74][..], 31, 60, 1241, 50, 2, false),
             Self::Bw500FinalQueryShort => (&[62][..], 15, 61, 331, 50, 2, false),
@@ -111,13 +137,17 @@ impl Message {
             Self::SessionDisconnectShort => (&[62][..], 15, 61, 61, 50, 2, false),
         };
         let (base, coarse_bins, alternate) = match self {
-            Self::Bw500KeepaliveA
+            Self::ConfirmAt(_)
+            | Self::DataReply { .. }
+            | Self::Bw500KeepaliveA
             | Self::Bw500KeepaliveB
             | Self::Bw500CallerTurnRequest
             | Self::Bw500ResponderTurnRequest
             | Self::Bw500CallerTurnRelease
             | Self::Bw500ResponderTurnRelease
             | Self::QueryMissingData
+            | Self::Bw500FinalQueryShort
+            | Self::Bw500AlternateQueryShort
             | Self::Bw500FinalQuery
             | Self::Bw500AlternateQuery
             | Self::Bw500IntermediateQueryAck
@@ -166,7 +196,7 @@ impl Message {
     ) -> Option<usize> {
         let bins = self.tones_on(key, bandwidth)?;
         let robust = bandwidth == Bandwidth::Hz500
-            && (bins.len() >= 20 || matches!(self, Self::Bw500Confirm));
+            && (bins.len() >= 20 || matches!(self, Self::Bw500Confirm | Self::ConfirmAt(_)));
         if let Some(start) = find_single_tones(&bins, audio, estimated_start, robust) {
             return Some(start);
         }
@@ -186,7 +216,7 @@ impl Message {
         // match to their own callsign-keyed tail.
         let (head, seed, advances, count): (&[u8], _, &[_], _) = match self {
             Self::ConnectResponse(Bandwidth::Hz500) => (RESPONSE_PREAMBLE, 289, &[691, 661], 15),
-            Self::Bw500Confirm => (&[62], 1551, &[61], 15),
+            Self::Bw500Confirm | Self::ConfirmAt(4) => (&[62], 1551, &[61], 15),
             Self::Bw500KeepaliveA => (&[74], 1550, &[125], 31),
             _ => return None,
         };
@@ -399,6 +429,28 @@ pub enum Bw500IntermediateReply {
 }
 
 impl Bw500IntermediateReply {
+    /// Host-level deltas carried by the six delivered-frame answers.
+    pub const LEVEL_STEPS: [(Self, i8); 6] = [
+        (Self::SameLevel, 0),
+        (Self::IncreaseOne, 1),
+        (Self::IncreaseTwo, 2),
+        (Self::IncreaseThree, 3),
+        (Self::IncreaseFour, 4),
+        (Self::DecreaseOne, -1),
+    ];
+
+    fn frame(self) -> usize {
+        match self {
+            Self::SameLevel => 0,
+            Self::IncreaseOne => 6,
+            Self::IncreaseTwo => 4,
+            Self::IncreaseThree => 7,
+            Self::IncreaseFour => 8,
+            Self::DecreaseOne => 5,
+            Self::NotDelivered => 1,
+        }
+    }
+
     /// Called-station keyed intermediate answer. The role identifies the
     /// station sending the answer, independently of which station sent DATA.
     pub fn tones(self, called: &str, responder_sends: bool) -> Option<[[u8; 2]; 8]> {
@@ -411,17 +463,8 @@ impl Bw500IntermediateReply {
         responder_sends: bool,
         bandwidth: Bandwidth,
     ) -> Option<[[u8; 2]; 8]> {
-        let frame = match self {
-            Self::SameLevel => 0,
-            Self::IncreaseOne => 6,
-            Self::IncreaseTwo => 4,
-            Self::IncreaseThree => 7,
-            Self::IncreaseFour => 8,
-            Self::DecreaseOne => 5,
-            Self::NotDelivered => 1,
-        };
         let seed = if responder_sends { 290 } else { 62 };
-        let tail = answer_tail(bandwidth, called, seed, frame)?;
+        let tail = answer_tail(bandwidth, called, seed, self.frame())?;
         let mut pairs = [[64, 67]; 8];
         pairs[1..].copy_from_slice(&tail);
         Some(pairs)

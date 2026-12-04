@@ -55,6 +55,11 @@ def main():
         tone_profile.parent / "level6.wav", TONE_SOURCE + "level6.wav",
         "073a3968bbda52ea2ea70ff6344ae94e80203339f9bc86bc37e5c30d6074167b",
     )
+    wide_tone_recording = profile_tool.fetch_verified(
+        tone_profile.parent / "w9ssj-ns0a.flac",
+        f"{profile_tool.RAW}/{profile_tool.TONE_REVISION}/site/examples/vara-send/audio/monitor.flac",
+        "350e4d8da638ec9fcf7bcb83f287a8b39bff94cd65d685f9b35ca00af2bb50c0",
+    )
     environment = dict(
         os.environ,
         LINKWISE_BW500_FIXTURES=str(destination),
@@ -62,6 +67,7 @@ def main():
         LINKWISE_BW500_OFDM_FIXTURE=str(ofdm_recording),
         LINKWISE_BW500_TONE_PROFILE=str(tone_profile),
         LINKWISE_BW500_TONE_L6_FIXTURE=str(tone_recording),
+        LINKWISE_WIDE_TONE_FIXTURE=str(wide_tone_recording),
     )
     command = ["cargo", "test", "--locked"]
     if args.audio_device:
@@ -72,6 +78,7 @@ def main():
         ["--test", "bw500_replay", "--", "--ignored", "--exact", "decodes_published_bw500_payloads"],
         ["--test", "bw500_waveform", "--", "--ignored"],
         ["--test", "bw500_ofdm", "--", "--ignored", "--exact", "decodes_published_bw500_level7_monitor"],
+        ["--lib", "modem::bw500_tone::tests", "--", "--ignored"],
         ["--test", "bw500_tone", "--", "--ignored"],
         ["--test", "bw500_connected", "--", "--ignored"],
     ):

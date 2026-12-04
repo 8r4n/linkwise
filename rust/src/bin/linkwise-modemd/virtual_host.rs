@@ -1,4 +1,8 @@
 //! Two-way modem host over native audio or an isolated 48 kHz waveform cable.
+use linkwise::modem::multirate;
+#[path = "virtual_host/rates.rs"]
+mod rates;
+
 use std::{
     io::{self, Read, Write},
     net::SocketAddr,
@@ -16,11 +20,11 @@ use linkwise::{
     modem::{
         audio_handshake::{Action, AudioHandshake},
         bw500,
+        bw500_connected::Lead,
         bw500_waveform::Waveform,
         control::{self, Bandwidth, Bandwidth::Hz500, Bw500IntermediateReply, Message},
         data,
         handshake::{Established, Event},
-        receiver::Bw500HighSpeedDecoder,
         setup::{LinkSetup, Profile},
         waveform::{BurstDetector, bw500 as acquisition},
         wide_level4,
@@ -40,8 +44,9 @@ const PHASE_TIMEOUT: Duration = Duration::from_secs(12);
 const FINAL_ACK_WAIT: Duration = Duration::from_secs(3);
 const FINAL_QUERY_DELAY: Duration = Duration::from_millis(3200);
 const IO_TIMEOUT: Duration = Duration::from_secs(5);
-const MAX_AUDIO: usize = 48_000 * 6;
+const MAX_AUDIO: usize = 48_000 * 8;
 const MAX_PAYLOAD: usize = 4096;
+const MAX_RATE_PAYLOAD: usize = 16 * 1024;
 const MAX_RECEIVE: usize = 4096;
 const HOST_BATCH_WINDOW: Duration = Duration::from_millis(100);
 const FIRST_RESPONDER_POLL_WAIT: Duration = Duration::from_millis(1600);
@@ -72,6 +77,7 @@ enum Admission {
 
 struct Port {
     requests: mpsc::Sender<Request>,
+    payload_limit: usize,
     aborts: mpsc::Sender<oneshot::Sender<Reply>>,
     #[cfg(all(windows, feature = "audio-device"))]
     report_attachment: std::sync::atomic::AtomicBool,
@@ -106,7 +112,7 @@ impl ModemPort for Port {
     }
 
     async fn data(&self, bytes: &[u8]) -> io::Result<()> {
-        if bytes.len() > MAX_PAYLOAD {
+        if bytes.len() > self.payload_limit {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
                 "virtual modem delivery exceeds the transmit limit",
@@ -152,16 +158,27 @@ enum Mode {
     Bw500 {
         profile: String,
         waveform: Box<Waveform>,
-        // Opt-in receive ladder for a virtual responder on an isolated cable.
-        high_speed_rx: Option<Box<Bw500HighSpeedDecoder>>,
+        rates: Option<Box<RateMode>>,
     },
     Wide {
         bandwidth: Bandwidth,
         waveform: Box<wide_level4::Waveform>,
+        rates: Option<Box<RateMode>>,
     },
 }
 
+struct RateMode {
+    codecs: multirate::Codecs,
+    max: u8,
+}
+
 impl Mode {
+    fn rates(&self) -> Option<&RateMode> {
+        match self {
+            Self::Bw500 { rates, .. } | Self::Wide { rates, .. } => rates.as_deref(),
+        }
+    }
+
     fn bandwidth(&self) -> Bandwidth {
         match self {
             Self::Bw500 { .. } => Hz500,
@@ -180,7 +197,7 @@ impl Mode {
     fn handshake(&self, local: &str, listen: bool) -> io::Result<AudioHandshake> {
         let setup = LinkSetup {
             caller: local.into(),
-            high_speed: false,
+            high_speed: self.rates().is_some(),
             requested_level: 4,
         };
         match self {
@@ -210,6 +227,7 @@ struct Engine<'a> {
     wide_outstanding: Vec<f32>,
     handshake: AudioHandshake,
     session: Option<Established>,
+    rates: Option<rates::Session>,
     phase: Phase,
     listen: bool,
     disconnect_pending: bool,
@@ -253,6 +271,7 @@ impl Engine<'_> {
         self.wide_rate = 4;
         self.wide_outstanding.clear();
         self.session = None;
+        self.rates = None;
         self.phase = Phase::Handshake;
         self.deadline = None;
         self.disconnect_pending = false;
@@ -358,13 +377,34 @@ impl Engine<'_> {
                             waveform.responder_lead(&session.caller)
                         };
                     }
+                    if let Some(mode) = self.mode.rates().filter(|_| session.caller_high_speed) {
+                        let lead = if caller {
+                            self.handshake.take_caller_lead()
+                        } else {
+                            Lead::station(self.mode.bandwidth(), &session.caller, true)
+                        }
+                        .ok_or_else(|| io::Error::other("missing session training sequence"))?;
+                        self.rates = Some(rates::Session {
+                            lead,
+                            next_transmit: if caller {
+                                4
+                            } else {
+                                rates::Session::available(session.responder_first_level, mode.max)
+                            },
+                            max: mode.max,
+                            next_receive: 4,
+                            transfer: None,
+                            last_reply: None,
+                            last_full_audio: None,
+                        });
+                    }
                     self.first_responder_level3 =
                         session.called == self.local && session.responder_first_level == 3;
                     self.session = Some(session);
                     if caller {
                         self.transition(Phase::ConfirmAck);
                     } else {
-                        if self.mode.bandwidth() == Hz500 {
+                        if self.mode.bandwidth() == Hz500 || self.rates.is_some() {
                             self.first_responder_poll = true;
                             self.phase = Phase::ResponderConfirm;
                             self.deadline = Some(Instant::now() + HOST_BATCH_WINDOW);
@@ -460,7 +500,12 @@ impl Engine<'_> {
     fn host_data(&mut self, bytes: &[u8]) -> io::Result<()> {
         // The active frame plan still indexes the acknowledged prefix.
         // Host writes can refill the space advertised by BUFFER immediately.
-        if bytes.is_empty() || bytes.len() > MAX_PAYLOAD - self.unacknowledged_bytes() {
+        let limit = if self.rates.is_some() {
+            MAX_RATE_PAYLOAD
+        } else {
+            MAX_PAYLOAD
+        };
+        if bytes.is_empty() || bytes.len() > limit - self.unacknowledged_bytes() {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
                 "virtual modem transmit buffer is full",
@@ -508,6 +553,9 @@ impl Engine<'_> {
     }
 
     fn unacknowledged_bytes(&self) -> usize {
+        if let Some(tx) = self.rates.as_ref().and_then(|r| r.transfer.as_ref()) {
+            return self.pending.len() - tx.offset;
+        }
         let acknowledged = self
             .plan
             .as_ref()
@@ -522,7 +570,11 @@ impl Engine<'_> {
     }
 
     fn plan_delivery(&mut self) -> io::Result<()> {
-        if let Mode::Wide { .. } = self.mode {
+        if let Some(rates) = &mut self.rates {
+            self.delivery_len = self.pending.len();
+            self.plan = None;
+            rates.transfer = Some(rates::Transfer::new(rates.next_transmit, self.delivery_len));
+        } else if let Mode::Wide { .. } = self.mode {
             self.wide_rate = 4;
             self.wide_lead
                 .as_mut()
@@ -591,6 +643,9 @@ impl Engine<'_> {
             .plan
             .as_ref()
             .is_some_and(data::TransmitPlan::closes_at_level3);
+        if let Some(rates) = &mut self.rates {
+            rates.transfer = None;
+        }
         self.pending.drain(..self.delivery_len);
         self.send_index = 0;
         self.delivery_len = 0;
@@ -607,9 +662,13 @@ impl Engine<'_> {
                 .session
                 .as_ref()
                 .expect("acknowledging an active delivery");
-            if self.mode.bandwidth() == Hz500 && link.called == self.local {
+            if (self.mode.bandwidth() == Hz500 || self.rates.is_some()) && link.called == self.local
+            {
                 cable
-                    .send(Message::Bw500ResponderTurnRelease.synthesize(&link.called))
+                    .send(
+                        Message::Bw500ResponderTurnRelease
+                            .synthesize_on(&link.called, self.mode.bandwidth()),
+                    )
                     .await?;
                 self.await_handed_back_data();
             }
@@ -626,7 +685,15 @@ impl Engine<'_> {
         self.phase = Phase::TurnReleased;
     }
 
-    fn is_final_caller_frame(&self) -> bool {
+    fn queries_closing_over(&self) -> bool {
+        if let Some(over) = self
+            .rates
+            .as_ref()
+            .and_then(|r| r.transfer.as_ref())
+            .and_then(|tx| tx.outstanding.as_ref())
+        {
+            return over.closing;
+        }
         self.session
             .as_ref()
             .is_some_and(|link| link.caller == self.local)
@@ -637,6 +704,24 @@ impl Engine<'_> {
     }
 
     async fn expire(&mut self, cable: &mut Audio) -> io::Result<()> {
+        if self.phase == Phase::Responder && self.rates.is_some() && self.first_responder_poll {
+            // The high-speed caller can leave the setup turn with the responder
+            // while waiting for a greeting. Release an empty turn explicitly.
+            let called = &self
+                .session
+                .as_ref()
+                .expect("release requires a session")
+                .called;
+            cable
+                .send(
+                    Message::Bw500ResponderTurnRelease.synthesize_on(called, self.mode.bandwidth()),
+                )
+                .await?;
+            self.first_responder_poll = false;
+            self.await_handed_back_data();
+            self.deadline = None;
+            return Ok(());
+        }
         if self.phase == Phase::ResponderConfirm {
             if !self.pending.is_empty() {
                 self.plan_delivery()?;
@@ -648,10 +733,16 @@ impl Engine<'_> {
                 .as_ref()
                 .expect("confirmation requires a session");
             cable
-                .send(control::synthesize_connected_ack(Hz500, &link.caller))
+                .send(control::synthesize_connected_ack(
+                    self.mode.bandwidth(),
+                    &link.caller,
+                ))
                 .await?;
             self.phase = Phase::Responder;
-            self.deadline = None;
+            self.deadline = self
+                .rates
+                .is_some()
+                .then(|| Instant::now() + FIRST_RESPONDER_POLL_WAIT);
             return Ok(());
         }
         if self.phase == Phase::Collecting
@@ -660,6 +751,7 @@ impl Engine<'_> {
             return self.start_delivery(cable).await;
         }
         if self.phase == Phase::DataAck
+            && self.rates.is_none()
             && self.mode.bandwidth() != Hz500
             && let Some(link) = &self.session
             && link.caller == self.local
@@ -676,7 +768,7 @@ impl Engine<'_> {
             return Ok(());
         }
         if matches!(self.phase, Phase::DataAck | Phase::FinalQueryShort)
-            && self.is_final_caller_frame()
+            && self.queries_closing_over()
         {
             let link = self.session.as_ref().expect("query requires a session");
             let (query, next) = if self.phase == Phase::DataAck {
@@ -684,7 +776,9 @@ impl Engine<'_> {
             } else {
                 (Message::Bw500FinalQuery, Phase::FinalQueryLong)
             };
-            cable.send(query.synthesize(&link.called)).await?;
+            cable
+                .send(query.synthesize_on(&link.called, self.mode.bandwidth()))
+                .await?;
             self.phase = next;
             self.deadline = Some(Instant::now() + FINAL_QUERY_DELAY);
             return Ok(());
@@ -701,7 +795,9 @@ impl Engine<'_> {
                 (false, false) => Message::Bw500FinalQuery,
                 (false, true) => Message::Bw500AlternateQuery,
             };
-            cable.send(query.synthesize(&link.called)).await?;
+            cable
+                .send(query.synthesize_on(&link.called, self.mode.bandwidth()))
+                .await?;
             self.phase = if short {
                 Phase::IntermediateQueryShort
             } else {
@@ -814,7 +910,7 @@ impl Engine<'_> {
                     self.deadline = None;
                     self.connected()?;
                 }
-                Phase::ConfirmAck if bandwidth == Hz500 => {
+                Phase::ConfirmAck if bandwidth == Hz500 || self.rates.is_some() => {
                     // A stock responder with queued host data can send its
                     // first DATA over immediately after the confirmation.
                     let Some(reply) = self.receive_data(samples, start..range.end as usize)? else {
@@ -833,15 +929,18 @@ impl Engine<'_> {
                         .await?;
                     self.transition(Phase::TurnGrant);
                 }
-                Phase::PollAck if bandwidth == Hz500 => {
+                Phase::PollAck if bandwidth == Hz500 || self.rates.is_some() => {
                     let Some(reply) = self.receive_data(samples, start..range.end as usize)? else {
                         continue;
                     };
                     cable.write(&reply).await?;
                 }
-                Phase::Responder | Phase::Collecting | Phase::TurnGrant
+                Phase::Responder | Phase::Collecting | Phase::TurnGrant | Phase::TurnReleased
                     if !local_caller
-                        && (self.phase == Phase::Responder || bandwidth == Hz500)
+                        && (self.phase != Phase::TurnReleased || self.rates.is_some())
+                        && (self.phase == Phase::Responder
+                            || bandwidth == Hz500
+                            || self.rates.is_some())
                         && (matches(Message::Bw500KeepaliveA, &link.called)
                             || matches(Message::Bw500KeepaliveB, &link.called)) =>
                 {
@@ -852,9 +951,54 @@ impl Engine<'_> {
                         self.send_over(cable).await?;
                         return Ok(());
                     }
+                    if self.phase == Phase::Responder {
+                        self.deadline = None;
+                    }
                     cable
                         .send(control::poll_ack(bandwidth, &link.caller))
                         .await?;
+                }
+                Phase::Received | Phase::Receiving | Phase::Collecting | Phase::TurnGrant
+                    if self.rates.is_some()
+                        && (self.last_received.is_some() || self.rejected_over)
+                        && [
+                            Message::Bw500FinalQuery,
+                            Message::Bw500AlternateQuery,
+                            Message::Bw500FinalQueryShort,
+                            Message::Bw500AlternateQueryShort,
+                        ]
+                        .into_iter()
+                        .any(|q| matches(q, &link.called)) =>
+                {
+                    // Repeat the actual verdict. A generic same-rate query answer
+                    // would lose a gear change if the original reply dropped.
+                    let answer = if self.rejected_over {
+                        Message::DataReply {
+                            responder: !local_caller,
+                            step: Bw500IntermediateReply::NotDelivered,
+                        }
+                        .synthesize_on(&link.called, bandwidth)
+                    } else if let Some(step) = self.rates.as_ref().and_then(|r| r.last_reply) {
+                        Message::DataReply {
+                            responder: !local_caller,
+                            step,
+                        }
+                        .synthesize_on(&link.called, bandwidth)
+                    } else if local_caller {
+                        control::caller_data_ack(bandwidth, &link.caller)
+                    } else {
+                        control::synthesize_connected_ack(bandwidth, &link.caller)
+                    };
+                    cable.send(answer).await?;
+                }
+                Phase::TurnGrant | Phase::Collecting
+                    if self.rates.is_some()
+                        && self.last_received.is_some()
+                        && range.end - range.start >= 100_000 =>
+                {
+                    if let Some(reply) = self.receive_rates(samples)? {
+                        cable.write(&reply).await?;
+                    }
                 }
                 Phase::TurnGrant => {
                     let responder_requested =
@@ -898,6 +1042,18 @@ impl Engine<'_> {
                         continue;
                     }
                     self.send_over(cable).await?;
+                }
+                Phase::DataAck
+                | Phase::IntermediateQueryShort
+                | Phase::IntermediateQueryLong
+                | Phase::FinalQueryShort
+                | Phase::FinalQueryLong
+                    if self.rates.is_some() =>
+                {
+                    if self.rate_answer(samples, start, cable).await? {
+                        return Ok(());
+                    }
+                    continue;
                 }
                 Phase::DataAck | Phase::IntermediateQueryLong if bandwidth != Hz500 => {
                     let wide_reply = |reply: Bw500IntermediateReply| {
@@ -1278,11 +1434,65 @@ impl Engine<'_> {
         Ok(())
     }
     async fn send_over(&mut self, cable: &mut Audio) -> io::Result<()> {
+        if self
+            .rates
+            .as_ref()
+            .is_some_and(|rates| !(1..=rates.max).contains(&rates.next_transmit))
+        {
+            return self
+                .fail_delivery(cable, "peer requested an unavailable transmit rate")
+                .await;
+        }
         self.first_responder_poll = false;
         let link = self
             .session
             .as_ref()
             .expect("transmitting requires a session");
+        if let Some(rates) = &mut self.rates {
+            let tx = rates
+                .transfer
+                .as_mut()
+                .expect("turn grant requires a delivery");
+            let codec = &self.mode.rates().unwrap().codecs;
+            let first = tx.offset == 0 && tx.outstanding.is_none() && tx.retries == 0;
+            let level = tx.level;
+            let over = tx
+                .prepare(self.mode.width(), rates.max, &link.caller, &self.pending)
+                .ok_or_else(|| io::Error::other("cannot frame negotiated DATA"))?;
+            let wires: Vec<_> = over.wires.iter().map(Vec::as_slice).collect();
+            let draws = codec
+                .lead_draws(level)
+                .ok_or_else(|| io::Error::other("unknown DATA training length"))?;
+            if first {
+                rates.lead.begin_delivery();
+            }
+            let state = rates.lead.take_draws(draws * wires.len());
+            let samples = codec
+                .synthesize_burst(level, &wires, state)
+                .ok_or_else(|| io::Error::other("cannot render negotiated DATA"))?;
+            let closing = over.closing;
+            if closing {
+                rates.next_receive = level;
+            }
+            self.delivery_len = tx.length;
+            let playback = cable.transmission_remaining(samples.len());
+            cable.write(&samples).await?;
+            let role = if link.caller == self.local {
+                "caller"
+            } else {
+                "responder"
+            };
+            eprintln!(
+                "BW{} virtual {role} sent DATA level {level}",
+                self.mode.width()
+            );
+            self.transition(Phase::DataAck);
+            if !closing {
+                self.intermediate_transmissions += 1;
+            }
+            self.deadline = Some(Instant::now() + playback + FINAL_ACK_WAIT);
+            return Ok(());
+        }
         if let Mode::Wide { waveform, .. } = self.mode {
             let lead = self
                 .wide_lead
@@ -1333,7 +1543,7 @@ impl Engine<'_> {
         cable.write(&samples).await?;
         self.transition(Phase::DataAck);
         if local_caller {
-            if !self.is_final_caller_frame() {
+            if !self.queries_closing_over() {
                 self.intermediate_transmissions += 1;
             }
             self.deadline = Some(Instant::now() + playback + FINAL_ACK_WAIT);
@@ -1351,14 +1561,9 @@ impl Engine<'_> {
             return Ok(None);
         }
         let bandwidth = self.mode.bandwidth();
-        let high_speed_rx = match self.mode {
-            Mode::Bw500 { high_speed_rx, .. }
-                if link.called == self.local && link.caller_high_speed =>
-            {
-                high_speed_rx.as_deref()
-            }
-            _ => None,
-        };
+        if self.rates.is_some() {
+            return self.receive_rates(samples);
+        }
         let decoded = match self.mode {
             Mode::Wide { waveform, .. } => {
                 if let Some(frame) = waveform.decode(samples, candidate.clone()) {
@@ -1415,10 +1620,6 @@ impl Engine<'_> {
                             control: frame.frame[43],
                         },
                     )
-                } else if let Some(decoder) = high_speed_rx
-                    && let Some(frame) = decoder.decode_record(samples).map_err(io::Error::other)?
-                {
-                    (frame.level, frame.frame)
                 } else {
                     let mut decoded = bw500::decode_burst(samples, candidate);
                     if decoded.len() > 1 {
@@ -1501,17 +1702,12 @@ impl Engine<'_> {
             }
             self.connected()?;
         }
-        if high_speed_rx.is_some() {
-            eprintln!("BW500 virtual responder accepted DATA level {}", decoded.0);
-        }
         self.receive_bytes.extend(frame.payload);
         self.rejected_over = false;
         let decoded_level = decoded.0;
         self.last_received = Some(decoded);
         if frame.next_receive_level.is_none() {
-            let reply = if high_speed_rx.is_some() && (4..7).contains(&decoded_level) {
-                Bw500IntermediateReply::IncreaseOne
-            } else if bandwidth != Hz500 && decoded_level == 2 && frame.field == 0x95 {
+            let reply = if bandwidth != Hz500 && decoded_level == 2 && frame.field == 0x95 {
                 Bw500IntermediateReply::IncreaseTwo
             } else if bandwidth == Hz500
                 && !responder_sends
@@ -1716,15 +1912,26 @@ pub async fn serve(args: &[String], wide: bool) -> Result<(), Box<dyn std::error
         [call, profile, ports @ ..] => (call, profile, ports),
         _ => return Err("expected callsign and BW500 profile path or wide bandwidth".into()),
     };
-    let (high_speed_rx, ports) = match ports {
-        [flag, path, rest @ ..] if !wide && flag == "--rx-through-7" => {
-            let json = super::setup::read_text(Path::new(path), 128 * 1024)?;
-            (
-                Some(Box::new(Bw500HighSpeedDecoder::from_json(&json)?)),
-                rest,
-            )
+    let (bench, ports) = match ports {
+        [flag, path, rest @ ..] if !wide && flag == "--rx-through-7" => (Some((7, path)), rest),
+        [flag, max, path, rest @ ..] if flag == "--through-level" => {
+            (Some((max.parse::<u8>()?, path)), rest)
         }
         _ => (None, ports),
+    };
+    let make_rates = |bandwidth, grid: Option<&str>| -> Result<_, Box<dyn std::error::Error>> {
+        let Some((max, path)) = bench else {
+            return Ok(None);
+        };
+        let tone = super::setup::read_text(Path::new(path), 128 * 1024)?;
+        let codecs = match grid {
+            Some(grid) => multirate::Codecs::from_narrow_json(grid, &tone)?,
+            None => multirate::Codecs::wide(bandwidth, &tone)?,
+        };
+        if !(4..=codecs.max_level()).contains(&max) {
+            return Err("requested virtual DATA ceiling is outside the implemented range".into());
+        }
+        Ok(Some(Box::new(RateMode { codecs, max })))
     };
     let (control, data, audio) = match ports {
         [] => (8300, 8301, 8302),
@@ -1740,14 +1947,15 @@ pub async fn serve(args: &[String], wide: bool) -> Result<(), Box<dyn std::error
         Mode::Wide {
             bandwidth,
             waveform: Box::new(wide_level4::Waveform::new(bandwidth).unwrap()),
+            rates: make_rates(bandwidth, None)?,
         }
     } else {
         let profile = std::fs::read_to_string(profile)?;
         let waveform = Box::new(Waveform::from_json(&profile)?);
         Mode::Bw500 {
+            rates: make_rates(Hz500, Some(&profile))?,
             profile,
             waveform,
-            high_speed_rx,
         }
     };
     let (_stop, stopped) = tokio::sync::watch::channel(false);
@@ -1781,7 +1989,7 @@ pub(super) async fn serve_managed(call: &str, profile: &Path) -> io::Result<()> 
     let mode = Mode::Bw500 {
         profile,
         waveform,
-        high_speed_rx: None,
+        rates: None,
     };
     let loopback = SocketAddr::from(([127, 0, 0, 1], 0));
     let (control, data, audio) = tokio::try_join!(
@@ -1865,7 +2073,7 @@ pub(super) async fn serve_winlink_test(
         Mode::Bw500 {
             profile,
             waveform,
-            high_speed_rx: None,
+            rates: None,
         },
         ports,
         true,
@@ -1964,6 +2172,11 @@ async fn serve_audio(
     let (notices, control_rx) = mpsc::channel(8);
     let (received, data_rx) = mpsc::channel(1);
     let port = Port {
+        payload_limit: if mode.rates().is_some() {
+            MAX_RATE_PAYLOAD
+        } else {
+            MAX_PAYLOAD
+        },
         requests: send,
         aborts: abort,
         #[cfg(all(windows, feature = "audio-device"))]
@@ -1986,6 +2199,7 @@ async fn serve_audio(
         wide_outstanding: Vec::new(),
         handshake: mode.handshake(local, false)?,
         session: None,
+        rates: None,
         phase: Phase::Handshake,
         listen: false,
         disconnect_pending: false,
@@ -2048,7 +2262,7 @@ pub(super) async fn serve_native(
             Mode::Bw500 {
                 profile,
                 waveform,
-                high_speed_rx: None,
+                rates: None,
             }
         }
         2300 | 2750 => {
@@ -2062,6 +2276,7 @@ pub(super) async fn serve_native(
             Mode::Wide {
                 bandwidth,
                 waveform,
+                rates: None,
             }
         }
         _ => return Err("Invalid station bandwidth".into()),
@@ -2272,6 +2487,7 @@ mod tests {
                 let mode = Mode::Wide {
                     bandwidth,
                     waveform: Box::new(wide_level4::Waveform::new(bandwidth).unwrap()),
+                    rates: None,
                 };
                 serve_audio(
                     HostAttachment::Legacy(&mut host),

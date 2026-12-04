@@ -12,6 +12,8 @@ mod coding;
 pub mod control;
 pub mod data;
 pub mod handshake;
+pub mod multirate;
+pub mod ofdm;
 pub mod receiver;
 pub mod setup;
 pub mod waveform;

@@ -1,9 +1,9 @@
 # Native modem implementation and validation
 
-The native modem includes BW500 waveform codecs for levels 1–7 and a
-wideband index modem. The native WAV and PCM receivers can find all seven
-BW500 levels when supplied with the level-4 and level-5/6 measurement profiles.
-An opt-in virtual responder can receive a connected delivery through level 7.
+The native 48 kHz receiver and transmitter cover levels 1–13 at 500 Hz
+and 1–14 at 2300 and 2750 Hz. The high-speed virtual host can call or
+answer and pass binary DATA in both directions. Operational stock-peer
+qualification above level 4 remains open.
 
 ## Implemented boundaries
 
@@ -12,10 +12,12 @@ An opt-in virtual responder can receive a connected delivery through level 7.
 | `modem::bw500` | Level 1–3 DATA waveform synthesis, acquisition, soft decisions, turbo decoding and CRC validation | Synthetic audio round trips at all three levels; five published level 1/2 reference recordings |
 | `modem::coding` | CRC, whitening, interleaving and turbo FEC at rates 1/3, 1/2, 2/3, 4/5 and 5/6 | Fixed bit vectors, forced bit errors and post-tail padding tests |
 | `modem::bw500_level4` / `bw500_waveform` | Level-4 channel coding, two-band DBPSK synthesis, pilot-based timing lock and CRC-checked reception | Setup and DATA audio round trips, streaming reception and corruption rejection; uses external measured phases/pulse |
-| `modem::bw500_tone` | Levels 5 and 6 transmit differential QPSK on two or three tones and find the symbol timing from scattered pilots | Independent Kestrel transmit/receive comparisons at both levels, adjacent detuned bursts and the full VA2OPS level-6 recording |
+| `modem::bw500_tone` | Differential tone synthesis and scattered-pilot acquisition at BW500 L5–6, BW2300 L5–9 and BW2750 L5–10 | Independent Kestrel transmit/receive comparisons at both levels, adjacent detuned bursts and the full VA2OPS level-6 recording |
 | `modem::bw500_connected` | Caller lead generation, acknowledgment-driven frame sizing and retry from the unacknowledged byte offset | 631-byte delivery into the virtual responder's DATA socket, including a rejected level-7 frame |
 | `modem::setup` | Caller identity frame encode/decode | Published setup vectors, SSID preservation |
 | `modem::bw500_ofdm` | Level-7 DATA waveform synthesis, timing acquisition, tuning-offset estimation and CRC-checked reception | Frequency-bin and taper checks, shifted synthetic bursts and a published transmit-monitor recording |
+| `modem::ofdm` | Differential PSK on 11, 49 or 59 carriers, and pilot-equalized 16-QAM and cross-32-QAM on the 500 Hz channel | Independent waveform and byte comparisons, detuned recordings, adjacent bursts and damaged second blocks |
+| `modem::multirate` | Prepared waveforms and burst decoding for negotiated DATA | Two virtual daemons exchange binary DATA at each bandwidth ceiling |
 | `modem::control` | Callsign-keyed request/response/confirm tones, connected-ack synthesis | Published call and ACK vectors, callsign discrimination |
 | `modem::handshake` / `audio_handshake` | Establishment state machine and audio codec boundary; phase-specific peer-keyed matching | Two-role event tests and complete local synthesized-audio handshake through confirm; playback completion is supplied by the device owner |
 | `modem::arq` | Bounded stop-and-wait sender, missing-answer queries, decoded-NAK retries, watchdogs and retained unresolved bytes | Event-level tests; not bound to a live PHY/session |
@@ -209,41 +211,40 @@ bytes once, including when the caller repeats the closing frame.
 
 The caller's training sequence starts from its callsign, advances through
 each level-4 setup attempt and continues across rate changes and retries.
-The test supplies the intermediate control fields and uses a fixed climb
-and one-level fallback. Stock measurements also show larger steps and
-channel-dependent rate choices. Stock high-speed interoperation, reverse
-high-speed DATA and the general full-frame field sequence remain open.
-[Session lead measurements](https://github.com/sstjohn/hfmodem/blob/f6b6cf4e07eac6f5d33b631b94b048847bac3658/docs/protocols/vara/evidence/LEAD-GENERATORS.md) · [Stock-peer bench](../../docs/testing/vara-interoperability.md#stock-caller-to-linkwise-through-bw500-level-7)
+Narrow levels 1–3 use fixed in-band training tones. The station-specific
+lead sequence for those low rates awaits separate measurement.
+
+The original 631-byte fixture supplies the intermediate fields. The
+virtual host also derives full-frame control fields from how many bytes
+remain, interprets peer-requested steps, and uses the preceding closing
+frame to choose the reverse transmit rate. [Session lead measurements](https://github.com/sstjohn/hfmodem/blob/f6b6cf4e07eac6f5d33b631b94b048847bac3658/docs/protocols/vara/evidence/LEAD-GENERATORS.md)
 
 ## Route to level 14
 
-| Bandwidth | Differential tone levels above 4 | Differential OFDM levels | Coherent OFDM levels in scope |
-| --- | --- | --- | --- |
-| 500 Hz | 5–6 | 7–11 | 12–13 (ladder ends at 13) |
-| 2300 Hz | 5–9 | 10–14 | — |
-| 2750 Hz | 5–10 | 11–14 | — |
+| Bandwidth | Index modulation | Differential tone | Differential OFDM | Coherent OFDM |
+| --- | --- | --- | --- | --- |
+| 500 Hz | 1–3 | 4–6 | 7–11 on 11 carriers | 12–13 |
+| 2300 Hz | 1–4 | 5–9 | 10–14 on 49 carriers | Outside the requested range |
+| 2750 Hz | 1–4 | 5–10 | 11–14 on 59 carriers | Outside the requested range |
 
-Level identifies a waveform only together with bandwidth. Wide level 14 uses
-differential 8-PSK. Narrow level 13 uses coherent cross 32-QAM.
-[Measured speed-level tables](https://github.com/sstjohn/hfmodem/blob/f6b6cf4e07eac6f5d33b631b94b048847bac3658/docs/protocols/vara/06-speed-gearshift.md)
+At wide level 14 each carrier conveys three coded bits through an 8-PSK
+phase change. The 2300 Hz channel holds 2,156 user bytes per full block,
+the 2750 Hz channel 2,164. Narrow level 13 estimates the channel from
+known pilots and reads a cross-shaped 32-QAM constellation. Each narrow
+block holds 710 user bytes. Two such blocks can share one 7.512-second
+burst. The receiver releases a detected pair only after both CRCs pass.
+[Measured speed and frame tables](https://github.com/sstjohn/hfmodem/blob/f6b6cf4e07eac6f5d33b631b94b048847bac3658/docs/protocols/vara/06-speed-gearshift.md)
 
-1. The native receiver acquires BW500 levels 1–7. The suite replays the
-   independent level-6 receive and level-7 transmit-monitor recordings.
-2. The caller-to-virtual-responder bench exercises a climb from 4 to 7
-   and a retry at 6. Qualify the same ladder with a live stock caller.
-   Implement the reverse high-speed delivery at the level advertised by
-   the previous close, and check exact host bytes in both directions.
-3. Extend the differential OFDM path through BW500 level 11 and both wide
-   level-14 targets using bandwidth-specific profiles. Add the missing wide
-   level 1 and intervening tone modes. Check carrier geometry, phase labels
-   and exact decoded bytes for each profile before testing rate transitions.
-4. Add pilot-based equalization for BW500 levels 12 and 13. Extend capture
-   and transport limits for the 7.512-second two-frame burst at level 13.
-   Test both frame boundaries, including a failed CRC in the second frame.
-5. Enable each level in session negotiation after receiver-driven rate
-   changes, retries, fallback and exact byte delivery pass the existing
-   stock-peer bench in both directions. Exercise wide peers requesting a
-   level above the implementation ceiling. [Interop bench](../../docs/testing/vara-interoperability.md)
+In two-Linkwise tests each station transmitted and received at the top
+of all three ranges. Corrupting only the second half of a paired level-13
+transmission triggered a retry from the first unacknowledged byte at
+level 12. The sender returned to level 13. The test passed with corruption
+in each direction, verified 12,288-byte deliveries, disconnected, and
+exchanged a fresh probe after reconnect. Independent Kestrel sessions
+reached all three ceilings with both caller roles. Offline replays of
+recorded stock Windows output also passed at these three maxima. The Windows VARA HF 4.9.3 trial on the bench
+advertises a speed-limited setup on the wire. Direct high-speed acceptance
+with commercial VARA needs a registered peer. [Reproduce the bench](../../docs/testing/vara-interoperability.md#bidirectional-high-speed-data)
 
 ## Receive from an audio device
 

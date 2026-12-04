@@ -1,8 +1,7 @@
-//! Uncompressed BW500 DATA containers from published frame-layout observations.
+//! Uncompressed VARA HF DATA containers from published frame-layout observations.
 //!
-//! The changing full-frame field is supplied by the session owner. This module
-//! does not invent its still-unqualified sequencing law. Ambiguous or unsupported
-//! short forms are rejected rather than silently trimming possible payload.
+//! The session selects the full-frame control field from its outstanding bytes.
+//! Closing frames carry the rate requested for the peer’s next delivery.
 
 use super::{bw500, coding};
 
@@ -23,6 +22,7 @@ pub struct Frame {
 enum Layout {
     LowRate(usize),
     HighRateBw500(usize),
+    Negotiated { size: usize, wire_ceiling: u8 },
 }
 
 impl Layout {
@@ -41,7 +41,7 @@ impl Layout {
 
     fn body_size(self) -> usize {
         match self {
-            Self::LowRate(size) | Self::HighRateBw500(size) => size,
+            Self::LowRate(size) | Self::HighRateBw500(size) | Self::Negotiated { size, .. } => size,
         }
     }
 
@@ -49,12 +49,81 @@ impl Layout {
         let last = match self {
             Self::LowRate(_) => 4,
             Self::HighRateBw500(_) => 13,
+            Self::Negotiated { wire_ceiling, .. } => wire_ceiling,
         };
         (1..=last).contains(&level)
     }
 
     fn has_delimiter_only(self) -> bool {
-        matches!(self, Self::LowRate(35 | 44) | Self::HighRateBw500(_))
+        matches!(
+            self,
+            Self::LowRate(35 | 44) | Self::HighRateBw500(_) | Self::Negotiated { .. }
+        )
+    }
+}
+
+/// Uncompressed DATA layout for a negotiated bandwidth and host level.
+/// Frame sizes include a control byte and a two-byte CRC.
+#[derive(Clone, Copy)]
+pub struct DataMode(Layout);
+
+impl DataMode {
+    pub fn new(bandwidth_hz: u16, level: u8) -> Option<Self> {
+        use super::{bw500_tone::Level, wide_level4};
+
+        let ceiling = match bandwidth_hz {
+            500 => 13,
+            2300 | 2750 => 14,
+            _ => return None,
+        };
+        let frame_bytes = match (bandwidth_hz, level) {
+            (500, 1..=7) => Layout::bw500(level)?.body_size() + 2,
+            (_, 1) => wide_level4::FLOOR_FRAME_BYTES,
+            (_, 2) => wide_level4::ROBUST_FRAME_BYTES,
+            (_, 3) => wide_level4::LOWER_FRAME_BYTES,
+            (_, 4) => wide_level4::FRAME_BYTES,
+            (_, level) if (1..=ceiling).contains(&level) => Level::new(bandwidth_hz, level)
+                .map(|tone| tone.frame_bytes())
+                .or_else(|| super::ofdm::frame_bytes(bandwidth_hz, level))?,
+            _ => return None,
+        };
+        // A closing peer may name any rate on its own band, including a wide
+        // return rate above our transmit ceiling. The session resolves it.
+        let wire_ceiling = match bandwidth_hz {
+            500 => 13,
+            2300 => 16,
+            _ => 17,
+        };
+        Some(Self(Layout::Negotiated {
+            size: frame_bytes - 2,
+            wire_ceiling,
+        }))
+    }
+
+    pub fn full_payload_bytes(self) -> usize {
+        self.0.body_size() - 1
+    }
+
+    pub fn full(self, payload: &[u8], field: u8) -> Option<Vec<u8>> {
+        full_body(self.0.body_size(), payload, field)
+    }
+
+    pub fn short(self, payload: &[u8], caller: &str, next_receive_level: u8) -> Option<Vec<u8>> {
+        if next_receive_level > 14 {
+            return None;
+        }
+        short_body(self.0, payload, caller, next_receive_level)
+    }
+
+    pub fn decode(self, wire: &[u8], caller: &str) -> Option<Frame> {
+        decode_wire(self.0, wire, caller)
+    }
+
+    pub fn decode_received(self, frame: &bw500::Frame, caller: &str) -> Option<Frame> {
+        if frame.payload.len() != self.full_payload_bytes() {
+            return None;
+        }
+        decode_body(self.0, &frame.payload, frame.control, caller)
     }
 }
 
@@ -92,7 +161,8 @@ fn short_body(
 ) -> Option<Vec<u8>> {
     let size = layout.body_size();
     let delimiter_only = layout.has_delimiter_only() && payload.len() == size - 3;
-    let unpadded = matches!(layout, Layout::LowRate(44)) && payload.len() == 42;
+    let unpadded = matches!(layout, Layout::LowRate(44) | Layout::Negotiated { .. })
+        && payload.len() == size - 2;
     if (payload.len() > size - 4 && !delimiter_only && !unpadded)
         || !layout.accepts_receive_level(next_receive_level)
     {
@@ -113,7 +183,7 @@ fn short_body(
     let key = coding::crc(caller.to_ascii_uppercase().as_bytes()).to_be_bytes()[0];
     // If the key is itself the delimiter, a final 14 14 could encode
     // either a keyed trailer or a one-byte-longer delimiter-only payload.
-    if matches!(layout, Layout::HighRateBw500(_))
+    if matches!(layout, Layout::HighRateBw500(_) | Layout::Negotiated { .. })
         && key == 0x14
         && (payload.len() == size - 4 || (delimiter_only && payload.last() == Some(&0x14)))
     {
@@ -272,22 +342,26 @@ fn decode_body(layout: Layout, body: &[u8], field: u8, caller: &str) -> Option<F
     if !layout.accepts_receive_level(next_receive_level) {
         return None;
     }
-    if field == 0x83 && matches!(layout, Layout::LowRate(35 | 44)) {
+    if (field == 0x83 && matches!(layout, Layout::LowRate(35 | 44)))
+        || (matches!(layout, Layout::Negotiated { .. }) && matches!(field, 0x03 | 0x43 | 0x83))
+    {
         return Some(Frame {
             payload: payload.to_vec(),
             field,
             next_receive_level: Some(next_receive_level),
         });
     }
-    let stock_bw500_close = field == 0x02 && matches!(layout, Layout::LowRate(44));
+    let stock_bw500_close =
+        field == 0x02 && matches!(layout, Layout::LowRate(44) | Layout::Negotiated { .. });
     if !(stock_bw500_close || matches!(field, 0x42 | 0x82)) {
         return None;
     }
     let key = coding::crc(caller.to_ascii_uppercase().as_bytes()).to_be_bytes()[0];
-    let delimiter_only =
-        field == 0x82 && layout.has_delimiter_only() && payload.last() == Some(&0x14);
+    let delimiter_only = (field == 0x82 || matches!(layout, Layout::Negotiated { .. }))
+        && layout.has_delimiter_only()
+        && payload.last() == Some(&0x14);
     if delimiter_only
-        && matches!(layout, Layout::HighRateBw500(_))
+        && matches!(layout, Layout::HighRateBw500(_) | Layout::Negotiated { .. })
         && key == 0x14
         && payload.ends_with(&[0x14, 0x14])
     {
@@ -498,6 +572,52 @@ impl TransmitPlan {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn negotiated_data_preserves_full_blocks_and_closes_at_every_supported_level() {
+        for (hz, ceiling) in [(500, 13), (2300, 14), (2750, 14)] {
+            for n in 1..=ceiling {
+                let mode = DataMode::new(hz, n).unwrap();
+                let cap = mode.full_payload_bytes();
+                let bytes: Vec<_> = (0..cap).map(|i| (i % 256) as u8).collect();
+                let wire = mode.full(&bytes, 0x8d).unwrap();
+                assert_eq!(mode.decode(&wire, "W9SSJ").unwrap().payload, bytes);
+                for len in [0, 1, cap / 2, cap - 3, cap - 2, cap - 1] {
+                    let mut wire = mode.short(&bytes[..len], "W9SSJ", ceiling).unwrap();
+                    let decoded = mode.decode(&wire, "W9SSJ").unwrap();
+                    assert_eq!(
+                        decoded.payload,
+                        bytes[..len],
+                        "{hz} Hz level {n}, {len} bytes"
+                    );
+                    assert_eq!(decoded.next_receive_level, Some(ceiling));
+                    wire[0] ^= 1;
+                    assert!(mode.decode(&wire, "W9SSJ").is_none());
+                }
+            }
+            assert!(DataMode::new(hz, ceiling + 1).is_none());
+        }
+    }
+
+    #[test]
+    fn reads_a_wide_peers_return_level_above_the_local_transmit_ceiling() {
+        for (hz, max) in [(2300, 16), (2750, 17)] {
+            let mode = DataMode::new(hz, 14).unwrap();
+            let wire = mode.short(b"return", "W9SSJ", 14).unwrap();
+            let mut body = wire[..wire.len() - 2].to_vec();
+            let rate = body.len() - 2;
+            body[rate] = max;
+            assert_eq!(
+                mode.decode(&checksum(body.clone()), "W9SSJ")
+                    .unwrap()
+                    .next_receive_level,
+                Some(max)
+            );
+            body[rate] = max + 1;
+            assert!(mode.decode(&checksum(body), "W9SSJ").is_none());
+            assert!(mode.short(b"return", "W9SSJ", max).is_none());
+        }
+    }
 
     #[test]
     fn reads_the_monitored_level7_close_and_the_level6_va2ops_retry() {

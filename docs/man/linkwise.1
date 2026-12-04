@@ -88,7 +88,11 @@ linkwise \- operate the Linkwise modem
 .I config file
 .br
 .B linkwise
-.RI { analyze-wav | decode-wav }
+.B analyze-wav
+.I input
+.br
+.B linkwise decode-wav
+.RI [ \-\-bandwidth " 500|2300|2750" ]
 .I input
 .br
 .B linkwise render-wav
@@ -449,7 +453,10 @@ Each frame includes its level, sample range, payload in hexadecimal,
 and control byte. Both WAV commands accept
 .B -
 for stdin and support 16-bit PCM and 32-bit float mono WAV input.
-Decoding requires 48 kHz.
+Decoding requires 48 kHz. The default channel bandwidth is 500 Hz. Choose
+2300 or 2750 Hz for a wide channel. Narrow JSON uses bw500_data_frames
+and wide JSON uses wide_data_frames. Two level-13 narrow blocks in one
+burst share the same sample range.
 .TP
 .B render-wav
 Render a BW500 handshake stimulus from a JSON file to a WAV file.
@@ -502,8 +509,9 @@ Zero-based output channel. Defaults to 0.
 Optional level 4 measurement profile for decoding. Required for rendering
 a BW500 setup stimulus.
 .TP
-.B LINKWISE_BW500_TONE_PROFILE
-Optional measured pulse profile for finding level 5 and 6 DATA in
+.BR LINKWISE_TONE_PROFILE " , " LINKWISE_BW500_TONE_PROFILE
+Optional measured tone filters for BW500 levels 5 and 6 and the wide
+tone levels. LINKWISE_TONE_PROFILE takes precedence in
 .BR decode-wav ,
 .B receive-pcm
 and

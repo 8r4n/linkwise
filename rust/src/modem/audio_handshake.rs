@@ -52,13 +52,6 @@ impl Codec<'_> {
         }
     }
 
-    fn confirm(self) -> Message {
-        match self {
-            Self::Bw500(_) => Message::Bw500Confirm,
-            Self::Wide(bandwidth, _) => Message::WideConfirm(bandwidth),
-        }
-    }
-
     fn setup_nak(self) -> Message {
         match self {
             Self::Bw500(_) => Message::Bw500SetupNak,
@@ -76,10 +69,13 @@ impl Codec<'_> {
                     None => waveform.synthesize(&frame),
                 }
             }
-            Self::Wide(_, waveform) => waveform.synthesize(
-                &frame.try_into().ok()?,
-                &mut waveform.setup_lead(&setup.caller)?,
-            ),
+            Self::Wide(_, waveform) => {
+                let mut lead = match lead {
+                    Some(state) => wide_level4::Lead::from_state(state)?,
+                    None => waveform.setup_lead(&setup.caller)?,
+                };
+                waveform.synthesize(&frame.try_into().ok()?, &mut lead)
+            }
         }
     }
 
@@ -139,7 +135,7 @@ impl AudioHandshake {
         self.protocol.deadline()
     }
 
-    /// Hand the high-speed BW500 caller's training sequence to its DATA sender
+    /// Hand the high-speed caller's training sequence to its DATA sender
     /// after confirmation. It includes every transmitted setup attempt.
     pub fn take_caller_lead(&mut self) -> Option<Lead> {
         if self.protocol.deadline().is_some() {
@@ -193,13 +189,17 @@ impl AudioHandshake {
     fn render(&mut self, burst: &Burst) -> Option<Vec<f32>> {
         match burst {
             Burst::Request { .. } | Burst::Response { .. } => self.caller_lead = None,
-            Burst::Setup(setup)
-                if setup.high_speed && self.codec().bandwidth() == Bandwidth::Hz500 =>
-            {
+            Burst::Setup(setup) if setup.high_speed => {
+                let bandwidth = self.codec().bandwidth();
                 if self.caller_lead.is_none() {
-                    self.caller_lead = Some(Lead::caller(&setup.caller)?);
+                    self.caller_lead = Some(Lead::station(bandwidth, &setup.caller, false)?);
                 }
-                let state = self.caller_lead.as_mut()?.take_burst(4)?;
+                let draws = if bandwidth == Bandwidth::Hz500 {
+                    18
+                } else {
+                    12
+                };
+                let state = self.caller_lead.as_mut()?.take_draws(draws);
                 return self.codec().render_setup(setup, Some(state));
             }
             _ => {}
@@ -262,10 +262,14 @@ fn decode(
             }
         }
         Expected::Confirm(called) => {
-            codec.confirm().find(called, audio, candidate.start)?;
+            let level = (4..=6).find(|level| {
+                Message::ConfirmAt(*level)
+                    .find_on(called, audio, candidate.start, codec.bandwidth())
+                    .is_some()
+            })?;
             Burst::Confirm {
                 called: called.into(),
-                level: 4,
+                level,
             }
         }
     })
@@ -285,7 +289,9 @@ fn encode(codec: Codec<'_>, burst: &Burst) -> Option<Vec<f32>> {
         Burst::ConnectedAck { caller } => {
             control::synthesize_connected_ack(codec.bandwidth(), caller)
         }
-        Burst::Confirm { called, level: 4 } => codec.confirm().synthesize(called),
+        Burst::Confirm { called, level } => {
+            Message::ConfirmAt(*level).synthesize_on(called, codec.bandwidth())
+        }
         _ => None,
     }
 }

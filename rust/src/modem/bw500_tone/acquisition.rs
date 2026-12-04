@@ -1,5 +1,5 @@
-//! Blind timing acquisition from the scattered differential pilots. Each level
-//! has 36 known pilot steps across its carriers and an unknown phase reference.
+//! Blind timing acquisition from scattered differential pilots. Each profile
+//! has known repeated phase steps across its carriers and an unknown reference.
 
 use std::{collections::VecDeque, ops::Range, sync::Arc};
 
@@ -11,9 +11,6 @@ use crate::modem::bw500::SAMPLE_RATE_HZ;
 // Search sixteen timings per symbol on a 32-sample (2/3 ms) clock,
 // independent of the boundaries of incoming audio chunks.
 const STEP: usize = 32;
-// All five center frequencies are multiples of 30 Hz. This table spans an
-// integer number of cycles on each carrier and an integer number of steps.
-const MIXER_PERIOD: usize = SAMPLE_RATE_HZ as usize / 30;
 // Squared correlation coefficient between the observed and expected pilot steps.
 const MIN_COHERENCE_SQUARED: f64 = 0.65 * 0.65;
 
@@ -27,10 +24,18 @@ struct Carrier {
 
 impl Carrier {
     fn new(band: &Band) -> Self {
+        // Shortest integer number of whole search steps containing an integer
+        // number of cycles at this carrier's center frequency.
+        let steps_per_second = SAMPLE_RATE_HZ as usize / STEP;
+        let (mut a, mut b) = (steps_per_second, band.frequency_hz);
+        while b != 0 {
+            (a, b) = (b, a % b);
+        }
+        let mixer_period = STEP * steps_per_second / a;
         Self {
             mixer: band
                 .carrier()
-                .take(MIXER_PERIOD)
+                .take(mixer_period)
                 .map(|z| z.conj())
                 .collect(),
             blocks: VecDeque::new(),
@@ -39,7 +44,8 @@ impl Carrier {
         }
     }
 
-    fn observe(&mut self, samples: &[f32], mixer_offset: usize, width: usize, history: usize) {
+    fn observe(&mut self, samples: &[f32], offset: u64, width: usize, history: usize) {
+        let mixer_offset = (offset % self.mixer.len() as u64) as usize;
         let block: Complex64 = samples
             .iter()
             .zip(&self.mixer[mixer_offset..])
@@ -92,9 +98,10 @@ impl Detector {
     fn new(waveform: Waveform) -> Self {
         // A short integration window isolates each carrier near its pulse peak.
         // The full measured-pulse matched filter is reserved for CRC decoding.
-        let width = match waveform.level {
-            Level::Five => 384,
-            Level::Six => 512,
+        let width = if waveform.pulse.len() == 513 {
+            384
+        } else {
+            512
         };
         let mut pilots = Vec::new();
         for (carrier, band) in waveform.bands.iter().enumerate() {
@@ -130,9 +137,8 @@ impl Detector {
     }
 
     fn observe(&mut self, block: &[f32], offset: u64, base: u64) {
-        let mixer_offset = (offset % MIXER_PERIOD as u64) as usize;
         for carrier in &mut self.carriers {
-            carrier.observe(block, mixer_offset, self.width, self.history);
+            carrier.observe(block, offset, self.width, self.history);
         }
         let Some(start) = (offset + STEP as u64).checked_sub(self.reference_end) else {
             return;
@@ -207,18 +213,26 @@ impl Detector {
 
 #[derive(Clone)]
 pub(crate) struct Scan {
-    levels: [Detector; 2],
+    levels: Vec<Detector>,
     next_block: u64,
 }
 
 impl Scan {
     pub(crate) fn from_json(profile: &str) -> Result<Self, &'static str> {
+        Self::for_bandwidth(500, profile)
+    }
+
+    pub(crate) fn for_bandwidth(bandwidth_hz: u16, profile: &str) -> Result<Self, &'static str> {
         let pulses = Pulses::parse(profile)?;
+        let levels: Vec<_> = (5..=10)
+            .filter_map(|n| Level::new(bandwidth_hz, n))
+            .map(|level| pulses.waveform(level).map(Detector::new))
+            .collect::<Result<_, _>>()?;
+        if levels.is_empty() {
+            return Err("unsupported tone bandwidth");
+        }
         Ok(Self {
-            levels: [
-                Detector::new(pulses.waveform(Level::Five)?),
-                Detector::new(pulses.waveform(Level::Six)?),
-            ],
+            levels,
             next_block: 0,
         })
     }

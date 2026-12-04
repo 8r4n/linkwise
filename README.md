@@ -230,18 +230,15 @@ The production build targets the [Rocky Linux 9 ARM64 server RPM](docs/install/r
 - Research notes, a proposed implementation roadmap, and a propagation-toolbox
   guide are available.
 - Static reference analysis and planning are underway.
-- Native BW500 level 1–7 waveform/coding primitives, streaming reception at levels 1–4 and 7,
-  setup/control frames, audio-handshake logic, DATA containers, a bounded ARQ
-  sender and host-command/data stream transports are implemented. Level 4 uses an external
-  measurement profile. File-based level-5/6 codecs use measured pulse shapes.
-  Replay tests cover five low-rate WAV excerpts, a level-6 station recording,
-  and a level-7 transmit-monitor recording. Optional
-  CPAL input capture is available. The radio-free bench has passed mixed
-  stock VARA HF 4.9.1 DATA exchanges at BW500, BW2300, and BW2750 and
-  verified P2P attachment delivery in both mixed Pat and Winlink Express
-  directions. Repeat qualification on one build and physical RF
-  qualification remain open. See the [modem implementation status](rust/docs/modem.md)
-  and [bench results](docs/testing/vara-interoperability.md).
+- The native modem transmits and receives DATA at levels 1–13 on 500 Hz
+  and 1–14 on 2300 and 2750 Hz. The virtual cable bench negotiates rates in
+  both directions, retries rejected frames and checks the delivered binary
+  streams after reconnect. Field-recording replays cover narrow and wide
+  examples. Independent Kestrel exchanges exercise high speeds. Commercial
+  VARA HF high-speed qualification requires a registered peer. Earlier
+  radio-free stock tests cover base-rate DATA and P2P attachments in Pat
+  and Winlink Express. [Modem implementation](rust/docs/modem.md) ·
+  [Bench results](docs/testing/vara-interoperability.md)
 - The optional [encrypted P2P transfer CLI](rust/docs/secure-transfer.md)
   uses mutual TLS and is disabled by default.
 - Compilation does not constitute an interoperability claim.

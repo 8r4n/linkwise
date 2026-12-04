@@ -13,6 +13,11 @@ fn main() {
         "bw500_ofdm/acquisition.rs",
         "bw500_tone.rs",
         "bw500_tone/acquisition.rs",
+        "bw500_tone/profile.rs",
+        "bw500_tone/tests.rs",
+        "ofdm.rs",
+        "ofdm/acquisition.rs",
+        "ofdm/wide.rs",
         "bw500_waveform.rs",
         "coding.rs",
         "control.rs",
@@ -32,7 +37,7 @@ fn main() {
     }
     fs::write(
         target.join("mod.rs"),
-        "pub mod bw500;\nmod bw500_level4;\nmod bw500_ofdm;\nmod bw500_tone;\nmod bw500_waveform;\nmod coding;\n\
+        "pub mod bw500;\nmod bw500_level4;\nmod bw500_ofdm;\nmod bw500_tone;\nmod bw500_waveform;\nmod coding;\nmod ofdm;\n\
          pub mod control;\npub mod data;\npub mod receiver;\nmod setup;\n\
          pub mod waveform;\npub mod wide_level4;\n",
     )

@@ -139,7 +139,9 @@ impl Handshake {
         timeout: Duration,
         profile: Profile,
     ) -> Option<Self> {
-        if timeout.is_zero() || local.requested_level != LEVEL {
+        if timeout.is_zero()
+            || !(LEVEL..=if local.high_speed { 6 } else { LEVEL }).contains(&local.requested_level)
+        {
             return None;
         }
         let encoded = local.encode(profile)?;
@@ -188,7 +190,7 @@ impl Handshake {
                 self.session = Some(Session {
                     caller: Some(self.local.caller.clone()),
                     called: called.clone(),
-                    responder_first_level: LEVEL,
+                    responder_first_level: self.local.requested_level,
                     caller_high_speed: self.local.high_speed,
                 });
                 Some(self.transmit(
@@ -276,18 +278,21 @@ impl Handshake {
                 (
                     Burst::Confirm {
                         called: session.called.clone(),
-                        level: LEVEL,
+                        level: self.local.requested_level,
                     },
                     AfterTransmit::Establish,
                 )
             }
-            (
-                Wait::Confirm,
-                Burst::Confirm {
-                    called,
-                    level: LEVEL,
-                },
-            ) if session.called == called => {
+            (Wait::Confirm, Burst::Confirm { called, level })
+                if session.called == called
+                    && (level == LEVEL
+                        || self.local.high_speed
+                            && session.caller_high_speed
+                            && (5..=6).contains(&level)) =>
+            {
+                if level > LEVEL {
+                    session.responder_first_level = level;
+                }
                 return Some(self.establish());
             }
             _ => return None,

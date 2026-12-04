@@ -31,7 +31,7 @@ def read_line(stream):
 def waveform(stream):
     header = read_exact(stream, 4)
     samples = struct.unpack(">I", header)[0]
-    assert 1 <= samples <= 288_000
+    assert 1 <= samples <= 8 * 48_000
     return header + read_exact(stream, samples * 4)
 
 

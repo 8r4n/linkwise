@@ -81,7 +81,10 @@ def fetch_tone_profile():
     ]:
         remote = f"packages/hfmodem/hfmodem/kestrel/tx/{name}"
         path = fetch_verified(root / name, f"{RAW}/{TONE_REVISION}/{remote}", sha)
-        profile[key] = literal(path.read_text(encoding="utf-8"), variable)
+        source = path.read_text(encoding="utf-8")
+        profile[key] = literal(source, variable)
+        if key == "p8":
+            profile["p9"] = literal(source, "P9")
     path = root / "bw500-tone.json"
     store(path, (json.dumps(profile, indent=2) + "\n").encode())
     return path
@@ -94,5 +97,5 @@ HASHES = {
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--bw500-tone", action="store_true", help="prepare the level-5/6 pulse profile")
+    parser.add_argument("--bw500-tone", action="store_true", help="prepare the shared narrow and wide tone pulse profile")
     print(fetch_tone_profile() if parser.parse_args().bw500_tone else fetch_profile())

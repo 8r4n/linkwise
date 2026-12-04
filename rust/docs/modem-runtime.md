@@ -91,16 +91,16 @@ cargo run --locked --features audio-device --bin linkwise-modemd -- \
   --serve-virtual-bw500 W1AW "$profile" 8300 8301 8302
 ```
 
-For the connected rate-change bench, insert `--rx-through-7 TONE_PROFILE`
-before the ports. A high-speed caller can then send levels 4–7 into the
-virtual responder. [Worked transfer and retry](modem.md#connected-bw500-rate-change-bench)
+For two-way rate negotiation, insert `--through-level MAX TONE_PROFILE`
+before the ports. Set MAX to 13 at 500 Hz or 14 on either wide channel.
+The older `--rx-through-7 TONE_PROFILE` selects the BW500 level-7 fixture. [Worked transfer and retry](modem.md#connected-bw500-rate-change-bench)
 
 The command, DATA, and audio sockets bind to IPv4 loopback. Attach an audio
 peer and the two host sockets before calling or enabling `LISTEN ON`.
 Only one paired host and one cable connection are served at a time. The
 audio socket carries one burst per record. Each record is a four-byte
 big-endian sample count followed by that many little-endian IEEE float
-samples at 48 kHz mono. The limit is 288,000 samples per record. Route each
+samples at 48 kHz mono. The limit is 384,000 samples per record, including capture margins around a two-block BW500 level-13 burst. Route each
 burst to the peer before returning its response. Use a trusted isolated
 test environment for the unauthenticated sockets.
 

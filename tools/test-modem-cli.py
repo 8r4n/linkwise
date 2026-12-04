@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Check binary CLI streams using the supplied Linkwise executable."""
 import argparse
+import io
 import json
 import os
 from pathlib import Path
@@ -9,6 +10,7 @@ import signal
 import socket
 import subprocess
 import tempfile
+import wave
 
 
 def expect_bytes(connection, expected):
@@ -108,6 +110,19 @@ def check_send(cli, outcome, stop_signal=None):
 def check(cli, directory):
     def run(*args, data=None):
         return subprocess.run([cli, *args], input=data, capture_output=True, timeout=30)
+
+    silent = io.BytesIO()
+    with wave.open(silent, "wb") as audio:
+        audio.setparams((1, 2, 48000, 0, "NONE", ""))
+        audio.writeframes(bytes(960))
+    path = directory / "quiet.wav"
+    path.write_bytes(silent.getvalue())
+    for hz, key in ((500, "bw500_data_frames"), (2300, "wide_data_frames"), (2750, "wide_data_frames")):
+        decoded = run("decode-wav", "--bandwidth", str(hz), "--", str(path))
+        assert decoded.returncode == 0, decoded.stderr
+        report = json.loads(decoded.stdout)
+        assert report["bandwidth_hz"] == hz and report[key] == [], report
+    assert run("decode-wav", "--bandwidth", "42", str(path)).returncode == 2
 
     source = directory / "payload.bin"
     wav = directory / "tx.wav"

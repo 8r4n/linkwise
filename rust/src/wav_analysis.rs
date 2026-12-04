@@ -18,12 +18,16 @@ use serde::Serialize;
 #[derive(Serialize)]
 pub(crate) struct Report {
     sample_rate_hz: u32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    bandwidth_hz: Option<u16>,
     sample_count: u32,
     burst_candidates: Vec<Range<u64>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) bw500_data_frames: Option<Vec<FrameReport>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     truncated_energy_candidates: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    wide_data_frames: Option<Vec<FrameReport>>,
 }
 
 #[derive(Serialize)]
@@ -35,6 +39,13 @@ pub(crate) struct FrameReport {
 }
 
 pub(crate) fn analyze(path: &Path, decode: bool) -> Result<Report, Box<dyn Error>> {
+    analyze_bandwidth(path, decode.then_some(500))
+}
+
+pub(crate) fn analyze_bandwidth(
+    path: &Path,
+    bandwidth: Option<u16>,
+) -> Result<Report, Box<dyn Error>> {
     let input: Box<dyn Read> = if path == Path::new("-") {
         Box::new(std::io::stdin().lock())
     } else {
@@ -45,12 +56,14 @@ pub(crate) fn analyze(path: &Path, decode: bool) -> Result<Report, Box<dyn Error
     if spec.channels != 1 || spec.sample_rate == 0 {
         return Err("expected a mono WAV with a nonzero sample rate".into());
     }
-    if decode && spec.sample_rate != bw500::SAMPLE_RATE_HZ {
-        return Err("BW500 decoding requires a 48 kHz mono WAV".into());
+    if bandwidth.is_some() && spec.sample_rate != bw500::SAMPLE_RATE_HZ {
+        return Err("DATA decoding requires a 48 kHz mono WAV".into());
     }
 
     let mut report = Report {
         sample_rate_hz: spec.sample_rate,
+        bandwidth_hz: bandwidth,
+        wide_data_frames: None,
         sample_count: wav.duration(),
         burst_candidates: Vec::new(),
         bw500_data_frames: None,
@@ -69,11 +82,7 @@ pub(crate) fn analyze(path: &Path, decode: bool) -> Result<Report, Box<dyn Error
 
     let mut block = [0.0; 1024];
     let mut filled = 0;
-    let mut receiver = if decode {
-        Some(configured_receiver()?)
-    } else {
-        None
-    };
+    let mut receiver = bandwidth.map(receiver_for_bandwidth).transpose()?;
     let mut receptions = Vec::new();
     for sample in samples {
         let sample = sample?;
@@ -101,7 +110,7 @@ pub(crate) fn analyze(path: &Path, decode: bool) -> Result<Report, Box<dyn Error
         if truncated != 0 {
             report.truncated_energy_candidates = Some(truncated);
         }
-        report.bw500_data_frames = Some(
+        let frames = Some(
             receptions
                 .into_iter()
                 .flat_map(|event: Reception| event.frames)
@@ -118,11 +127,33 @@ pub(crate) fn analyze(path: &Path, decode: bool) -> Result<Report, Box<dyn Error
                 })
                 .collect(),
         );
+        if bandwidth == Some(500) {
+            report.bw500_data_frames = frames;
+        } else {
+            report.wide_data_frames = frames;
+        }
     }
     Ok(report)
 }
 
 pub(crate) fn configured_receiver() -> Result<Receiver, Box<dyn Error>> {
+    receiver_for_bandwidth(500)
+}
+
+fn receiver_for_bandwidth(bandwidth: u16) -> Result<Receiver, Box<dyn Error>> {
+    use linkwise::modem::control::Bandwidth;
+    let tone_profile = std::env::var_os("LINKWISE_TONE_PROFILE")
+        .or_else(|| std::env::var_os("LINKWISE_BW500_TONE_PROFILE"))
+        .map(std::fs::read_to_string)
+        .transpose()?;
+    if bandwidth != 500 {
+        let wide = match bandwidth {
+            2300 => Bandwidth::Hz2300,
+            2750 => Bandwidth::Hz2750,
+            _ => return Err("bandwidth must be 500, 2300 or 2750 Hz".into()),
+        };
+        return Ok(Receiver::wide(wide, tone_profile.as_deref())?);
+    }
     let receiver = match std::env::var_os("LINKWISE_BW500_PROFILE") {
         None => Receiver::new(),
         Some(path) => {
@@ -132,9 +163,11 @@ pub(crate) fn configured_receiver() -> Result<Receiver, Box<dyn Error>> {
             Receiver::with_level4(waveform)
         }
     };
-    let receiver = receiver.with_pilot_acquisition().with_ofdm_acquisition();
-    if let Some(path) = std::env::var_os("LINKWISE_BW500_TONE_PROFILE") {
-        let json = std::fs::read_to_string(path)?;
+    let receiver = receiver
+        .with_pilot_acquisition()
+        .with_high_ofdm(500)
+        .ok_or("unsupported OFDM geometry")?;
+    if let Some(json) = tone_profile {
         Ok(receiver.with_tone_acquisition(&json)?)
     } else {
         Ok(receiver)

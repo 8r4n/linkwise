@@ -1,11 +1,14 @@
-//! Bounded, chunk-independent BW500 receive worker.
+//! Bounded, chunk-independent receive worker for 48 kHz sound-card audio.
 //! Independent scanners can acquire level 1–3 pilots, level 5–6 tones and level-7 OFDM.
 //! The optional level-4 waveform uses the energy candidate path. Run DSP
 //! outside the audio callback.
 
 use std::{collections::VecDeque, ops::Range};
 
-use super::{bw500, bw500_ofdm, bw500_tone, bw500_waveform::Waveform, waveform::BurstDetector};
+use super::{
+    bw500, bw500_ofdm, bw500_tone, bw500_waveform::Waveform, control::Bandwidth, ofdm,
+    waveform::BurstDetector, wide_level4,
+};
 
 const WINDOW: usize = bw500::SAMPLE_RATE_HZ as usize / 100;
 const CAPACITY: usize = bw500::SAMPLE_RATE_HZ as usize * 30;
@@ -71,6 +74,18 @@ impl Reception {
         }
     }
 
+    fn from_burst(level: u8, samples: Range<u64>, wires: Vec<Vec<u8>>) -> Self {
+        let frames = wires
+            .iter()
+            .map(|wire| ReceivedFrame::from_wire(level, samples.clone(), wire))
+            .collect();
+        Self {
+            candidate: samples,
+            truncated: false,
+            frames,
+        }
+    }
+
     fn from_wire(level: u8, samples: Range<u64>, wire: &[u8]) -> Self {
         Self::from_frame(ReceivedFrame::from_wire(level, samples, wire))
     }
@@ -82,7 +97,7 @@ pub enum ReceiveError {
     NonFiniteSample,
     #[error("audio stream position overflow")]
     PositionOverflow,
-    #[error("multiple high-speed frames in one BW500 cable record")]
+    #[error("multiple DATA bursts in one cable record")]
     MultipleFrames,
 }
 
@@ -138,9 +153,66 @@ pub struct Receiver {
     position: u64,
     capacity: usize,
     level4: Option<Waveform>,
+    wide: Option<Box<WideIndex>>,
+    high_ofdm: Option<Box<ofdm::Scan>>,
     pilot_scan: Option<bw500::scan::Scan>,
     tone_scan: Option<Box<bw500_tone::acquisition::Scan>>,
     ofdm_scan: Option<Box<bw500_ofdm::acquisition::Scan>>,
+}
+
+pub(crate) struct WideIndex {
+    level1: wide_level4::FloorWaveform,
+    level2: wide_level4::RobustWaveform,
+    level3: wide_level4::LowerWaveform,
+    level4: wide_level4::Waveform,
+}
+
+impl WideIndex {
+    pub(crate) fn new(bandwidth: Bandwidth) -> Option<Self> {
+        Some(Self {
+            level1: wide_level4::FloorWaveform::new_level1(bandwidth)?,
+            level2: wide_level4::RobustWaveform::new_level2(bandwidth)?,
+            level3: wide_level4::LowerWaveform::new_level3(bandwidth)?,
+            level4: wide_level4::Waveform::new(bandwidth)?,
+        })
+    }
+
+    pub(crate) fn synthesize(&self, n: u8, wire: &[u8], state: u32) -> Option<Vec<f32>> {
+        let mut lead = wide_level4::Lead::from_state(state)?;
+        match n {
+            1 => self.level1.synthesize(wire.try_into().ok()?, &mut lead),
+            2 => self.level2.synthesize(wire.try_into().ok()?, &mut lead),
+            3 => self.level3.synthesize(wire.try_into().ok()?, &mut lead),
+            4 => self.level4.synthesize(wire.try_into().ok()?, &mut lead),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn decode(
+        &self,
+        audio: &[f32],
+        range: Range<usize>,
+        base: u64,
+    ) -> Option<ReceivedFrame> {
+        fn recover<const N: usize, const C: usize>(
+            profile: &wide_level4::IndexWaveform<N, C>,
+            level: u8,
+            audio: &[f32],
+            range: Range<usize>,
+            base: u64,
+        ) -> Option<ReceivedFrame> {
+            let (samples, wire) = profile.decode_located(audio, range)?;
+            Some(ReceivedFrame::from_wire(
+                level,
+                base + samples.start as u64..base + samples.end as u64,
+                &wire,
+            ))
+        }
+        recover(&self.level4, 4, audio, range.clone(), base)
+            .or_else(|| recover(&self.level3, 3, audio, range.clone(), base))
+            .or_else(|| recover(&self.level2, 2, audio, range.clone(), base))
+            .or_else(|| recover(&self.level1, 1, audio, range, base))
+    }
 }
 
 impl Default for Receiver {
@@ -157,6 +229,8 @@ impl Receiver {
             position: 0,
             capacity: CAPACITY,
             level4: None,
+            wide: None,
+            high_ofdm: None,
             pilot_scan: None,
             tone_scan: None,
             ofdm_scan: None,
@@ -185,8 +259,44 @@ impl Receiver {
 
     /// Search for the level-7 OFDM reference in continuous 48 kHz audio.
     pub fn with_ofdm_acquisition(mut self) -> Self {
-        self.ofdm_scan = Some(Box::new(bw500_ofdm::acquisition::Scan::new()));
+        if self.high_ofdm.is_none() {
+            self.ofdm_scan = Some(Box::new(bw500_ofdm::acquisition::Scan::new()));
+        }
         self
+    }
+
+    /// Add acquisition for the differential and coherent higher OFDM rates.
+    pub fn with_high_ofdm(mut self, bandwidth_hz: u16) -> Option<Self> {
+        let levels: Vec<_> = match bandwidth_hz {
+            500 => (7..=13).collect(),
+            2300 => (10..=14).collect(),
+            2750 => (11..=14).collect(),
+            _ => return None,
+        };
+        self.high_ofdm = Some(Box::new(ofdm::Scan::new(bandwidth_hz, &levels)?));
+        self.ofdm_scan = None;
+        Some(self)
+    }
+
+    /// Build a wide receiver. The optional measured pulses enable tone DATA.
+    pub fn wide(bandwidth: Bandwidth, tone_profile: Option<&str>) -> Result<Self, &'static str> {
+        let hz = match bandwidth {
+            Bandwidth::Hz2300 => 2300,
+            Bandwidth::Hz2750 => 2750,
+            _ => return Err("expected a wide bandwidth"),
+        };
+        let mut receiver = Self::new()
+            .with_high_ofdm(hz)
+            .ok_or("unsupported OFDM geometry")?;
+        receiver.wide = Some(Box::new(
+            WideIndex::new(bandwidth).ok_or("unsupported index profile")?,
+        ));
+        if let Some(profile) = tone_profile {
+            receiver.tone_scan = Some(Box::new(bw500_tone::acquisition::Scan::for_bandwidth(
+                hz, profile,
+            )?));
+        }
+        Ok(receiver)
     }
 
     pub fn push(
@@ -227,6 +337,15 @@ impl Receiver {
                     report(Reception::from_wire(7, samples, &wire));
                 });
             }
+            if let Some(scan) = &mut self.high_ofdm {
+                scan.push(
+                    self.audio.make_contiguous(),
+                    base,
+                    |level, samples, wires| {
+                        report(Reception::from_burst(level, samples, wires));
+                    },
+                );
+            }
             let mut candidates = Vec::new();
             self.detector.push(block, |range| candidates.push(range));
             for candidate in candidates {
@@ -253,6 +372,15 @@ impl Receiver {
                 report(Reception::from_wire(7, samples, &wire));
             });
         }
+        if let Some(scan) = &mut self.high_ofdm {
+            scan.finish(
+                self.audio.make_contiguous(),
+                base,
+                |level, samples, wires| {
+                    report(Reception::from_burst(level, samples, wires));
+                },
+            );
+        }
         let detector = std::mem::replace(
             &mut self.detector,
             BurstDetector::new(bw500::SAMPLE_RATE_HZ),
@@ -267,6 +395,17 @@ impl Receiver {
             Vec::new()
         } else {
             let range = (candidate.start - base) as usize..(candidate.end - base) as usize;
+            if let Some(wide) = &self.wide {
+                let frames = wide
+                    .decode(self.audio.make_contiguous(), range, base)
+                    .into_iter()
+                    .collect();
+                return Reception {
+                    candidate,
+                    truncated,
+                    frames,
+                };
+            }
             let mut frames: Vec<_> = if self.pilot_scan.is_some() {
                 Vec::new()
             } else {
