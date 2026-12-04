@@ -35,6 +35,10 @@ class BenchFault(Exception):
     """The bench could not establish or maintain the test transport."""
 
 
+class SpeedLimitedPeer(Exception):
+    """A decoded stock setup explicitly advertised its speed-limited capability."""
+
+
 class FixtureFailure(Exception):
     """The fixture did not meet its acceptance criteria."""
 
@@ -532,6 +536,15 @@ class Trial:
         connected = f"CONNECTED KN6MQS W1A {self.args.bandwidth}\r".encode("ascii")
         self.wait_for(lambda: all(connected in messages for messages in self.commands), 35)
         self.measurements["connect_seconds"] = time.monotonic() - connect_started
+        if self.args.case == "linkwise-responder" and (self.args.through_level or self.args.bw500_rx_through_7):
+            log = (self.args.output / "linkwise-1.stderr").read_text()
+            capability = re.search(r"^BW\d+ virtual responder decoded caller setup high_speed=(true|false)$",
+                                   log, re.MULTILINE)
+            if capability:
+                self.measurements["stock_caller_high_speed"] = capability[1] == "true"
+                if capability[1] == "false":
+                    self.command(caller_command, "ABORT")
+                    raise SpeedLimitedPeer("stock caller advertised high_speed=false in its decoded setup")
         sender, first, reply, second = self.exchange_payloads()
         recipient = 1 - sender
         _, send_data, _ = channels[sender]
@@ -734,7 +747,7 @@ def main():
         or args.replace_burst or args.corrupt_stock_first or args.corrupt_stock_after_prefix
         or args.drop_stock_ack or args.drop_linkwise_ack or args.raise_stock_rate
     ):
-        parser.error("stock binary fixtures require mixed BW500, explicit reply length, both payload lengths at least two, reconnect, and no caller-specific faults")
+        parser.error("stock binary fixtures require a mixed BW500 or multi-rate run, two payloads of at least two bytes, reconnect, and no caller-specific faults")
     if args.stock_bridge_base is not None and (
         args.case in ("stock", "linkwise") or not 1024 <= args.stock_bridge_base <= 65533
     ):
@@ -842,6 +855,10 @@ def main():
                         raise FixtureFailure(f"missing level-12 retry and return to 13: {levels}")
                 trial.log("PASS", f"both stations sent and received at level {args.through_level}")
             manifest["result"] = "pass"
+        except SpeedLimitedPeer as error:
+            manifest["result"] = "blocked"
+            manifest["reason"] = str(error)
+            trial.log("BLOCKED", error)
         except (BenchFault, FixtureFailure, OSError) as error:
             missing_fault = (args.replacement or args.drop_stock_ack or args.drop_linkwise_ack) and not trial.fault_injected
             missing_rate_reply = args.raise_stock_rate and not trial.rate_reply_injected

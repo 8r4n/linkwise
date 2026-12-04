@@ -337,29 +337,23 @@ fn decode_body(layout: Layout, body: &[u8], field: u8, caller: &str) -> Option<F
         });
     }
     let (&next_receive_level, payload) = body.split_last()?;
-    // Stock BW500 can fill the closing block at levels 3 and 4,
-    // leaving only the rate byte before the 0x83 control.
+    // In an uncompressed session the two low bits identify the block kind.
+    // The upper bits can vary even on the closing frame (e.g. stock 0x96).
     if !layout.accepts_receive_level(next_receive_level) {
         return None;
     }
-    if (field == 0x83 && matches!(layout, Layout::LowRate(35 | 44)))
-        || (matches!(layout, Layout::Negotiated { .. }) && matches!(field, 0x03 | 0x43 | 0x83))
-    {
+    if field & 3 == 3 {
         return Some(Frame {
             payload: payload.to_vec(),
             field,
             next_receive_level: Some(next_receive_level),
         });
     }
-    let stock_bw500_close =
-        field == 0x02 && matches!(layout, Layout::LowRate(44) | Layout::Negotiated { .. });
-    if !(stock_bw500_close || matches!(field, 0x42 | 0x82)) {
+    if field & 3 != 2 {
         return None;
     }
     let key = coding::crc(caller.to_ascii_uppercase().as_bytes()).to_be_bytes()[0];
-    let delimiter_only = (field == 0x82 || matches!(layout, Layout::Negotiated { .. }))
-        && layout.has_delimiter_only()
-        && payload.last() == Some(&0x14);
+    let delimiter_only = layout.has_delimiter_only() && payload.last() == Some(&0x14);
     if delimiter_only
         && matches!(layout, Layout::HighRateBw500(_) | Layout::Negotiated { .. })
         && key == 0x14
@@ -785,6 +779,27 @@ mod tests {
             }
             assert_eq!(received, payload);
         }
+    }
+
+    #[test]
+    fn accepts_stock_responder_reconnect_close_with_changing_upper_field_bits() {
+        // BW500, Windows VARA HF 4.9.3. The stock station answered a fresh
+        // connection and sent this closing over on the original host sockets.
+        let payload = b"fresh link\x00\xff";
+        let mut body = [0; 44];
+        body[..12].copy_from_slice(payload);
+        body[12..14].copy_from_slice(&[0x14, 0x85]);
+        body[42..].copy_from_slice(&[4, 0x96]);
+        let wire = [body.as_slice(), &[0xbe, 0xb3]].concat();
+        assert_eq!(
+            decode(4, &wire, "KN6MQS"),
+            Some(Frame {
+                payload: payload.to_vec(),
+                field: 0x96,
+                next_receive_level: Some(4),
+            })
+        );
+        assert!(decode(4, &wire, "W1A").is_none());
     }
 
     #[test]

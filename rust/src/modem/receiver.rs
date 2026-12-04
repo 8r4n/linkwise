@@ -1,7 +1,7 @@
 //! Bounded, chunk-independent receive worker for 48 kHz sound-card audio.
-//! Independent scanners can acquire level 1–3 pilots, level 5–6 tones and level-7 OFDM.
-//! The optional level-4 waveform uses the energy candidate path. Run DSP
-//! outside the audio callback.
+//! Pilot and reference-symbol scanners recover tone and OFDM bursts. Energy
+//! candidates also feed the wide index modes and measured narrow level 4.
+//! Run DSP outside the audio callback.
 
 use std::{collections::VecDeque, ops::Range};
 

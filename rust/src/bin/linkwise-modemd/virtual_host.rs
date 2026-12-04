@@ -377,6 +377,13 @@ impl Engine<'_> {
                             waveform.responder_lead(&session.caller)
                         };
                     }
+                    if !caller && self.mode.rates().is_some() {
+                        eprintln!(
+                            "BW{} virtual responder decoded caller setup high_speed={}",
+                            self.mode.width(),
+                            session.caller_high_speed
+                        );
+                    }
                     if let Some(mode) = self.mode.rates().filter(|_| session.caller_high_speed) {
                         let lead = if caller {
                             self.handshake.take_caller_lead()
@@ -482,7 +489,18 @@ impl Engine<'_> {
                 }
             }
             Command::Disconnect => {
-                if self.session.is_some() && !self.pending.is_empty() {
+                if self.mode.bandwidth() == Hz500
+                    && self.rates.is_none()
+                    && self.phase == Phase::Received
+                    && !self.returned_turn
+                    && self.pending.is_empty()
+                {
+                    // The peer still holds the half-duplex turn after our final
+                    // ACK. Stock can announce BUFFER 0 while keying its drained
+                    // control. A disconnect transmitted then collides with it.
+                    self.disconnect_pending = true;
+                    self.deadline = Some(Instant::now() + FINAL_QUERY_DELAY);
+                } else if self.session.is_some() && !self.pending.is_empty() {
                     self.disconnect_pending = true;
                 } else {
                     action = Some(HostAction::Disconnect);
@@ -704,6 +722,10 @@ impl Engine<'_> {
     }
 
     async fn expire(&mut self, cable: &mut Audio) -> io::Result<()> {
+        if self.disconnect_pending && self.phase == Phase::Received && self.pending.is_empty() {
+            // Some peers end the turn silently after the closing ACK.
+            return self.disconnect(cable).await;
+        }
         if self.phase == Phase::Responder && self.rates.is_some() && self.first_responder_poll {
             // The high-speed caller can leave the setup turn with the responder
             // while waiting for a greeting. Release an empty turn explicitly.
@@ -1297,8 +1319,18 @@ impl Engine<'_> {
                     if !self.returned_turn
                         && self.last_received.is_some()
                         && (matches(peer_release, &link.called)
-                            || !local_caller && matches(Message::Bw500Drained, &link.called)) =>
+                            || matches(
+                                if local_caller {
+                                    Message::Bw500ResponderDrained
+                                } else {
+                                    Message::Bw500Drained
+                                },
+                                &link.called,
+                            )) =>
                 {
+                    if self.disconnect_pending && self.pending.is_empty() {
+                        return self.disconnect(cable).await;
+                    }
                     self.returned_turn = true;
                     // A delivery on the returned turn may repeat the same bytes.
                     self.last_received = None;

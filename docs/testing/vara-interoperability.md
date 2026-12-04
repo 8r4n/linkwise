@@ -119,7 +119,9 @@ With a registered Windows peer, select `linkwise-caller` or
 requires stock TX and RX BITRATE reports at the target level and native
 DATA events in both directions. The stock trial on the UTM bench advertised
 `high_speed=false` and requested level 4. Its host registration notification
-alone does not establish the negotiated rate.
+alone does not establish the negotiated rate. If the stock caller advertises
+a limited setup, the runner reports `blocked` and saves the decoded capability
+in `result.json`.
 
 ### Independent Kestrel and recorded stock checks
 
@@ -158,6 +160,13 @@ against a locally supplied copy of the complete soundtrack to reproduce
 the selected high-speed frames. The fixture verifies their start times,
 full wire hashes and CRCs. The recording includes 42 independently
 matched frames across 20 bandwidth/level combinations.
+
+A separate VarAC QSO video supplies BW500 level-5 examples from the
+HB9JAQ to SM6USU direction. At 120.568 s both decoders recovered a
+93-byte frame with CRC `7f87`. Three more passed at 135.878, 169.676
+and 198.009 s. Use `--source varac-qso` with the replay tool and set
+`LINKWISE_TONE_PROFILE` to the measured filter file.
+[Listen at the first level-5 frame](https://www.youtube.com/watch?v=RvZ39ouDrlM&t=120s)
 
 ## Impairment fixtures
 

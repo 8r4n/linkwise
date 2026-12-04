@@ -60,7 +60,8 @@ Environment:
   LINKWISE_AUDIO_INPUT=exact device name (default: system input)
   LINKWISE_AUDIO_CHANNEL=zero-based channel (default: 0)
   LINKWISE_BW500_PROFILE=path to verified level-4 measurement JSON (optional)
-  LINKWISE_BW500_TONE_PROFILE=path to measured level-5/6 pulse JSON (optional)
+  LINKWISE_TONE_PROFILE=path to measured narrow and wide tone pulse JSON (optional)
+  LINKWISE_BW500_TONE_PROFILE=legacy name for the tone profile
 
 Frame commands accept '-' for stdin or stdout where applicable.
 LEVEL is 1, 2, or 3. CONTROL is a decimal or 0x-prefixed byte.
