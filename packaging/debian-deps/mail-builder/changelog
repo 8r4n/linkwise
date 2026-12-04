@@ -1,0 +1,5 @@
+rust-mail-builder (0.4.4-1~linkwise1) UNRELEASED; urgency=medium
+
+  * Prepare local source and library package for the Linkwise archive build.
+
+ -- 8r4n <linkwise.dev@gmail.com>  Fri, 04 Dec 2026 15:00:00 +0000

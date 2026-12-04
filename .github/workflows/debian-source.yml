@@ -1,0 +1,125 @@
+name: Debian source package
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/debian-source.yml'
+      - 'debian/**'
+      - 'packaging/debian-deps/**'
+      - 'packaging/fedora/linkwise-modem.spec'
+      - 'packaging/fedora/sources.sha256'
+      - 'tools/distro-source.py'
+
+permissions:
+  contents: read
+
+jobs:
+  unstable:
+    name: Debian unstable ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {arch: amd64, runner: ubuntu-24.04}
+          - {arch: arm64, runner: ubuntu-24.04-arm}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    env:
+      DEBIAN_IMAGE: debian:sid-slim
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Prepare the application source and isolated Debian environments
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/linkwise-debian"
+          mkdir -p "$work"/{app/source,crates,logs,upstream}
+          revision=$(awk '$1 == "%global" && $2 == "commit" {print $3}' packaging/fedora/linkwise-modem.spec)
+          [[ $revision =~ ^[a-f0-9]{40}$ ]]
+          python3 tools/distro-source.py --revision "$revision" --output-dir "$work/upstream"
+          (cd "$work/upstream" && grep -v -- '-vendor.tar.gz$' "$GITHUB_WORKSPACE/packaging/fedora/sources.sha256" | sha256sum --check)
+          version=$(dpkg-parsechangelog -SVersion)
+          upstream=${version%-*}
+          source=("$work"/upstream/*.tar.gz)
+          tar --strip-components=1 -xf "${source[0]}" -C "$work/app/source"
+          cp -a debian "$work/app/source/"
+          cp "${source[0]}" "$work/app/linkwise_${upstream#*:}.orig.tar.gz"
+          docker pull "$DEBIAN_IMAGE"
+          for container in crates app test; do
+            docker run -d --name "$container" --cpus 2 -e DEBIAN_FRONTEND=noninteractive \
+              -e DEB_BUILD_OPTIONS=parallel=2 -e CARGO_BUILD_JOBS=2 \
+              -v "$work:/work" -v "$GITHUB_WORKSPACE/packaging/debian-deps:/recipes:ro" \
+              "$DEBIAN_IMAGE" sleep infinity
+            docker exec "$container" useradd -m -u "$(id -u)" builder
+            docker exec "$container" apt-get update
+          done
+
+      - name: Prepare and build three candidate Rust packages
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/linkwise-debian"
+          docker exec crates apt-get -y --no-install-recommends install \
+            build-essential ca-certificates curl debcargo dpkg-dev fakeroot git python3
+          docker exec -u builder -e HOME=/home/builder crates /recipes/prepare.sh /work/crates \
+            2>&1 | tee "$work/logs/crate-preparation.log"
+          docker exec crates bash -ec 'apt-get -y --no-install-recommends build-dep /work/crates/rust-*/debian/..'
+          docker network disconnect bridge crates
+          docker exec -u builder -e HOME=/home/builder -e CARGO_NET_OFFLINE=true crates bash -euc '
+            for dir in /work/crates/rust-*/debian; do
+              (cd "$dir/.." && dpkg-buildpackage -us -uc -sa)
+            done
+          ' 2>&1 | tee "$work/logs/crate-builds.log"
+
+      - name: Build the modem from its source package offline
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/linkwise-debian"
+          docker exec app bash -euc '
+            apt-get -y --no-install-recommends install build-essential dpkg-dev fakeroot lintian /work/crates/librust-*-dev_*.deb
+            apt-get -y --no-install-recommends build-dep /work/app/source
+            for file in /work/crates/librust-*-dev_*.deb; do
+              name=$(dpkg-deb -f "$file" Package)
+              test "$(dpkg-deb -f "$file" Version)" = "$(dpkg-query -W -f="\${Version}" "$name")"
+            done
+          ' 2>&1 | tee "$work/logs/application-dependencies.log"
+          docker network disconnect bridge app
+          docker exec -u builder -e HOME=/home/builder -e CARGO_NET_OFFLINE=true app bash -euc '
+            cd /work/app/source
+            dpkg-buildpackage -S -us -uc -sa
+            cd ..
+            dpkg-source -x ./*.dsc rebuilt
+            cd rebuilt
+            dpkg-buildpackage -b -us -uc
+            cd ..
+            lintian --pedantic ./*_source.changes ./linkwise-modem_*.deb
+          ' 2>&1 | tee "$work/logs/application-build.log"
+
+      - name: Run installed-package tests in a fresh Debian container
+        run: |
+          set -euo pipefail
+          docker exec test bash -euc '
+            apt-get -y --no-install-recommends install autopkgtest dpkg-dev python3 /work/app/linkwise-modem_*.deb
+            cd /work/app
+            autopkgtest --no-built-binaries --output-dir=/work/logs/autopkgtest ./*.dsc ./linkwise-modem_*.deb -- null
+          ' 2>&1 | tee "$RUNNER_TEMP/linkwise-debian/logs/installed-tests.log"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: linkwise-debian-unstable-${{ matrix.arch }}
+          path: |
+            ${{ runner.temp }}/linkwise-debian/logs/
+            ${{ runner.temp }}/linkwise-debian/app/*.deb
+            ${{ runner.temp }}/linkwise-debian/app/*.dsc
+            ${{ runner.temp }}/linkwise-debian/app/*.tar.*
+            ${{ runner.temp }}/linkwise-debian/app/*.changes
+            ${{ runner.temp }}/linkwise-debian/app/*.buildinfo
+            ${{ runner.temp }}/linkwise-debian/crates/*.deb
+            ${{ runner.temp }}/linkwise-debian/crates/*.dsc
+            ${{ runner.temp }}/linkwise-debian/crates/*.tar.*
+            ${{ runner.temp }}/linkwise-debian/crates/*.changes
+            ${{ runner.temp }}/linkwise-debian/crates/*.buildinfo
