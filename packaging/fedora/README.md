@@ -37,3 +37,7 @@ rpmlint "$topdir"/SRPMS/*.src.rpm "$topdir"/RPMS/*/*.rpm
 ```
 
 Source0 and Source1 use local filenames until upstream publishes stable, byte-identical download URLs. The spec includes both source generation scripts. Attach the spec and SRPM to the Fedora review through public download links when the maintainer is ready to file. [Submission plan](../distribution-submission.md) · [Fedora package review process](https://docs.fedoraproject.org/en-US/package-maintainers/Package_Review_Process/)
+
+On December 4, 2026, a network-disconnected Rawhide aarch64 rebuild from the SRPM passed 178 Rust tests, the CLI checks, and the daemon simulation. Cargo marked 21 optional tests ignored. A second, booted Rawhide aarch64 system with SELinux enforcing installed the RPMs, started the configured service, decoded two generated BW500 level-2 frames through the kernel ALSA loopback device, then removed both packages and retained the operator configuration. The four Linux targets passed dependency and license resolution. The local executable tests ran on aarch64.
+
+Fedora rpmlint 2.10.0 checked the SRPM and all four binary RPMs. It reported zero errors and eight warnings. Two identify the unpublished source URLs. Four flag commands expanded by Fedora's SELinux scriptlet macros. The other two flag the spelling of “loopback” and the policy subpackage's lack of separate documentation. The main package contains the three operator man pages.
