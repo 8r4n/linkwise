@@ -2,10 +2,11 @@ use linkwise::modem::{
     bw500_ofdm::{BURST_SAMPLES, FRAME_BYTES, Waveform},
     receiver::{ReceivedFrame, Receiver, Reception},
 };
-use rustfft::{
-    FftPlanner,
-    num_complex::{Complex32, Complex64},
-};
+use rustfft::num_complex::Complex64;
+
+#[path = "support/frequency.rs"]
+mod frequency;
+use frequency::shift_carriers;
 use sha2::{Digest, Sha256};
 
 // Reconstruct the two measured L7 counter frames described in
@@ -66,27 +67,6 @@ fn check_hit(hit: &ReceivedFrame, wire: &[u8; FRAME_BYTES], start: usize) {
         hit.samples
     );
     assert_eq!(hit.samples.end - hit.samples.start, BURST_SAMPLES as u64);
-}
-
-// Move the positive-frequency spectrum on a zero-padded Fourier grid. Taking
-// the real part restores the conjugate image. This introduces carrier offset
-// while preserving the original sample clock and known burst duration.
-fn shift_carriers(samples: &[f32], bins: isize) -> Vec<f32> {
-    let size = samples.len().next_power_of_two();
-    let mut spectrum = vec![Complex32::default(); size];
-    for (dst, &sample) in spectrum.iter_mut().zip(samples) {
-        dst.re = sample;
-    }
-    let mut planner = FftPlanner::new();
-    planner.plan_fft_forward(size).process(&mut spectrum);
-    spectrum[0] = Complex32::default();
-    spectrum[size / 2..].fill(Complex32::default());
-    spectrum.rotate_right(bins.rem_euclid(size as isize) as usize);
-    planner.plan_fft_inverse(size).process(&mut spectrum);
-    spectrum[..samples.len()]
-        .iter()
-        .map(|z| z.re * 2.0 / size as f32)
-        .collect()
 }
 
 #[test]

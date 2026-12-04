@@ -132,5 +132,11 @@ pub(crate) fn configured_receiver() -> Result<Receiver, Box<dyn Error>> {
             Receiver::with_level4(waveform)
         }
     };
-    Ok(receiver.with_pilot_acquisition().with_ofdm_acquisition())
+    let receiver = receiver.with_pilot_acquisition().with_ofdm_acquisition();
+    if let Some(path) = std::env::var_os("LINKWISE_BW500_TONE_PROFILE") {
+        let json = std::fs::read_to_string(path)?;
+        Ok(receiver.with_tone_acquisition(&json)?)
+    } else {
+        Ok(receiver)
+    }
 }

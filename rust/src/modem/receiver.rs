@@ -1,11 +1,11 @@
 //! Bounded, chunk-independent BW500 receive worker.
-//! Independent scanners can acquire level 1–3 pilots and level-7 OFDM.
+//! Independent scanners can acquire level 1–3 pilots, level 5–6 tones and level-7 OFDM.
 //! The optional level-4 waveform uses the energy candidate path. Run DSP
 //! outside the audio callback.
 
 use std::{collections::VecDeque, ops::Range};
 
-use super::{bw500, bw500_ofdm, bw500_waveform::Waveform, waveform::BurstDetector};
+use super::{bw500, bw500_ofdm, bw500_tone, bw500_waveform::Waveform, waveform::BurstDetector};
 
 const WINDOW: usize = bw500::SAMPLE_RATE_HZ as usize / 100;
 const CAPACITY: usize = bw500::SAMPLE_RATE_HZ as usize * 30;
@@ -19,6 +19,18 @@ pub struct ReceivedFrame {
 }
 
 impl ReceivedFrame {
+    fn from_wire(level: u8, samples: Range<u64>, wire: &[u8]) -> Self {
+        let control = wire.len() - 3; // One control byte followed by the two CRC bytes.
+        Self {
+            level,
+            samples,
+            frame: bw500::Frame {
+                payload: wire[..control].to_vec(),
+                control: wire[control],
+            },
+        }
+    }
+
     /// Recover the generic KISS payload from the measured 20-character
     /// BW500 level-2 broadcast form. The receiver has already checked its CRC.
     pub fn kiss_generic_payload(&self) -> Option<[u8; 20]> {
@@ -59,16 +71,8 @@ impl Reception {
         }
     }
 
-    fn from_ofdm(samples: Range<u64>, wire: [u8; bw500_ofdm::FRAME_BYTES]) -> Self {
-        let control = wire.len() - 3; // One control byte followed by the two CRC bytes.
-        Self::from_frame(ReceivedFrame {
-            level: 7,
-            samples,
-            frame: bw500::Frame {
-                payload: wire[..control].to_vec(),
-                control: wire[control],
-            },
-        })
+    fn from_wire(level: u8, samples: Range<u64>, wire: &[u8]) -> Self {
+        Self::from_frame(ReceivedFrame::from_wire(level, samples, wire))
     }
 }
 
@@ -78,6 +82,51 @@ pub enum ReceiveError {
     NonFiniteSample,
     #[error("audio stream position overflow")]
     PositionOverflow,
+    #[error("multiple high-speed frames in one BW500 cable record")]
+    MultipleFrames,
+}
+
+/// Searches an isolated 48 kHz mono cable record for one level-5, 6 or 7 DATA
+/// frame. Each record has its own timing origin and may include capture silence.
+pub struct Bw500HighSpeedDecoder {
+    tone: bw500_tone::acquisition::Scan,
+    ofdm: bw500_ofdm::acquisition::Scan,
+}
+
+impl Bw500HighSpeedDecoder {
+    pub fn from_json(profile: &str) -> Result<Self, &'static str> {
+        Ok(Self {
+            tone: bw500_tone::acquisition::Scan::from_json(profile)?,
+            ofdm: bw500_ofdm::acquisition::Scan::new(),
+        })
+    }
+
+    /// Empty scanner histories give each record independent timing and EOF.
+    /// Their clones share the prepared waveforms, permutations and mixer tables.
+    pub fn decode_record(&self, samples: &[f32]) -> Result<Option<ReceivedFrame>, ReceiveError> {
+        if samples.iter().any(|sample| !sample.is_finite()) {
+            return Err(ReceiveError::NonFiniteSample);
+        }
+        let mut result = Ok(None);
+        let mut accept = |level, range, wire: &[u8]| {
+            result = if matches!(result, Ok(None)) {
+                Ok(Some(ReceivedFrame::from_wire(level, range, wire)))
+            } else {
+                Err(ReceiveError::MultipleFrames)
+            };
+        };
+        if samples.len() >= bw500_tone::Level::Six.burst_samples() {
+            self.tone.clone().finish(samples, 0, |level, range, wire| {
+                accept(level.number(), range, &wire);
+            });
+        }
+        if samples.len() >= bw500_ofdm::BURST_SAMPLES {
+            self.ofdm.clone().finish(samples, 0, |range, wire| {
+                accept(7, range, &wire);
+            });
+        }
+        result
+    }
 }
 
 /// Accepts normalized, 48 kHz mono audio. Memory is capped at 30 seconds.
@@ -90,6 +139,7 @@ pub struct Receiver {
     capacity: usize,
     level4: Option<Waveform>,
     pilot_scan: Option<bw500::scan::Scan>,
+    tone_scan: Option<Box<bw500_tone::acquisition::Scan>>,
     ofdm_scan: Option<Box<bw500_ofdm::acquisition::Scan>>,
 }
 
@@ -108,6 +158,7 @@ impl Receiver {
             capacity: CAPACITY,
             level4: None,
             pilot_scan: None,
+            tone_scan: None,
             ofdm_scan: None,
         }
     }
@@ -124,6 +175,12 @@ impl Receiver {
     pub fn with_pilot_acquisition(mut self) -> Self {
         self.pilot_scan = Some(bw500::scan::Scan::new());
         self
+    }
+
+    /// Search for level-5 and level-6 tones using their measured pulse profiles.
+    pub fn with_tone_acquisition(mut self, profile: &str) -> Result<Self, &'static str> {
+        self.tone_scan = Some(Box::new(bw500_tone::acquisition::Scan::from_json(profile)?));
+        Ok(self)
     }
 
     /// Search for the level-7 OFDM reference in continuous 48 kHz audio.
@@ -156,9 +213,18 @@ impl Receiver {
                     report(Reception::from_frame(frame))
                 });
             }
+            if let Some(scan) = &mut self.tone_scan {
+                scan.push(
+                    self.audio.make_contiguous(),
+                    base,
+                    |level, samples, wire| {
+                        report(Reception::from_wire(level.number(), samples, &wire));
+                    },
+                );
+            }
             if let Some(scan) = &mut self.ofdm_scan {
                 scan.push(self.audio.make_contiguous(), base, |samples, wire| {
-                    report(Reception::from_ofdm(samples, wire));
+                    report(Reception::from_wire(7, samples, &wire));
                 });
             }
             let mut candidates = Vec::new();
@@ -172,10 +238,19 @@ impl Receiver {
 
     /// Flushes a final partial window and candidate, consuming this stream.
     pub fn finish(mut self, mut report: impl FnMut(Reception)) {
+        let base = self.position - self.audio.len() as u64;
+        if let Some(scan) = &mut self.tone_scan {
+            scan.finish(
+                self.audio.make_contiguous(),
+                base,
+                |level, samples, wire| {
+                    report(Reception::from_wire(level.number(), samples, &wire));
+                },
+            );
+        }
         if let Some(scan) = &mut self.ofdm_scan {
-            let base = self.position - self.audio.len() as u64;
             scan.finish(self.audio.make_contiguous(), base, |samples, wire| {
-                report(Reception::from_ofdm(samples, wire));
+                report(Reception::from_wire(7, samples, &wire));
             });
         }
         let detector = std::mem::replace(

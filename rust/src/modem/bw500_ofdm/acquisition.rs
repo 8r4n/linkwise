@@ -1,6 +1,6 @@
 //! Streaming BW500 level-7 synchronization on its known reference symbol.
 
-use std::{collections::VecDeque, f64::consts::TAU, ops::Range};
+use std::{collections::VecDeque, f64::consts::TAU, ops::Range, sync::Arc};
 
 use rustfft::num_complex::Complex64;
 
@@ -18,13 +18,15 @@ const OFFSETS_HZ: [f64; 3] = [-16.0, 0.0, 16.0];
 // hypothesis. The prefix, repeat cells and CRC further screen each peak.
 const MIN_REFERENCE_SCORE: f64 = 0.65;
 
+#[derive(Clone)]
 struct Candidate {
     start: u64,
     score: f64,
 }
 
+#[derive(Clone)]
 pub(crate) struct Scan {
-    waveform: Waveform,
+    waveform: Arc<Waveform>,
     mixer: [Complex64; HOP],
     references: [[Complex64; OBSERVATIONS]; OFFSETS_HZ.len()],
     history: VecDeque<Complex64>,
@@ -55,7 +57,7 @@ impl Scan {
             taps.map(|v| v.conj() / norm)
         });
         Self {
-            waveform,
+            waveform: Arc::new(waveform),
             mixer,
             references,
             history: VecDeque::with_capacity(OBSERVATIONS),

@@ -30,7 +30,7 @@ Usage:
   linkwise qsl card|inspect|import|receive  Public certificate postcards (see qsl --help)
   linkwise                 Start the MCP server on stdio
   linkwise analyze-wav PATH  Report bench burst candidates as JSON
-  linkwise decode-wav PATH   Find BW500 DATA at levels 1–3 and 7 in a 48 kHz mono WAV (add a profile for level 4)
+  linkwise decode-wav PATH   Find BW500 DATA in a 48 kHz mono WAV (levels 4–6 use measured profiles)
   linkwise audio-inputs      List input devices (requires audio-device feature)
   linkwise audio-outputs     List output devices (requires audio-device feature)
   linkwise receive-audio SECONDS  Receive BW500 DATA as JSON lines
@@ -60,6 +60,7 @@ Environment:
   LINKWISE_AUDIO_INPUT=exact device name (default: system input)
   LINKWISE_AUDIO_CHANNEL=zero-based channel (default: 0)
   LINKWISE_BW500_PROFILE=path to verified level-4 measurement JSON (optional)
+  LINKWISE_BW500_TONE_PROFILE=path to measured level-5/6 pulse JSON (optional)
 
 Frame commands accept '-' for stdin or stdout where applicable.
 LEVEL is 1, 2, or 3. CONTROL is a decimal or 0x-prefixed byte.
