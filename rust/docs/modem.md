@@ -1,7 +1,8 @@
 # Native modem implementation and validation
 
-The native modem includes a streaming BW500 receiver for levels 1–4 and 7,
-a wideband index modem, and a BW500 level-7 OFDM encoder. The stage
+The native modem includes BW500 waveform codecs for levels 1–7 and a
+wideband index modem. The streaming receiver acquires BW500 levels 1–4 and
+7. The level-5/6 bench decoder takes a known burst start. The stage
 table below tracks the evidence for each part of a connected link.
 
 ## Implemented boundaries
@@ -11,6 +12,7 @@ table below tracks the evidence for each part of a connected link.
 | `modem::bw500` | Level 1–3 DATA waveform synthesis, acquisition, soft decisions, turbo decoding and CRC validation | Synthetic audio round trips at all three levels; five published level 1/2 reference recordings |
 | `modem::coding` | CRC, whitening, interleaving and turbo FEC at rates 1/3, 1/2, 2/3, 4/5 and 5/6 | Fixed bit vectors, forced bit errors and post-tail padding tests |
 | `modem::bw500_level4` / `bw500_waveform` | Level-4 channel coding, two-band DBPSK synthesis, pilot-based timing lock and CRC-checked reception | Setup and DATA audio round trips, streaming reception and corruption rejection; uses external measured phases/pulse |
+| `modem::bw500_tone` | Levels 5 and 6 transmit differential QPSK on two or three tones and decode aligned 48 kHz audio | Independent Kestrel transmit/receive comparisons at both levels and a recorded VA2OPS level-6 retry |
 | `modem::setup` | Caller identity frame encode/decode | Published setup vectors, SSID preservation |
 | `modem::bw500_ofdm` | Level-7 DATA waveform synthesis, timing acquisition, tuning-offset estimation and CRC-checked reception | Frequency-bin and taper checks, shifted synthetic bursts and a published transmit-monitor recording |
 | `modem::control` | Callsign-keyed request/response/confirm tones, connected-ack synthesis | Published call and ACK vectors, callsign discrimination |
@@ -131,9 +133,43 @@ cmp counter.bin received.bin
 cargo run --locked -- decode-wav counter.wav
 ```
 
-### Route to level 14
+## Replay BW500 levels 5 and 6
 
-| Bandwidth | Differential tone levels to add | Differential OFDM levels | Coherent OFDM levels in scope |
+Level 5 sends 93 wire bytes on two tones at 1,350 and 1,650 Hz. Level 6
+sends 135 bytes on three tones at 1,320, 1,500 and 1,680 Hz. Each carrier
+sends two coded bits by changing phase every 512 samples. The carriers
+use staggered timing and a different pulse shape at each level. The bench
+loads measured pulse taps from a local profile. [Tone-family measurements](https://github.com/sstjohn/hfmodem/blob/f6b6cf4e07eac6f5d33b631b94b048847bac3658/docs/protocols/vara/01-physical-layer.md)
+
+Run `python3 tools/test-modem.py` at the repository root to prepare the
+recording and profile. The following example runs from `rust/` and reads
+the complete 135-byte wire frame from the VA2OPS recording, beginning
+at sample 3,048. Its payload is `5 <AWQ>`, its closing field is `0x42`
+and its CRC is `0x18af`. The separate `encode` operation takes the 24-bit
+lead-generator state for the burst. [Capture provenance](https://github.com/sstjohn/hfmodem/blob/f6b6cf4e07eac6f5d33b631b94b048847bac3658/packages/hfmodem/hfmodem/tests/kestrel/fixtures/va2ops-retries-1108/provenance.json)
+
+```sh
+tone=../reference/vara/fixtures/tone
+cargo run --locked --example bw500_tone -- 6 "$tone/bw500-tone.json" decode 3048 "$tone/level6.wav" received-l6.bin
+cargo run --locked --example bw500_tone -- 6 "$tone/bw500-tone.json" encode 7 received-l6.bin generated-l6.wav
+```
+
+Both Linkwise and Kestrel decoded the other encoder's complete frame at
+levels 5 and 6 on the file bench. The checked-in tests also compare sampled
+transmit audio against independent Kestrel vectors at both levels and
+replay the level-6 station recording. To prepare just the level-5/6 pulse
+profile, run `python3 tools/fetch-modem-profile.py --bw500-tone`.
+
+The uncompressed DATA parser recognizes full and closing frames at levels
+5–7. For example, in the level-6 capture it recovers the seven payload
+bytes and the sender's advertised receive level of 5. That advertisement
+applies to the peer's next delivery. Within a delivery, the receiver can
+request a speed change through its acknowledgment.
+[Measured rate changes](https://github.com/sstjohn/hfmodem/blob/f6b6cf4e07eac6f5d33b631b94b048847bac3658/docs/protocols/vara/06-speed-gearshift.md)
+
+## Route to level 14
+
+| Bandwidth | Differential tone levels above 4 | Differential OFDM levels | Coherent OFDM levels in scope |
 | --- | --- | --- | --- |
 | 500 Hz | 5–6 | 7–11 | 12–13 (ladder ends at 13) |
 | 2300 Hz | 5–9 | 10–14 | — |
@@ -147,8 +183,10 @@ differential 8-PSK. Narrow level 13 uses coherent cross 32-QAM.
    recording. The regression suite checks its decoded bytes and sample
    interval against the aligned replay, and exercises chunk boundaries,
    tuning offsets, adjacent bursts and incomplete input.
-2. Implement BW500 differential-tone levels 5–6 and connect levels 5–7 to
-   the session lead generator and receiver-driven rate changes on the bench.
+2. The aligned BW500 level-5/6 waveform codecs and level-5/6/7 DATA
+   containers are available on the bench. Acquire the tone bursts during
+   a session, then connect levels 5–7 to the session lead generator and
+   receiver-driven rate changes.
    Exercise a climb from level 4 to 7 and a failed frame retried at a lower
    speed. Compare exact delivered bytes and `BITRATE (7)` in both directions
    with stock VARA on the isolated cable.

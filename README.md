@@ -230,11 +230,12 @@ The production build targets the [Rocky Linux 9 ARM64 server RPM](docs/install/r
 - Research notes, a proposed implementation roadmap, and a propagation-toolbox
   guide are available.
 - Static reference analysis and planning are underway.
-- Native BW500 level 1–4 and level-7 waveform/coding primitives, streaming reception,
+- Native BW500 level 1–7 waveform/coding primitives, streaming reception at levels 1–4 and 7,
   setup/control frames, audio-handshake logic, DATA containers, a bounded ARQ
   sender and host-command/data stream transports are implemented. Level 4 uses an external
-  measurement profile. Replay tests cover five low-rate WAV excerpts and a
-  published level-7 transmit-monitor recording. Optional
+  measurement profile. File-based level-5/6 codecs use measured pulse shapes.
+  Replay tests cover five low-rate WAV excerpts, a level-6 station recording,
+  and a level-7 transmit-monitor recording. Optional
   CPAL input capture is available. The radio-free bench has passed mixed
   stock VARA HF 4.9.1 DATA exchanges at BW500, BW2300, and BW2750 and
   verified P2P attachment delivery in both mixed Pat and Winlink Express

@@ -2,13 +2,10 @@
 """Fetch pinned reference audio, verify it, and run all Rust tests including replay."""
 
 import argparse
-import hashlib
 import importlib.util
 import os
 from pathlib import Path
 import subprocess
-import tempfile
-import urllib.request
 
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -31,44 +28,40 @@ OFDM_SOURCE = (
 )
 OFDM_RECORDING = "vara-ofdm-k5dat-0930.flac"
 OFDM_SHA256 = "9e962f2e070ec0f7d957b020c0b637a0afacac04c89b1586d31ed5c96a98b17b"
-
-
-def fetch_verified(directory, source, name, expected):
-    path = directory / name
-    if path.exists():
-        data = path.read_bytes()
-    else:
-        print(f"Downloading {name}", flush=True)
-        with urllib.request.urlopen(source + name, timeout=60) as response:
-            data = response.read()
-    if hashlib.sha256(data).hexdigest() != expected:
-        raise SystemExit(f"SHA-256 mismatch: {path}; refusing unverified fixture")
-    if not path.exists():
-        with tempfile.TemporaryDirectory(dir=directory) as staging:
-            staged = Path(staging) / name
-            staged.write_bytes(data)
-            staged.replace(path)
-    return path
+TONE_SOURCE = (
+    "https://raw.githubusercontent.com/sstjohn/hfmodem/"
+    "f6b6cf4e07eac6f5d33b631b94b048847bac3658/packages/hfmodem/hfmodem/tests/kestrel/"
+    "fixtures/va2ops-retries-1108/"
+)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--audio-device", action="store_true", help="also test the optional CPAL input backend")
     args = parser.parse_args()
-    destination = ROOT / "reference/vara/fixtures/bw500"
-    destination.mkdir(parents=True, exist_ok=True)
-    for name, expected in FILES.items():
-        fetch_verified(destination, SOURCE, name, expected)
-    ofdm_recording = fetch_verified(destination, OFDM_SOURCE, OFDM_RECORDING, OFDM_SHA256)
     spec = importlib.util.spec_from_file_location("modem_profile", ROOT / "tools/fetch-modem-profile.py")
     profile_tool = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(profile_tool)
+    destination = ROOT / "reference/vara/fixtures/bw500"
+    destination.mkdir(parents=True, exist_ok=True)
+    for name, expected in FILES.items():
+        profile_tool.fetch_verified(destination / name, SOURCE + name, expected)
+    ofdm_recording = profile_tool.fetch_verified(
+        destination / OFDM_RECORDING, OFDM_SOURCE + OFDM_RECORDING, OFDM_SHA256,
+    )
     profile = profile_tool.fetch_profile()
+    tone_profile = profile_tool.fetch_tone_profile()
+    tone_recording = profile_tool.fetch_verified(
+        tone_profile.parent / "level6.wav", TONE_SOURCE + "level6.wav",
+        "073a3968bbda52ea2ea70ff6344ae94e80203339f9bc86bc37e5c30d6074167b",
+    )
     environment = dict(
         os.environ,
         LINKWISE_BW500_FIXTURES=str(destination),
         LINKWISE_BW500_PROFILE=str(profile),
         LINKWISE_BW500_OFDM_FIXTURE=str(ofdm_recording),
+        LINKWISE_BW500_TONE_PROFILE=str(tone_profile),
+        LINKWISE_BW500_TONE_L6_FIXTURE=str(tone_recording),
     )
     command = ["cargo", "test", "--locked"]
     if args.audio_device:
@@ -79,9 +72,13 @@ def main():
         ["--test", "bw500_replay", "--", "--ignored", "--exact", "decodes_published_bw500_payloads"],
         ["--test", "bw500_waveform", "--", "--ignored"],
         ["--test", "bw500_ofdm", "--", "--ignored", "--exact", "decodes_published_bw500_level7_monitor"],
+        ["--test", "bw500_tone", "--", "--ignored"],
     ):
         subprocess.run(command + selection, cwd=ROOT / "rust", env=environment, check=True)
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except ValueError as error:
+        raise SystemExit(str(error)) from None
