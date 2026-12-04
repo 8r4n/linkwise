@@ -111,7 +111,9 @@ jobs:
               > /etc/dpkg/dpkg.cfg.d/zz-linkwise-documentation
             apt-get -y --no-install-recommends install autopkgtest dpkg-dev python3 /work/app/linkwise-modem_*.deb
             cd /work/app
-            autopkgtest --no-built-binaries --output-dir=/work/logs/autopkgtest ./*.dsc ./linkwise-modem_*.deb -- null
+            # The null testbed exercises the installed binary. It cannot revert package installs.
+            dpkg -V linkwise-modem
+            autopkgtest --no-built-binaries --output-dir=/work/logs/autopkgtest ./*.dsc -- null
           ' 2>&1 | tee "$RUNNER_TEMP/linkwise-debian/logs/installed-tests.log"
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
