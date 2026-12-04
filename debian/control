@@ -1,0 +1,65 @@
+Source: linkwise
+Section: hamradio
+Maintainer: 8r4n <125826979+8r4n@users.noreply.github.com>
+Build-Depends:
+ debhelper-compat (= 14),
+ cargo:native (>= 1.88),
+ dh-cargo (>= 31),
+ libasound2-dev,
+ libstd-rust-dev (>= 1.88),
+ pkgconf,
+ rustc:native (>= 1.88),
+ librust-async-trait-0.1+default-dev,
+ librust-base64-0.23.1+default-dev,
+ librust-chrono-0.4+clock-dev,
+ librust-chrono-0.4+serde-dev,
+ librust-claxon-0.4+default-dev (>= 0.4.3) <!nocheck>,
+ librust-cpal-0.15+default-dev,
+ librust-crossterm-0.29+events-dev,
+ librust-flate2-1+default-dev,
+ librust-fs2-0.4+default-dev,
+ librust-hound-3+default-dev (>= 3.5),
+ librust-mail-builder-0.4.4+default-dev,
+ librust-mail-parser-0.11.4+default-dev,
+ librust-pin-project-lite-0.2-dev (>= 0.2.19),
+ librust-rmcp-3.9.0+default-dev,
+ librust-rmcp-3.9.0+macros-dev,
+ librust-rmcp-3.9.0+server-dev,
+ librust-rmcp-3.9.0+transport-io-dev,
+ librust-rustfft-6+default-dev,
+ librust-schemars-1+default-dev,
+ librust-serde-1+default-dev,
+ librust-serde-1+derive-dev,
+ librust-serde-json-1+default-dev,
+ librust-sha2-0.10+default-dev,
+ librust-tempfile-3+default-dev,
+ librust-thiserror-2+default-dev,
+ librust-tokio-1+default-dev,
+ librust-tokio-1+io-util-dev,
+ librust-tokio-1+macros-dev,
+ librust-tokio-1+net-dev,
+ librust-tokio-1+process-dev,
+ librust-tokio-1+rt-multi-thread-dev,
+ librust-tokio-1+signal-dev,
+ librust-tokio-1+sync-dev,
+ librust-tokio-1+test-util-dev <!nocheck>,
+ librust-tokio-1+time-dev,
+ librust-unicode-segmentation-1+default-dev,
+ librust-unicode-width-0.2-dev,
+ librust-uuid-1+default-dev,
+ librust-uuid-1+serde-dev,
+ librust-uuid-1+v4-dev,
+Standards-Version: 4.7.4
+Homepage: https://github.com/8r4n/linkwise
+
+Package: linkwise-modem
+Architecture: linux-any
+Depends: ${misc:Depends}, ${shlibs:Depends}
+Built-Using: ${cargo:Built-Using}
+Static-Built-Using: ${cargo:Static-Built-Using}
+Description: HF sound-card modem and station command-line tools
+ Linkwise encodes and decodes audio waveforms for amateur HF radio.
+ Its command-line tools can simulate transfers, inspect recordings and
+ connect station software to a modem over local control and data ports.
+ This package includes the native ALSA audio backend, the station daemon,
+ manual pages and optional system and per-user services.
