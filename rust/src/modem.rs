@@ -4,6 +4,7 @@ pub mod arq;
 pub mod audio_handshake;
 pub mod bw500;
 pub mod bw500_level4;
+pub mod bw500_ofdm;
 pub mod bw500_waveform;
 mod coding;
 pub mod control;

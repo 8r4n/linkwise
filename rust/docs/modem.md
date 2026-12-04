@@ -1,16 +1,18 @@
 # Native modem implementation and validation
 
-The Rust modem is a partially implemented BW500 level 1–4 receiver and protocol core.
-It does not yet implement a complete VARA-compatible link or Winlink transport.
+The native modem includes a streaming BW500 receiver for levels 1–4, a
+wideband index modem, and an offline BW500 level-7 OFDM codec. The stage
+table below tracks the evidence for each part of a connected link.
 
 ## Implemented boundaries
 
 | Module | Implemented behavior | Validation |
 | --- | --- | --- |
 | `modem::bw500` | Level 1–3 DATA waveform synthesis, acquisition, soft decisions, turbo decoding and CRC validation | Synthetic audio round trips at all three levels; five published level 1/2 reference recordings |
-| `modem::coding` | CRC, whitening, permutation PRNG and turbo FEC | CRC check vector and error correction tests |
+| `modem::coding` | CRC, whitening, interleaving and turbo FEC at rates 1/3, 1/2, 2/3, 4/5 and 5/6 | Fixed bit vectors, forced bit errors and post-tail padding tests |
 | `modem::bw500_level4` / `bw500_waveform` | Level-4 channel coding, two-band DBPSK synthesis, pilot-based timing lock and CRC-checked reception | Setup and DATA audio round trips, streaming reception and corruption rejection; uses external measured phases/pulse |
 | `modem::setup` | Caller identity frame encode/decode | Published setup vectors, SSID preservation |
+| `modem::bw500_ofdm` | Level-7 DATA waveform synthesis and aligned reception | Frequency-bin and taper checks, 16-bit PCM round trips and a published transmit-monitor recording |
 | `modem::control` | Callsign-keyed request/response/confirm tones, connected-ack synthesis | Published call and ACK vectors, callsign discrimination |
 | `modem::handshake` / `audio_handshake` | Establishment state machine and audio codec boundary; phase-specific peer-keyed matching | Two-role event tests and complete local synthesized-audio handshake through confirm; playback completion is supplied by the device owner |
 | `modem::arq` | Bounded stop-and-wait sender, missing-answer queries, decoded-NAK retries, watchdogs and retained unresolved bytes | Event-level tests; not bound to a live PHY/session |
@@ -77,10 +79,75 @@ replay and level-4/audio-handshake tests. A missing or changed fixture fails the
 continues to work offline and explicitly reports the external replay test as
 ignored. Cached, verified fixtures require no network access.
 
-The reference recordings cover levels 1 and 2 only, including two frames in one
-burst. Levels 3 and 4 currently have synthetic round-trip coverage, not recorded-peer
-qualification. The complete two-role audio handshake is also synthetic. These are receive tests, not proof that stock VARA accepts our
-transmitted waveforms.
+The five low-rate WAVs cover levels 1 and 2, including two frames in one burst.
+The runner also fetches W9SSJ's 4.4-second BW500 level-7 transmit-monitor
+recording. At a known sample offset the decoder recovers the 197-byte frame
+containing the Winlink close request `FQ\r`, with CRC `4875` and the published
+frame SHA-256. For transmission, the test renders that frame using the
+recovered lead state. It compares the phase of 44 lead cells after calibrating
+each carrier on the reference, then checks all 1,584 data phase changes and
+44 repeats. Each difference is below 5°. This checks the waveform at the
+transmitter's monitor. Peer reception requires separate evidence. [Recording manifest](https://github.com/sstjohn/hfmodem/blob/f6b6cf4e07eac6f5d33b631b94b048847bac3658/site/recordings/vara-ofdm-k5dat-0930.json)
+
+An independent offline check exchanged full level-7 frames between Linkwise
+and Kestrel at revision `f6b6cf4e`. Both receivers recovered the original
+bytes. The Rust suite also checks encoder output against Kestrel vectors for
+all 16 OFDM coding records in the table below. [Reference modem](https://github.com/sstjohn/hfmodem/tree/f6b6cf4e07eac6f5d33b631b94b048847bac3658)
+
+## Work with a BW500 level-7 frame
+
+One burst carries 194 payload-field bytes, a control byte and a two-byte CRC.
+The encoder pads the frame to 1,578 information bits, whitens it and adds
+error correction to make 3,168 coded bits. Each of 11 simultaneous carriers
+sends 144 pairs of bits through changes of phase, plus four repeated phases.
+The four lead symbols, one reference and 148 differential symbols occupy
+176,256 samples at 48 kHz, or 3.672 seconds. [Saul St John's physical-layer measurements](https://github.com/sstjohn/hfmodem/blob/f6b6cf4e07eac6f5d33b631b94b048847bac3658/docs/protocols/vara/01-physical-layer.md) · [BW500 frame evidence](https://github.com/sstjohn/hfmodem/blob/f6b6cf4e07eac6f5d33b631b94b048847bac3658/docs/protocols/vara/evidence/TABLE-bw500-const.md)
+
+To reproduce the published full counter-frame example, run the following
+from `rust/`. The decimal number is the transmitter's 24-bit generator state
+before the first lead symbol. The zero in the decode command is the sample
+index of the first cyclic prefix. For a longer WAV, supply the burst's start
+index in that file. The returned binary contains all wire bytes, including
+control and CRC.
+
+```sh
+python3 -c 'from pathlib import Path; Path("counter.bin").write_bytes(bytes(range(35, 229)) + bytes.fromhex("99 94 ca"))'
+cargo run --locked --example bw500_ofdm -- encode 9942433 counter.bin counter.wav
+cargo run --locked --example bw500_ofdm -- decode 0 counter.wav received.bin
+cmp counter.bin received.bin
+```
+
+### Route to level 14
+
+| Bandwidth | Differential tone levels to add | Differential OFDM levels | Coherent OFDM levels in scope |
+| --- | --- | --- | --- |
+| 500 Hz | 5–6 | 7–11 | 12–13 (ladder ends at 13) |
+| 2300 Hz | 5–9 | 10–14 | — |
+| 2750 Hz | 5–10 | 11–14 | — |
+
+Level identifies a waveform only together with bandwidth. Wide level 14 uses
+differential 8-PSK. Narrow level 13 uses coherent cross 32-QAM.
+[Measured speed-level tables](https://github.com/sstjohn/hfmodem/blob/f6b6cf4e07eac6f5d33b631b94b048847bac3658/docs/protocols/vara/06-speed-gearshift.md)
+
+1. Acquire BW500 level 7 from a continuous recording. Test arbitrary chunk
+   boundaries, leading silence, frequency offsets, noise and false positives.
+   Compare recovered bytes and sample ranges to the known-offset replay.
+2. Implement BW500 differential-tone levels 5–6 and connect levels 5–7 to
+   the session lead generator and receiver-driven rate changes on the bench.
+   Exercise a climb from level 4 to 7 and a failed frame retried at a lower
+   speed. Compare exact delivered bytes and `BITRATE (7)` in both directions
+   with stock VARA on the isolated cable.
+3. Extend the differential OFDM path through BW500 level 11 and both wide
+   level-14 targets using bandwidth-specific profiles. Add the missing wide
+   level 1 and intervening tone modes. Check carrier geometry, phase labels
+   and exact decoded bytes for each profile before testing rate transitions.
+4. Add pilot-based equalization for BW500 levels 12 and 13. Extend capture
+   and transport limits for the 7.512-second two-frame burst at level 13.
+   Test both frame boundaries, including a failed CRC in the second frame.
+5. Enable each level in session negotiation after receiver-driven rate
+   changes, retries, fallback and exact byte delivery pass the existing
+   stock-peer bench in both directions. Exercise wide peers requesting a
+   level above the implementation ceiling. [Interop bench](../../docs/testing/vara-interoperability.md)
 
 ## Receive from an audio device
 

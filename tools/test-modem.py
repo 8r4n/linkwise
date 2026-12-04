@@ -7,6 +7,7 @@ import importlib.util
 import os
 from pathlib import Path
 import subprocess
+import tempfile
 import urllib.request
 
 
@@ -24,6 +25,30 @@ FILES = {
     "bw500-level2-arm2.wav": "990e7298553ac88a763debd8e9564a3ef074047405a2e1a0f2bec3f26d82a911",
     "bw500-level1-two-frames.wav": "49362d3b65662df303afd84932f2685d772c047985a6a7c209d876538613029f",
 }
+OFDM_SOURCE = (
+    "https://raw.githubusercontent.com/sstjohn/hfmodem/"
+    "f6b6cf4e07eac6f5d33b631b94b048847bac3658/site/recordings/audio/"
+)
+OFDM_RECORDING = "vara-ofdm-k5dat-0930.flac"
+OFDM_SHA256 = "9e962f2e070ec0f7d957b020c0b637a0afacac04c89b1586d31ed5c96a98b17b"
+
+
+def fetch_verified(directory, source, name, expected):
+    path = directory / name
+    if path.exists():
+        data = path.read_bytes()
+    else:
+        print(f"Downloading {name}", flush=True)
+        with urllib.request.urlopen(source + name, timeout=60) as response:
+            data = response.read()
+    if hashlib.sha256(data).hexdigest() != expected:
+        raise SystemExit(f"SHA-256 mismatch: {path}; refusing unverified fixture")
+    if not path.exists():
+        with tempfile.TemporaryDirectory(dir=directory) as staging:
+            staged = Path(staging) / name
+            staged.write_bytes(data)
+            staged.replace(path)
+    return path
 
 
 def main():
@@ -33,22 +58,18 @@ def main():
     destination = ROOT / "reference/vara/fixtures/bw500"
     destination.mkdir(parents=True, exist_ok=True)
     for name, expected in FILES.items():
-        path = destination / name
-        if path.exists():
-            data = path.read_bytes()
-        else:
-            print(f"Downloading {name}", flush=True)
-            with urllib.request.urlopen(SOURCE + name, timeout=60) as response:
-                data = response.read()
-        if hashlib.sha256(data).hexdigest() != expected:
-            raise SystemExit(f"SHA-256 mismatch: {path}; refusing unverified audio")
-        if not path.exists():
-            path.write_bytes(data)
+        fetch_verified(destination, SOURCE, name, expected)
+    ofdm_recording = fetch_verified(destination, OFDM_SOURCE, OFDM_RECORDING, OFDM_SHA256)
     spec = importlib.util.spec_from_file_location("modem_profile", ROOT / "tools/fetch-modem-profile.py")
     profile_tool = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(profile_tool)
     profile = profile_tool.fetch_profile()
-    environment = dict(os.environ, LINKWISE_BW500_FIXTURES=str(destination), LINKWISE_BW500_PROFILE=str(profile))
+    environment = dict(
+        os.environ,
+        LINKWISE_BW500_FIXTURES=str(destination),
+        LINKWISE_BW500_PROFILE=str(profile),
+        LINKWISE_BW500_OFDM_FIXTURE=str(ofdm_recording),
+    )
     command = ["cargo", "test", "--locked"]
     if args.audio_device:
         command += ["--features", "audio-device"]
@@ -57,6 +78,7 @@ def main():
         [],
         ["--test", "bw500_replay", "--", "--ignored", "--exact", "decodes_published_bw500_payloads"],
         ["--test", "bw500_waveform", "--", "--ignored"],
+        ["--test", "bw500_ofdm", "--", "--ignored", "--exact", "decodes_published_bw500_level7_monitor"],
     ):
         subprocess.run(command + selection, cwd=ROOT / "rust", env=environment, check=True)
 
