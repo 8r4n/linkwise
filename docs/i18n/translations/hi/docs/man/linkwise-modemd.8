@@ -1,4 +1,4 @@
-.TH LINKWISE-MODEMD 8 "2026-11-15" "Linkwise"
+.TH LINKWISE-MODEMD 8 "2026-12-04" "Linkwise"
 .SH NAME
 linkwise\-modemd \- Linkwise सॉफ़्टवेयर मॉडेम स्टेशन चलाएँ और जाँचें
 .SH "रूपरेखा"
@@ -16,10 +16,21 @@ linkwise\-modemd \- Linkwise सॉफ़्टवेयर मॉडेम स�
 .IR CALL " [" CONTROL_PORT " " DATA_PORT ]
 .br
 .B linkwise\-modemd \-\-serve\-virtual\-bw500
-.IR CALL " " PROFILE " [" CONTROL_PORT " " DATA_PORT " " AUDIO_PORT ]
+.I CALL PROFILE
+.RB [ \-\-through\-level
+.I MAX TONE_PROFILE
+.RB "| " \-\-rx\-through\-7
+.IR TONE_PROFILE ]
+.RI [ "CONTROL_PORT DATA_PORT AUDIO_PORT" ]
 .br
 .B linkwise\-modemd \-\-serve\-virtual\-wide
-.IR CALL " " BANDWIDTH " [" CONTROL_PORT " " DATA_PORT " " AUDIO_PORT ]
+.I CALL BANDWIDTH
+.RB [ \-\-through\-level
+.IR MAX " " TONE_PROFILE ]
+.RI [ "CONTROL_PORT DATA_PORT AUDIO_PORT" ]
+.br
+.B linkwise\-modemd \-\-serve\-managed\-virtual\-bw500
+.I CALL PROFILE
 .br
 .B linkwise\-modemd \-\-virtual\-audio\-device
 .I AUDIO_PORT INPUT_DEVICE OUTPUT_DEVICE
@@ -59,6 +70,15 @@ TCP तरंग केबल वाली BW500 परीक्षण बें
 .TP
 .BI "\-\-serve\-virtual\-wide " "CALL BANDWIDTH"
 2300 या 2750 Hz की तरंग केबल वाली स्टेशन सेवा चलाएँ। पोर्ट नियम --serve-virtual-bw500 जैसे हैं।
+.TP
+.BI "\-\-through\-level " "MAX TONE_PROFILE"
+वर्चुअल केबल पर दोनों दिशाओं में तय होने वाले DATA स्तर की अधिकतम सीमा सेट करता है। 500 Hz पर 4 से 13 और 2300 या 2750 Hz पर 4 से 14 तक का स्तर चुनें। डिफ़ॉल्ट सीमा 4 है। TONE_PROFILE मापे गए टोन फ़िल्टर की JSON फ़ाइल है।
+.TP
+.BI "\-\-rx\-through\-7 " TONE_PROFILE
+500 Hz पर यह विकल्प --through-level 7 TONE_PROFILE के समान सीमा सेट करता है।
+.TP
+.BI "\-\-serve\-managed\-virtual\-bw500 " "CALL PROFILE"
+स्टेशन प्रबंधक के लिए एक BW500 कनेक्शन स्वीकार करता है। मानक इनपुट से एक्सेस टोकन पढ़ता है और आवंटित तीन लूपबैक पोर्ट को मानक आउटपुट पर JSON में लिखता है।
 .TP
 .BI "\-\-virtual\-audio\-device " "AUDIO_PORT INPUT_DEVICE OUTPUT_DEVICE"
 स्थानीय तरंग सॉकेट को चुने हुए कैप्चर और प्लेबैक उपकरणों के चैनल शून्य से जोड़ें। अलग-थलग परीक्षण में स्वतंत्र ऑडियो मार्ग इस्तेमाल करें।
@@ -101,6 +121,12 @@ nc 127.0.0.1 8300 | jq '.received_frames'
 रेडियो हार्डवेयर के बिना आदान-प्रदान चलाएँ। स्थानीय परीक्षण के लिए बिल्ट-इन सिमुलेशन चलाएँ और समस्या की जाँच के लिए आउटपुट और निदान साथ सहेजें।
 .EX
 linkwise-modemd --simulate >simulation.log 2>&1
+.EE
+.PP
+अधिकतम स्तर 14 के साथ 2300 Hz का वर्चुअल स्टेशन शुरू करें। Linkwise के सोर्स कोड की स्थानीय प्रति से मापे गए फ़िल्टर प्राप्त करें।
+.EX
+tone=$(python3 tools/fetch-modem-profile.py --bw500-tone)
+linkwise-modemd --serve-virtual-wide W1AW 2300 --through-level 14 "$tone"
 .EE
 .SH "यह भी देखें"
 .BR linkwise (1),

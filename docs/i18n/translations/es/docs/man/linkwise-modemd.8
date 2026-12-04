@@ -1,4 +1,4 @@
-.TH LINKWISE-MODEMD 8 "2026-11-15" "Linkwise"
+.TH LINKWISE-MODEMD 8 "2026-12-04" "Linkwise"
 .SH NAME
 linkwise\-modemd \- ejecutar y diagnosticar una estación de módem Linkwise
 .SH "SINOPSIS"
@@ -16,10 +16,21 @@ linkwise\-modemd \- ejecutar y diagnosticar una estación de módem Linkwise
 .IR CALL " [" CONTROL_PORT " " DATA_PORT ]
 .br
 .B linkwise\-modemd \-\-serve\-virtual\-bw500
-.IR CALL " " PROFILE " [" CONTROL_PORT " " DATA_PORT " " AUDIO_PORT ]
+.I CALL PROFILE
+.RB [ \-\-through\-level
+.I MAX TONE_PROFILE
+.RB "| " \-\-rx\-through\-7
+.IR TONE_PROFILE ]
+.RI [ "CONTROL_PORT DATA_PORT AUDIO_PORT" ]
 .br
 .B linkwise\-modemd \-\-serve\-virtual\-wide
-.IR CALL " " BANDWIDTH " [" CONTROL_PORT " " DATA_PORT " " AUDIO_PORT ]
+.I CALL BANDWIDTH
+.RB [ \-\-through\-level
+.IR MAX " " TONE_PROFILE ]
+.RI [ "CONTROL_PORT DATA_PORT AUDIO_PORT" ]
+.br
+.B linkwise\-modemd \-\-serve\-managed\-virtual\-bw500
+.I CALL PROFILE
 .br
 .B linkwise\-modemd \-\-virtual\-audio\-device
 .I AUDIO_PORT INPUT_DEVICE OUTPUT_DEVICE
@@ -59,6 +70,15 @@ Servir una estación BW500 con cable de forma de onda TCP. Los puertos predeterm
 .TP
 .BI "\-\-serve\-virtual\-wide " "CALL BANDWIDTH"
 Servir una estación con cable de forma de onda a 2300 o 2750 Hz. Los argumentos de puerto siguen las reglas de --serve-virtual-bw500.
+.TP
+.BI "\-\-through\-level " "MAX TONE_PROFILE"
+Fija el nivel máximo de DATA negociado en ambos sentidos por el cable virtual. Use de 4 a 13 a 500 Hz o de 4 a 14 a 2300 y 2750 Hz. El límite predeterminado es 4. TONE_PROFILE es un archivo JSON con los filtros de tono medidos.
+.TP
+.BI "\-\-rx\-through\-7 " TONE_PROFILE
+A 500 Hz, selecciona el mismo límite que --through-level 7 TONE_PROFILE.
+.TP
+.BI "\-\-serve\-managed\-virtual\-bw500 " "CALL PROFILE"
+Atiende una conexión BW500 para el gestor de la estación. Lee el token de acceso de la entrada estándar y escribe los tres puertos de bucle local asignados en formato JSON en la salida estándar.
 .TP
 .BI "\-\-virtual\-audio\-device " "AUDIO_PORT INPUT_DEVICE OUTPUT_DEVICE"
 Conectar un socket local de forma de onda a los dispositivos de captura y reproducción seleccionados en el canal cero. Usa rutas de audio independientes para aislar el ensayo.
@@ -101,6 +121,12 @@ nc 127.0.0.1 8300 | jq '.received_frames'
 Simular sin equipo de radio. Ejecuta el simulador integrado para probar un intercambio local. Guarda juntos la salida y los diagnósticos para investigar problemas.
 .EX
 linkwise-modemd --simulate >simulation.log 2>&1
+.EE
+.PP
+Inicie una estación virtual de 2300 Hz con un límite de nivel 14. Obtenga los filtros medidos desde una copia del código fuente de Linkwise.
+.EX
+tone=$(python3 tools/fetch-modem-profile.py --bw500-tone)
+linkwise-modemd --serve-virtual-wide W1AW 2300 --through-level 14 "$tone"
 .EE
 .SH "VÉASE TAMBIÉN"
 .BR linkwise (1),

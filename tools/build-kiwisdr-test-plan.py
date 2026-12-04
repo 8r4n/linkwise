@@ -11,10 +11,12 @@ import shutil
 from pathlib import Path
 import re
 import subprocess
+from urllib.parse import urljoin
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "rust/docs/kiwisdr-test-plan.md"
 TARGET = ROOT / "docs/testing/kiwisdr-modem-test-plan.tex"
+SOURCE_URL = "https://github.com/8r4n/linkwise/blob/main/" + SOURCE.relative_to(ROOT).as_posix()
 
 
 def escape(text):
@@ -32,8 +34,8 @@ def inline(text):
         link = re.fullmatch(r"\[([^\]]+)\]\(([^)]+)\)", part)
         if link:
             label, url = link.groups()
-            if not url.startswith(("http://", "https://")):
-                url = "../../../rust/docs/" + url
+            # The published PDF is also downloaded independently of the checkout.
+            url = urljoin(SOURCE_URL, url)
             result.append(r"\href{" + url.replace("%", r"\%") + "}{" + escape(label) + "}")
         elif part.startswith("`"):
             result.append(r"\path{" + part[1:-1] + "}")

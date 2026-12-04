@@ -1,4 +1,4 @@
-.TH LINKWISE-MODEMD 8 "2026-11-15" "Linkwise"
+.TH LINKWISE-MODEMD 8 "2026-12-04" "Linkwise"
 .SH NAME
 linkwise\-modemd \- menjalankan dan mendiagnosis stasiun modem perangkat lunak Linkwise
 .SH "SINOPSIS"
@@ -16,10 +16,21 @@ linkwise\-modemd \- menjalankan dan mendiagnosis stasiun modem perangkat lunak L
 .IR CALL " [" CONTROL_PORT " " DATA_PORT ]
 .br
 .B linkwise\-modemd \-\-serve\-virtual\-bw500
-.IR CALL " " PROFILE " [" CONTROL_PORT " " DATA_PORT " " AUDIO_PORT ]
+.I CALL PROFILE
+.RB [ \-\-through\-level
+.I MAX TONE_PROFILE
+.RB "| " \-\-rx\-through\-7
+.IR TONE_PROFILE ]
+.RI [ "CONTROL_PORT DATA_PORT AUDIO_PORT" ]
 .br
 .B linkwise\-modemd \-\-serve\-virtual\-wide
-.IR CALL " " BANDWIDTH " [" CONTROL_PORT " " DATA_PORT " " AUDIO_PORT ]
+.I CALL BANDWIDTH
+.RB [ \-\-through\-level
+.IR MAX " " TONE_PROFILE ]
+.RI [ "CONTROL_PORT DATA_PORT AUDIO_PORT" ]
+.br
+.B linkwise\-modemd \-\-serve\-managed\-virtual\-bw500
+.I CALL PROFILE
 .br
 .B linkwise\-modemd \-\-virtual\-audio\-device
 .I AUDIO_PORT INPUT_DEVICE OUTPUT_DEVICE
@@ -59,6 +70,15 @@ Sediakan stasiun uji BW500 dengan kabel bentuk gelombang TCP. Porta perintah, da
 .TP
 .BI "\-\-serve\-virtual\-wide " "CALL BANDWIDTH"
 Sediakan stasiun dengan kabel bentuk gelombang pada 2300 atau 2750 Hz. Argumen porta mengikuti aturan --serve-virtual-bw500.
+.TP
+.BI "\-\-through\-level " "MAX TONE_PROFILE"
+Menetapkan tingkat DATA tertinggi yang dapat dinegosiasikan pada kabel virtual untuk kedua arah. Gunakan 4 hingga 13 pada 500 Hz atau 4 hingga 14 pada 2300 dan 2750 Hz. Batas bawaan adalah 4. TONE_PROFILE adalah berkas JSON yang berisi filter nada hasil pengukuran.
+.TP
+.BI "\-\-rx\-through\-7 " TONE_PROFILE
+Pada 500 Hz, opsi ini menetapkan batas yang sama dengan --through-level 7 TONE_PROFILE.
+.TP
+.BI "\-\-serve\-managed\-virtual\-bw500 " "CALL PROFILE"
+Melayani satu koneksi BW500 untuk pengelola stasiun. Membaca token akses dari masukan standar dan menuliskan tiga port loopback yang dialokasikan dalam format JSON ke keluaran standar.
 .TP
 .BI "\-\-virtual\-audio\-device " "AUDIO_PORT INPUT_DEVICE OUTPUT_DEVICE"
 Sambungkan soket bentuk gelombang lokal ke perangkat perekaman dan pemutaran yang dipilih pada kanal nol. Gunakan jalur audio terpisah untuk uji terisolasi.
@@ -101,6 +121,12 @@ nc 127.0.0.1 8300 | jq '.received_frames'
 Simulasikan pertukaran tanpa perangkat radio. Jalankan simulasi bawaan untuk pertukaran lokal. Simpan keluaran dan diagnostik bersama untuk penelusuran masalah.
 .EX
 linkwise-modemd --simulate >simulation.log 2>&1
+.EE
+.PP
+Jalankan stasiun virtual 2300 Hz dengan batas tingkat 14. Ambil filter nada hasil pengukuran dari salinan lokal kode sumber Linkwise.
+.EX
+tone=$(python3 tools/fetch-modem-profile.py --bw500-tone)
+linkwise-modemd --serve-virtual-wide W1AW 2300 --through-level 14 "$tone"
 .EE
 .SH "LIHAT JUGA"
 .BR linkwise (1),

@@ -91,9 +91,21 @@ cargo run --locked --features audio-device --bin linkwise-modemd -- \
   --serve-virtual-bw500 W1AW "$profile" 8300 8301 8302
 ```
 
-For two-way rate negotiation, insert `--through-level MAX TONE_PROFILE`
-before the ports. Set MAX to 13 at 500 Hz or 14 on either wide channel.
-The older `--rx-through-7 TONE_PROFILE` selects the BW500 level-7 fixture. [Worked transfer and retry](modem.md#connected-bw500-rate-change-bench)
+For two-way rate negotiation at 500 Hz, fetch the tone profile with
+`tone=$(python3 ../tools/fetch-modem-profile.py --bw500-tone)` and insert
+`--through-level 13 "$tone"` before the ports. The older
+`--rx-through-7 TONE_PROFILE` selects the BW500 level-7 fixture.
+For a wide channel, select its bandwidth in hertz on the wide host.
+This example starts a 2300 Hz station with a ceiling of 14. Use 2750
+in the same position for the other wide channel.
+
+```sh
+tone=$(python3 ../tools/fetch-modem-profile.py --bw500-tone)
+cargo run --locked --bin linkwise-modemd -- \
+  --serve-virtual-wide W1AW 2300 --through-level 14 "$tone" 8300 8301 8302
+```
+
+[Worked transfer and retry](modem.md#connected-bw500-rate-change-bench)
 
 The command, DATA, and audio sockets bind to IPv4 loopback. Attach an audio
 peer and the two host sockets before calling or enabling `LISTEN ON`.

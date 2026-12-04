@@ -1,4 +1,4 @@
-.TH LINKWISE-MODEMD 8 "2026-11-15" "Linkwise"
+.TH LINKWISE-MODEMD 8 "2026-12-04" "Linkwise"
 .SH NAME
 linkwise\-modemd \- 运行和诊断 Linkwise 软件调制解调器台站
 .SH "用法"
@@ -16,10 +16,21 @@ linkwise\-modemd \- 运行和诊断 Linkwise 软件调制解调器台站
 .IR CALL " [" CONTROL_PORT " " DATA_PORT ]
 .br
 .B linkwise\-modemd \-\-serve\-virtual\-bw500
-.IR CALL " " PROFILE " [" CONTROL_PORT " " DATA_PORT " " AUDIO_PORT ]
+.I CALL PROFILE
+.RB [ \-\-through\-level
+.I MAX TONE_PROFILE
+.RB "| " \-\-rx\-through\-7
+.IR TONE_PROFILE ]
+.RI [ "CONTROL_PORT DATA_PORT AUDIO_PORT" ]
 .br
 .B linkwise\-modemd \-\-serve\-virtual\-wide
-.IR CALL " " BANDWIDTH " [" CONTROL_PORT " " DATA_PORT " " AUDIO_PORT ]
+.I CALL BANDWIDTH
+.RB [ \-\-through\-level
+.IR MAX " " TONE_PROFILE ]
+.RI [ "CONTROL_PORT DATA_PORT AUDIO_PORT" ]
+.br
+.B linkwise\-modemd \-\-serve\-managed\-virtual\-bw500
+.I CALL PROFILE
 .br
 .B linkwise\-modemd \-\-virtual\-audio\-device
 .I AUDIO_PORT INPUT_DEVICE OUTPUT_DEVICE
@@ -59,6 +70,15 @@ linkwise\-modemd \- 运行和诊断 Linkwise 软件调制解调器台站
 .TP
 .BI "\-\-serve\-virtual\-wide " "CALL BANDWIDTH"
 提供 2300 或 2750 Hz 波形连线台站。端口参数规则与 --serve-virtual-bw500 相同。
+.TP
+.BI "\-\-through\-level " "MAX TONE_PROFILE"
+设置虚拟音频线上双向通信可协商的最高 DATA 级别。500 Hz 可选 4 至 13 级，2300 和 2750 Hz 可选 4 至 14 级。默认上限为 4 级。TONE_PROFILE 是包含实测音调滤波器数据的 JSON 文件。
+.TP
+.BI "\-\-rx\-through\-7 " TONE_PROFILE
+在 500 Hz 下，此选项设置的上限与 --through-level 7 TONE_PROFILE 相同。
+.TP
+.BI "\-\-serve\-managed\-virtual\-bw500 " "CALL PROFILE"
+接受由台站管理程序发起的单个 BW500 连接。从标准输入读取访问令牌，并将分配的三个回环端口以 JSON 格式写入标准输出。
 .TP
 .BI "\-\-virtual\-audio\-device " "AUDIO_PORT INPUT_DEVICE OUTPUT_DEVICE"
 将本地波形套接字桥接到所选录音和播放设备的零号通道。请使用相互独立的音频路径进行隔离试验。
@@ -101,6 +121,12 @@ nc 127.0.0.1 8300 | jq '.received_frames'
 模拟无需无线电设备的交换。运行内置模拟进行本地交换，合并保存输出和诊断以便排查故障。
 .EX
 linkwise-modemd --simulate >simulation.log 2>&1
+.EE
+.PP
+从 Linkwise 源码目录获取实测滤波器数据，并启动一座最高支持 14 级的 2300 Hz 虚拟台站。
+.EX
+tone=$(python3 tools/fetch-modem-profile.py --bw500-tone)
+linkwise-modemd --serve-virtual-wide W1AW 2300 --through-level 14 "$tone"
 .EE
 .SH "另请参阅"
 .BR linkwise (1),

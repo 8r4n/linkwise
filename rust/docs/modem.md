@@ -45,8 +45,9 @@ Levels 5 and 6 reserve 36 known phase changes at scattered positions in
 each burst. The receiver tries a start every 32 samples and looks for
 those changes across the carriers. It uses the measured pulse shapes to
 read the symbols at the strongest candidate timings and checks the CRC.
-Set `LINKWISE_BW500_TONE_PROFILE` to enable this in `decode-wav`,
-`receive-pcm` or `receive-audio`. The library entry point is
+Set `LINKWISE_TONE_PROFILE` to enable this in `decode-wav`, `receive-pcm`
+or `receive-audio`. The CLI also accepts the earlier name
+`LINKWISE_BW500_TONE_PROFILE`. The library entry point is
 `Receiver::with_tone_acquisition(profile_json)`.
 
 For level 7 the receiver looks for a reference symbol that every burst sends
@@ -161,7 +162,7 @@ lead-generator state for the burst. [Capture provenance](https://github.com/sstj
 
 ```sh
 tone=../reference/vara/fixtures/tone
-LINKWISE_BW500_TONE_PROFILE="$tone/bw500-tone.json" cargo run --locked -- decode-wav "$tone/level6.wav"
+LINKWISE_TONE_PROFILE="$tone/bw500-tone.json" cargo run --locked -- decode-wav "$tone/level6.wav"
 cargo run --locked --example bw500_tone -- 6 "$tone/bw500-tone.json" decode 3048 "$tone/level6.wav" received-l6.bin
 cargo run --locked --example bw500_tone -- 6 "$tone/bw500-tone.json" encode 7 received-l6.bin generated-l6.wav
 ```
@@ -258,15 +259,18 @@ LINKWISE_AUDIO_INPUT='Exact device name' LINKWISE_AUDIO_CHANNEL=0 \
 
 The duration is 1–3600 seconds. Input must support native 48 kHz with the selected
 zero-based channel. An omitted name selects the system default input.
-Set `LINKWISE_BW500_PROFILE` for level 4 and `LINKWISE_BW500_TONE_PROFILE`
-for levels 5 and 6. Levels 1–3 and 7 use built-in waveform parameters. The CLI
+The device receiver uses BW500. Set `LINKWISE_BW500_PROFILE` for level 4
+and `LINKWISE_TONE_PROFILE` for levels 5 and 6. Levels 1–3 and 7–13 use
+built-in waveform parameters. The CLI
 emits JSON lines after each completed burst, containing sample ranges, the
 truncation flag, level, control byte and payload hex. It captures input only.
 It does not key PTT, play audio, or establish a link. Microphone permission may
 be required by the operating system. Linux device builds require ALSA development
 headers; the optional feature keeps those dependencies out of the default build.
 
-Offline replay uses the same streaming receive worker:
+Offline replay uses the same streaming receive worker. For a wide-channel
+recording, pass `--bandwidth 2300` or `--bandwidth 2750` before the WAV
+path. The report lists wide frames in `wide_data_frames`.
 
 ```sh
 cargo run --locked -- decode-wav ../reference/vara/fixtures/bw500/bw500-level1-arm1.wav

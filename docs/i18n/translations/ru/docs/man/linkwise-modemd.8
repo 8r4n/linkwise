@@ -1,4 +1,4 @@
-.TH LINKWISE-MODEMD 8 "2026-11-15" "Linkwise"
+.TH LINKWISE-MODEMD 8 "2026-12-04" "Linkwise"
 .SH NAME
 linkwise\-modemd \- запуск и диагностика станции программного модема Linkwise
 .SH "СИНТАКСИС"
@@ -16,10 +16,21 @@ linkwise\-modemd \- запуск и диагностика станции про
 .IR CALL " [" CONTROL_PORT " " DATA_PORT ]
 .br
 .B linkwise\-modemd \-\-serve\-virtual\-bw500
-.IR CALL " " PROFILE " [" CONTROL_PORT " " DATA_PORT " " AUDIO_PORT ]
+.I CALL PROFILE
+.RB [ \-\-through\-level
+.I MAX TONE_PROFILE
+.RB "| " \-\-rx\-through\-7
+.IR TONE_PROFILE ]
+.RI [ "CONTROL_PORT DATA_PORT AUDIO_PORT" ]
 .br
 .B linkwise\-modemd \-\-serve\-virtual\-wide
-.IR CALL " " BANDWIDTH " [" CONTROL_PORT " " DATA_PORT " " AUDIO_PORT ]
+.I CALL BANDWIDTH
+.RB [ \-\-through\-level
+.IR MAX " " TONE_PROFILE ]
+.RI [ "CONTROL_PORT DATA_PORT AUDIO_PORT" ]
+.br
+.B linkwise\-modemd \-\-serve\-managed\-virtual\-bw500
+.I CALL PROFILE
 .br
 .B linkwise\-modemd \-\-virtual\-audio\-device
 .I AUDIO_PORT INPUT_DEVICE OUTPUT_DEVICE
@@ -59,6 +70,15 @@ linkwise\-modemd \- запуск и диагностика станции про
 .TP
 .BI "\-\-serve\-virtual\-wide " "CALL BANDWIDTH"
 Запустить станцию с сигнальным кабелем для 2300 или 2750 Гц. Порты задаются как в --serve-virtual-bw500.
+.TP
+.BI "\-\-through\-level " "MAX TONE_PROFILE"
+Задаёт максимальный согласуемый уровень DATA в обоих направлениях виртуального кабеля. Допустимы уровни от 4 до 13 при 500 Гц и от 4 до 14 при 2300 и 2750 Гц. По умолчанию предел равен 4. TONE_PROFILE — файл JSON с измеренными характеристиками тональных фильтров.
+.TP
+.BI "\-\-rx\-through\-7 " TONE_PROFILE
+При 500 Гц задаёт тот же предел, что и --through-level 7 TONE_PROFILE.
+.TP
+.BI "\-\-serve\-managed\-virtual\-bw500 " "CALL PROFILE"
+Обслуживает одно соединение BW500 для диспетчера станции. Читает токен доступа из стандартного ввода и выводит в стандартный вывод три выделенных порта петлевого интерфейса в формате JSON.
 .TP
 .BI "\-\-virtual\-audio\-device " "AUDIO_PORT INPUT_DEVICE OUTPUT_DEVICE"
 Соединить локальный сокет сигнала с выбранными устройствами записи и воспроизведения на нулевом канале. Для изоляции испытания используйте независимые звуковые тракты.
@@ -101,6 +121,12 @@ nc 127.0.0.1 8300 | jq '.received_frames'
 Имитируйте обмен без радиооборудования. Запустите встроенную локальную симуляцию и сохраните вывод и диагностику вместе для поиска неисправностей.
 .EX
 linkwise-modemd --simulate >simulation.log 2>&1
+.EE
+.PP
+Запустите виртуальную станцию при 2300 Гц с предельным уровнем 14. Загрузите измеренные характеристики фильтров из каталога с исходным кодом Linkwise.
+.EX
+tone=$(python3 tools/fetch-modem-profile.py --bw500-tone)
+linkwise-modemd --serve-virtual-wide W1AW 2300 --through-level 14 "$tone"
 .EE
 .SH "СМОТРИТЕ ТАКЖЕ"
 .BR linkwise (1),

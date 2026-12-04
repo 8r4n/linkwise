@@ -1,4 +1,4 @@
-.TH LINKWISE-MODEMD 8 "2026-11-15" "Linkwise"
+.TH LINKWISE-MODEMD 8 "2026-12-04" "Linkwise"
 .SH NAME
 linkwise\-modemd \- تشغيل محطة مودم Linkwise البرمجية وتشخيصها
 .SH "صيغة الاستخدام"
@@ -16,10 +16,21 @@ linkwise\-modemd \- تشغيل محطة مودم Linkwise البرمجية وت�
 .IR CALL " [" CONTROL_PORT " " DATA_PORT ]
 .br
 .B linkwise\-modemd \-\-serve\-virtual\-bw500
-.IR CALL " " PROFILE " [" CONTROL_PORT " " DATA_PORT " " AUDIO_PORT ]
+.I CALL PROFILE
+.RB [ \-\-through\-level
+.I MAX TONE_PROFILE
+.RB "| " \-\-rx\-through\-7
+.IR TONE_PROFILE ]
+.RI [ "CONTROL_PORT DATA_PORT AUDIO_PORT" ]
 .br
 .B linkwise\-modemd \-\-serve\-virtual\-wide
-.IR CALL " " BANDWIDTH " [" CONTROL_PORT " " DATA_PORT " " AUDIO_PORT ]
+.I CALL BANDWIDTH
+.RB [ \-\-through\-level
+.IR MAX " " TONE_PROFILE ]
+.RI [ "CONTROL_PORT DATA_PORT AUDIO_PORT" ]
+.br
+.B linkwise\-modemd \-\-serve\-managed\-virtual\-bw500
+.I CALL PROFILE
 .br
 .B linkwise\-modemd \-\-virtual\-audio\-device
 .I AUDIO_PORT INPUT_DEVICE OUTPUT_DEVICE
@@ -59,6 +70,15 @@ linkwise\-modemd \- تشغيل محطة مودم Linkwise البرمجية وت�
 .TP
 .BI "\-\-serve\-virtual\-wide " "CALL BANDWIDTH"
 شغّل محطة وصلة موجية بتردد 2300 أو 2750 Hz. تتبع المنافذ قواعد --serve-virtual-bw500.
+.TP
+.BI "\-\-through\-level " "MAX TONE_PROFILE"
+يضبط أعلى مستوى DATA يمكن التفاوض عليه في الاتجاهين عبر الكبل الافتراضي. اختر مستوى من 4 إلى 13 عند 500 هرتز أو من 4 إلى 14 عند 2300 و2750 هرتز. الحد الافتراضي هو 4. الملف TONE_PROFILE بصيغة JSON ويحتوي على قياسات مرشحات النغمات.
+.TP
+.BI "\-\-rx\-through\-7 " TONE_PROFILE
+عند 500 هرتز يختار الحد نفسه الذي يضبطه الخيار --through-level 7 TONE_PROFILE.
+.TP
+.BI "\-\-serve\-managed\-virtual\-bw500 " "CALL PROFILE"
+يخدم اتصال BW500 واحدًا لمدير المحطة. يقرأ رمز الوصول من الإدخال القياسي ويكتب أرقام منافذ الاسترجاع المحلية الثلاثة المخصصة بصيغة JSON في الإخراج القياسي.
 .TP
 .BI "\-\-virtual\-audio\-device " "AUDIO_PORT INPUT_DEVICE OUTPUT_DEVICE"
 صِل مقبس الموجة المحلي بأجهزة الالتقاط والتشغيل المختارة على القناة صفر. استخدم مسارات صوت مستقلة لعزل الاختبار.
@@ -101,6 +121,12 @@ nc 127.0.0.1 8300 | jq '.received_frames'
 محاكاة تبادل دون جهاز راديو. استخدم المحاكاة المدمجة لاختبار تبادل محلي واحفظ الإخراج والتشخيص معًا لاستكشاف الأعطال.
 .EX
 linkwise-modemd --simulate >simulation.log 2>&1
+.EE
+.PP
+شغّل محطة افتراضية عند 2300 هرتز بحد أقصى هو المستوى 14. احصل على قياسات المرشحات من نسخة محلية من شفرة Linkwise المصدرية.
+.EX
+tone=$(python3 tools/fetch-modem-profile.py --bw500-tone)
+linkwise-modemd --serve-virtual-wide W1AW 2300 --through-level 14 "$tone"
 .EE
 .SH "انظر أيضًا"
 .BR linkwise (1),
