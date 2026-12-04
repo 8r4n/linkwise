@@ -2,13 +2,24 @@
 
 Start with **Fedora Rawhide** and **Debian unstable**. Ubuntu recommends importing new software from Debian. An accepted Debian upload would let Ubuntu carry the same source and fixes in its development release. On December 4, 2026 both packages were still upstream candidates. The project had published neither a version tag nor an upstream release for the tested commit.
 
+## Submission readiness
+
+| Recipient and action | What the recipient needs | December 4 verdict |
+| --- | --- | --- |
+| Fedora package reviewer · open a review | A Bugzilla review from a Fedora-linked account, directly downloadable spec and matching source RPM, and a package description. Include the build evidence and explain the filtered Rust sources. | **Candidate available for technical review. Formal filing is pending.** The [exact spec](https://raw.githubusercontent.com/8r4n/linkwise/67db2744ccb90e0d1331fd2cd8f7b0571f090215/packaging/fedora/linkwise-modem.spec) is public. The local SRPM contains the matching spec, both reproducible source archives and the build helpers. A public SRPM URL and an identified Fedora submitter are outstanding. A first-time maintainer can request sponsorship in the ticket. [Fedora review requirements](https://docs.fedoraproject.org/en-US/package-maintainers/Package_Review_Process/) |
+| Debian WNPP · announce intent to package | A prospective maintainer's monitored public address, intent to maintain, upstream URL, version, license and description. | **Draftable now.** The project can file an ITP as soon as the named maintainer and contact are established. Dependency work can proceed after filing. [WNPP](https://www.debian.org/devel/wnpp/) |
+| Debian sponsor and archive team · upload to unstable | The source description (`.dsc`), original tarball, Debian packaging tarball, source `.changes` and `.buildinfo`. Supply the real maintainer and ITP in the changelog, the target suite, a signed source upload and evidence the package builds in unstable. | **Hold sponsorship/upload.** All five unsigned draft files exist and their internal sizes and SHA-256 references verify. Source Lintian is clean. The suite is `UNRELEASED`, the contact is provisional, and APT cannot install all build dependencies. An archive-built binary and its installed-package test remain outstanding. [Debian sponsorship](https://mentors.debian.net/intro-maintainers/) |
+| Ubuntu archive · import into development Universe | On the Debian-first route, Ubuntu consumes the accepted Debian source version. Track the source, builds, migration tests and release-pocket publication. An Ubuntu-only upload instead needs an Ubuntu sponsor and NEW review. | **Hold archive submission.** There is no accepted Debian version to sync. Ubuntu 27.04 arm64 extracts the draft but independently fails its build-dependency solve. A dependency discussion or `needs-packaging` request can start earlier. [Ubuntu new packages](https://ubuntu.com/project/docs/how-ubuntu-is-made/processes/new-packages/) |
+
+A software release tag, passing installer CI and a downloadable binary each answer different questions. Fedora can review a reproducible Git snapshot. Debian and Ubuntu need a source package their builders can compile using archive dependencies. The [upstream PR](https://github.com/8r4n/linkwise/pull/38) carries the recipes and evidence. Distro review tickets, signatures, sponsor uploads and archive decisions are separate milestones.
+
 ## What a maintainer would package
 
 | | Fedora | Debian → Ubuntu |
 | --- | --- | --- |
 | Source package | `linkwise-modem` | `linkwise`, section `hamradio` |
 | Installed packages | `linkwise-modem`, conditional `linkwise-modem-selinux` | `linkwise-modem` |
-| Build recipe | [Rawhide spec](fedora/linkwise-modem.spec) | [Debian control](../debian/control) and [rules](../debian/rules) |
+| Build recipe | [Rawhide spec](fedora/linkwise-modem.spec) and [build instructions](fedora/README.md) | [Debian control](../debian/control) and [rules](../debian/rules) |
 | Rust dependencies | Filtered, locked vendor source for the candidate | Distribution-packaged crates in the offline Cargo registry |
 | First release target | Rawhide, followed by requested Fedora branches | Debian unstable, then Ubuntu development `universe` |
 
@@ -25,12 +36,12 @@ The [December 4 crate inventory](distribution-dependencies.tsv) checked 119 lock
 | Fedora native crates | Rawhide lacked providers for `cpal`, `dasp_sample`, `hashify`, `hound`, `mail-builder`, `mail-parser`, `rmcp` and `rmcp-macros`. | Show the filtered vendor source and bundled-crate manifest to the reviewer. Coordinate with the Rust SIG on separate crate packages, starting with missing dependencies of the other crates. Re-evaluate unbundling as providers land. |
 | Debian and Ubuntu audio | Both carry CPAL 0.18.2. Linkwise requests 0.15. Both lack `hound` and the test dependency `claxon`. | Test a CPAL port against ALSA capture, playback and device enumeration, or coordinate a compatible crate package. Package the two missing codecs and run the WAV and FLAC fixtures. |
 | Debian and Ubuntu mail and base64 | Both carry base64 0.22.1 and mail-parser 0.11.9+ds. Linkwise pins 0.23.1 and 0.11.4 respectively. Both lack mail-builder 0.4.4. | Coordinate base64 and mail-builder with Debian Rust. Test the distro's repacked mail-parser against real message round trips before changing the pin. Preserve its source exclusions. |
-| Debian and Ubuntu MCP | Linkwise pins `rmcp` 3.9.0. Debian has 3.10.0. Ubuntu lacks both `rmcp` and its macros. | Test the newer Debian package against Linkwise's stdio protocol and tools. Follow the macro/library dependency and their Ubuntu imports together. |
+| Debian and Ubuntu MCP | Linkwise pins `rmcp` 3.9.0. Debian has 3.10.0. The Ubuntu release pocket lacks both `rmcp` and its macros. Ubuntu’s proposed pocket already has their 3.10.0 sources. | Test the newer Debian package against Linkwise's stdio protocol and tools. Track both binaries through Ubuntu’s proposed migration. [Tenacious proposed source index](https://archive.ubuntu.com/ubuntu/dists/tenacious-proposed/universe/source/Sources.xz) |
 | Transitive regression | Both Debian and Ubuntu supply `pin-project-lite` 0.2.17. Linkwise's lockfile includes 0.2.19, which incorporates a fix for which the older version was yanked. | Preserve the 0.2.19 floor in the Debian build. Coordinate an update or verify the actual fix in a distribution backport before changing it. [Upstream changelog](https://github.com/taiki-e/pin-project-lite/blob/v0.2.19/CHANGELOG.md) |
 
 Fedora previously retired CPAL and Hound. A later Hound reviewer raised the redistribution rights of the WAV test files. The candidate vendor filter excludes them. Coordinate with the prior maintainer on a re-review or unretirement before opening another request. [Fedora Hound review history](https://bugzilla.redhat.com/show_bug.cgi?id=2447797)
 
-Resolve those seven direct or test dependencies and the transitive floor, then rerun `apt-get -s build-dep .` in clean unstable and Ubuntu development chroots. The next solve can expose additional transitive requirements. Check each change against the modem, mail and MCP tests before forwarding a manifest change upstream. [Debian Rust packaging policy](https://rust-team.pages.debian.net/book/policy.html)
+Resolve those seven direct or test dependencies and the transitive floor, then rerun `apt-get -s build-dep .` in clean unstable and Ubuntu development chroots. For individual providers, use `dnf repoquery --whatprovides 'crate(cpal)'` on Rawhide and `apt-cache policy librust-cpal-dev` on Debian or Ubuntu. The next solve can expose additional transitive requirements. Check each change against the modem, mail and MCP tests before forwarding a manifest change upstream. [Debian Rust packaging policy](https://rust-team.pages.debian.net/book/policy.html)
 
 ## What has been tested
 

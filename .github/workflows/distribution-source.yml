@@ -45,7 +45,8 @@ jobs:
           cargo install --locked --version 0.5.18 --root "$RUNNER_TEMP/vendor-filterer" cargo-vendor-filterer 2>&1 | tee "$work/logs/filterer-install.log"
           export PATH="$RUNNER_TEMP/vendor-filterer/bin:$PATH"
           packaging/fedora/make-vendor.sh "$work/SOURCES/linkwise-$version.tar.gz" "$work/SOURCES" 2>&1 | tee "$work/logs/vendor.log"
-          (cd "$work/SOURCES" && sha256sum *.tar.gz) | tee "$work/logs/source-sha256.txt"
+          cp packaging/fedora/sources.sha256 "$work/SOURCES/"
+          (cd "$work/SOURCES" && sha256sum --check sources.sha256) 2>&1 | tee "$work/logs/source-checksums.log"
 
       - name: Install Rawhide build requirements
         run: |
@@ -68,7 +69,7 @@ jobs:
           work="$RUNNER_TEMP/linkwise-rpm"
           docker run --rm --network none -e CARGO_NET_OFFLINE=true -v "$work:/work" linkwise-rawhide-build bash -euo pipefail -c '
             rpmbuild --define "_topdir /work" -bs SPECS/linkwise-modem.spec 2>&1 | tee logs/srpm.log
-            rpmbuild --define "_topdir /work" --rebuild SRPMS/*.src.rpm 2>&1 | tee logs/rebuild.log
+            rpmbuild --define "_topdir /work" --define "_smp_build_ncpus 1" --rebuild SRPMS/*.src.rpm 2>&1 | tee logs/rebuild.log
             rpmlint SRPMS/*.src.rpm RPMS/*/*.rpm 2>&1 | tee logs/rpmlint.log
           '
 
