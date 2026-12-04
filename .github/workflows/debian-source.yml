@@ -102,6 +102,13 @@ jobs:
         run: |
           set -euo pipefail
           docker exec test bash -euc '
+            # The slim image strips manual pages at unpack time. Test the full package.
+            printf "%s\n" \
+              "path-include=/usr/share/man/man1/linkwise.1.gz" \
+              "path-include=/usr/share/man/man5/linkwise-station.5.gz" \
+              "path-include=/usr/share/man/man8/linkwise-modemd.8.gz" \
+              "path-include=/usr/share/doc/linkwise-modem/*" \
+              > /etc/dpkg/dpkg.cfg.d/zz-linkwise-documentation
             apt-get -y --no-install-recommends install autopkgtest dpkg-dev python3 /work/app/linkwise-modem_*.deb
             cd /work/app
             autopkgtest --no-built-binaries --output-dir=/work/logs/autopkgtest ./*.dsc ./linkwise-modem_*.deb -- null
