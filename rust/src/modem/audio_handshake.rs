@@ -229,13 +229,24 @@ fn decode(
     {
         return None;
     }
+    let request = |called: &str| {
+        let bw = codec.bandwidth();
+        [
+            Message::ConnectRequest(bw),
+            Message::ConnectRequestRetry(bw),
+        ]
+        .into_iter()
+        .any(|control| {
+            control
+                .find_on(called, audio, candidate.start, bw)
+                .is_some()
+        })
+        .then(|| Burst::Request {
+            called: called.into(),
+        })
+    };
     Some(match expected {
-        Expected::Request(called) => {
-            Message::ConnectRequest(codec.bandwidth()).find(called, audio, candidate.start)?;
-            Burst::Request {
-                called: called.into(),
-            }
-        }
+        Expected::Request(called) => request(called)?,
         Expected::Response(called) => {
             Message::ConnectResponse(codec.bandwidth()).find(called, audio, candidate.start)?;
             Burst::Response {
@@ -243,6 +254,10 @@ fn decode(
             }
         }
         Expected::Setup => Burst::Setup(codec.read_setup(audio, candidate)?),
+        Expected::SetupOrRequest(called) => codec
+            .read_setup(audio, candidate.clone())
+            .map(Burst::Setup)
+            .or_else(|| request(called))?,
         Expected::ConnectedAck { caller, called } => {
             let bandwidth = codec.bandwidth();
             // Stock CHAT mode can begin with the caller-keyed poll ACK

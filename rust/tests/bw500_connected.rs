@@ -129,6 +129,7 @@ fn virtual_responder_climbs_to_level_seven_and_recovers_the_rejected_suffix() {
             },
         )
         .unwrap();
+    let mut first_request = true;
     loop {
         let Action::Transmit { token, audio } = action else {
             panic!("missing caller transmission");
@@ -141,7 +142,41 @@ fn virtual_responder_climbs_to_level_seven_and_recovers_the_rejected_suffix() {
                 success: true,
             },
         );
-        let reply = receive_audio(&mut cable);
+        let mut reply = receive_audio(&mut cable);
+        if std::mem::take(&mut first_request) {
+            // Lose the first offer. While waiting for setup the responder
+            // recognizes only its own keyed request on the correct bandwidth.
+            for unmatched in [
+                Message::ConnectRequestRetry(Hz500)
+                    .synthesize("W1A")
+                    .unwrap(),
+                Message::ConnectRequestRetry(control::Bandwidth::Hz2300)
+                    .synthesize(CALLED)
+                    .unwrap(),
+            ] {
+                send_audio(&mut cable, &unmatched);
+            }
+            cable
+                .set_read_timeout(Some(Duration::from_millis(200)))
+                .unwrap();
+            let err = cable.peek(&mut [0u8]).unwrap_err();
+            assert!(matches!(
+                err.kind(),
+                std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
+            ));
+            cable
+                .set_read_timeout(Some(Duration::from_secs(15)))
+                .unwrap();
+            send_audio(
+                &mut cable,
+                &Message::ConnectRequestRetry(Hz500)
+                    .synthesize(CALLED)
+                    .unwrap(),
+            );
+            let repeated = receive_audio(&mut cable);
+            assert_eq!(reply, repeated);
+            reply = repeated;
+        }
         if let Some(Action::Established(session)) = completion {
             assert!(session.caller_high_speed);
             assert_eq!(session.responder_first_level, 6);
@@ -153,6 +188,14 @@ fn virtual_responder_climbs_to_level_seven_and_recovers_the_rejected_suffix() {
             .expect("handshake reply");
     }
     assert_eq!(command_line(&mut command), b"CONNECTED W9SSJ W1AW 500\r");
+    // A stale retry must not reopen the established session. The next record
+    // returned to the caller is the expected poll ACK.
+    send_audio(
+        &mut cable,
+        &Message::ConnectRequestRetry(Hz500)
+            .synthesize(CALLED)
+            .unwrap(),
+    );
     send_audio(
         &mut cable,
         &Message::Bw500KeepaliveA.synthesize(CALLED).unwrap(),

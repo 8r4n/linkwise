@@ -112,6 +112,8 @@ class Trial:
         self.fault_injected = False
         self.stock_retry_seen = False
         self.rate_reply_injected = False
+        self.initial_offer_sha = None
+        self.reconnect_offers = 0
         self.phase = "bridge setup"
         self.tearing_down = False
         self.hf_workers = {}
@@ -289,7 +291,7 @@ class Trial:
                 return
             for index, pcm in enumerate(self.record_stream(source, role)):
                 self.save_burst(role, index, pcm)
-                if self.drop_linkwise_ack(role, index, pcm):
+                if self.drop_reconnect_offer(role, index, pcm) or self.drop_linkwise_ack(role, index, pcm):
                     continue
                 if self.args.expected_sha and not self.fault_injected and sha256(pcm) == self.args.expected_sha:
                     pcm = self.args.replacement
@@ -325,6 +327,25 @@ class Trial:
                 write_pcm(target, chunk)
                 audio.write(chunk)
                 print(f"{time.monotonic() - self.start:.6f}\t{PCM_TICK}", file=timing)
+
+    def drop_reconnect_offer(self, role, index, pcm):
+        # Use the called-station-keyed PCM from the successful first contact.
+        if not self.args.drop_reconnect_offer or role != 1 or len(pcm) != 47136 * 4:
+            return False
+        digest = sha256(pcm)
+        if self.phase == "connect" and self.initial_offer_sha is None:
+            self.initial_offer_sha = digest
+        if self.phase != "reconnect" or digest != self.initial_offer_sha:
+            return False
+        self.reconnect_offers += 1
+        self.measurements["reconnect_offers"] = self.reconnect_offers
+        if self.reconnect_offers > 1:
+            self.log("relayed repeated connect offer", index, digest)
+            return False
+        (self.args.output / "dropped.f32").write_bytes(pcm)
+        self.fault_injected = True
+        self.log("FAULT withheld first reconnect offer", index, digest)
+        return True
 
     def drop_linkwise_ack(self, role, index, pcm):
         kind = self.args.drop_linkwise_ack
@@ -646,6 +667,8 @@ class Trial:
             command_offsets = [len(messages) for messages in self.commands]
             self.command(closing_command, "DISCONNECT")
             self.wait_for(observed_disconnect, 15)
+            if self.args.drop_reconnect_offer and self.reconnect_offers < 2:
+                raise BenchFault("missing withheld and repeated keyed connect offers")
             self.log("reconnect exact", len(probe))
         sizes = " + ".join(str(len(delivery[2])) for delivery in deliveries)
         self.log("HOST DATA" if (self.args.bw500_rx_through_7 or self.args.through_level) else "PASS", f"{sizes} exact bytes")
@@ -689,6 +712,7 @@ def main():
     impairment.add_argument("--corrupt-stock-first", type=Path, metavar="REPLACEMENT_WAV")
     impairment.add_argument("--corrupt-stock-after-prefix", type=Path, metavar="REPLACEMENT_WAV")
     impairment.add_argument("--drop-stock-ack", choices=("intermediate", "final"))
+    impairment.add_argument("--drop-reconnect-offer", action="store_true", help="withhold the first native BW500 connect offer on a stock caller reconnect")
     impairment.add_argument("--drop-linkwise-ack", choices=("intermediate", "final"))
     parser.add_argument("--raise-stock-rate", nargs=2, type=Path, metavar=("ACK_F32", "INCREASE_F32"))
     parser.add_argument("--pace-virtual", action="store_true",
@@ -731,6 +755,10 @@ def main():
         or not (args.late_caller_write_delay == -1 or 0 <= args.late_caller_write_delay <= 15)
     ):
         parser.error("late caller writes require BW500 and a delay of -1 or 0–15 seconds")
+    if args.drop_reconnect_offer and (
+        args.case != "linkwise-responder" or args.bandwidth != 500 or not args.verify_reconnect
+    ):
+        parser.error("--drop-reconnect-offer needs a stock BW500 caller and --verify-reconnect")
     if args.verify_reconnect:
         args.verify_disconnect = True
     max_payload = 16_384 if args.through_level else (512 if args.bw500_rx_through_7 else 256)
@@ -825,6 +853,7 @@ def main():
         "verify_disconnect": args.verify_disconnect,
         "disconnect_from": args.disconnect_from,
         "verify_reconnect": args.verify_reconnect,
+        "drop_reconnect_offer": args.drop_reconnect_offer,
         "late_caller_write_delay": args.late_caller_write_delay,
         "modem_sha256": file_sha256(args.modem) if args.modem else None,
         "profile_sha256": file_sha256(args.profile) if args.profile else None,
@@ -868,7 +897,7 @@ def main():
             manifest["reason"] = str(error)
             trial.log("BLOCKED", error)
         except (BenchFault, FixtureFailure, OSError) as error:
-            missing_fault = (args.replacement or args.drop_stock_ack or args.drop_linkwise_ack) and not trial.fault_injected
+            missing_fault = (args.replacement or args.drop_stock_ack or args.drop_linkwise_ack or args.drop_reconnect_offer) and not trial.fault_injected
             missing_rate_reply = args.raise_stock_rate and not trial.rate_reply_injected
             if isinstance(error, FixtureFailure) and not (missing_fault or missing_rate_reply):
                 manifest["result"] = "fail"

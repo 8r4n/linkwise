@@ -1,7 +1,8 @@
 # VARA HF interoperability bench
 
-The live reference is stock VARA HF 4.9.1 in Windows ARM64 UTM guests on
-the MacBook and Mac mini. The tested Windows bridge captures Speakers
+The December level-14 bench runs stock VARA HF 4.9.3 in a Windows 11 ARM64
+UTM guest on the Mac mini. The earlier two-computer trials below used
+VARA HF 4.9.1 on the MacBook and Mac mini. The Windows bridge captures Speakers
 loopback and plays the other modem into VB-CABLE through shared WASAPI,
 with a 250 ms playback prebuffer. VARA receives from CABLE Output.
 Use the existing interactive Windows audio session and isolated bench
@@ -54,6 +55,10 @@ both modems to report disconnect.
 Use `--disconnect-from responder` to initiate teardown from the listener.
 `--verify-reconnect` additionally requires fresh DATA on the same sockets
 and a second two-ended disconnect.
+Use `--drop-reconnect-offer` with `linkwise-responder --bandwidth 500
+--verify-reconnect` to withhold the first Linkwise response to the stock
+caller during the second connection. A pass requires the responder to offer
+the connection again and deliver the fresh 12-byte probe on the same sockets.
 For the BW500 late-write case, use `--payload-length 200
 --late-caller-write-delay 1 --verify-disconnect`. This sends two more
 bytes from the caller one second after `BUFFER 0`. Set the delay to

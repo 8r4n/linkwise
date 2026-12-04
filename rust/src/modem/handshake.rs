@@ -60,6 +60,7 @@ pub enum Expected<'a> {
     Request(&'a str),
     Response(&'a str),
     Setup,
+    SetupOrRequest(&'a str),
     ConnectedAck { caller: &'a str, called: &'a str },
     Confirm(&'a str),
 }
@@ -113,7 +114,9 @@ impl Handshake {
             State::Receiving(Wait::Response) => {
                 Some(Expected::Response(&self.session.as_ref()?.called))
             }
-            State::Receiving(Wait::Setup) => Some(Expected::Setup),
+            State::Receiving(Wait::Setup) => {
+                Some(Expected::SetupOrRequest(&self.session.as_ref()?.called))
+            }
             State::Receiving(Wait::ConnectedAck) => {
                 let session = self.session.as_ref()?;
                 Some(Expected::ConnectedAck {
@@ -248,6 +251,9 @@ impl Handshake {
                 Burst::Setup(self.local.clone()),
                 AfterTransmit::Wait(Wait::ConnectedAck),
             ),
+            (Wait::Setup, Burst::Request { called }) if session.called == called => {
+                (Burst::Response { called }, AfterTransmit::Wait(Wait::Setup))
+            }
             (Wait::Setup, Burst::Setup(setup))
                 if setup.caller != session.called
                     && (setup.requested_level >= LEVEL
