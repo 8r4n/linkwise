@@ -3,6 +3,8 @@ name = "linkwise-network"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.88"
+description = "Deterministic contact simulator and store-and-forward stations for Linkwise"
+repository = "https://github.com/8r4n/linkwise"
 license = "Apache-2.0"
 
 [dependencies]

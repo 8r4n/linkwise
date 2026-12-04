@@ -4,6 +4,7 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.88"
 description = "Linkwise cross-platform radio control and modem research scaffold"
+repository = "https://github.com/8r4n/linkwise"
 license = "Apache-2.0"
 default-run = "linkwise"
 
