@@ -1,4 +1,4 @@
-//! Aligned 48 kHz BW500 level-7 OFDM bursts. Geometry, constellation and
+//! 48 kHz BW500 level-7 OFDM bursts. Geometry, constellation and
 //! scrambler follow Saul St John's VARA HF measurements, sections 01, 03 and
 //! 06 and the evidence tables TABLE-bw500-const and TAPER-WINDOW.
 
@@ -7,6 +7,8 @@ use std::{f64::consts::TAU, sync::Arc};
 use rustfft::{Fft, FftPlanner, num_complex::Complex64};
 
 use super::coding::{self, Random24};
+
+pub(crate) mod acquisition;
 
 /// Complete wire frame, including the control byte and big-endian CRC.
 pub const FRAME_BYTES: usize = 197;
@@ -169,30 +171,57 @@ impl Waveform {
         if samples.len() != BURST_SAMPLES || samples.iter().any(|value| !value.is_finite()) {
             return None;
         }
+        self.decode_at_frequency(samples, 0.0, false)
+    }
+
+    fn decode_at_frequency(
+        &self,
+        samples: &[f32],
+        offset_hz: f64,
+        check_repeats: bool,
+    ) -> Option<[u8; FRAME_BYTES]> {
         let mut metrics = [0.0; CODED_BITS];
         let mut previous = [Complex64::default(); CARRIERS];
         let mut transform = vec![Complex64::default(); FFT_SIZE];
         let mut scratch = vec![Complex64::default(); self.forward.get_inplace_scratch_len()];
+        let radians = -TAU * offset_hz / f64::from(super::bw500::SAMPLE_RATE_HZ);
+        let rotation: Vec<_> = (0..FFT_SIZE)
+            .map(|n| Complex64::from_polar(1.0, radians * n as f64))
+            .collect();
+        // Each FFT uses a local oscillator starting at phase zero. Correct
+        // the remaining inter-symbol rotation in the differential step.
+        let advance = Complex64::from_polar(1.0, radians * STRIDE as f64);
+        let mut repeat_signal = 0.0;
+        let mut repeat_power = 0.0;
         let symbols = samples.as_chunks::<STRIDE>().0;
         for (column, symbol) in symbols[LEAD..].iter().enumerate() {
             // Halfway into the clean 96-sample prefix avoids both edge tapers.
             // The constant phase offset per bin cancels in the differential.
             let start = PREFIX - (PREFIX - BLEND) / 2;
-            for (value, &sample) in transform.iter_mut().zip(&symbol[start..]) {
-                *value = Complex64::new(f64::from(sample), 0.0);
+            for ((value, &sample), &phase) in
+                transform.iter_mut().zip(&symbol[start..]).zip(&rotation)
+            {
+                *value = phase * f64::from(sample);
             }
             self.forward
                 .process_with_scratch(&mut transform, &mut scratch);
             for (i, carrier) in self.carriers.iter().enumerate() {
                 let cell = transform[FIRST_BIN + i] * carrier.rotation[column].conj();
+                let step = cell * previous[i].conj() * advance;
                 if let Some(bit) = carrier.bit[column] {
-                    let step = cell * previous[i].conj();
                     // Max-log bit scores for steps [1, +j, -j, -1].
                     metrics[bit] = -step.re - step.im;
                     metrics[bit + 1] = step.im - step.re;
+                } else if column != 0 {
+                    // All 44 known repeats have a +1 differential step.
+                    repeat_signal += step.re;
+                    repeat_power += step.norm();
                 }
                 previous[i] = cell;
             }
+        }
+        if check_repeats && repeat_signal <= 0.5 * repeat_power {
+            return None;
         }
         coding::decode_frame(&metrics, &self.channel, &self.turbo)
     }

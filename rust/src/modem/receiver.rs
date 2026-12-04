@@ -1,10 +1,11 @@
 //! Bounded, chunk-independent BW500 receive worker.
-//! Pilot acquisition covers levels 1–3. The optional level-4 waveform uses
-//! the energy candidate path. Run DSP outside the audio callback.
+//! Independent scanners can acquire level 1–3 pilots and level-7 OFDM.
+//! The optional level-4 waveform uses the energy candidate path. Run DSP
+//! outside the audio callback.
 
 use std::{collections::VecDeque, ops::Range};
 
-use super::{bw500, bw500_waveform::Waveform, waveform::BurstDetector};
+use super::{bw500, bw500_ofdm, bw500_waveform::Waveform, waveform::BurstDetector};
 
 const WINDOW: usize = bw500::SAMPLE_RATE_HZ as usize / 100;
 const CAPACITY: usize = bw500::SAMPLE_RATE_HZ as usize * 30;
@@ -49,6 +50,28 @@ pub struct Reception {
     pub frames: Vec<ReceivedFrame>,
 }
 
+impl Reception {
+    fn from_frame(frame: ReceivedFrame) -> Self {
+        Self {
+            candidate: frame.samples.clone(),
+            truncated: false,
+            frames: vec![frame],
+        }
+    }
+
+    fn from_ofdm(samples: Range<u64>, wire: [u8; bw500_ofdm::FRAME_BYTES]) -> Self {
+        let control = wire.len() - 3; // One control byte followed by the two CRC bytes.
+        Self::from_frame(ReceivedFrame {
+            level: 7,
+            samples,
+            frame: bw500::Frame {
+                payload: wire[..control].to_vec(),
+                control: wire[control],
+            },
+        })
+    }
+}
+
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum ReceiveError {
     #[error("audio contains a non-finite sample")]
@@ -67,6 +90,7 @@ pub struct Receiver {
     capacity: usize,
     level4: Option<Waveform>,
     pilot_scan: Option<bw500::scan::Scan>,
+    ofdm_scan: Option<Box<bw500_ofdm::acquisition::Scan>>,
 }
 
 impl Default for Receiver {
@@ -84,6 +108,7 @@ impl Receiver {
             capacity: CAPACITY,
             level4: None,
             pilot_scan: None,
+            ofdm_scan: None,
         }
     }
 
@@ -98,6 +123,12 @@ impl Receiver {
     /// the burst detector while its separate acquisition path is qualified.
     pub fn with_pilot_acquisition(mut self) -> Self {
         self.pilot_scan = Some(bw500::scan::Scan::new());
+        self
+    }
+
+    /// Search for the level-7 OFDM reference in continuous 48 kHz audio.
+    pub fn with_ofdm_acquisition(mut self) -> Self {
+        self.ofdm_scan = Some(Box::new(bw500_ofdm::acquisition::Scan::new()));
         self
     }
 
@@ -119,14 +150,15 @@ impl Receiver {
             self.audio.drain(..discard);
             self.audio.extend(block);
             self.position += block.len() as u64;
+            let base = self.position - self.audio.len() as u64;
             if let Some(scan) = &mut self.pilot_scan {
-                let base = self.position - self.audio.len() as u64;
                 scan.push(self.audio.make_contiguous(), base, |frame| {
-                    report(Reception {
-                        candidate: frame.samples.clone(),
-                        truncated: false,
-                        frames: vec![frame],
-                    });
+                    report(Reception::from_frame(frame))
+                });
+            }
+            if let Some(scan) = &mut self.ofdm_scan {
+                scan.push(self.audio.make_contiguous(), base, |samples, wire| {
+                    report(Reception::from_ofdm(samples, wire));
                 });
             }
             let mut candidates = Vec::new();
@@ -140,6 +172,12 @@ impl Receiver {
 
     /// Flushes a final partial window and candidate, consuming this stream.
     pub fn finish(mut self, mut report: impl FnMut(Reception)) {
+        if let Some(scan) = &mut self.ofdm_scan {
+            let base = self.position - self.audio.len() as u64;
+            scan.finish(self.audio.make_contiguous(), base, |samples, wire| {
+                report(Reception::from_ofdm(samples, wire));
+            });
+        }
         let detector = std::mem::replace(
             &mut self.detector,
             BurstDetector::new(bw500::SAMPLE_RATE_HZ),
@@ -299,5 +337,37 @@ mod tests {
         receiver.finish(|event| events.push(event));
         assert_eq!(events.len(), 2);
         assert!(events[1].frames.is_empty());
+    }
+
+    #[test]
+    fn ofdm_acquisition_keeps_absolute_ranges_after_history_wrap() {
+        let mut wire = [0x5a; bw500_ofdm::FRAME_BYTES];
+        let body_len = wire.len() - 2;
+        wire[body_len - 1] = 0x99;
+        let crc = crate::modem::coding::crc(&wire[..body_len]);
+        wire[body_len..].copy_from_slice(&crc.to_be_bytes());
+        let burst = bw500_ofdm::Waveform::new().synthesize(&wire, 37).unwrap();
+        let mut receiver = Receiver::new().with_ofdm_acquisition();
+        receiver.capacity = burst.len() + 4608;
+        let leading = receiver.capacity * 2 + 79;
+        receiver
+            .push(&vec![0.0; leading], |_| {
+                panic!("unexpected event in silence")
+            })
+            .unwrap();
+        let mut found = Vec::new();
+        let mut record = |reception: Reception| found.extend(reception.frames);
+        receiver.push(&burst, &mut record).unwrap();
+        receiver.push(&[0.0; 2048], &mut record).unwrap();
+        receiver.finish(record);
+
+        let [frame] = found.as_slice() else {
+            panic!("expected one recovered frame, got {found:?}")
+        };
+        assert_eq!(frame.level, 7);
+        assert_eq!(frame.frame.payload, wire[..body_len - 1]);
+        assert_eq!(frame.frame.control, 0x99);
+        assert!(frame.samples.start.abs_diff(leading as u64) <= 128);
+        assert_eq!(frame.samples.end - frame.samples.start, burst.len() as u64);
     }
 }

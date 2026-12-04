@@ -1,7 +1,7 @@
 # Native modem implementation and validation
 
-The native modem includes a streaming BW500 receiver for levels 1–4, a
-wideband index modem, and an offline BW500 level-7 OFDM codec. The stage
+The native modem includes a streaming BW500 receiver for levels 1–4 and 7,
+a wideband index modem, and a BW500 level-7 OFDM encoder. The stage
 table below tracks the evidence for each part of a connected link.
 
 ## Implemented boundaries
@@ -12,14 +12,14 @@ table below tracks the evidence for each part of a connected link.
 | `modem::coding` | CRC, whitening, interleaving and turbo FEC at rates 1/3, 1/2, 2/3, 4/5 and 5/6 | Fixed bit vectors, forced bit errors and post-tail padding tests |
 | `modem::bw500_level4` / `bw500_waveform` | Level-4 channel coding, two-band DBPSK synthesis, pilot-based timing lock and CRC-checked reception | Setup and DATA audio round trips, streaming reception and corruption rejection; uses external measured phases/pulse |
 | `modem::setup` | Caller identity frame encode/decode | Published setup vectors, SSID preservation |
-| `modem::bw500_ofdm` | Level-7 DATA waveform synthesis and aligned reception | Frequency-bin and taper checks, 16-bit PCM round trips and a published transmit-monitor recording |
+| `modem::bw500_ofdm` | Level-7 DATA waveform synthesis, timing acquisition, tuning-offset estimation and CRC-checked reception | Frequency-bin and taper checks, shifted synthetic bursts and a published transmit-monitor recording |
 | `modem::control` | Callsign-keyed request/response/confirm tones, connected-ack synthesis | Published call and ACK vectors, callsign discrimination |
 | `modem::handshake` / `audio_handshake` | Establishment state machine and audio codec boundary; phase-specific peer-keyed matching | Two-role event tests and complete local synthesized-audio handshake through confirm; playback completion is supplied by the device owner |
 | `modem::arq` | Bounded stop-and-wait sender, missing-answer queries, decoded-NAK retries, watchdogs and retained unresolved bytes | Event-level tests; not bound to a live PHY/session |
 | `modem::data` | Uncompressed full/short DATA containers, caller-keyed trailers and CRC | Documented 200-byte delivery reconstruction, corruption/wrong-session rejection; changing full-frame fields remain caller-supplied |
 | `modem::runtime` / `runtime::device` | Single-owner establishment/ARQ runtime, bounded bytes/events, token-bound presentation/release, capture continuity, expiry and simulated watchdog | Deterministic integration tests at the validated-event boundary; foreground `linkwise-modemd --simulate`; no operational PHY or TCP listeners |
 | `api::CommandDecoder` / `host` | Bounded BW500/OFF command codec, command/notification stream transport, raw bidirectional DATA transport and channel-loss callbacks | Fragment/coalescing, resynchronization, binary byte preservation and EOF cleanup over duplex streams; operational modem backend not yet connected |
-| `modem::receiver` | Streaming 48 kHz mono level 1–3 reception, absolute sample positions, bounded history | Chunk invariance, history wrap, EOF, overflow, non-finite input and nonframe tests; reference WAV replay |
+| `modem::receiver` | Streaming 48 kHz mono DATA reception with absolute sample positions and bounded history | Chunk invariance, history wrap, EOF, overflow, non-finite input and recorded-audio replay |
 | `audio::device` | Optional CPAL input, explicit device/channel, f32/i16/u16 conversion, bounded queue | Channel/conversion/overflow tests; built and enumerated input devices on macOS |
 
 Receiver events contain burst candidates and CRC-valid DATA frames. They do not
@@ -36,12 +36,24 @@ overlap suppression prevents the same frame from being emitted again as the
 search advances. The library opts in through
 `Receiver::with_pilot_acquisition()`.
 
+For level 7 the receiver looks for a reference symbol that every burst sends
+on the same 11 carriers. That gives it a timing estimate. It compares the
+repeated samples in the cyclic prefixes to estimate tuning error, corrects
+that error and checks the frame CRC before reporting the burst. Native
+`decode-wav`, `receive-pcm` and `receive-audio` use this search. Library
+callers enable it with `Receiver::with_ofdm_acquisition()`.
+In a synthetic check with constant tuning offsets from −20 to +20 Hz, the
+receiver recovered the original frame at all seven tested offsets. On the
+published 48 kHz monitor recording, the WAV and PCM commands both locate
+the frame at sample 14,048, within 24 samples (0.5 ms) of the aligned
+reference. These sample ranges estimate timing on a 32-sample search grid.
+
 Level 4 still uses the fixed 1% RMS energy gate and decodes one frame per
 burst when its measurement profile is available. The audio history is
 bounded to 30 seconds. The WAV report counts overlong energy candidates in
 `truncated_energy_candidates` while retaining the independent pilot results.
-Neither acquisition path tracks sample-clock drift. A capture gap or
-device failure ends the stream.
+Sample-clock drift tracking remains open. A capture gap or device failure
+ends the stream.
 
 
 ## Planned remote RF observation
@@ -81,7 +93,8 @@ ignored. Cached, verified fixtures require no network access.
 
 The five low-rate WAVs cover levels 1 and 2, including two frames in one burst.
 The runner also fetches W9SSJ's 4.4-second BW500 level-7 transmit-monitor
-recording. At a known sample offset the decoder recovers the 197-byte frame
+recording. A streaming test starts at the beginning of the entire recording
+and finds the burst. An aligned replay also verifies the full 197-byte frame
 containing the Winlink close request `FQ\r`, with CRC `4875` and the published
 frame SHA-256. For transmission, the test renders that frame using the
 recovered lead state. It compares the phase of 44 lead cells after calibrating
@@ -115,6 +128,7 @@ python3 -c 'from pathlib import Path; Path("counter.bin").write_bytes(bytes(rang
 cargo run --locked --example bw500_ofdm -- encode 9942433 counter.bin counter.wav
 cargo run --locked --example bw500_ofdm -- decode 0 counter.wav received.bin
 cmp counter.bin received.bin
+cargo run --locked -- decode-wav counter.wav
 ```
 
 ### Route to level 14
@@ -129,9 +143,10 @@ Level identifies a waveform only together with bandwidth. Wide level 14 uses
 differential 8-PSK. Narrow level 13 uses coherent cross 32-QAM.
 [Measured speed-level tables](https://github.com/sstjohn/hfmodem/blob/f6b6cf4e07eac6f5d33b631b94b048847bac3658/docs/protocols/vara/06-speed-gearshift.md)
 
-1. Acquire BW500 level 7 from a continuous recording. Test arbitrary chunk
-   boundaries, leading silence, frequency offsets, noise and false positives.
-   Compare recovered bytes and sample ranges to the known-offset replay.
+1. The streaming receiver acquires BW500 level 7 from a continuous
+   recording. The regression suite checks its decoded bytes and sample
+   interval against the aligned replay, and exercises chunk boundaries,
+   tuning offsets, adjacent bursts and incomplete input.
 2. Implement BW500 differential-tone levels 5–6 and connect levels 5–7 to
    the session lead generator and receiver-driven rate changes on the bench.
    Exercise a climb from level 4 to 7 and a failed frame retried at a lower
@@ -161,7 +176,7 @@ LINKWISE_AUDIO_INPUT='Exact device name' LINKWISE_AUDIO_CHANNEL=0 \
 
 The duration is 1–3600 seconds. Input must support native 48 kHz with the selected
 zero-based channel. An omitted name selects the system default input. To enable level 4, set `LINKWISE_BW500_PROFILE` to the generated measurement
-profile. Without it the receiver handles levels 1–3. The CLI
+profile. Levels 1–3 and 7 use built-in waveform parameters. The CLI
 emits JSON lines after each completed burst, containing sample ranges, the
 truncation flag, level, control byte and payload hex. It captures input only.
 It does not key PTT, play audio, or establish a link. Microphone permission may

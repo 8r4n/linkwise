@@ -343,7 +343,8 @@ fn capture(
     let mut receiver = waveform
         .map(Receiver::with_level4)
         .unwrap_or_default()
-        .with_pilot_acquisition();
+        .with_pilot_acquisition()
+        .with_ofdm_acquisition();
     let verify_fixture = status.borrow().exact_fixture_matches.is_some();
     let mut last_sample = std::time::Instant::now();
     while !*stop.borrow() {

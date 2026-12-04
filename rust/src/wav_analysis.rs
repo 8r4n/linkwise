@@ -123,13 +123,14 @@ pub(crate) fn analyze(path: &Path, decode: bool) -> Result<Report, Box<dyn Error
 }
 
 pub(crate) fn configured_receiver() -> Result<Receiver, Box<dyn Error>> {
-    match std::env::var_os("LINKWISE_BW500_PROFILE") {
-        None => Ok(Receiver::new().with_pilot_acquisition()),
+    let receiver = match std::env::var_os("LINKWISE_BW500_PROFILE") {
+        None => Receiver::new(),
         Some(path) => {
             let json = std::fs::read_to_string(path)?;
             let waveform = linkwise::modem::bw500_waveform::Waveform::from_json(&json)
                 .map_err(|error| std::io::Error::new(std::io::ErrorKind::InvalidData, error))?;
-            Ok(Receiver::with_level4(waveform).with_pilot_acquisition())
+            Receiver::with_level4(waveform)
         }
-    }
+    };
+    Ok(receiver.with_pilot_acquisition().with_ofdm_acquisition())
 }

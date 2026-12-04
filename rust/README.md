@@ -2,7 +2,7 @@
 
 This crate contains the initial Linkwise MCP radio-control service and remains
 the starting point for the independently implemented cross-platform modem.
-The native modem currently implements BW500 level 1–4 DATA synthesis and
+The native modem currently implements BW500 level 1–4 and level-7 DATA synthesis and
 CRC-checked reception, setup/control primitives, an audio-driven handshake,
 DATA containers, a bounded ARQ sender, and host-command/data stream transports. Level 4 requires
 an external measurement profile. A bounded streaming receiver and optional CPAL input
