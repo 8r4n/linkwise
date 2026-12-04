@@ -1,6 +1,6 @@
 Source: linkwise
 Section: hamradio
-Maintainer: 8r4n <125826979+8r4n@users.noreply.github.com>
+Maintainer: 8r4n <linkwise.dev@gmail.com>
 Build-Depends:
  debhelper-compat (= 14),
  cargo:native (>= 1.88),

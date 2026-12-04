@@ -19,6 +19,6 @@ considering any distro backport that uses an older package version.
 Cargo tests exercise unit and integration targets. Upstream marks hardware
 and external-capture tests as ignored; package tests use loopback instead.
 
-This UNRELEASED draft records upstream's public Git author address. The
-prospective Debian maintainer must set their own reachable address, claim
-the ITP and reference its number before seeking sponsorship.
+The public packaging contact is linkwise.dev@gmail.com. When the maintainer
+files the Intent to Package, add its bug number to the changelog before
+seeking sponsorship.
