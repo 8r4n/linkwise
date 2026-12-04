@@ -115,7 +115,9 @@ receive levels on each endpoint. Its `result.json` records both streams'
 SHA-256 digests, level sequences, and the modem and measurement-file hashes.
 
 With a registered Windows peer, select `linkwise-caller` or
-`linkwise-responder` and start the corresponding stock bridge. Acceptance
+`linkwise-responder` and start the corresponding stock bridge. Supply
+`--callsigns CALLER RESPONDER` with the registered callsign in the stock
+role. Defaults are KN6MQS and W1A. Acceptance
 requires stock TX and RX BITRATE reports at the target level and native
 DATA events in both directions. The stock trial on the UTM bench advertised
 `high_speed=false` and requested level 4. Its host registration notification

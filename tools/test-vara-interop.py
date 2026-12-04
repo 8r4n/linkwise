@@ -25,7 +25,7 @@ SAMPLE_RATE = 48_000
 MAX_RECORD = 8 * SAMPLE_RATE
 PCM_WINDOW = SAMPLE_RATE // 100
 PCM_TICK = SAMPLE_RATE // 50
-CALLSIGNS = ("KN6MQS", "W1A")
+DEFAULT_CALLSIGNS = ("KN6MQS", "W1A")
 BASE_PORTS = (28760, 28770)
 HF_PROFILES = {32: (1, 0.5, -9, 17), 22: (2, 1, -4, 18)}
 RETURN_PAYLOAD = b"F> 79\r"
@@ -130,9 +130,9 @@ class Trial:
 
     def start_linkwise(self, stack, role):
         mode = (
-            ["--serve-virtual-bw500", CALLSIGNS[role], str(self.args.profile)]
+            ["--serve-virtual-bw500", self.args.callsigns[role], str(self.args.profile)]
             if self.args.bandwidth == 500
-            else ["--serve-virtual-wide", CALLSIGNS[role], str(self.args.bandwidth)]
+            else ["--serve-virtual-wide", self.args.callsigns[role], str(self.args.bandwidth)]
         )
         if self.args.bw500_rx_through_7:
             mode.extend(["--rx-through-7", str(self.args.bw500_rx_through_7)])
@@ -518,7 +518,7 @@ class Trial:
 
     def exchange(self, channels):
         self.phase = "setup"
-        for (command, _, _), callsign in zip(channels, CALLSIGNS):
+        for (command, _, _), callsign in zip(channels, self.args.callsigns):
             self.command(command, "ABORT")
             time.sleep(2)
             for text in (
@@ -532,8 +532,9 @@ class Trial:
         time.sleep(2)
         self.phase = "connect"
         connect_started = time.monotonic()
-        self.command(caller_command, "CONNECT KN6MQS W1A")
-        connected = f"CONNECTED KN6MQS W1A {self.args.bandwidth}\r".encode("ascii")
+        pair = " ".join(self.args.callsigns)
+        self.command(caller_command, f"CONNECT {pair}")
+        connected = f"CONNECTED {pair} {self.args.bandwidth}\r".encode("ascii")
         self.wait_for(lambda: all(connected in messages for messages in self.commands), 35)
         self.measurements["connect_seconds"] = time.monotonic() - connect_started
         if self.args.case == "linkwise-responder" and (self.args.through_level or self.args.bw500_rx_through_7):
@@ -626,7 +627,7 @@ class Trial:
         if self.args.verify_reconnect:
             self.phase = "reconnect"
             command_offsets = [len(messages) for messages in self.commands]
-            self.command(caller_command, "CONNECT KN6MQS W1A")
+            self.command(caller_command, f"CONNECT {pair}")
             self.wait_for(
                 lambda: all(
                     connected in messages[offset:]
@@ -654,6 +655,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("case", choices=("stock", "linkwise", "linkwise-caller", "linkwise-responder"))
     parser.add_argument("output", type=Path, help="new directory for the transcript and PCM")
+    parser.add_argument("--callsigns", nargs=2, metavar=("CALLER", "RESPONDER"),
+                        type=str.upper, default=DEFAULT_CALLSIGNS,
+                        help="station callsigns for this run, including a registered stock station")
     parser.add_argument("--modem", type=Path)
     parser.add_argument("--profile", type=Path)
     parser.add_argument("--bw500-rx-through-7", metavar="TONE_PROFILE", type=Path,
@@ -692,6 +696,9 @@ def main():
     parser.add_argument("--hf-snr", type=int, choices=HF_PROFILES)
     parser.add_argument("--hf-worker", type=Path, help="GNU Radio framed-PCM worker script")
     args = parser.parse_args()
+    if (args.callsigns[0] == args.callsigns[1] or
+            any(not re.fullmatch(r"[A-Z0-9]{1,6}(?:-(?:[1-9]|1[0-5]))?", call) for call in args.callsigns)):
+        parser.error("--callsigns requires distinct station callsigns with optional SSIDs 1–15")
     if args.corrupt_double_once and (args.case != "linkwise" or args.bandwidth != 500 or args.through_level != 13):
         parser.error("--corrupt-double-once needs two Linkwise BW500 endpoints and --through-level 13")
     if args.through_level is not None and (
@@ -798,6 +805,7 @@ def main():
     args.output.mkdir(parents=True)
     manifest = {
         "case": args.case,
+        "callsigns": args.callsigns,
         "hf_snr_db": args.hf_snr,
         "stock_awgn_db_3khz": args.stock_awgn_db,
         "linkwise_awgn_db_3khz": args.linkwise_awgn_db,

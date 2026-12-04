@@ -135,7 +135,7 @@ impl AudioHandshake {
         self.protocol.deadline()
     }
 
-    /// Hand the high-speed caller's training sequence to its DATA sender
+    /// Hand the caller's training sequence to its DATA sender
     /// after confirmation. It includes every transmitted setup attempt.
     pub fn take_caller_lead(&mut self) -> Option<Lead> {
         if self.protocol.deadline().is_some() {
@@ -189,7 +189,7 @@ impl AudioHandshake {
     fn render(&mut self, burst: &Burst) -> Option<Vec<f32>> {
         match burst {
             Burst::Request { .. } | Burst::Response { .. } => self.caller_lead = None,
-            Burst::Setup(setup) if setup.high_speed => {
+            Burst::Setup(setup) => {
                 let bandwidth = self.codec().bandwidth();
                 if self.caller_lead.is_none() {
                     self.caller_lead = Some(Lead::station(bandwidth, &setup.caller, false)?);

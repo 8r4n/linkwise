@@ -370,9 +370,12 @@ impl Engine<'_> {
                 }
                 Action::Established(session) => {
                     let caller = session.caller == self.local;
+                    let mut caller_lead = self.handshake.take_caller_lead();
                     if let Mode::Wide { waveform, .. } = self.mode {
                         self.wide_lead = if caller {
-                            waveform.caller_data_lead(&session.caller)
+                            caller_lead
+                                .as_ref()
+                                .and_then(|lead| wide_level4::Lead::from_state(lead.state()))
                         } else {
                             waveform.responder_lead(&session.caller)
                         };
@@ -386,7 +389,7 @@ impl Engine<'_> {
                     }
                     if let Some(mode) = self.mode.rates().filter(|_| session.caller_high_speed) {
                         let lead = if caller {
-                            self.handshake.take_caller_lead()
+                            caller_lead.take()
                         } else {
                             Lead::station(self.mode.bandwidth(), &session.caller, true)
                         }

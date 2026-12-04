@@ -216,7 +216,13 @@ fn two_roles_establish_only_after_audio_confirm_and_transmit_completion() {
 
 #[test]
 #[ignore = "requires the verified external level-4 measurement profile"]
-fn high_speed_setup_retries_key_the_next_lead_and_hand_it_to_data() {
+fn setup_retries_key_the_next_lead_and_hand_it_to_data() {
+    for high_speed in [false, true] {
+        check_setup_retry_lead(high_speed);
+    }
+}
+
+fn check_setup_retry_lead(high_speed: bool) {
     use linkwise::modem::{
         audio_handshake::{Action, AudioHandshake},
         handshake::{Burst, Event},
@@ -227,7 +233,7 @@ fn high_speed_setup_retries_key_the_next_lead_and_hand_it_to_data() {
     let mut station = AudioHandshake::new(
         LinkSetup {
             caller: "W9SSJ".into(),
-            high_speed: true,
+            high_speed,
             requested_level: 4,
         },
         false,
@@ -289,7 +295,10 @@ fn high_speed_setup_retries_key_the_next_lead_and_hand_it_to_data() {
             panic!("expected level-4 setup");
         };
         assert!(station.take_caller_lead().is_none());
-        for (&i, sample) in samples.iter().zip(expected) {
+        // Both capability flags key the same nine-symbol acquisition lead.
+        // Only the high-speed frame matches the golden coded payload taps.
+        let count = if high_speed { samples.len() } else { 5 };
+        for (&i, sample) in samples[..count].iter().zip(expected) {
             assert!(
                 (audio[i] - sample).abs() < 1e-6,
                 "sample {i}: {} vs {sample}",

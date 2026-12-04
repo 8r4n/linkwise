@@ -49,6 +49,11 @@ impl Lead {
         Some(self.take_draws(draws))
     }
 
+    /// Current position after all previously keyed setup or DATA attempts.
+    pub fn state(&self) -> u32 {
+        self.random.0
+    }
+
     /// Consume the training cells of one keyed burst, including a retry.
     pub fn take_draws(&mut self, draws: usize) -> u32 {
         let state = self.random.0;
