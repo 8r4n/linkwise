@@ -73,6 +73,7 @@ def main():
         ["--test", "bw500_waveform", "--", "--ignored"],
         ["--test", "bw500_ofdm", "--", "--ignored", "--exact", "decodes_published_bw500_level7_monitor"],
         ["--test", "bw500_tone", "--", "--ignored"],
+        ["--test", "bw500_connected", "--", "--ignored"],
     ):
         subprocess.run(command + selection, cwd=ROOT / "rust", env=environment, check=True)
 

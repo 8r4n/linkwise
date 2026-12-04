@@ -63,6 +63,10 @@ fn checksum(mut body: Vec<u8>) -> Vec<u8> {
     body
 }
 
+pub(super) fn bw500_full_payload_bytes(level: u8) -> Option<usize> {
+    Some(Layout::bw500(level)?.body_size() - 1)
+}
+
 pub fn full(level: u8, payload: &[u8], field: u8) -> Option<Vec<u8>> {
     full_body(Layout::bw500(level)?.body_size(), payload, field)
 }

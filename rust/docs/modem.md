@@ -1,9 +1,9 @@
 # Native modem implementation and validation
 
 The native modem includes BW500 waveform codecs for levels 1–7 and a
-wideband index modem. The streaming receiver acquires BW500 levels 1–4 and
-7. The level-5/6 bench decoder takes a known burst start. The stage
-table below tracks the evidence for each part of a connected link.
+wideband index modem. The native WAV and PCM receivers can find all seven
+BW500 levels when supplied with the level-4 and level-5/6 measurement profiles.
+An opt-in virtual responder can receive a connected delivery through level 7.
 
 ## Implemented boundaries
 
@@ -12,7 +12,8 @@ table below tracks the evidence for each part of a connected link.
 | `modem::bw500` | Level 1–3 DATA waveform synthesis, acquisition, soft decisions, turbo decoding and CRC validation | Synthetic audio round trips at all three levels; five published level 1/2 reference recordings |
 | `modem::coding` | CRC, whitening, interleaving and turbo FEC at rates 1/3, 1/2, 2/3, 4/5 and 5/6 | Fixed bit vectors, forced bit errors and post-tail padding tests |
 | `modem::bw500_level4` / `bw500_waveform` | Level-4 channel coding, two-band DBPSK synthesis, pilot-based timing lock and CRC-checked reception | Setup and DATA audio round trips, streaming reception and corruption rejection; uses external measured phases/pulse |
-| `modem::bw500_tone` | Levels 5 and 6 transmit differential QPSK on two or three tones and decode aligned 48 kHz audio | Independent Kestrel transmit/receive comparisons at both levels and a recorded VA2OPS level-6 retry |
+| `modem::bw500_tone` | Levels 5 and 6 transmit differential QPSK on two or three tones and find the symbol timing from scattered pilots | Independent Kestrel transmit/receive comparisons at both levels, adjacent detuned bursts and the full VA2OPS level-6 recording |
+| `modem::bw500_connected` | Caller lead generation, acknowledgment-driven frame sizing and retry from the unacknowledged byte offset | 631-byte delivery into the virtual responder's DATA socket, including a rejected level-7 frame |
 | `modem::setup` | Caller identity frame encode/decode | Published setup vectors, SSID preservation |
 | `modem::bw500_ofdm` | Level-7 DATA waveform synthesis, timing acquisition, tuning-offset estimation and CRC-checked reception | Frequency-bin and taper checks, shifted synthetic bursts and a published transmit-monitor recording |
 | `modem::control` | Callsign-keyed request/response/confirm tones, connected-ack synthesis | Published call and ACK vectors, callsign discrimination |
@@ -37,6 +38,14 @@ drop in energy does not split acquisition. CRC validation gates output and
 overlap suppression prevents the same frame from being emitted again as the
 search advances. The library opts in through
 `Receiver::with_pilot_acquisition()`.
+
+Levels 5 and 6 reserve 36 known phase changes at scattered positions in
+each burst. The receiver tries a start every 32 samples and looks for
+those changes across the carriers. It uses the measured pulse shapes to
+read the symbols at the strongest candidate timings and checks the CRC.
+Set `LINKWISE_BW500_TONE_PROFILE` to enable this in `decode-wav`,
+`receive-pcm` or `receive-audio`. The library entry point is
+`Receiver::with_tone_acquisition(profile_json)`.
 
 For level 7 the receiver looks for a reference symbol that every burst sends
 on the same 11 carriers. That gives it a timing estimate. It compares the
@@ -150,9 +159,15 @@ lead-generator state for the burst. [Capture provenance](https://github.com/sstj
 
 ```sh
 tone=../reference/vara/fixtures/tone
+LINKWISE_BW500_TONE_PROFILE="$tone/bw500-tone.json" cargo run --locked -- decode-wav "$tone/level6.wav"
 cargo run --locked --example bw500_tone -- 6 "$tone/bw500-tone.json" decode 3048 "$tone/level6.wav" received-l6.bin
 cargo run --locked --example bw500_tone -- 6 "$tone/bw500-tone.json" encode 7 received-l6.bin generated-l6.wav
 ```
+
+Starting at the beginning of the 273,600-sample VA2OPS file, `decode-wav`
+reports one level-6 frame at sample 3,040. That is eight samples (0.17 ms)
+from the independently measured start. The decoded bytes match the
+aligned replay.
 
 Both Linkwise and Kestrel decoded the other encoder's complete frame at
 levels 5 and 6 on the file bench. The checked-in tests also compare sampled
@@ -167,6 +182,39 @@ applies to the peer's next delivery. Within a delivery, the receiver can
 request a speed change through its acknowledgment.
 [Measured rate changes](https://github.com/sstjohn/hfmodem/blob/f6b6cf4e07eac6f5d33b631b94b048847bac3658/docs/protocols/vara/06-speed-gearshift.md)
 
+## Connected BW500 rate-change bench
+
+A high-speed Linkwise caller establishes a level-4 session, obtains the
+transmit turn and sends binary DATA to a `linkwise-modemd` subprocess.
+The subprocess reads every frame from its loopback audio socket. With
+`--rx-through-7 TONE_PROFILE` and a high-speed-capable caller, the virtual
+responder requests one level up after each accepted full frame through
+level 6 and holds at level 7. The caller reads each reply from audio.
+The table shows the 631-byte regression in `tools/test-modem.py`.
+
+| DATA attempt | Level | Payload offset | Bytes accepted | Receiver's reply |
+| --- | ---: | ---: | ---: | --- |
+| First frame | 4 | 0 | 43 | Up to 5 |
+| Second frame | 5 | 43 | 90 | Up to 6 |
+| Third frame | 6 | 133 | 132 | Up to 7 |
+| Fourth frame | 7 | 265 | 194 | Hold at 7 |
+| Damaged closing frame | 7 | 459 | 0 | Negative acknowledgment |
+| Retry | 6 | 459 | 132 | Up to 7 |
+| Closing frame | 7 | 591 | 40 | Final acknowledgment |
+
+The test replaces most of the fifth transmission with a 1,500 Hz carrier.
+The caller retains the 459 acknowledged bytes and retries the suffix one
+level lower. The responder's host DATA socket returns the original 631
+bytes once, including when the caller repeats the closing frame.
+
+The caller's training sequence starts from its callsign, advances through
+each level-4 setup attempt and continues across rate changes and retries.
+The test supplies the intermediate control fields and uses a fixed climb
+and one-level fallback. Stock measurements also show larger steps and
+channel-dependent rate choices. Stock high-speed interoperation, reverse
+high-speed DATA and the general full-frame field sequence remain open.
+[Session lead measurements](https://github.com/sstjohn/hfmodem/blob/f6b6cf4e07eac6f5d33b631b94b048847bac3658/docs/protocols/vara/evidence/LEAD-GENERATORS.md) · [Stock-peer bench](../../docs/testing/vara-interoperability.md#stock-caller-to-linkwise-through-bw500-level-7)
+
 ## Route to level 14
 
 | Bandwidth | Differential tone levels above 4 | Differential OFDM levels | Coherent OFDM levels in scope |
@@ -179,17 +227,12 @@ Level identifies a waveform only together with bandwidth. Wide level 14 uses
 differential 8-PSK. Narrow level 13 uses coherent cross 32-QAM.
 [Measured speed-level tables](https://github.com/sstjohn/hfmodem/blob/f6b6cf4e07eac6f5d33b631b94b048847bac3658/docs/protocols/vara/06-speed-gearshift.md)
 
-1. The streaming receiver acquires BW500 level 7 from a continuous
-   recording. The regression suite checks its decoded bytes and sample
-   interval against the aligned replay, and exercises chunk boundaries,
-   tuning offsets, adjacent bursts and incomplete input.
-2. The aligned BW500 level-5/6 waveform codecs and level-5/6/7 DATA
-   containers are available on the bench. Acquire the tone bursts during
-   a session, then connect levels 5–7 to the session lead generator and
-   receiver-driven rate changes.
-   Exercise a climb from level 4 to 7 and a failed frame retried at a lower
-   speed. Compare exact delivered bytes and `BITRATE (7)` in both directions
-   with stock VARA on the isolated cable.
+1. The native receiver acquires BW500 levels 1–7. The suite replays the
+   independent level-6 receive and level-7 transmit-monitor recordings.
+2. The caller-to-virtual-responder bench exercises a climb from 4 to 7
+   and a retry at 6. Qualify the same ladder with a live stock caller.
+   Implement the reverse high-speed delivery at the level advertised by
+   the previous close, and check exact host bytes in both directions.
 3. Extend the differential OFDM path through BW500 level 11 and both wide
    level-14 targets using bandwidth-specific profiles. Add the missing wide
    level 1 and intervening tone modes. Check carrier geometry, phase labels
@@ -213,8 +256,9 @@ LINKWISE_AUDIO_INPUT='Exact device name' LINKWISE_AUDIO_CHANNEL=0 \
 ```
 
 The duration is 1–3600 seconds. Input must support native 48 kHz with the selected
-zero-based channel. An omitted name selects the system default input. To enable level 4, set `LINKWISE_BW500_PROFILE` to the generated measurement
-profile. Levels 1–3 and 7 use built-in waveform parameters. The CLI
+zero-based channel. An omitted name selects the system default input.
+Set `LINKWISE_BW500_PROFILE` for level 4 and `LINKWISE_BW500_TONE_PROFILE`
+for levels 5 and 6. Levels 1–3 and 7 use built-in waveform parameters. The CLI
 emits JSON lines after each completed burst, containing sample ranges, the
 truncation flag, level, control byte and payload hex. It captures input only.
 It does not key PTT, play audio, or establish a link. Microphone permission may
@@ -244,7 +288,7 @@ float WAV. The setup waveform has no synthesized random acquisition lead.
 
 | Stage | Status | Remaining gate |
 | --- | --- | --- |
-| Level-4 waveform | Native single-frame encoder/receiver implemented; local audio tests pass | Independent stock recordings, acquisition lead and multi-frame behavior |
+| Level-4 waveform | Native single-frame codec and callsign-keyed high-speed caller lead | Stock setup and DATA replay across lead states and multi-frame behavior |
 | Audio handshake | Linkwise and stock VARA HF 4.9.1 have established radio-free sessions at BW500, BW2300, and BW2750 | Setup repeatability, device playback, turnaround, and PTT ownership |
 | DATA / ARQ | The virtual host supports measured frame layouts, keyed ACK-loss recovery, selected rate changes, turn handoff, and disconnect | Repeat qualification for recovery and integration with the native station runtime |
 | Host interface | The radio-free bench exposes paired command and DATA sockets and a separate PCM connection | Managed station admission, device ownership, and operational session integration |

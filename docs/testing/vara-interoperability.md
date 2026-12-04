@@ -63,6 +63,34 @@ Retain the Windows bridge logs and stereo float32 VB-CABLE taps with the run.
 A disconnected bridge, audio fault, or missed injection needs investigation
 before counting a run toward sign-off.
 
+### Stock caller to Linkwise through BW500 level 7
+
+The radio-free mixed high-speed run is pending. Use a stock caller whose
+BW500 setup advertises high-speed support. With the option below, the
+Linkwise virtual responder asks the stock caller to go up one level after
+each accepted full DATA frame, up to level 7. Linkwise sends the reverse
+delivery using its existing transmit path.
+
+```sh
+cargo build --locked --manifest-path rust/Cargo.toml --bin linkwise-modemd
+profile=$(python3 tools/fetch-modem-profile.py)
+tone=$(python3 tools/fetch-modem-profile.py --bw500-tone)
+python3 tools/test-vara-interop.py linkwise-responder /path/to/new/bw500-rx7 \
+  --modem rust/target/debug/linkwise-modemd --profile "$profile" \
+  --bw500-rx-through-7 "$tone" --payload-length 512 --reply-length 6 \
+  --stock-binary-seed 417 --verify-reconnect
+```
+
+The stock caller makes two 512-byte writes around a six-byte reverse
+delivery. Each forward write carries enough data for full frames at levels
+4, 5 and 6 (43, 90 and 132 payload bytes) and level-7 DATA. Seed 417
+makes the host bytes reproducible. The runner checks the exact streams,
+both disconnects and the 12-byte same-socket reconnect probe. A passing
+high-speed run also requires the Linkwise responder to accept stock DATA
+at **each of levels 5, 6 and 7**. Inspect
+`result.json` for `bw500_responder_accepted_levels` and the tone profile
+hash, and `linkwise-1.stderr` for the individual receive events.
+
 ## Impairment fixtures
 
 For the GNU Radio HF comparison, use `--hf-snr 32` or `--hf-snr 22`

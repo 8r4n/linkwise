@@ -20,6 +20,7 @@ use linkwise::{
         control::{self, Bandwidth, Bandwidth::Hz500, Bw500IntermediateReply, Message},
         data,
         handshake::{Established, Event},
+        receiver::Bw500HighSpeedDecoder,
         setup::{LinkSetup, Profile},
         waveform::{BurstDetector, bw500 as acquisition},
         wide_level4,
@@ -151,6 +152,8 @@ enum Mode {
     Bw500 {
         profile: String,
         waveform: Box<Waveform>,
+        // Opt-in receive ladder for a virtual responder on an isolated cable.
+        high_speed_rx: Option<Box<Bw500HighSpeedDecoder>>,
     },
     Wide {
         bandwidth: Bandwidth,
@@ -1348,6 +1351,14 @@ impl Engine<'_> {
             return Ok(None);
         }
         let bandwidth = self.mode.bandwidth();
+        let high_speed_rx = match self.mode {
+            Mode::Bw500 { high_speed_rx, .. }
+                if link.called == self.local && link.caller_high_speed =>
+            {
+                high_speed_rx.as_deref()
+            }
+            _ => None,
+        };
         let decoded = match self.mode {
             Mode::Wide { waveform, .. } => {
                 if let Some(frame) = waveform.decode(samples, candidate.clone()) {
@@ -1404,6 +1415,10 @@ impl Engine<'_> {
                             control: frame.frame[43],
                         },
                     )
+                } else if let Some(decoder) = high_speed_rx
+                    && let Some(frame) = decoder.decode_record(samples).map_err(io::Error::other)?
+                {
+                    (frame.level, frame.frame)
                 } else {
                     let mut decoded = bw500::decode_burst(samples, candidate);
                     if decoded.len() > 1 {
@@ -1486,12 +1501,17 @@ impl Engine<'_> {
             }
             self.connected()?;
         }
+        if high_speed_rx.is_some() {
+            eprintln!("BW500 virtual responder accepted DATA level {}", decoded.0);
+        }
         self.receive_bytes.extend(frame.payload);
         self.rejected_over = false;
         let decoded_level = decoded.0;
         self.last_received = Some(decoded);
         if frame.next_receive_level.is_none() {
-            let reply = if bandwidth != Hz500 && decoded_level == 2 && frame.field == 0x95 {
+            let reply = if high_speed_rx.is_some() && (4..7).contains(&decoded_level) {
+                Bw500IntermediateReply::IncreaseOne
+            } else if bandwidth != Hz500 && decoded_level == 2 && frame.field == 0x95 {
                 Bw500IntermediateReply::IncreaseTwo
             } else if bandwidth == Hz500
                 && !responder_sends
@@ -1696,6 +1716,16 @@ pub async fn serve(args: &[String], wide: bool) -> Result<(), Box<dyn std::error
         [call, profile, ports @ ..] => (call, profile, ports),
         _ => return Err("expected callsign and BW500 profile path or wide bandwidth".into()),
     };
+    let (high_speed_rx, ports) = match ports {
+        [flag, path, rest @ ..] if !wide && flag == "--rx-through-7" => {
+            let json = super::setup::read_text(Path::new(path), 128 * 1024)?;
+            (
+                Some(Box::new(Bw500HighSpeedDecoder::from_json(&json)?)),
+                rest,
+            )
+        }
+        _ => (None, ports),
+    };
     let (control, data, audio) = match ports {
         [] => (8300, 8301, 8302),
         [control, data, audio] => (control.parse()?, data.parse()?, audio.parse()?),
@@ -1714,7 +1744,11 @@ pub async fn serve(args: &[String], wide: bool) -> Result<(), Box<dyn std::error
     } else {
         let profile = std::fs::read_to_string(profile)?;
         let waveform = Box::new(Waveform::from_json(&profile)?);
-        Mode::Bw500 { profile, waveform }
+        Mode::Bw500 {
+            profile,
+            waveform,
+            high_speed_rx,
+        }
     };
     let (_stop, stopped) = tokio::sync::watch::channel(false);
     serve_mode(
@@ -1744,7 +1778,11 @@ pub(super) async fn serve_managed(call: &str, profile: &Path) -> io::Result<()> 
     let local = normalize_callsign(call)?;
     let profile = super::setup::read_text(profile, 128 * 1024).map_err(io::Error::other)?;
     let waveform = Box::new(Waveform::from_json(&profile).map_err(io::Error::other)?);
-    let mode = Mode::Bw500 { profile, waveform };
+    let mode = Mode::Bw500 {
+        profile,
+        waveform,
+        high_speed_rx: None,
+    };
     let loopback = SocketAddr::from(([127, 0, 0, 1], 0));
     let (control, data, audio) = tokio::try_join!(
         TcpListener::bind(loopback),
@@ -1824,7 +1862,11 @@ pub(super) async fn serve_winlink_test(
     let waveform = Box::new(Waveform::from_json(&profile)?);
     serve_mode(
         call,
-        Mode::Bw500 { profile, waveform },
+        Mode::Bw500 {
+            profile,
+            waveform,
+            high_speed_rx: None,
+        },
         ports,
         true,
         stop,
@@ -2003,7 +2045,11 @@ pub(super) async fn serve_native(
             let profile = super::setup::read_text(&path, 128 * 1024)?;
             let waveform =
                 Box::new(Waveform::from_json(&profile).map_err(|error| error.to_string())?);
-            Mode::Bw500 { profile, waveform }
+            Mode::Bw500 {
+                profile,
+                waveform,
+                high_speed_rx: None,
+            }
         }
         2300 | 2750 => {
             let bandwidth = if bandwidth == 2300 {

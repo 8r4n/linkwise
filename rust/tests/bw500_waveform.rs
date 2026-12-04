@@ -216,6 +216,120 @@ fn two_roles_establish_only_after_audio_confirm_and_transmit_completion() {
 
 #[test]
 #[ignore = "requires the verified external level-4 measurement profile"]
+fn high_speed_setup_retries_key_the_next_lead_and_hand_it_to_data() {
+    use linkwise::modem::{
+        audio_handshake::{Action, AudioHandshake},
+        handshake::{Burst, Event},
+    };
+    use std::time::Duration;
+    let profile =
+        std::fs::read_to_string(std::env::var("LINKWISE_BW500_PROFILE").unwrap()).unwrap();
+    let mut station = AudioHandshake::new(
+        LinkSetup {
+            caller: "W9SSJ".into(),
+            high_speed: true,
+            requested_level: 4,
+        },
+        false,
+        Duration::from_secs(10),
+        Waveform::from_json(&profile).unwrap(),
+    )
+    .unwrap();
+    let now = Duration::ZERO;
+    let Some(Action::Transmit { token, .. }) = station.handle(
+        now,
+        Event::Call {
+            called: "W1AW".into(),
+        },
+    ) else {
+        panic!("expected connect request");
+    };
+    station.handle(
+        now,
+        Event::Transmitted {
+            token,
+            success: true,
+        },
+    );
+    // PCM samples from hfmodem f6b6cf4 varahf500_tx.synth_burst, scaled to
+    // Linkwise's 0.25 gain. The taps span the keyed lead and differential DATA.
+    let samples = [534, 1751, 3003, 4071, 4590, 21000, 92522];
+    for (burst, expected) in [
+        (
+            Burst::Response {
+                called: "W1AW".into(),
+            },
+            [
+                0.20358087,
+                -0.00107041,
+                -0.01630478,
+                0.19290288,
+                0.24119592,
+                -0.09763078,
+                0.10013357,
+            ],
+        ),
+        (
+            Burst::SetupRejected {
+                called: "W1AW".into(),
+            },
+            [
+                -0.20358087,
+                0.03304064,
+                0.08029831,
+                0.21616798,
+                0.25004797,
+                -0.09252254,
+                -0.08348197,
+            ],
+        ),
+    ] {
+        let Some(Action::Transmit { token, audio }) = station.handle(now, Event::Received(burst))
+        else {
+            panic!("expected level-4 setup");
+        };
+        assert!(station.take_caller_lead().is_none());
+        for (&i, sample) in samples.iter().zip(expected) {
+            assert!(
+                (audio[i] - sample).abs() < 1e-6,
+                "sample {i}: {} vs {sample}",
+                audio[i]
+            );
+        }
+        station.handle(
+            now,
+            Event::Transmitted {
+                token,
+                success: true,
+            },
+        );
+    }
+    let Some(Action::Transmit { token, .. }) = station.handle(
+        now,
+        Event::Received(Burst::ConnectedAck {
+            caller: "W9SSJ".into(),
+        }),
+    ) else {
+        panic!("expected confirm");
+    };
+    assert!(matches!(
+        station.handle(
+            now,
+            Event::Transmitted {
+                token,
+                success: true
+            }
+        ),
+        Some(Action::Established(_))
+    ));
+    let mut lead = station.take_caller_lead().unwrap();
+    lead.begin_delivery();
+    assert_eq!(lead.take_burst(4), Some(8_120_843));
+    assert!(station.take_caller_lead().is_none());
+}
+
+#[test]
+#[ignore = "requires the verified external level-4 measurement profile"]
 fn level4_streaming_receiver_preserves_data_and_rejects_corrupted_audio() {
     use linkwise::modem::{data, receiver::Receiver};
     let path = std::env::var("LINKWISE_BW500_PROFILE").unwrap();

@@ -91,6 +91,10 @@ cargo run --locked --features audio-device --bin linkwise-modemd -- \
   --serve-virtual-bw500 W1AW "$profile" 8300 8301 8302
 ```
 
+For the connected rate-change bench, insert `--rx-through-7 TONE_PROFILE`
+before the ports. A high-speed caller can then send levels 4–7 into the
+virtual responder. [Worked transfer and retry](modem.md#connected-bw500-rate-change-bench)
+
 The command, DATA, and audio sockets bind to IPv4 loopback. Attach an audio
 peer and the two host sockets before calling or enabling `LISTEN ON`.
 Only one paired host and one cable connection are served at a time. The

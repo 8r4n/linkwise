@@ -28,6 +28,8 @@ pub struct Established {
     pub caller: String,
     pub called: String,
     pub responder_first_level: u8,
+    /// Capability bit carried in the caller's validated setup frame.
+    pub caller_high_speed: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -85,6 +87,7 @@ struct Session {
     caller: Option<String>,
     called: String,
     responder_first_level: u8,
+    caller_high_speed: bool,
 }
 
 /// Reusable controller for one pending establishment. Successful completion
@@ -186,6 +189,7 @@ impl Handshake {
                     caller: Some(self.local.caller.clone()),
                     called: called.clone(),
                     responder_first_level: LEVEL,
+                    caller_high_speed: self.local.high_speed,
                 });
                 Some(self.transmit(
                     now,
@@ -200,6 +204,7 @@ impl Handshake {
                     caller: None,
                     called: called.clone(),
                     responder_first_level: LEVEL,
+                    caller_high_speed: false,
                 });
                 Some(self.transmit(
                     now,
@@ -248,6 +253,7 @@ impl Handshake {
             {
                 let caller = setup.caller;
                 session.caller = Some(caller.clone());
+                session.caller_high_speed = setup.high_speed;
                 session.responder_first_level = setup.requested_level.min(LEVEL);
                 (
                     Burst::ConnectedAck { caller },
@@ -310,6 +316,7 @@ impl Handshake {
             caller: session.caller.expect("setup precedes establishment"),
             called: session.called,
             responder_first_level: session.responder_first_level,
+            caller_high_speed: session.caller_high_speed,
         })
     }
 
@@ -407,6 +414,7 @@ mod tests {
                     caller: "KN6MQS".into(),
                     called: "W1A".into(),
                     responder_first_level: 3,
+                    caller_high_speed: false,
                 }))
             );
         }
@@ -483,6 +491,7 @@ mod tests {
                 caller: "W9SSJ".into(),
                 called: "W1AW".into(),
                 responder_first_level: 4,
+                caller_high_speed: false,
             })
         };
         assert_eq!(

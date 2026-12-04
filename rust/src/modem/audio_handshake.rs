@@ -5,6 +5,7 @@
 //! schedules turnaround and maintains exclusive ownership of the audio route.
 
 use super::{
+    bw500_connected::Lead,
     bw500_waveform::Waveform,
     control::{self, Bandwidth, Message},
     handshake::{self, Burst, Event, Expected, Handshake},
@@ -22,6 +23,7 @@ pub enum Action {
 pub struct AudioHandshake {
     protocol: Handshake,
     waveform: SetupWaveform,
+    caller_lead: Option<Lead>,
 }
 
 enum SetupWaveform {
@@ -64,10 +66,16 @@ impl Codec<'_> {
         }
     }
 
-    fn render_setup(self, setup: &LinkSetup) -> Option<Vec<f32>> {
+    fn render_setup(self, setup: &LinkSetup, lead: Option<u32>) -> Option<Vec<f32>> {
         let frame = setup.encode(self.profile())?;
         match self {
-            Self::Bw500(waveform) => waveform.synthesize(&frame.try_into().ok()?),
+            Self::Bw500(waveform) => {
+                let frame = frame.try_into().ok()?;
+                match lead {
+                    Some(state) => waveform.synthesize_with_lead(&frame, state),
+                    None => waveform.synthesize(&frame),
+                }
+            }
             Self::Wide(_, waveform) => waveform.synthesize(
                 &frame.try_into().ok()?,
                 &mut waveform.setup_lead(&setup.caller)?,
@@ -99,6 +107,7 @@ impl AudioHandshake {
         Some(Self {
             protocol: Handshake::new(local, listen, timeout)?,
             waveform: SetupWaveform::Bw500(Box::new(waveform)),
+            caller_lead: None,
         })
     }
 
@@ -115,6 +124,7 @@ impl AudioHandshake {
                 bandwidth,
                 Box::new(wide_level4::Waveform::new(bandwidth)?),
             ),
+            caller_lead: None,
         })
     }
 
@@ -127,6 +137,15 @@ impl AudioHandshake {
 
     pub fn deadline(&self) -> Option<Duration> {
         self.protocol.deadline()
+    }
+
+    /// Hand the high-speed BW500 caller's training sequence to its DATA sender
+    /// after confirmation. It includes every transmitted setup attempt.
+    pub fn take_caller_lead(&mut self) -> Option<Lead> {
+        if self.protocol.deadline().is_some() {
+            return None;
+        }
+        self.caller_lead.take()
     }
 
     pub fn handle(&mut self, now: Duration, event: Event) -> Option<Action> {
@@ -149,9 +168,12 @@ impl AudioHandshake {
     fn encode(&mut self, now: Duration, action: handshake::Action) -> Option<Action> {
         Some(match action {
             handshake::Action::Established(session) => Action::Established(session),
-            handshake::Action::Failed(failure) => Action::Failed(failure),
+            handshake::Action::Failed(failure) => {
+                self.caller_lead = None;
+                Action::Failed(failure)
+            }
             handshake::Action::Transmit { token, burst } => {
-                let audio = encode(self.codec(), &burst);
+                let audio = self.render(&burst);
                 match audio {
                     Some(audio) => Action::Transmit { token, audio },
                     None => {
@@ -166,6 +188,23 @@ impl AudioHandshake {
                 }
             }
         })
+    }
+
+    fn render(&mut self, burst: &Burst) -> Option<Vec<f32>> {
+        match burst {
+            Burst::Request { .. } | Burst::Response { .. } => self.caller_lead = None,
+            Burst::Setup(setup)
+                if setup.high_speed && self.codec().bandwidth() == Bandwidth::Hz500 =>
+            {
+                if self.caller_lead.is_none() {
+                    self.caller_lead = Some(Lead::caller(&setup.caller)?);
+                }
+                let state = self.caller_lead.as_mut()?.take_burst(4)?;
+                return self.codec().render_setup(setup, Some(state));
+            }
+            _ => {}
+        }
+        encode(self.codec(), burst)
     }
 }
 
@@ -242,7 +281,7 @@ fn encode(codec: Codec<'_>, burst: &Burst) -> Option<Vec<f32>> {
         Burst::Response { called } => {
             Message::ConnectResponse(codec.bandwidth()).synthesize(called)
         }
-        Burst::Setup(setup) => codec.render_setup(setup),
+        Burst::Setup(setup) => codec.render_setup(setup, None),
         Burst::ConnectedAck { caller } => {
             control::synthesize_connected_ack(codec.bandwidth(), caller)
         }
