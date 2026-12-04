@@ -16,3 +16,7 @@ latexmk -pdf -interaction=nonstopmode -halt-on-error -outdir=build presentation.
 The October presentation records the initial setup and static analysis.
 The November 25 entry records station integration, Rocky server and WSL
 verification, and the remaining qualification.
+The December 3–4 entry follows one decoded audio frame through the receiver,
+records the modem and Windows bench work, and links to the tested Kestrel
+source and recordings. It documents the live high-speed test that still
+requires a registered commercial peer.
