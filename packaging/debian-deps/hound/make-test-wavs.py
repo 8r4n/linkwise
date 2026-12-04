@@ -23,6 +23,9 @@ def write(name, samples, *, channels=1, rate=44100, bits=16, width=None,
         fmt = fmt[:-2] + struct.pack("<HHHI", width * 8, 22,
                                      0 if zero_valid else bits, 4 if channels == 1 else 3)
         fmt += struct.pack("<IHH", code, 0, 0x10) + bytes.fromhex("800000aa00389b71")
+    elif name == "nonstandard-01":
+        # Original regression: a regular PCM tag with a 40-byte format header.
+        fmt += bytes(24)
     elif name.startswith("waveformatex-"):
         fmt += bytes(2)
     if floating:
@@ -60,6 +63,6 @@ write("waveformatextensible-24bit-192kHz-mono", [-17, 4194319, -6291437, 8355817
       rate=192000, bits=24, extended=True)
 write("waveformatextensible-32bit-48kHz-stereo", longs, rate=48000, bits=32, channels=2,
       extended=True)
-write("nonstandard-01", [0, 0], bits=24, extended=True)
+write("nonstandard-01", [0, 0], bits=24)
 write("nonstandard-02", longs, rate=48000, channels=2, bits=32, extended=True, zero_valid=True)
 write("pop", mono)

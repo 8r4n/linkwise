@@ -10,6 +10,8 @@ mkdir -p "$1"
 out=$(CDPATH= cd -- "$1" && pwd)
 overlay=$(mktemp -d)
 trap 'rm -rf "$overlay"' EXIT
+# debcargo creates its extraction directory under the working directory.
+cd "$out"
 for crate in hound mail-builder pin-project-lite; do
     case "$crate" in
         hound) version=3.5.1; checksum=62adaabb884c94955b19907d60019f4e145d091c75345379e70d1ee696f7854f ;;

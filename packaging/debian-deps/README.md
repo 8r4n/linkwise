@@ -4,7 +4,7 @@ These recipes build three Rust library packages against Debian unstable. The res
 
 | Source package | Candidate | Changes |
 | --- | --- | --- |
-| `rust-hound` | `3.5.1+ds-1~linkwise2` | Repack the crate without upstream WAV fixtures of uncertain provenance and an example that requires obsolete CPAL 0.2. Generate tiny WAVs from the numeric assertions in the Apache-licensed upstream tests. The original fuzz regression corpus stays excluded. Run the file-append test in a writable temporary directory. |
+| `rust-hound` | `3.5.1+ds-1~linkwise3` | Repack the crate without upstream WAV fixtures of uncertain provenance and an example that requires obsolete CPAL 0.2. Generate tiny WAVs from the numeric assertions in the Apache-licensed upstream tests. The original fuzz regression corpus stays excluded. Run the file-append test in a writable temporary directory. |
 | `rust-mail-builder` | `0.4.4-1~linkwise1` | Keep the hostname feature and the MIME round-trip tests. The machine-readable copyright includes Nick Galbreath's notice for the embedded base64 table. |
 | `rust-pin-project-lite` | `0.2.19-1~linkwise1` | Carry forward Debian 0.2.17's copyright notices and changelog, then package upstream's maintained fix. Exclude two nightly-only test drivers whose upstream Git-only test dependencies are absent from the published crate. The stable tests still run. |
 
