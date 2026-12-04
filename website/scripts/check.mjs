@@ -243,7 +243,8 @@ for (const { code, dir = "ltr" } of locales) {
         const guide = translation(code, source) ? `/linkwise/reference/${code}/${source}/` : `/linkwise/install/${id}.md`;
         assert.ok(html.includes(`id="${id}"`) && html.includes(guide) && html.includes(workflow), path + id);
       }
-      assert.ok(html.includes("Windows import and first launch remain open"), path);
+      assert.ok(html.includes("Windows Server 2025 installed the x64 image") &&
+        html.includes("ARM64 still awaits a Windows boot test"), path);
     }
     if (["downloads", "guide", "varac", "winlink"].includes(page)) {
       assert.ok(html.includes(supportLinks.reportBug) && html.includes(supportLinks.knownIssues), path);
@@ -258,6 +259,8 @@ for (const { code, dir = "ltr" } of locales) {
       assert.ok(html.includes("VARA HF → Linkwise") && html.includes("Linkwise → VARA HF"), path);
     }
     if (page === "capabilities") {
+      assert.ok(html.includes("levels 1–13 at 500 Hz") && html.includes("levels 1–14 at 2300 and 2750 Hz"), path);
+      assert.ok(html.includes("Kestrel") && html.includes("vara-interoperability.md#bidirectional-high-speed-data"), path);
       assert.ok(html.includes('id="build"') && html.includes("--features audio-device"), path);
       assert.ok(html.includes('id="station"') && html.includes("commissioned RMS/CMS exchange"), path);
       assert.ok(html.includes("/docs/architecture/station-integration-status.md/") && html.includes(repository + "/blob/main/docs/whitepaper/README.md"), path);

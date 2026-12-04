@@ -91,12 +91,28 @@ cargo run --locked --features audio-device --bin linkwise-modemd -- \
   --serve-virtual-bw500 W1AW "$profile" 8300 8301 8302
 ```
 
+For two-way rate negotiation at 500 Hz, fetch the tone profile with
+`tone=$(python3 ../tools/fetch-modem-profile.py --bw500-tone)` and insert
+`--through-level 13 "$tone"` before the ports. The older
+`--rx-through-7 TONE_PROFILE` selects the BW500 level-7 fixture.
+For a wide channel, select its bandwidth in hertz on the wide host.
+This example starts a 2300 Hz station with a ceiling of 14. Use 2750
+in the same position for the other wide channel.
+
+```sh
+tone=$(python3 ../tools/fetch-modem-profile.py --bw500-tone)
+cargo run --locked --bin linkwise-modemd -- \
+  --serve-virtual-wide W1AW 2300 --through-level 14 "$tone" 8300 8301 8302
+```
+
+[Worked transfer and retry](modem.md#connected-bw500-rate-change-bench)
+
 The command, DATA, and audio sockets bind to IPv4 loopback. Attach an audio
 peer and the two host sockets before calling or enabling `LISTEN ON`.
 Only one paired host and one cable connection are served at a time. The
 audio socket carries one burst per record. Each record is a four-byte
 big-endian sample count followed by that many little-endian IEEE float
-samples at 48 kHz mono. The limit is 288,000 samples per record. Route each
+samples at 48 kHz mono. The limit is 384,000 samples per record, including capture margins around a two-block BW500 level-13 burst. Route each
 burst to the peer before returning its response. Use a trusted isolated
 test environment for the unauthenticated sockets.
 

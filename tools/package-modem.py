@@ -11,6 +11,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+from urllib.parse import quote, unquote, urlsplit
 import xml.etree.ElementTree as ET
 
 from modem_licenses import notices
@@ -31,22 +32,45 @@ def run(*args, cwd=ROOT, capture=False, env=None):
     ).stdout
 
 
-def stage(binaries, docs, binary_dir, suffix, guide, third_party):
+def stage_guides(docs, guide, extra_guides):
+    guides = {
+        ROOT / "docs/install" / f"{guide}.md": "Install.md",
+        ROOT / "rust/docs/modem-setup.md": "Station-setup.md",
+    }
+    if guide == "windows":
+        guides[ROOT / "docs/install/winlink-quick-start.md"] = "Winlink-Quick-Start.md"
+    guides.update({ROOT / "rust/docs" / name: name for name in extra_guides})
+
+    for source, name in guides.items():
+        def installed_link(match):
+            destination = match[1]
+            link = urlsplit(destination)
+            if link.scheme or link.netloc or not link.path:
+                return destination
+            target = (source.parent / unquote(link.path)).resolve(strict=True)
+            if target in guides:
+                return link._replace(path=guides[target]).geturl()
+            relative = quote(target.relative_to(ROOT).as_posix())
+            return link._replace(scheme="https", netloc="github.com",
+                                 path=f"/8r4n/linkwise/blob/main/{relative}").geturl()
+
+        content = source.read_text(encoding="utf-8")
+        # The installed guides share one directory and some have new filenames.
+        content = re.sub(r"(?<=\]\()([^()\s]+)(?=\))", installed_link, content)
+        (docs / name).write_text(content, encoding="utf-8")
+        (docs / name).chmod(0o644)
+
+
+def stage(binaries, docs, binary_dir, suffix, guide, third_party, extra_guides=()):
     binaries.mkdir(parents=True, exist_ok=True)
     docs.mkdir(parents=True, exist_ok=True)
     for program in PROGRAMS:
         name = program + suffix
         shutil.copyfile(binary_dir / name, binaries / name)
         (binaries / name).chmod(0o755)
-    for source, name in (
-        (ROOT / "LICENSE", "LICENSE"),
-        (ROOT / "docs/install" / f"{guide}.md", "Install.md"),
-        (ROOT / "rust/docs/modem-setup.md", "Station-setup.md"),
-    ):
-        shutil.copyfile(source, docs / name)
-        (docs / name).chmod(0o644)
-
-
+    stage_guides(docs, guide, extra_guides)
+    shutil.copyfile(ROOT / "LICENSE", docs / "LICENSE")
+    (docs / "LICENSE").chmod(0o644)
     (docs / "THIRD-PARTY-NOTICES.txt").write_text(third_party, encoding="utf-8")
 
 
@@ -131,13 +155,13 @@ def build_rpm(work, binary_dir, version, architecture, output, third_party, rele
     full = release == "3.rockyfull"
     mail = full or release == "1.rockymail"
     docs = payload / "usr/share/doc/linkwise-modem"
-    stage(payload / "usr/bin", docs, binary_dir, "", "rocky-server" if mail else "fedora", third_party)
+    extra_guides = ("chat.md", "pki.md", "secure-transfer.md", "modem-demo.md") if full else ()
+    stage(payload / "usr/bin", docs, binary_dir, "", "rocky-server" if mail else "fedora",
+          third_party, extra_guides)
     stage_man_pages(payload / "usr/share/man")
     stage_linux_units(payload)
     if full:
         shutil.copy2(binary_dir / "modem-demo", payload / "usr/bin/modem-demo")
-        for name in ("chat.md", "pki.md", "secure-transfer.md", "modem-demo.md"):
-            shutil.copyfile(ROOT / "rust/docs" / name, docs / name)
     if mail:
         for protocol in ("smtp", "imap"):
             name = f"linkwise-mail-{protocol}.service"
@@ -208,7 +232,6 @@ def build_pkg(work, binary_dir, version, architecture, output, identity, applica
 def build_exe(work, binary_dir, version, architecture, output, compiler, thumbprint, third_party):
     stage(work, work, binary_dir, ".exe", "windows", third_party)
     shutil.copy2(ROOT / "packaging/windows/Configure-Winlink.ps1", work)
-    shutil.copy2(ROOT / "docs/install/winlink-quick-start.md", work / "Winlink-Quick-Start.md")
     if thumbprint:
         for program in PROGRAMS:
             sign_windows(work / (program + ".exe"), thumbprint)

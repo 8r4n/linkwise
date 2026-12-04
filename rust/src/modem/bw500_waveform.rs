@@ -100,13 +100,57 @@ impl Waveform {
     /// One CRC-protected frame, at 48 kHz. Nine initial symbol slots precede
     /// the reference; acquisition lead randomness is not synthesized here.
     pub fn synthesize(&self, frame: &[u8; bw500_level4::FRAME_BYTES]) -> Option<Vec<f32>> {
+        self.render(frame, None)
+    }
+
+    /// Render the session's measured BPSK lead and reference signs. Row zero
+    /// seeds the two differential chains. The next eight rows key the lead.
+    pub fn synthesize_with_lead(
+        &self,
+        frame: &[u8; bw500_level4::FRAME_BYTES],
+        lead_state: u32,
+    ) -> Option<Vec<f32>> {
+        if lead_state > 0xff_ffff {
+            return None;
+        }
+        let mut random = Random24(lead_state);
+        let signs = std::array::from_fn(|_| {
+            std::array::from_fn(|_| if random.draw(2) == 0 { 1.0 } else { -1.0 })
+        });
+        self.render(frame, Some(signs))
+    }
+
+    fn render(
+        &self,
+        frame: &[u8; bw500_level4::FRAME_BYTES],
+        lead: Option<[[f64; 2]; 9]>,
+    ) -> Option<Vec<f32>> {
         let bits = bw500_level4::encode(frame)?;
         let length = PREFIX + COLUMNS * HOP + 1;
         let mut audio = vec![0.0; length];
         let mut bit = 0;
         for band in 0..2 {
             let frequency = [1350.0, 1650.0][band];
+            let mut add_symbol = |center, reference: Cell, polarity| {
+                for (tap, &gain) in self.pulse.iter().enumerate() {
+                    let n = center + tap - HOP / 2;
+                    let (sin, cos) = (TAU * frequency * n as f64 / 48_000.0).sin_cos();
+                    audio[n] +=
+                        (0.25 * polarity * gain * (reference.0 * cos + reference.1 * sin)) as f32;
+                }
+            };
+            let stagger = band * HOP / 2;
             let mut polarity = 1.0;
+            if let Some(signs) = &lead {
+                polarity = signs[0][band];
+                for (column, row) in signs[1..].iter().enumerate() {
+                    add_symbol(
+                        (column + 1) * HOP + stagger,
+                        self.reference[band][column],
+                        row[band],
+                    );
+                }
+            }
             for column in 0..COLUMNS {
                 if column > 0 && !self.pilots[band][column] {
                     if bits[bit] != 0 {
@@ -114,14 +158,11 @@ impl Waveform {
                     }
                     bit += 1;
                 }
-                let reference = self.reference[band][column];
-                let center = PREFIX + column * HOP + band * HOP / 2;
-                for (tap, &gain) in self.pulse.iter().enumerate() {
-                    let n = center + tap - HOP / 2;
-                    let (sin, cos) = (TAU * frequency * n as f64 / 48_000.0).sin_cos();
-                    audio[n] +=
-                        (0.25 * polarity * gain * (reference.0 * cos + reference.1 * sin)) as f32;
-                }
+                add_symbol(
+                    PREFIX + column * HOP + stagger,
+                    self.reference[band][column],
+                    polarity,
+                );
             }
         }
         debug_assert_eq!(bit, bw500_level4::CODED_CELLS);

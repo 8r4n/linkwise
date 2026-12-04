@@ -21,11 +21,20 @@ pub enum Bandwidth {
 #[derive(Clone, Copy, Debug)]
 pub enum Message {
     ConnectRequest(Bandwidth),
+    /// Stock repeats its 31 called-station tones behind one preamble symbol.
+    ConnectRequestRetry(Bandwidth),
     ConnectResponse(Bandwidth),
     /// Observed caller recovery burst in a stock BW500 session.
     Bw500Recovery,
     Bw500Confirm,
     WideConfirm(Bandwidth),
+    /// The caller confirms and sets the responder's initial DATA level (4–6).
+    ConfirmAt(u8),
+    /// Long, single-tone DATA verdict indexed by the answering station role.
+    DataReply {
+        responder: bool,
+        step: Bw500IntermediateReply,
+    },
     WideSetupNak(Bandwidth),
     QueryMissingData,
     Bw500DataNakQuery,
@@ -69,9 +78,19 @@ impl Message {
     fn tones_on(self, key: &str, bandwidth: Bandwidth) -> Option<Vec<u8>> {
         use Bandwidth::*;
         let (head, count, seed_offset, preadvance, base, coarse_bins, alternate) = match self {
-            Self::ConnectRequest(Hz500) => (REQUEST_PREAMBLE, 31, 57, 1, 50, 2, false),
-            Self::ConnectRequest(Hz2300) => (REQUEST_PREAMBLE, 31, 50, 1, 29, 5, true),
-            Self::ConnectRequest(Hz2750) => (REQUEST_PREAMBLE, 31, 58, 1, 29, 5, true),
+            Self::ConnectRequest(bw) | Self::ConnectRequestRetry(bw) => {
+                let preamble = if matches!(self, Self::ConnectRequestRetry(_)) {
+                    &REQUEST_PREAMBLE[..1]
+                } else {
+                    REQUEST_PREAMBLE
+                };
+                let (seed, base, bins, alternate) = match bw {
+                    Hz500 => (57, 50, 2, false),
+                    Hz2300 => (50, 29, 5, true),
+                    Hz2750 => (58, 29, 5, true),
+                };
+                (preamble, 31, seed, 1, base, bins, alternate)
+            }
             Self::ConnectResponse(Hz500) => (RESPONSE_PREAMBLE, 15, 289, 721, 50, 2, false),
             Self::ConnectResponse(Hz2300) => (RESPONSE_PREAMBLE, 15, 289, 511, 29, 5, true),
             Self::ConnectResponse(Hz2750) => (RESPONSE_PREAMBLE, 15, 579, 91, 22, 6, true),
@@ -86,6 +105,25 @@ impl Message {
             }
             Self::WideConfirm(Hz2300) => (&[62][..], 15, 1551, 91, 29, 5, true),
             Self::WideConfirm(Hz2750) => (&[62][..], 15, 1551, 91, 22, 6, true),
+            Self::ConfirmAt(level @ 4..=6) => (
+                &[62][..],
+                15,
+                1551,
+                1 + 30 * u32::from(level - 1),
+                50,
+                2,
+                false,
+            ),
+            Self::ConfirmAt(_) => return None,
+            Self::DataReply { responder, step } => (
+                &[74][..],
+                31,
+                if responder { 288 } else { 60 },
+                1 + 62 * step.frame() as u32,
+                50,
+                2,
+                false,
+            ),
             Self::Bw500KeepaliveA => (&[74][..], 31, 1550, 187, 50, 2, false),
             Self::Bw500KeepaliveB => (&[74][..], 31, 60, 1241, 50, 2, false),
             Self::Bw500FinalQueryShort => (&[62][..], 15, 61, 331, 50, 2, false),
@@ -111,13 +149,17 @@ impl Message {
             Self::SessionDisconnectShort => (&[62][..], 15, 61, 61, 50, 2, false),
         };
         let (base, coarse_bins, alternate) = match self {
-            Self::Bw500KeepaliveA
+            Self::ConfirmAt(_)
+            | Self::DataReply { .. }
+            | Self::Bw500KeepaliveA
             | Self::Bw500KeepaliveB
             | Self::Bw500CallerTurnRequest
             | Self::Bw500ResponderTurnRequest
             | Self::Bw500CallerTurnRelease
             | Self::Bw500ResponderTurnRelease
             | Self::QueryMissingData
+            | Self::Bw500FinalQueryShort
+            | Self::Bw500AlternateQueryShort
             | Self::Bw500FinalQuery
             | Self::Bw500AlternateQuery
             | Self::Bw500IntermediateQueryAck
@@ -165,8 +207,9 @@ impl Message {
         bandwidth: Bandwidth,
     ) -> Option<usize> {
         let bins = self.tones_on(key, bandwidth)?;
-        let robust = bandwidth == Bandwidth::Hz500
-            && (bins.len() >= 20 || matches!(self, Self::Bw500Confirm));
+        let robust = matches!(self, Self::ConnectRequest(_) | Self::ConnectRequestRetry(_))
+            || bandwidth == Bandwidth::Hz500
+                && (bins.len() >= 20 || matches!(self, Self::Bw500Confirm | Self::ConfirmAt(_)));
         if let Some(start) = find_single_tones(&bins, audio, estimated_start, robust) {
             return Some(start);
         }
@@ -186,7 +229,7 @@ impl Message {
         // match to their own callsign-keyed tail.
         let (head, seed, advances, count): (&[u8], _, &[_], _) = match self {
             Self::ConnectResponse(Bandwidth::Hz500) => (RESPONSE_PREAMBLE, 289, &[691, 661], 15),
-            Self::Bw500Confirm => (&[62], 1551, &[61], 15),
+            Self::Bw500Confirm | Self::ConfirmAt(4) => (&[62], 1551, &[61], 15),
             Self::Bw500KeepaliveA => (&[74], 1550, &[125], 31),
             _ => return None,
         };
@@ -399,6 +442,28 @@ pub enum Bw500IntermediateReply {
 }
 
 impl Bw500IntermediateReply {
+    /// Host-level deltas carried by the six delivered-frame answers.
+    pub const LEVEL_STEPS: [(Self, i8); 6] = [
+        (Self::SameLevel, 0),
+        (Self::IncreaseOne, 1),
+        (Self::IncreaseTwo, 2),
+        (Self::IncreaseThree, 3),
+        (Self::IncreaseFour, 4),
+        (Self::DecreaseOne, -1),
+    ];
+
+    fn frame(self) -> usize {
+        match self {
+            Self::SameLevel => 0,
+            Self::IncreaseOne => 6,
+            Self::IncreaseTwo => 4,
+            Self::IncreaseThree => 7,
+            Self::IncreaseFour => 8,
+            Self::DecreaseOne => 5,
+            Self::NotDelivered => 1,
+        }
+    }
+
     /// Called-station keyed intermediate answer. The role identifies the
     /// station sending the answer, independently of which station sent DATA.
     pub fn tones(self, called: &str, responder_sends: bool) -> Option<[[u8; 2]; 8]> {
@@ -411,17 +476,8 @@ impl Bw500IntermediateReply {
         responder_sends: bool,
         bandwidth: Bandwidth,
     ) -> Option<[[u8; 2]; 8]> {
-        let frame = match self {
-            Self::SameLevel => 0,
-            Self::IncreaseOne => 6,
-            Self::IncreaseTwo => 4,
-            Self::IncreaseThree => 7,
-            Self::IncreaseFour => 8,
-            Self::DecreaseOne => 5,
-            Self::NotDelivered => 1,
-        };
         let seed = if responder_sends { 290 } else { 62 };
-        let tail = answer_tail(bandwidth, called, seed, frame)?;
+        let tail = answer_tail(bandwidth, called, seed, self.frame())?;
         let mut pairs = [[64, 67]; 8];
         pairs[1..].copy_from_slice(&tail);
         Some(pairs)
@@ -674,6 +730,48 @@ fn render<const N: usize>(symbols: impl IntoIterator<Item = [u8; N]>) -> Vec<f32
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tracks_detuned_wide_full_and_retry_requests_with_a_complete_keyed_tail() {
+        for (bw, offset) in [(Bandwidth::Hz2300, 22.0), (Bandwidth::Hz2750, -22.0)] {
+            for request in [
+                Message::ConnectRequest(bw),
+                Message::ConnectRequestRetry(bw),
+            ] {
+                let mut pcm = vec![0.0; 384];
+                for bin in request.tones("W1A").unwrap() {
+                    let frequency = f64::from(bin) * 48_000.0 / SYMBOL_SAMPLES as f64 + offset;
+                    pcm.extend(
+                        (0..SYMBOL_SAMPLES)
+                            .map(|i| (2.0 * PI * frequency * i as f64 / 48_000.0).sin() as f32),
+                    );
+                }
+                assert!(request.find_on("W1A", &pcm, 512, bw).is_some());
+                assert!(request.find_on("W1B", &pcm, 512, bw).is_none());
+            }
+        }
+    }
+
+    #[test]
+    fn stock_short_connect_request_keeps_all_31_called_station_tones() {
+        // Same bins on three consecutive requests from Windows VARA HF 4.9.3.
+        let observed = [
+            74, 64, 52, 62, 68, 54, 62, 62, 66, 66, 70, 60, 70, 72, 58, 50, 60, 76, 54, 66, 62, 60,
+            70, 76, 70, 68, 76, 60, 76, 72, 70, 58,
+        ];
+        assert_eq!(
+            Message::ConnectRequestRetry(Bandwidth::Hz500)
+                .tones("W1A")
+                .unwrap(),
+            observed
+        );
+        for bw in [Bandwidth::Hz500, Bandwidth::Hz2300, Bandwidth::Hz2750] {
+            let full = Message::ConnectRequest(bw).tones("W1A").unwrap();
+            let short = Message::ConnectRequestRetry(bw).tones("W1A").unwrap();
+            assert_eq!(short[0], full[0]);
+            assert_eq!(short[1..], full[REQUEST_PREAMBLE.len()..]);
+        }
+    }
 
     #[test]
     fn finds_stock_bw500_chat_response() {

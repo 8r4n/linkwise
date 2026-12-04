@@ -124,6 +124,18 @@ test -n "$rpm" && bash tools/rocky-wsl/build-image.sh "$rpm" "$output_dir"
 Use the `.wsl` image and `.wsl.sha256` file generated in the output
 directory. Retain the build revision and log with the artifacts.
 
+## December 4, 2026 Windows test
+
+Windows Server 2025 verified the x64 image checksum and installed it with
+`wsl --install --from-file`. Rocky Linux 9.9 booted with systemd. The test
+verified the installed `1.rockymail` RPM and ran `linkwise-modemd --simulate`,
+which recovered a lost answer and acknowledged all 256 test bytes.
+[Windows x64 install and boot log](https://github.com/8r4n/linkwise/actions/runs/47349233271/job/145099775426)
+
+The ARM64 image passed its RPM and modem checks on Linux. ARM64 still
+awaits a Windows boot test.
+[ARM64 image checks](https://github.com/8r4n/linkwise/actions/runs/47349233271/job/145096984367)
+
 ## November 25, 2026 build record
 
 The archives were assembled at `7c8ad67` from Rocky Linux 9.9 WSL bases.
@@ -138,4 +150,4 @@ container. Both RPMs used the same Rust source.
 
 Both finished archives passed SHA-256 verification. The installed binaries
 from each archive passed the managed BW500 abort, cleanup, and two-way
-attachment test in Linux. Windows import and first launch remain open.
+attachment test in Linux.

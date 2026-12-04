@@ -68,12 +68,12 @@ configuration require assessment.
 \repolink{docs/architecture/station-integration-status.md}{Mail evidence}. \\
 \addlinespace
 Rocky WSL archives &
-The x64 and ARM64 Rocky 9.9 archives passed SHA-256 checks. Extracted
-installed binaries from each passed managed connected abort, cleanup,
-and two-way attachment verification under Linux. Each image bundles
-an unsigned development RPM and leaves the services opt-in. &
-Windows WSL~2 import, first launch, service operation, and Windows
-audio or radio integration remain separate tests by architecture.
+Both Rocky 9.9 images passed checksum and managed BW500 tests under Linux.
+On 4 December 2026, Windows Server 2025 installed the x64 image and booted
+it with systemd under WSL~2. From a root shell the test verified the RPM
+and the modem simulation acknowledged all 256 bytes. &
+ARM64 Windows boot, first-user setup, tar import, service operation
+and host audio or radio access remain open.
 \repolink{docs/install/windows-wsl.md}{WSL build record}. \\
 \addlinespace
 Stock modem and client interoperability &
@@ -180,9 +180,10 @@ qualification to each additional hardware or operating-system profile
 using the same applicable gates.
 
 \paragraph{Qualify Windows distribution separately.}
-On native x64 and ARM64 Windows hosts, verify the archive hash, import
-under WSL~2, complete first-user setup, check the installed RPM, confirm
-service defaults, and rerun managed BW500 after an opt-in start.
+Repeat the x64 direct-install, systemd boot and simulation checks on ARM64
+Windows. On both architectures, test interactive first-user setup and the
+tar-import fallback, confirm service defaults, and rerun managed BW500
+after an opt-in service start.
 Qualify host connectivity, audio or CAT access, and FIPS if claimed
 for a supported Windows and WSL kernel configuration.
 \repolink{docs/install/windows-wsl.md}{Windows import and verification}.

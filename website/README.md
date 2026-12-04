@@ -46,7 +46,9 @@ in the browser. The simulator's **Antenna-enabled simulation** link opens the
 interactive station ports and rotator for free play.
 
 The Pages build prepares the assets automatically. For local development,
-install the Rust WASM target and prepare the page before running Astro.
+use Python 3.10 or later, install the Rust WASM target and prepare the page
+before running Astro. Set `LINKWISE_HF_PYTHON` to the interpreter path if
+`python3` selects a different version.
 
 ```sh
 rustup target add wasm32-unknown-unknown --toolchain stable

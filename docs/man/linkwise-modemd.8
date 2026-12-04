@@ -1,4 +1,4 @@
-.TH LINKWISE-MODEMD 8 "2026-11-15" "Linkwise" "System Administration"
+.TH LINKWISE-MODEMD 8 "2026-12-04" "Linkwise" "System Administration"
 .SH NAME
 linkwise\-modemd \- run and diagnose a Linkwise software modem station
 .SH SYNOPSIS
@@ -16,10 +16,21 @@ linkwise\-modemd \- run and diagnose a Linkwise software modem station
 .IR CALL " [" CONTROL_PORT " " DATA_PORT ]
 .br
 .B linkwise\-modemd \-\-serve\-virtual\-bw500
-.IR CALL " " PROFILE " [" CONTROL_PORT " " DATA_PORT " " AUDIO_PORT ]
+.I CALL PROFILE
+.RB [ \-\-through\-level
+.I MAX TONE_PROFILE
+.RB "| " \-\-rx\-through\-7
+.IR TONE_PROFILE ]
+.RI [ "CONTROL_PORT DATA_PORT AUDIO_PORT" ]
 .br
 .B linkwise\-modemd \-\-serve\-virtual\-wide
-.IR CALL " " BANDWIDTH " [" CONTROL_PORT " " DATA_PORT " " AUDIO_PORT ]
+.I CALL BANDWIDTH
+.RB [ \-\-through\-level
+.IR MAX " " TONE_PROFILE ]
+.RI [ "CONTROL_PORT DATA_PORT AUDIO_PORT" ]
+.br
+.B linkwise\-modemd \-\-serve\-managed\-virtual\-bw500
+.I CALL PROFILE
 .br
 .B linkwise\-modemd \-\-virtual\-audio\-device
 .I AUDIO_PORT INPUT_DEVICE OUTPUT_DEVICE
@@ -89,6 +100,22 @@ Serve a waveform cable station at 2300 or 2750 Hz.
 Port arguments follow the same rules as for
 .BR \-\-serve\-virtual\-bw500 .
 .TP
+.BI "\-\-through\-level " "MAX TONE_PROFILE"
+Set the maximum negotiated DATA level in both directions on the virtual cable.
+Use 4 through 13 at 500 Hz or 4 through 14 at 2300 and 2750 Hz.
+The default ceiling is 4.
+.I TONE_PROFILE
+is a JSON file of measured tone filters.
+.TP
+.BI "\-\-rx\-through\-7 " TONE_PROFILE
+At 500 Hz, select the same ceiling as
+.BI "\-\-through\-level 7 " TONE_PROFILE .
+.TP
+.BI "\-\-serve\-managed\-virtual\-bw500 " "CALL PROFILE"
+Serve one BW500 association for a station manager.
+Read its capability token from standard input and report the three
+assigned loopback ports as JSON on standard output.
+.TP
 .BI "\-\-virtual\-audio\-device " "AUDIO_PORT INPUT_DEVICE OUTPUT_DEVICE"
 Bridge a local waveform socket to the selected capture and playback devices
 on channel zero.
@@ -156,6 +183,13 @@ Run the built-in simulation to exercise a local exchange.
 Capture its output and diagnostics together for troubleshooting.
 .EX
 linkwise-modemd --simulate >simulation.log 2>&1
+.EE
+.PP
+Start a 2300 Hz virtual station with a level-14 ceiling.
+Obtain the measured filters from a Linkwise source checkout.
+.EX
+tone=$(python3 tools/fetch-modem-profile.py --bw500-tone)
+linkwise-modemd --serve-virtual-wide W1AW 2300 --through-level 14 "$tone"
 .EE
 .SH SEE ALSO
 .BR linkwise (1),

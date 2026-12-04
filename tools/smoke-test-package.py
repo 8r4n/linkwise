@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Install, exercise, and remove a Linkwise package on a disposable test host."""
 import argparse
+import gzip
 import hashlib
 import json
 import os
@@ -11,6 +12,7 @@ import shlex
 import subprocess
 import sys
 import tempfile
+from urllib.parse import unquote, urlsplit
 
 PACKAGE = "linkwise-modem"
 INSTALLER_ID = "io.github.8r4n.linkwise.modem"
@@ -47,6 +49,29 @@ def verify_checksum(package):
     digest = hashlib.sha256(package.read_bytes()).hexdigest()
     if expected != f"{digest}  {package.name}":
         raise RuntimeError(f"SHA-256 mismatch for {package}")
+
+
+def verify_installed_guide_links(docs):
+    for guide in docs.glob("*.md"):
+        content = guide.read_text(encoding="utf-8")
+        for destination in re.findall(r"\]\(([^()\s]+)\)", content):
+            link = urlsplit(destination)
+            if link.scheme or link.netloc or not link.path:
+                continue
+            target = (docs / unquote(link.path)).resolve()
+            if docs.resolve() not in target.parents or not target.is_file():
+                raise RuntimeError(f"Broken installed link in {guide.name}: {destination}")
+
+
+def verify_installed_man_pages(pages):
+    for page in pages:
+        content = page.read_bytes()
+        if page.suffix == ".gz":
+            content = gzip.decompress(content)
+            page = page.with_suffix("")
+        header = f".TH {page.stem.upper()} {page.suffix[1:]} ".encode("ascii")
+        if not any(line.startswith(header) for line in content.splitlines()):
+            raise RuntimeError(f"Invalid title or section in installed man page: {page}")
 
 
 def validate_rocky_bw500(package, profile):
@@ -147,6 +172,7 @@ def smoke(package, version, station, rocky_bw500_profile=None):
     modem = binaries / f"linkwise-modemd{extension}"
     guides = tuple(docs / name for name in GUIDES)
     installed_files = (cli, modem, *guides)
+    man_pages = ()
     if system == "Windows":
         installed_files += (binaries / "Configure-Winlink.ps1", docs / "Winlink-Quick-Start.md")
     else:
@@ -173,6 +199,8 @@ def smoke(package, version, station, rocky_bw500_profile=None):
             raise RuntimeError("The package manager did not register the installation")
         if not all(path.is_file() for path in installed_files):
             raise RuntimeError("The installed binaries or guides are missing")
+        verify_installed_guide_links(docs)
+        verify_installed_man_pages(man_pages)
         if run(modem, "--version", capture=True).strip() != f"linkwise-modemd {version}":
             raise RuntimeError("The installed modem version does not match the package")
         run(cli, "--help")

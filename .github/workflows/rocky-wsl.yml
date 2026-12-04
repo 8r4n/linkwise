@@ -88,3 +88,53 @@ jobs:
             ${{ runner.temp }}/rocky-wsl-image/linkwise-rocky9-${{ matrix.arch }}.wsl
             ${{ runner.temp }}/rocky-wsl-image/linkwise-rocky9-${{ matrix.arch }}.wsl.sha256
           if-no-files-found: error
+
+  windows-smoke:
+    name: Install and launch Rocky WSL 2 x64
+    needs: image
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - name: Download x64 image and checksum
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: linkwise-rocky9-wsl-x64
+          path: ${{ runner.temp }}/linkwise-wsl-image
+      - name: Install the image and run the modem from a root shell
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $file = 'linkwise-rocky9-x64.wsl'
+          $image = Join-Path $env:RUNNER_TEMP "linkwise-wsl-image/$file"
+          $digest = (Get-FileHash -Algorithm SHA256 -LiteralPath $image).Hash.ToLowerInvariant()
+          if ((Get-Content -LiteralPath "$image.sha256" -Raw).TrimEnd() -cne "$digest  $file") {
+            throw "Checksum mismatch for $file"
+          }
+          Write-Host "Verified $file SHA-256 $digest"
+
+          $distro = 'LinkwiseSmoke-' + [guid]::NewGuid().ToString('N')
+          wsl.exe --version
+          wsl.exe --install --from-file $image --name $distro --version 2 --no-launch
+          try {
+            $probe = @'
+          set -euo pipefail
+          . /etc/os-release
+          cat /etc/rocky-release
+          uname -mrs
+          [[ $(id -u) == 0 && $ID == rocky && $VERSION_ID == 9.* && $(uname -m) == x86_64 ]]
+          [[ $(cat /proc/1/comm) == systemd ]]
+          [[ $(systemctl show linkwise-modem.service -p LoadState --value) == loaded ]]
+          metadata=$(rpm -q --queryformat '%{NAME} %{RELEASE} %{ARCH}' linkwise-modem)
+          echo "$metadata"
+          [[ $metadata == 'linkwise-modem 1.rockymail x86_64' ]]
+          rpm -V --noscripts linkwise-modem
+          /usr/bin/linkwise --version
+          /usr/bin/linkwise-modemd --version
+          /usr/bin/linkwise-modemd --simulate
+          '@
+            $probe = $probe.Replace("`r`n", "`n")
+            wsl.exe --distribution $distro --user root --cd / --exec /bin/bash -c $probe
+          } finally {
+            wsl.exe --unregister $distro
+          }

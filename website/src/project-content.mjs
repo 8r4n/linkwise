@@ -16,7 +16,7 @@ export const deploymentBuilds = [
   {
     id: "windows-wsl",
     title: "Windows WSL 2 · x64 and ARM64",
-    description: "The workflow builds both Rocky Linux development images with SHA-256 sidecars. Both images passed installed-binary BW500 tests under Linux. Windows import and first launch remain open.",
+    description: "Both images passed BW500 tests under Linux. Windows Server 2025 installed the x64 image, booted Rocky Linux under WSL 2 and ran the modem simulation. ARM64 still awaits a Windows boot test.",
     workflow: `${repository}/actions/workflows/rocky-wsl.yml`,
   },
 ];
@@ -44,8 +44,8 @@ export const projectMedia = [
 ];
 
 export const capabilities = [
-  ["HF modem", "Audio-enabled source build. BW500 two-way operation uses a measurement profile.",
-    "Mixed stock VARA HF 4.9.1 DATA exchanges passed on the isolated bench at BW500, BW2300, and BW2750. Physical RF qualification remains open.",
+  ["HF modem", "The native modem supports levels 1–13 at 500 Hz and levels 1–14 at 2300 and 2750 Hz. High-speed virtual sessions use measured waveform profiles.",
+    "Linkwise and Kestrel exchanged data in both directions at all three ceilings over virtual audio. The Windows VARA HF 4.9.3 trial was speed-limited. High-speed tests with a registered VARA peer and over-the-air qualification remain open.",
     "rust/docs/modem.md"],
   ["VarAC terminal chat", "BW500 station daemon and the Linkwise terminal client.",
     "Direct chat was exercised with mixed peers. Passive KiwiSDR reception has produced exact beacon payloads. Conversation reconstruction requires session reassembly.",

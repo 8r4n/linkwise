@@ -1,4 +1,4 @@
-.TH LINKWISE-MODEMD 8 "2026-11-15" "Linkwise"
+.TH LINKWISE-MODEMD 8 "2026-12-04" "Linkwise"
 .SH NAME
 linkwise\-modemd \- exécuter et diagnostiquer une station modem Linkwise
 .SH "SYNOPSIS"
@@ -16,10 +16,21 @@ linkwise\-modemd \- exécuter et diagnostiquer une station modem Linkwise
 .IR CALL " [" CONTROL_PORT " " DATA_PORT ]
 .br
 .B linkwise\-modemd \-\-serve\-virtual\-bw500
-.IR CALL " " PROFILE " [" CONTROL_PORT " " DATA_PORT " " AUDIO_PORT ]
+.I CALL PROFILE
+.RB [ \-\-through\-level
+.I MAX TONE_PROFILE
+.RB "| " \-\-rx\-through\-7
+.IR TONE_PROFILE ]
+.RI [ "CONTROL_PORT DATA_PORT AUDIO_PORT" ]
 .br
 .B linkwise\-modemd \-\-serve\-virtual\-wide
-.IR CALL " " BANDWIDTH " [" CONTROL_PORT " " DATA_PORT " " AUDIO_PORT ]
+.I CALL BANDWIDTH
+.RB [ \-\-through\-level
+.IR MAX " " TONE_PROFILE ]
+.RI [ "CONTROL_PORT DATA_PORT AUDIO_PORT" ]
+.br
+.B linkwise\-modemd \-\-serve\-managed\-virtual\-bw500
+.I CALL PROFILE
 .br
 .B linkwise\-modemd \-\-virtual\-audio\-device
 .I AUDIO_PORT INPUT_DEVICE OUTPUT_DEVICE
@@ -59,6 +70,15 @@ Fournir une station de banc BW500 avec liaison de forme d’onde sur TCP. Les po
 .TP
 .BI "\-\-serve\-virtual\-wide " "CALL BANDWIDTH"
 Fournir une station à liaison de forme d’onde à 2300 ou 2750 Hz. Les règles de port sont celles de --serve-virtual-bw500.
+.TP
+.BI "\-\-through\-level " "MAX TONE_PROFILE"
+Fixe le niveau maximal de DATA négocié dans les deux sens sur le câble virtuel. Choisissez une valeur de 4 à 13 à 500 Hz, ou de 4 à 14 à 2300 et 2750 Hz. La limite par défaut est 4. TONE_PROFILE est un fichier JSON contenant les filtres de tonalité mesurés.
+.TP
+.BI "\-\-rx\-through\-7 " TONE_PROFILE
+À 500 Hz, cette option fixe la même limite que --through-level 7 TONE_PROFILE.
+.TP
+.BI "\-\-serve\-managed\-virtual\-bw500 " "CALL PROFILE"
+Accepte une connexion BW500 pour le gestionnaire de station. Lit son jeton d’accès sur l’entrée standard et écrit les trois ports de bouclage attribués au format JSON sur la sortie standard.
 .TP
 .BI "\-\-virtual\-audio\-device " "AUDIO_PORT INPUT_DEVICE OUTPUT_DEVICE"
 Relier un socket local de forme d’onde aux périphériques de capture et de lecture choisis, sur le canal zéro. Utilisez des chemins audio indépendants pour isoler le test.
@@ -101,6 +121,12 @@ nc 127.0.0.1 8300 | jq '.received_frames'
 Simuler sans matériel radio. Lancez la simulation intégrée pour un échange local et regroupez la sortie et les diagnostics pour le dépannage.
 .EX
 linkwise-modemd --simulate >simulation.log 2>&1
+.EE
+.PP
+Lancez une station virtuelle à 2300 Hz avec une limite de niveau 14. Récupérez les filtres mesurés depuis une copie du dépôt Linkwise.
+.EX
+tone=$(python3 tools/fetch-modem-profile.py --bw500-tone)
+linkwise-modemd --serve-virtual-wide W1AW 2300 --through-level 14 "$tone"
 .EE
 .SH "VOIR AUSSI"
 .BR linkwise (1),

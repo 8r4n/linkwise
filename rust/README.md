@@ -2,12 +2,13 @@
 
 This crate contains the initial Linkwise MCP radio-control service and remains
 the starting point for the independently implemented cross-platform modem.
-The native modem currently implements BW500 level 1–4 DATA synthesis and
-CRC-checked reception, setup/control primitives, an audio-driven handshake,
-DATA containers, a bounded ARQ sender, and host-command/data stream transports. Level 4 requires
-an external measurement profile. A bounded streaming receiver and optional CPAL input
-backend expose the receive path. It is not a complete interoperable modem;
-see [modem status and validation](docs/modem.md) for tested behavior and gaps.
+The native modem synthesizes and acquires DATA through level 13 at 500 Hz
+and level 14 at 2300 or 2750 Hz. The 48 kHz WAV decoder uses externally
+measured pulse shapes for the differential tone levels. The virtual host
+bench connects a caller and responder over PCM and tests rate changes,
+retries and exact byte delivery in both directions. High-speed operation
+is opt-in pending commercial stock-peer qualification.
+[Modem status and validation](docs/modem.md)
 
 The source modules mark the intended boundaries:
 

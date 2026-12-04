@@ -30,7 +30,7 @@ Usage:
   linkwise qsl card|inspect|import|receive  Public certificate postcards (see qsl --help)
   linkwise                 Start the MCP server on stdio
   linkwise analyze-wav PATH  Report bench burst candidates as JSON
-  linkwise decode-wav PATH   Decode BW500 DATA (level 4 requires measurement profile) from a 48 kHz mono WAV
+  linkwise decode-wav [--bandwidth HZ] PATH   Decode a 48 kHz mono WAV at 500, 2300 or 2750 Hz (default 500)
   linkwise audio-inputs      List input devices (requires audio-device feature)
   linkwise audio-outputs     List output devices (requires audio-device feature)
   linkwise receive-audio SECONDS  Receive BW500 DATA as JSON lines
@@ -45,7 +45,7 @@ Usage:
   linkwise mail import [--pki FILE [--encrypt]] MAILBOX MESSAGE.eml
   linkwise mail export [--pki FILE [--encrypt]] MAILBOX MESSAGE_ID
   linkwise mail submit --pki FILE MAILBOX RECIPIENT   Sign and encrypt MIME from stdin
-  linkwise mail smtp MAILBOX CALLSIGN [PORT [--tls CERT.pem KEY.pem]]
+  linkwise mail smtp MAILBOX CALLSIGN [PORT [--tls|--starttls CERT.pem KEY.pem]]
   linkwise mail imap MAILBOX [PORT [--tls CERT.pem KEY.pem]]
   linkwise mail exchange|listen MAILBOX LOCAL PEER [COMMAND_PORT DATA_PORT]
   linkwise secure send|receive CONFIG FILE  Encrypted P2P transfer (requires secure-transfer feature)
@@ -60,6 +60,8 @@ Environment:
   LINKWISE_AUDIO_INPUT=exact device name (default: system input)
   LINKWISE_AUDIO_CHANNEL=zero-based channel (default: 0)
   LINKWISE_BW500_PROFILE=path to verified level-4 measurement JSON (optional)
+  LINKWISE_TONE_PROFILE=path to measured narrow and wide tone pulse JSON (optional)
+  LINKWISE_BW500_TONE_PROFILE=legacy name for the tone profile
 
 Frame commands accept '-' for stdin or stdout where applicable.
 LEVEL is 1, 2, or 3. CONTROL is a decimal or 0x-prefixed byte.
@@ -177,6 +179,31 @@ async fn main() {
         }
         return;
     }
+    if args.first().is_some_and(|arg| arg == "decode-wav") {
+        let operands = &args[1..];
+        let (hz, path) = match operands {
+            [path] => (Some(500), path),
+            [end, path] if end == "--" => (Some(500), path),
+            [flag, value, path] if flag == "--bandwidth" => {
+                (value.to_str().and_then(|s| s.parse().ok()), path)
+            }
+            [flag, value, end, path] if flag == "--bandwidth" && end == "--" => {
+                (value.to_str().and_then(|s| s.parse().ok()), path)
+            }
+            _ => fail(2, USAGE.into()),
+        };
+        let Some(hz @ (500 | 2300 | 2750)) = hz else {
+            fail(2, "bandwidth must be 500, 2300 or 2750 Hz".into());
+        };
+        match wav_analysis::analyze_bandwidth(Path::new(path), Some(hz)) {
+            Ok(report) => output(format_args!(
+                "{}",
+                serde_json::to_string_pretty(&report).unwrap()
+            )),
+            Err(error) => fail(1, error),
+        }
+        return;
+    }
     if args.len() >= 3 && args[1] == "--" {
         args.remove(1);
     }
@@ -258,8 +285,8 @@ async fn main() {
                 fail(error.status, error.source);
             }
         }
-        (Some(arg), Some(path), None) if arg == "analyze-wav" || arg == "decode-wav" => {
-            match wav_analysis::analyze(Path::new(&path), arg == "decode-wav") {
+        (Some(arg), Some(path), None) if arg == "analyze-wav" => {
+            match wav_analysis::analyze(Path::new(&path), false) {
                 Ok(report) => output(format_args!(
                     "{}",
                     serde_json::to_string_pretty(&report).expect("serialize WAV report")

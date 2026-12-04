@@ -53,7 +53,7 @@ and review. The evidence ledger and modem research status remain in
 
 ## Template survey
 
-The supplied [`acq-latex-templates` repository](../../reference/acq-latex-templates/)
+The [`acq-latex-templates` source revision](https://github.com/8r4n/acq-latex-templates/tree/fef160e37542fd7bc8e62de81404a83b8634a396)
 was cloned at commit `fef160e` and surveyed. Its Software Architecture
 Description (SAD), Software Design Description (SDD), and Software Requirements
 Specification (SRS) structures informed the viewpoint, component, traceability,

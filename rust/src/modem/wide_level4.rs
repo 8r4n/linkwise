@@ -14,9 +14,12 @@ use super::{
 pub const FRAME_BYTES: usize = 92;
 pub const LOWER_FRAME_BYTES: usize = 50;
 pub type Waveform = IndexWaveform<FRAME_BYTES, 1484>;
+pub const FLOOR_FRAME_BYTES: usize = 12;
+pub type FloorWaveform = IndexWaveform<FLOOR_FRAME_BYTES, 300>;
 pub const ROBUST_FRAME_BYTES: usize = 25;
 pub type RobustWaveform = IndexWaveform<ROBUST_FRAME_BYTES, 612>;
 pub type LowerWaveform = IndexWaveform<LOWER_FRAME_BYTES, 816>;
+#[cfg(test)]
 mod measured {
     include!("wide_allocations.rs");
 }
@@ -29,6 +32,7 @@ pub struct IndexWaveform<const BYTES: usize, const CELLS: usize> {
     turbo: Vec<usize>,
     symbol: usize,
     training: usize,
+    training_bits: usize,
     stride: usize,
     bits: usize,
     allocation: Vec<usize>,
@@ -62,6 +66,7 @@ impl Waveform {
             turbo,
             symbol: 512,
             training: 12,
+            training_bits: 4,
             stride: 1,
             bits: 4,
             allocation,
@@ -89,84 +94,88 @@ impl Waveform {
     }
 }
 
+impl FloorWaveform {
+    pub fn new_level1(bandwidth: Bandwidth) -> Option<Self> {
+        Self::lower(bandwidth, 12_600_710, 96, 2, 3)
+    }
+}
+
 impl LowerWaveform {
     pub fn new_level3(bandwidth: Bandwidth) -> Option<Self> {
-        let (first_bin, span, bins) = match bandwidth {
-            Bandwidth::Hz2300 => (17, 32, &measured::BW2300),
-            Bandwidth::Hz2750 => (12, 40, &measured::BW2750),
-            Bandwidth::Hz500 => return None,
-        };
-        Some(Self::lower(
-            bandwidth,
-            (first_bin, span),
-            bins,
-            14_955_604,
-            402,
-            6,
-            4,
-        ))
+        Self::lower(bandwidth, 14_955_604, 402, 6, 4)
     }
 }
 
 impl RobustWaveform {
     pub fn new_level2(bandwidth: Bandwidth) -> Option<Self> {
-        let (first_bin, span, bins) = match bandwidth {
-            Bandwidth::Hz2300 => (17, 32, &measured::BW2300_L2),
-            Bandwidth::Hz2750 => (12, 40, &measured::BW2750_L2),
-            Bandwidth::Hz500 => return None,
-        };
-        Some(Self::lower(
-            bandwidth,
-            (first_bin, span),
-            bins,
-            7_910_701,
-            200,
-            4,
-            3,
-        ))
+        Self::lower(bandwidth, 7_910_701, 200, 4, 3)
     }
 }
 
 impl<const BYTES: usize, const CELLS: usize> IndexWaveform<BYTES, CELLS> {
     fn lower(
         bandwidth: Bandwidth,
-        geometry: (usize, usize),
-        bins: &[usize],
         seed: u32,
         info: usize,
         training: usize,
         bits: usize,
-    ) -> Self {
-        let (first_bin, span) = geometry;
+    ) -> Option<Self> {
+        let floor = training == 2;
+        let (first_bin, span) = match (bandwidth, floor) {
+            (Bandwidth::Hz2300, true) => (33, 64),
+            (Bandwidth::Hz2750, true) => (24, 80),
+            (Bandwidth::Hz2300, false) => (17, 32),
+            (Bandwidth::Hz2750, false) => (12, 40),
+            (Bandwidth::Hz500, _) => return None,
+        };
+        let symbol = if floor { 2048 } else { 1024 };
+        let columns = CELLS / bits + 24;
         let mut random = Random24(seed);
         let channel = random.permutation(CELLS);
         let turbo = random.permutation(info);
-        let allocation = bins.to_vec();
-        let mut pilots = vec![None; allocation.len()];
+        let mut allocation: Vec<_> = (0..columns)
+            .map(|col| (1 - col % 2 + 2 * random.draw(span / 2 + 1)) % span)
+            .collect();
+        let mut pilots = vec![None; columns];
+        // The last 24 draws select the fixed pilot bins on this record's comb.
+        let class_stride = if bits == 4 { 4 } else { 2 };
         for index in 0..24 {
-            let column = (104 * index + 93) / 11;
+            let column = if floor {
+                (41 * index + 33) / 8
+            } else {
+                (104 * index + 93) / 11
+            };
+            allocation[column] = (allocation[column] + class_stride * random.draw(8)) % span;
             pilots[column] = Some(allocation[column]);
         }
-        Self {
+        let training_bits = if bandwidth == Bandwidth::Hz2750 {
+            bits
+        } else {
+            4
+        };
+        Some(Self {
             bandwidth,
             span,
             channel,
             turbo,
-            symbol: 1024,
+            symbol,
             training,
+            training_bits,
             stride: 2,
             bits,
             allocation,
             pilots,
             tones: (first_bin..first_bin + span)
-                .map(|bin| Tone::new(bin, 1024))
+                .map(|bin| Tone::new(bin, symbol))
                 .collect(),
-        }
+        })
     }
+
     fn training(&self, lead: &mut Lead) -> Vec<usize> {
         (1..=self.training)
             .map(|index| {
-                (self.allocation[index] + self.stride * lead.0.draw(1 << self.bits)) % self.span
+                (self.allocation[index] + self.stride * lead.0.draw(1 << self.training_bits))
+                    % self.span
             })
             .collect()
     }
@@ -208,6 +217,17 @@ impl<const BYTES: usize, const CELLS: usize> IndexWaveform<BYTES, CELLS> {
     /// Recover a CRC-checked frame from one energy-gated burst. The fixed
     /// pilot columns allow acquisition before the caller's identity is known.
     pub fn decode(&self, audio: &[f32], candidate: Range<usize>) -> Option<[u8; BYTES]> {
+        self.decode_located(audio, candidate)
+            .map(|(_, frame)| frame)
+    }
+
+    /// Returns the recovered interval between the first training symbol and
+    /// the end of the final data symbol, excluding synthesis guard silence.
+    pub fn decode_located(
+        &self,
+        audio: &[f32],
+        candidate: Range<usize>,
+    ) -> Option<(Range<usize>, [u8; BYTES])> {
         if candidate.start >= candidate.end || candidate.end > audio.len() {
             return None;
         }
@@ -264,7 +284,11 @@ impl<const BYTES: usize, const CELLS: usize> IndexWaveform<BYTES, CELLS> {
                 *cell = 8.0 * (best[1] - best[0]) / maximum;
             }
         }
-        coding::decode_frame(&cells, &self.channel, &self.turbo)
+        let frame = coding::decode_frame(&cells, &self.channel, &self.turbo)?;
+        Some((
+            start..start + (self.training + self.allocation.len()) * self.symbol,
+            frame,
+        ))
     }
 }
 
@@ -272,6 +296,11 @@ impl<const BYTES: usize, const CELLS: usize> IndexWaveform<BYTES, CELLS> {
 pub struct Lead(Random24);
 
 impl Lead {
+    /// Initialize a single burst at a session-owned 24-bit generator position.
+    pub fn from_state(state: u32) -> Option<Self> {
+        (state <= 0xff_ffff).then_some(Self(Random24(state)))
+    }
+
     /// The first DATA frame of a delivery advances once before its preamble.
     pub fn begin_delivery(&mut self) {
         self.0.advance();
@@ -291,15 +320,67 @@ mod tests {
         for bandwidth in [Bandwidth::Hz2300, Bandwidth::Hz2750] {
             let base = Waveform::new(bandwidth).unwrap();
             let mut lead = base.caller_data_lead("KN6MQS").unwrap();
+            let floor = FloorWaveform::new_level1(bandwidth).unwrap();
+            let frame = data::wide_lower_delivery_frame(0, &[0x3c; 9], "KN6MQS").unwrap();
+            let audio = floor.synthesize(&frame, &mut lead).unwrap();
+            assert_eq!(floor.decode(&audio, 4096..audio.len()), Some(frame));
+
             let level2 = RobustWaveform::new_level2(bandwidth).unwrap();
             let frame = data::wide_lower_delivery_frame(0, &[0x5a; 22], "KN6MQS").unwrap();
             let audio = level2.synthesize(&frame, &mut lead).unwrap();
             assert_eq!(level2.decode(&audio, 2048..audio.len()), Some(frame));
 
             let level3 = LowerWaveform::new_level3(bandwidth).unwrap();
+            let (l2, l3) = if bandwidth == Bandwidth::Hz2300 {
+                (&measured::BW2300_L2, &measured::BW2300)
+            } else {
+                (&measured::BW2750_L2, &measured::BW2750)
+            };
+            assert_eq!(level2.allocation.as_slice(), l2);
+            assert_eq!(level3.allocation.as_slice(), l3);
             let frame = data::wide_lower_delivery_frame(0, &[0xa5; 25], "KN6MQS").unwrap();
             let audio = level3.synthesize(&frame, &mut lead).unwrap();
             assert_eq!(level3.decode(&audio, 2048..audio.len()), Some(frame));
+        }
+    }
+
+    #[test]
+    fn floor_bins_match_independent_transmitter() {
+        use rustfft::{FftPlanner, num_complex::Complex32};
+        use sha2::{Digest, Sha256};
+        // Kestrel f6b6cf4e: preamble_bins(0x12345), then column_bins for
+        // the ten counter bytes and their CRC. Covers both combs and all pilots.
+        let mut frame = [0u8; FLOOR_FRAME_BYTES];
+        for (i, byte) in frame[..10].iter_mut().enumerate() {
+            *byte = i as u8;
+        }
+        let crc = coding::crc(&frame[..10]);
+        frame[10..].copy_from_slice(&crc.to_be_bytes());
+        let fft = FftPlanner::new().plan_fft_forward(2048);
+        for (bandwidth, expected) in [
+            (
+                Bandwidth::Hz2300,
+                "218cb144a970d2250c51c4bcf7ab52bf2ffcea31a3451f0e39f158e56eeb84b0",
+            ),
+            (
+                Bandwidth::Hz2750,
+                "8d8076b576308985ab69a07b0e0ca5b2dade94e7f5dc44213fe3e0eee7ed231e",
+            ),
+        ] {
+            let wave = FloorWaveform::new_level1(bandwidth).unwrap();
+            let audio = wave
+                .synthesize(&frame, &mut Lead(Random24(0x12345)))
+                .unwrap();
+            let mut bins = Vec::new();
+            for symbol in audio.chunks_exact(2048).skip(2).take(126) {
+                let mut spectrum: Vec<_> = symbol.iter().map(|&x| Complex32::new(x, 0.0)).collect();
+                fft.process(&mut spectrum);
+                let bin = (0..1024)
+                    .max_by(|&a, &b| spectrum[a].norm_sqr().total_cmp(&spectrum[b].norm_sqr()))
+                    .unwrap();
+                bins.push(bin as u8);
+            }
+            assert_eq!(format!("{:x}", Sha256::digest(bins)), expected);
         }
     }
 

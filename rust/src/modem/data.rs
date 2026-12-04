@@ -1,25 +1,129 @@
-//! Uncompressed BW500 DATA containers from published frame-layout observations.
+//! Uncompressed VARA HF DATA containers from published frame-layout observations.
 //!
-//! The changing full-frame field is supplied by the session owner. This module
-//! does not invent its still-unqualified sequencing law. Ambiguous or unsupported
-//! short forms are rejected rather than silently trimming possible payload.
+//! The session selects the full-frame control field from its outstanding bytes.
+//! Closing frames carry the rate requested for the peer’s next delivery.
 
 use super::{bw500, coding};
+
+pub(super) const BW500_LEVEL5_FRAME_BYTES: usize = 93;
+pub(super) const BW500_LEVEL6_FRAME_BYTES: usize = 135;
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct Frame {
     pub payload: Vec<u8>,
     pub field: u8,
+    /// Level at which the sender of a closing frame will receive the peer's
+    /// next delivery. Intermediate full frames carry no receive request.
     pub next_receive_level: Option<u8>,
 }
 
-fn body_size(level: u8) -> Option<usize> {
-    match level {
-        1 => Some(10),
-        2 => Some(23),
-        3 => Some(35),
-        4 => Some(44),
-        _ => None,
+// Body lengths include the control byte and exclude the two-byte CRC.
+#[derive(Clone, Copy)]
+enum Layout {
+    LowRate(usize),
+    HighRateBw500(usize),
+    Negotiated { size: usize, wire_ceiling: u8 },
+}
+
+impl Layout {
+    fn bw500(level: u8) -> Option<Self> {
+        match level {
+            1 => Some(Self::LowRate(10)),
+            2 => Some(Self::LowRate(23)),
+            3 => Some(Self::LowRate(35)),
+            4 => Some(Self::LowRate(44)),
+            5 => Some(Self::HighRateBw500(BW500_LEVEL5_FRAME_BYTES - 2)),
+            6 => Some(Self::HighRateBw500(BW500_LEVEL6_FRAME_BYTES - 2)),
+            7 => Some(Self::HighRateBw500(super::bw500_ofdm::FRAME_BYTES - 2)),
+            _ => None,
+        }
+    }
+
+    fn body_size(self) -> usize {
+        match self {
+            Self::LowRate(size) | Self::HighRateBw500(size) | Self::Negotiated { size, .. } => size,
+        }
+    }
+
+    fn accepts_receive_level(self, level: u8) -> bool {
+        let last = match self {
+            Self::LowRate(_) => 4,
+            Self::HighRateBw500(_) => 13,
+            Self::Negotiated { wire_ceiling, .. } => wire_ceiling,
+        };
+        (1..=last).contains(&level)
+    }
+
+    fn has_delimiter_only(self) -> bool {
+        matches!(
+            self,
+            Self::LowRate(35 | 44) | Self::HighRateBw500(_) | Self::Negotiated { .. }
+        )
+    }
+}
+
+/// Uncompressed DATA layout for a negotiated bandwidth and host level.
+/// Frame sizes include a control byte and a two-byte CRC.
+#[derive(Clone, Copy)]
+pub struct DataMode(Layout);
+
+impl DataMode {
+    pub fn new(bandwidth_hz: u16, level: u8) -> Option<Self> {
+        use super::{bw500_tone::Level, wide_level4};
+
+        let ceiling = match bandwidth_hz {
+            500 => 13,
+            2300 | 2750 => 14,
+            _ => return None,
+        };
+        let frame_bytes = match (bandwidth_hz, level) {
+            (500, 1..=7) => Layout::bw500(level)?.body_size() + 2,
+            (_, 1) => wide_level4::FLOOR_FRAME_BYTES,
+            (_, 2) => wide_level4::ROBUST_FRAME_BYTES,
+            (_, 3) => wide_level4::LOWER_FRAME_BYTES,
+            (_, 4) => wide_level4::FRAME_BYTES,
+            (_, level) if (1..=ceiling).contains(&level) => Level::new(bandwidth_hz, level)
+                .map(|tone| tone.frame_bytes())
+                .or_else(|| super::ofdm::frame_bytes(bandwidth_hz, level))?,
+            _ => return None,
+        };
+        // A closing peer may name any rate on its own band, including a wide
+        // return rate above our transmit ceiling. The session resolves it.
+        let wire_ceiling = match bandwidth_hz {
+            500 => 13,
+            2300 => 16,
+            _ => 17,
+        };
+        Some(Self(Layout::Negotiated {
+            size: frame_bytes - 2,
+            wire_ceiling,
+        }))
+    }
+
+    pub fn full_payload_bytes(self) -> usize {
+        self.0.body_size() - 1
+    }
+
+    pub fn full(self, payload: &[u8], field: u8) -> Option<Vec<u8>> {
+        full_body(self.0.body_size(), payload, field)
+    }
+
+    pub fn short(self, payload: &[u8], caller: &str, next_receive_level: u8) -> Option<Vec<u8>> {
+        if next_receive_level > 14 {
+            return None;
+        }
+        short_body(self.0, payload, caller, next_receive_level)
+    }
+
+    pub fn decode(self, wire: &[u8], caller: &str) -> Option<Frame> {
+        decode_wire(self.0, wire, caller)
+    }
+
+    pub fn decode_received(self, frame: &bw500::Frame, caller: &str) -> Option<Frame> {
+        if frame.payload.len() != self.full_payload_bytes() {
+            return None;
+        }
+        decode_body(self.0, &frame.payload, frame.control, caller)
     }
 }
 
@@ -28,8 +132,12 @@ fn checksum(mut body: Vec<u8>) -> Vec<u8> {
     body
 }
 
+pub(super) fn bw500_full_payload_bytes(level: u8) -> Option<usize> {
+    Some(Layout::bw500(level)?.body_size() - 1)
+}
+
 pub fn full(level: u8, payload: &[u8], field: u8) -> Option<Vec<u8>> {
-    full_body(body_size(level)?, payload, field)
+    full_body(Layout::bw500(level)?.body_size(), payload, field)
 }
 
 fn full_body(size: usize, payload: &[u8], field: u8) -> Option<Vec<u8>> {
@@ -42,19 +150,21 @@ fn full_body(size: usize, payload: &[u8], field: u8) -> Option<Vec<u8>> {
 }
 
 pub fn short(level: u8, payload: &[u8], caller: &str, next_receive_level: u8) -> Option<Vec<u8>> {
-    short_body(body_size(level)?, payload, caller, next_receive_level)
+    short_body(Layout::bw500(level)?, payload, caller, next_receive_level)
 }
 
 fn short_body(
-    size: usize,
+    layout: Layout,
     payload: &[u8],
     caller: &str,
     next_receive_level: u8,
 ) -> Option<Vec<u8>> {
-    let delimiter_only = matches!((size, payload.len()), (35, 32) | (44, 41));
-    let unpadded = size == 44 && payload.len() == 42;
+    let size = layout.body_size();
+    let delimiter_only = layout.has_delimiter_only() && payload.len() == size - 3;
+    let unpadded = matches!(layout, Layout::LowRate(44) | Layout::Negotiated { .. })
+        && payload.len() == size - 2;
     if (payload.len() > size - 4 && !delimiter_only && !unpadded)
-        || !(1..=4).contains(&next_receive_level)
+        || !layout.accepts_receive_level(next_receive_level)
     {
         return None;
     }
@@ -70,6 +180,15 @@ fn short_body(
         body.extend([next_receive_level, 0x83]);
         return Some(checksum(body));
     }
+    let key = coding::crc(caller.to_ascii_uppercase().as_bytes()).to_be_bytes()[0];
+    // If the key is itself the delimiter, a final 14 14 could encode
+    // either a keyed trailer or a one-byte-longer delimiter-only payload.
+    if matches!(layout, Layout::HighRateBw500(_) | Layout::Negotiated { .. })
+        && key == 0x14
+        && (payload.len() == size - 4 || (delimiter_only && payload.last() == Some(&0x14)))
+    {
+        return None;
+    }
     if delimiter_only {
         let mut body = payload.to_vec();
         body.extend([0x14, next_receive_level, 0x82]);
@@ -78,21 +197,22 @@ fn short_body(
     let mut body = vec![0; size];
     body[..payload.len()].copy_from_slice(payload);
     body[payload.len()] = 0x14;
-    body[payload.len() + 1] = coding::crc(caller.to_ascii_uppercase().as_bytes()).to_be_bytes()[0];
+    body[payload.len() + 1] = key;
     body[size - 2] = next_receive_level;
     body[size - 1] = 0x82;
     Some(checksum(body))
 }
 
 pub fn decode(level: u8, bytes: &[u8], caller: &str) -> Option<Frame> {
-    decode_wire(body_size(level)?, bytes, caller)
+    decode_wire(Layout::bw500(level)?, bytes, caller)
 }
 
-fn decode_wire(size: usize, bytes: &[u8], caller: &str) -> Option<Frame> {
+fn decode_wire(layout: Layout, bytes: &[u8], caller: &str) -> Option<Frame> {
+    let size = layout.body_size();
     if bytes.len() != size + 2 || coding::crc(&bytes[..size]).to_be_bytes() != bytes[size..] {
         return None;
     }
-    decode_body(&bytes[..size - 1], bytes[size - 1], caller)
+    decode_body(layout, &bytes[..size - 1], bytes[size - 1], caller)
 }
 
 /// Build one complete level-4 DATA frame for BW2300 or BW2750.
@@ -128,7 +248,7 @@ pub fn wide_lower_delivery_frame<const FRAME_BYTES: usize>(
         };
         full_body(size, &remainder[..block], field)?
     } else {
-        short_body(size, remainder, caller, 4)?
+        short_body(Layout::LowRate(size), remainder, caller, 4)?
     }
     .try_into()
     .ok()
@@ -168,14 +288,23 @@ pub fn wide_delivery_frame(
 
 /// Build a closing wide level-4 frame carrying up to 86 payload bytes.
 pub fn wide_short(payload: &[u8], caller: &str) -> Option<[u8; super::wide_level4::FRAME_BYTES]> {
-    short_body(super::wide_level4::FRAME_BYTES - 2, payload, caller, 4)?
-        .try_into()
-        .ok()
+    short_body(
+        Layout::LowRate(super::wide_level4::FRAME_BYTES - 2),
+        payload,
+        caller,
+        4,
+    )?
+    .try_into()
+    .ok()
 }
 
 /// Interpret a wide level-4 uncompressed DATA container after demodulation.
 pub fn decode_wide(bytes: &[u8; super::wide_level4::FRAME_BYTES], caller: &str) -> Option<Frame> {
-    decode_wire(super::wide_level4::FRAME_BYTES - 2, bytes, caller)
+    decode_wire(
+        Layout::LowRate(super::wide_level4::FRAME_BYTES - 2),
+        bytes,
+        caller,
+    )
 }
 
 /// Interpret a wide frame body after the waveform decoder verifies the CRC.
@@ -186,19 +315,20 @@ pub fn decode_wide_received(body: &[u8], field: u8, caller: &str) -> Option<Fram
     ) {
         return None;
     }
-    decode_body(body, field, caller)
+    decode_body(Layout::LowRate(body.len() + 1), body, field, caller)
 }
 
 /// Interpret a DATA frame after the BW500 waveform decoder has verified its CRC.
 /// The receiver exposes the body and control byte without the wire checksum.
 pub fn decode_received(level: u8, frame: &bw500::Frame, caller: &str) -> Option<Frame> {
-    if frame.payload.len() + 1 != body_size(level)? {
+    let layout = Layout::bw500(level)?;
+    if frame.payload.len() + 1 != layout.body_size() {
         return None;
     }
-    decode_body(&frame.payload, frame.control, caller)
+    decode_body(layout, &frame.payload, frame.control, caller)
 }
 
-fn decode_body(body: &[u8], field: u8, caller: &str) -> Option<Frame> {
+fn decode_body(layout: Layout, body: &[u8], field: u8, caller: &str) -> Option<Frame> {
     if field & 3 == 1 {
         return Some(Frame {
             payload: body.to_vec(),
@@ -207,22 +337,30 @@ fn decode_body(body: &[u8], field: u8, caller: &str) -> Option<Frame> {
         });
     }
     let (&next_receive_level, payload) = body.split_last()?;
-    // Stock BW500 can fill the closing block at levels 3 and 4,
-    // leaving only the rate byte before the 0x83 control.
-    if field == 0x83 && matches!(payload.len(), 33 | 42) && (1..=4).contains(&next_receive_level) {
+    // In an uncompressed session the two low bits identify the block kind.
+    // The upper bits can vary even on the closing frame (e.g. stock 0x96).
+    if !layout.accepts_receive_level(next_receive_level) {
+        return None;
+    }
+    if field & 3 == 3 {
         return Some(Frame {
             payload: payload.to_vec(),
             field,
             next_receive_level: Some(next_receive_level),
         });
     }
-    let stock_bw500_close = field == 0x02 && body.len() == 43;
-    if !(stock_bw500_close || matches!(field, 0x42 | 0x82))
-        || !(1..=4).contains(&next_receive_level)
-    {
+    if field & 3 != 2 {
         return None;
     }
     let key = coding::crc(caller.to_ascii_uppercase().as_bytes()).to_be_bytes()[0];
+    let delimiter_only = layout.has_delimiter_only() && payload.last() == Some(&0x14);
+    if delimiter_only
+        && matches!(layout, Layout::HighRateBw500(_) | Layout::Negotiated { .. })
+        && key == 0x14
+        && payload.ends_with(&[0x14, 0x14])
+    {
+        return None;
+    }
     let mut endings = payload.windows(2).enumerate().filter(|&(i, trailer)| {
         trailer == [0x14, key] && payload[i + 2..].iter().all(|&value| value == 0)
     });
@@ -230,12 +368,7 @@ fn decode_body(body: &[u8], field: u8, caller: &str) -> Option<Frame> {
         Some((end, _)) => end,
         // Stock uses a delimiter without the callsign key when the
         // closing payload leaves only one byte before the rate.
-        None if field == 0x82
-            && matches!(payload.len(), 33 | 42)
-            && payload.last() == Some(&0x14) =>
-        {
-            payload.len() - 1
-        }
+        None if delimiter_only => payload.len() - 1,
         None => return None,
     };
     if endings.next().is_some() {
@@ -399,7 +532,10 @@ impl TransmitPlan {
     }
 
     pub fn full_payload_bytes(&self) -> usize {
-        body_size(self.full_level).expect("known DATA record") - 1
+        Layout::bw500(self.full_level)
+            .expect("known DATA record")
+            .body_size()
+            - 1
     }
 
     pub fn full_frames(&self) -> usize {
@@ -430,6 +566,140 @@ impl TransmitPlan {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn negotiated_data_preserves_full_blocks_and_closes_at_every_supported_level() {
+        for (hz, ceiling) in [(500, 13), (2300, 14), (2750, 14)] {
+            for n in 1..=ceiling {
+                let mode = DataMode::new(hz, n).unwrap();
+                let cap = mode.full_payload_bytes();
+                let bytes: Vec<_> = (0..cap).map(|i| (i % 256) as u8).collect();
+                let wire = mode.full(&bytes, 0x8d).unwrap();
+                assert_eq!(mode.decode(&wire, "W9SSJ").unwrap().payload, bytes);
+                for len in [0, 1, cap / 2, cap - 3, cap - 2, cap - 1] {
+                    let mut wire = mode.short(&bytes[..len], "W9SSJ", ceiling).unwrap();
+                    let decoded = mode.decode(&wire, "W9SSJ").unwrap();
+                    assert_eq!(
+                        decoded.payload,
+                        bytes[..len],
+                        "{hz} Hz level {n}, {len} bytes"
+                    );
+                    assert_eq!(decoded.next_receive_level, Some(ceiling));
+                    wire[0] ^= 1;
+                    assert!(mode.decode(&wire, "W9SSJ").is_none());
+                }
+            }
+            assert!(DataMode::new(hz, ceiling + 1).is_none());
+        }
+    }
+
+    #[test]
+    fn reads_a_wide_peers_return_level_above_the_local_transmit_ceiling() {
+        for (hz, max) in [(2300, 16), (2750, 17)] {
+            let mode = DataMode::new(hz, 14).unwrap();
+            let wire = mode.short(b"return", "W9SSJ", 14).unwrap();
+            let mut body = wire[..wire.len() - 2].to_vec();
+            let rate = body.len() - 2;
+            body[rate] = max;
+            assert_eq!(
+                mode.decode(&checksum(body.clone()), "W9SSJ")
+                    .unwrap()
+                    .next_receive_level,
+                Some(max)
+            );
+            body[rate] = max + 1;
+            assert!(mode.decode(&checksum(body), "W9SSJ").is_none());
+            assert!(mode.short(b"return", "W9SSJ", max).is_none());
+        }
+    }
+
+    #[test]
+    fn reads_the_monitored_level7_close_and_the_level6_va2ops_retry() {
+        // W9SSJ's K5DAT-13 TX monitor and the VA2OPS receive fixture have
+        // independently decoded wire CRCs and the same next-delivery level.
+        for (level, size, payload, field, crc) in [
+            (7, 197, &b"FQ\r"[..], 0x82, [0x48, 0x75]),
+            (6, 135, &b"5 <AWQ>"[..], 0x42, [0x18, 0xaf]),
+        ] {
+            let mut wire = vec![0; size];
+            wire[..payload.len()].copy_from_slice(payload);
+            wire[payload.len()..payload.len() + 2].copy_from_slice(&[0x14, 0xf6]);
+            wire[size - 4..].copy_from_slice(&[5, field, crc[0], crc[1]]);
+            let expected = Frame {
+                payload: payload.to_vec(),
+                field,
+                next_receive_level: Some(5),
+            };
+            let received = bw500::Frame {
+                payload: wire[..size - 3].to_vec(),
+                control: field,
+            };
+            assert_eq!(decode_received(level, &received, "W9SSJ"), Some(expected));
+            assert_eq!(
+                decode(level, &wire, "W9SSJ"),
+                decode_received(level, &received, "W9SSJ")
+            );
+            assert!(decode(level, &wire, "VA2OPS").is_none());
+            if field == 0x82 {
+                assert_eq!(short(level, payload, "W9SSJ", 5), Some(wire.clone()));
+            }
+            wire[0] ^= 1;
+            assert!(decode(level, &wire, "W9SSJ").is_none());
+        }
+        // The recorded ladder's L7 closing counter frame instead advertises 7.
+        let counter: Vec<_> = (241..=255).collect();
+        let wire = short(7, &counter, "N0CALL", 7).unwrap();
+        assert_eq!(&wire[15..17], &[0x14, 0x09]);
+        assert_eq!(&wire[193..], &[7, 0x82, 0xb4, 0xa4]);
+    }
+
+    #[test]
+    fn high_speed_frames_preserve_full_and_delimiter_only_payloads() {
+        for (level, block) in [(5, 90), (6, 132), (7, 194)] {
+            let payload: Vec<_> = (35..).take(block).collect();
+            let wire = full(level, &payload, 0x99).unwrap();
+            assert_eq!(wire.len(), block + 3);
+            assert_eq!(
+                decode(level, &wire, ""),
+                Some(Frame {
+                    payload: payload.clone(),
+                    field: 0x99,
+                    next_receive_level: None,
+                })
+            );
+            if level == 7 {
+                assert_eq!(&wire[194..], &[0x99, 0x94, 0xca]);
+            }
+            let short_payload = &payload[..block - 2];
+            let closing = short(level, short_payload, "N0CALL", 13).unwrap();
+            assert_eq!(&closing[block - 2..=block], &[0x14, 13, 0x82]);
+            assert_eq!(
+                decode(level, &closing, "N0CALL"),
+                Some(Frame {
+                    payload: short_payload.to_vec(),
+                    field: 0x82,
+                    next_receive_level: Some(13),
+                })
+            );
+            assert!(short(level, &payload[..block - 1], "N0CALL", 7).is_none());
+            for invalid in [0, 14] {
+                assert!(short(level, b"data", "N0CALL", invalid).is_none());
+            }
+        }
+        assert!(short(4, b"data", "N0CALL", 5).is_none());
+    }
+
+    #[test]
+    fn rejects_an_ambiguous_high_speed_delimiter() {
+        // This callsign's CRC high byte is itself 0x14. With no zero fill,
+        // a keyed trailer and a payload ending in 14 have identical bytes.
+        let mut body = vec![0x5a; 87];
+        assert!(short(5, &body, "W982A", 7).is_none());
+        body.push(0x14);
+        assert!(short(5, &body, "W982A", 7).is_none());
+        body.extend([0x14, 7, 0x82]);
+        assert!(decode(5, &checksum(body), "W982A").is_none());
+    }
 
     #[test]
     fn wide_level4_delivery_preserves_bytes_across_frame_boundaries() {
@@ -509,6 +779,27 @@ mod tests {
             }
             assert_eq!(received, payload);
         }
+    }
+
+    #[test]
+    fn accepts_stock_responder_reconnect_close_with_changing_upper_field_bits() {
+        // BW500, Windows VARA HF 4.9.3. The stock station answered a fresh
+        // connection and sent this closing over on the original host sockets.
+        let payload = b"fresh link\x00\xff";
+        let mut body = [0; 44];
+        body[..12].copy_from_slice(payload);
+        body[12..14].copy_from_slice(&[0x14, 0x85]);
+        body[42..].copy_from_slice(&[4, 0x96]);
+        let wire = [body.as_slice(), &[0xbe, 0xb3]].concat();
+        assert_eq!(
+            decode(4, &wire, "KN6MQS"),
+            Some(Frame {
+                payload: payload.to_vec(),
+                field: 0x96,
+                next_receive_level: Some(4),
+            })
+        );
+        assert!(decode(4, &wire, "W1A").is_none());
     }
 
     #[test]

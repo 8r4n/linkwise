@@ -21,10 +21,11 @@ import wave
 
 
 SAMPLE_RATE = 48_000
-MAX_RECORD = 6 * SAMPLE_RATE
+# Narrow level 13 carries two FEC blocks in 7.512 seconds, plus capture margins.
+MAX_RECORD = 8 * SAMPLE_RATE
 PCM_WINDOW = SAMPLE_RATE // 100
 PCM_TICK = SAMPLE_RATE // 50
-CALLSIGNS = ("KN6MQS", "W1A")
+DEFAULT_CALLSIGNS = ("KN6MQS", "W1A")
 BASE_PORTS = (28760, 28770)
 HF_PROFILES = {32: (1, 0.5, -9, 17), 22: (2, 1, -4, 18)}
 RETURN_PAYLOAD = b"F> 79\r"
@@ -32,6 +33,10 @@ RETURN_PAYLOAD = b"F> 79\r"
 
 class BenchFault(Exception):
     """The bench could not establish or maintain the test transport."""
+
+
+class SpeedLimitedPeer(Exception):
+    """A decoded stock setup explicitly advertised its speed-limited capability."""
 
 
 class FixtureFailure(Exception):
@@ -107,6 +112,8 @@ class Trial:
         self.fault_injected = False
         self.stock_retry_seen = False
         self.rate_reply_injected = False
+        self.initial_offer_sha = None
+        self.reconnect_offers = 0
         self.phase = "bridge setup"
         self.tearing_down = False
         self.hf_workers = {}
@@ -125,10 +132,14 @@ class Trial:
 
     def start_linkwise(self, stack, role):
         mode = (
-            ["--serve-virtual-bw500", CALLSIGNS[role], str(self.args.profile)]
+            ["--serve-virtual-bw500", self.args.callsigns[role], str(self.args.profile)]
             if self.args.bandwidth == 500
-            else ["--serve-virtual-wide", CALLSIGNS[role], str(self.args.bandwidth)]
+            else ["--serve-virtual-wide", self.args.callsigns[role], str(self.args.bandwidth)]
         )
+        if self.args.bw500_rx_through_7:
+            mode.extend(["--rx-through-7", str(self.args.bw500_rx_through_7)])
+        if self.args.through_level:
+            mode.extend(["--through-level", str(self.args.through_level), str(self.args.tone_profile)])
         stderr = stack.enter_context((self.args.output / f"linkwise-{role}.stderr").open("w"))
         process = subprocess.Popen(
             [str(self.args.modem), *mode, "0", "0", "0"],
@@ -218,7 +229,7 @@ class Trial:
                 if active:
                     active.append(window)
                     quiet = 0 if loud else quiet + 1
-                    if quiet >= 10 or len(active) >= 590:
+                    if quiet >= 10 or len(active) >= MAX_RECORD // PCM_WINDOW:
                         burst = b"".join(active)
                         self.save_burst(role, index, burst)
                         yield index, burst
@@ -280,7 +291,7 @@ class Trial:
                 return
             for index, pcm in enumerate(self.record_stream(source, role)):
                 self.save_burst(role, index, pcm)
-                if self.drop_linkwise_ack(role, index, pcm):
+                if self.drop_reconnect_offer(role, index, pcm) or self.drop_linkwise_ack(role, index, pcm):
                     continue
                 if self.args.expected_sha and not self.fault_injected and sha256(pcm) == self.args.expected_sha:
                     pcm = self.args.replacement
@@ -317,6 +328,25 @@ class Trial:
                 audio.write(chunk)
                 print(f"{time.monotonic() - self.start:.6f}\t{PCM_TICK}", file=timing)
 
+    def drop_reconnect_offer(self, role, index, pcm):
+        # Use the called-station-keyed PCM from the successful first contact.
+        if not self.args.drop_reconnect_offer or role != 1 or len(pcm) != 47136 * 4:
+            return False
+        digest = sha256(pcm)
+        if self.phase == "connect" and self.initial_offer_sha is None:
+            self.initial_offer_sha = digest
+        if self.phase != "reconnect" or digest != self.initial_offer_sha:
+            return False
+        self.reconnect_offers += 1
+        self.measurements["reconnect_offers"] = self.reconnect_offers
+        if self.reconnect_offers > 1:
+            self.log("relayed repeated connect offer", index, digest)
+            return False
+        (self.args.output / "dropped.f32").write_bytes(pcm)
+        self.fault_injected = True
+        self.log("FAULT withheld first reconnect offer", index, digest)
+        return True
+
     def drop_linkwise_ack(self, role, index, pcm):
         kind = self.args.drop_linkwise_ack
         if not kind or self.fault_injected or role != 1 or self.phase != "first delivery":
@@ -339,6 +369,14 @@ class Trial:
 
     def relay_stock(self, source, target, role):
         for pcm in self.record_stream(source, role):
+            # Only the two-block BW500 L13 over is 313 OFDM symbols long.
+            if (self.args.corrupt_double_once == ("caller", "responder")[role]
+                    and not self.fault_injected and len(pcm) == 313 * 1152 * 4):
+                # Keep the reference, the entire first block and the beginning
+                # of the second intact. Zero only the rest of the second block.
+                start = 175 * 1152 * 4
+                pcm = pcm[:start] + bytes(len(pcm) - start)
+                self.save_fault(pcm, role, "second FEC block in level-13 over")
             if self.args.pace_virtual:
                 time.sleep(len(pcm) / (4 * SAMPLE_RATE))
             write_pcm(target, self.impair(pcm, role))
@@ -459,10 +497,37 @@ class Trial:
                 for worker in workers:
                     worker.join(timeout=2)
 
+    def responder_data_levels(self):
+        stderr = self.args.output / "linkwise-1.stderr"
+        if not stderr.exists():
+            return []
+        return [int(level) for level in re.findall(
+            r"^BW500 virtual responder accepted DATA level (\d+)$", stderr.read_text(), re.MULTILINE
+        )]
+
+    def rate_evidence(self):
+        evidence = []
+        for role, name in enumerate(("caller", "responder")):
+            stderr = self.args.output / f"linkwise-{role}.stderr"
+            if stderr.exists():
+                log = stderr.read_text()
+                def levels(action):
+                    pattern = rf"^BW{self.args.bandwidth} virtual {name} {action} DATA level (\d+)$"
+                    return list(map(int, re.findall(pattern, log, re.MULTILINE)))
+                evidence.append({"source": "linkwise", "tx": levels("sent"), "rx": levels("accepted")})
+            else:
+                reports = re.findall(rb"(?:^|\r)BITRATE \((\d+)\) +[0-9.]+ bps (TX|RX)(?=\r)",
+                                     bytes(self.commands[role]))
+                evidence.append({"source": "stock", **{
+                    key: [int(level) for level, mode in reports if mode == key.upper().encode()]
+                    for key in ("tx", "rx")
+                }})
+        return evidence
+
     def exchange_payloads(self):
         if self.args.stock_binary_seed is None:
-            first = bytes(range(self.args.payload_length))
-            reply = RETURN_PAYLOAD if self.args.reply_length is None else bytes(range(self.args.reply_length))[::-1]
+            first = bytes(index % 256 for index in range(self.args.payload_length))
+            reply = RETURN_PAYLOAD if self.args.reply_length is None else bytes(index % 256 for index in reversed(range(self.args.reply_length)))
             return 0, first, reply, first[::-1]
         sender = int(self.args.case == "linkwise-caller")
         rng = random.Random(self.args.stock_binary_seed)
@@ -474,7 +539,7 @@ class Trial:
 
     def exchange(self, channels):
         self.phase = "setup"
-        for (command, _, _), callsign in zip(channels, CALLSIGNS):
+        for (command, _, _), callsign in zip(channels, self.args.callsigns):
             self.command(command, "ABORT")
             time.sleep(2)
             for text in (
@@ -488,10 +553,20 @@ class Trial:
         time.sleep(2)
         self.phase = "connect"
         connect_started = time.monotonic()
-        self.command(caller_command, "CONNECT KN6MQS W1A")
-        connected = f"CONNECTED KN6MQS W1A {self.args.bandwidth}\r".encode("ascii")
+        pair = " ".join(self.args.callsigns)
+        self.command(caller_command, f"CONNECT {pair}")
+        connected = f"CONNECTED {pair} {self.args.bandwidth}\r".encode("ascii")
         self.wait_for(lambda: all(connected in messages for messages in self.commands), 35)
         self.measurements["connect_seconds"] = time.monotonic() - connect_started
+        if self.args.case == "linkwise-responder" and (self.args.through_level or self.args.bw500_rx_through_7):
+            log = (self.args.output / "linkwise-1.stderr").read_text()
+            capability = re.search(r"^BW\d+ virtual responder decoded caller setup high_speed=(true|false)$",
+                                   log, re.MULTILINE)
+            if capability:
+                self.measurements["stock_caller_high_speed"] = capability[1] == "true"
+                if capability[1] == "false":
+                    self.command(caller_command, "ABORT")
+                    raise SpeedLimitedPeer("stock caller advertised high_speed=false in its decoded setup")
         sender, first, reply, second = self.exchange_payloads()
         recipient = 1 - sender
         _, send_data, _ = channels[sender]
@@ -528,7 +603,8 @@ class Trial:
             responder_offset = len(self.commands[1])
             delivery_started = time.monotonic()
             stream.sendall(payload)
-            self.wait_for(lambda: len(self.received[role]) >= len(expected), 85)
+            self.wait_for(lambda: len(self.received[role]) >= len(expected),
+                          240 if self.args.through_level else 85)
             if self.received[role] != expected:
                 raise FixtureFailure(f"{phase}: payload mismatch")
             self.measurements[phase + "_seconds"] = time.monotonic() - delivery_started
@@ -572,7 +648,7 @@ class Trial:
         if self.args.verify_reconnect:
             self.phase = "reconnect"
             command_offsets = [len(messages) for messages in self.commands]
-            self.command(caller_command, "CONNECT KN6MQS W1A")
+            self.command(caller_command, f"CONNECT {pair}")
             self.wait_for(
                 lambda: all(
                     connected in messages[offset:]
@@ -591,17 +667,29 @@ class Trial:
             command_offsets = [len(messages) for messages in self.commands]
             self.command(closing_command, "DISCONNECT")
             self.wait_for(observed_disconnect, 15)
+            if self.args.drop_reconnect_offer and self.reconnect_offers < 2:
+                raise BenchFault("missing withheld and repeated keyed connect offers")
             self.log("reconnect exact", len(probe))
         sizes = " + ".join(str(len(delivery[2])) for delivery in deliveries)
-        self.log("PASS", f"{sizes} exact bytes")
+        self.log("HOST DATA" if (self.args.bw500_rx_through_7 or self.args.through_level) else "PASS", f"{sizes} exact bytes")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("case", choices=("stock", "linkwise", "linkwise-caller", "linkwise-responder"))
     parser.add_argument("output", type=Path, help="new directory for the transcript and PCM")
+    parser.add_argument("--callsigns", nargs=2, metavar=("CALLER", "RESPONDER"),
+                        type=str.upper, default=DEFAULT_CALLSIGNS,
+                        help="station callsigns for this run, including a registered stock station")
     parser.add_argument("--modem", type=Path)
     parser.add_argument("--profile", type=Path)
+    parser.add_argument("--bw500-rx-through-7", metavar="TONE_PROFILE", type=Path,
+                        help="require stock caller DATA at levels 5, 6 and 7 on the BW500 Linkwise responder")
+    parser.add_argument("--through-level", type=int, metavar="MAX",
+                        help="require both stations to transmit and receive DATA at this level")
+    parser.add_argument("--tone-profile", type=Path, help="measured tone filters for --through-level")
+    parser.add_argument("--corrupt-double-once", choices=("caller", "responder"),
+                        help="damage the second block of one BW500 level-13 virtual burst")
     parser.add_argument("--bandwidth", type=int, default=500, choices=(500, 2300, 2750))
     parser.add_argument("--payload-length", type=int)
     parser.add_argument("--reply-length", type=int, help="send a binary reply of this length")
@@ -624,6 +712,7 @@ def main():
     impairment.add_argument("--corrupt-stock-first", type=Path, metavar="REPLACEMENT_WAV")
     impairment.add_argument("--corrupt-stock-after-prefix", type=Path, metavar="REPLACEMENT_WAV")
     impairment.add_argument("--drop-stock-ack", choices=("intermediate", "final"))
+    impairment.add_argument("--drop-reconnect-offer", action="store_true", help="withhold the first native BW500 connect offer on a stock caller reconnect")
     impairment.add_argument("--drop-linkwise-ack", choices=("intermediate", "final"))
     parser.add_argument("--raise-stock-rate", nargs=2, type=Path, metavar=("ACK_F32", "INCREASE_F32"))
     parser.add_argument("--pace-virtual", action="store_true",
@@ -631,6 +720,24 @@ def main():
     parser.add_argument("--hf-snr", type=int, choices=HF_PROFILES)
     parser.add_argument("--hf-worker", type=Path, help="GNU Radio framed-PCM worker script")
     args = parser.parse_args()
+    if (args.callsigns[0] == args.callsigns[1] or
+            any(not re.fullmatch(r"[A-Z0-9]{1,6}(?:-(?:[1-9]|1[0-5]))?", call) for call in args.callsigns)):
+        parser.error("--callsigns requires distinct station callsigns with optional SSIDs 1–15")
+    if args.corrupt_double_once and (args.case != "linkwise" or args.bandwidth != 500 or args.through_level != 13):
+        parser.error("--corrupt-double-once needs two Linkwise BW500 endpoints and --through-level 13")
+    if args.through_level is not None and (
+        args.case == "stock" or args.bw500_rx_through_7 or not args.tone_profile
+        or not args.tone_profile.is_file()
+        or not 5 <= args.through_level <= (13 if args.bandwidth == 500 else 14)
+    ):
+        parser.error("--through-level needs a Linkwise endpoint, an in-band level above 4 and --tone-profile")
+    if args.tone_profile and not args.through_level:
+        parser.error("--tone-profile requires --through-level")
+    if args.bw500_rx_through_7 and (
+        args.case != "linkwise-responder" or args.bandwidth != 500
+        or not args.profile or not args.profile.is_file() or not args.bw500_rx_through_7.is_file()
+    ):
+        parser.error("--bw500-rx-through-7 requires linkwise-responder at BW500 and existing base and tone profiles")
     awgn_levels = [snr for snr in (args.stock_awgn_db, args.linkwise_awgn_db) if snr is not None]
     if awgn_levels and (
         args.case not in ("linkwise-caller", "linkwise-responder")
@@ -648,21 +755,34 @@ def main():
         or not (args.late_caller_write_delay == -1 or 0 <= args.late_caller_write_delay <= 15)
     ):
         parser.error("late caller writes require BW500 and a delay of -1 or 0–15 seconds")
+    if args.drop_reconnect_offer and (
+        args.case != "linkwise-responder" or args.bandwidth != 500 or not args.verify_reconnect
+    ):
+        parser.error("--drop-reconnect-offer needs a stock BW500 caller and --verify-reconnect")
     if args.verify_reconnect:
         args.verify_disconnect = True
-    args.payload_length = args.payload_length if args.payload_length is not None else (203 if args.bandwidth == 500 else 13)
-    if not 1 <= args.payload_length <= 256:
-        parser.error("payload length must be between 1 and 256 bytes")
-    if args.reply_length is not None and not 1 <= args.reply_length <= 256:
-        parser.error("reply length must be between 1 and 256 bytes")
+    max_payload = 16_384 if args.through_level else (512 if args.bw500_rx_through_7 else 256)
+    if args.through_level:
+        default_length = 4096 if args.bandwidth == 500 and not args.corrupt_double_once else 12_288
+        if args.payload_length is None:
+            args.payload_length = default_length
+        if args.reply_length is None:
+            args.reply_length = default_length
+    if args.payload_length is None:
+        args.payload_length = 512 if args.bw500_rx_through_7 else (203 if args.bandwidth == 500 else 13)
+    if not 1 <= args.payload_length <= max_payload:
+        parser.error(f"payload length must be between 1 and {max_payload} bytes")
+    max_reply = max_payload if args.through_level else 256
+    if args.reply_length is not None and not 1 <= args.reply_length <= max_reply:
+        parser.error(f"reply length must be between 1 and {max_reply} bytes")
     if args.stock_binary_seed is not None and (
-        args.case not in ("linkwise-caller", "linkwise-responder") or args.bandwidth != 500
+        args.case not in ("linkwise-caller", "linkwise-responder") or (args.bandwidth != 500 and not args.through_level)
         or args.payload_length < 2 or args.reply_length is None or args.reply_length < 2
         or not args.verify_reconnect or args.late_caller_write_delay is not None
         or args.replace_burst or args.corrupt_stock_first or args.corrupt_stock_after_prefix
         or args.drop_stock_ack or args.drop_linkwise_ack or args.raise_stock_rate
     ):
-        parser.error("stock binary fixtures require mixed BW500, explicit reply length, both payload lengths at least two, reconnect, and no caller-specific faults")
+        parser.error("stock binary fixtures require a mixed BW500 or multi-rate run, two payloads of at least two bytes, reconnect, and no caller-specific faults")
     if args.stock_bridge_base is not None and (
         args.case in ("stock", "linkwise") or not 1024 <= args.stock_bridge_base <= 65533
     ):
@@ -713,6 +833,7 @@ def main():
     args.output.mkdir(parents=True)
     manifest = {
         "case": args.case,
+        "callsigns": args.callsigns,
         "hf_snr_db": args.hf_snr,
         "stock_awgn_db_3khz": args.stock_awgn_db,
         "linkwise_awgn_db_3khz": args.linkwise_awgn_db,
@@ -722,6 +843,9 @@ def main():
         "hf_worker_sha256": file_sha256(args.hf_worker) if args.hf_worker else None,
         "pace_virtual": args.pace_virtual,
         "bandwidth": args.bandwidth,
+        "through_level": args.through_level,
+        "corrupt_double_once": args.corrupt_double_once,
+        "tone_profile_sha256": file_sha256(args.tone_profile) if args.tone_profile else None,
         "payload_length": args.payload_length,
         "stock_binary_seed": args.stock_binary_seed,
         "reply_length": args.reply_length if args.reply_length is not None else len(RETURN_PAYLOAD),
@@ -729,6 +853,7 @@ def main():
         "verify_disconnect": args.verify_disconnect,
         "disconnect_from": args.disconnect_from,
         "verify_reconnect": args.verify_reconnect,
+        "drop_reconnect_offer": args.drop_reconnect_offer,
         "late_caller_write_delay": args.late_caller_write_delay,
         "modem_sha256": file_sha256(args.modem) if args.modem else None,
         "profile_sha256": file_sha256(args.profile) if args.profile else None,
@@ -740,13 +865,39 @@ def main():
         "rate_reply_pcm_sha256": sha256(args.rate_reply) if args.raise_stock_rate else None,
         "replacement_pcm_sha256": sha256(args.replacement) if args.replacement else None,
     }
+    if args.bw500_rx_through_7:
+        manifest["bw500_tone_profile_sha256"] = file_sha256(args.bw500_rx_through_7)
     with (args.output / "transcript.log").open("w") as transcript:
         trial = Trial(args, transcript)
         try:
             trial.run()
+            if args.bw500_rx_through_7:
+                levels = trial.responder_data_levels()
+                if not {5, 6, 7}.issubset(levels):
+                    raise FixtureFailure(f"expected accepted stock DATA at levels 5, 6 and 7, observed {levels}")
+                trial.log("PASS", "observed accepted stock DATA at levels 5, 6 and 7")
+            if args.through_level:
+                evidence = trial.rate_evidence()
+                for role, endpoint in enumerate(evidence):
+                    for direction in ("rx", "tx"):
+                        if args.through_level not in endpoint[direction]:
+                            raise FixtureFailure(
+                                f"station {role} {direction}: expected {args.through_level}, observed {endpoint[direction]}")
+                if args.corrupt_double_once:
+                    sender = int(args.corrupt_double_once == "responder")
+                    if not trial.fault_injected:
+                        raise BenchFault("sender did not key a two-block burst")
+                    levels = evidence[sender]["tx"]
+                    if not any(levels[i:i+3] == [13, 12, 13] for i in range(len(levels) - 2)):
+                        raise FixtureFailure(f"missing level-12 retry and return to 13: {levels}")
+                trial.log("PASS", f"both stations sent and received at level {args.through_level}")
             manifest["result"] = "pass"
+        except SpeedLimitedPeer as error:
+            manifest["result"] = "blocked"
+            manifest["reason"] = str(error)
+            trial.log("BLOCKED", error)
         except (BenchFault, FixtureFailure, OSError) as error:
-            missing_fault = (args.replacement or args.drop_stock_ack or args.drop_linkwise_ack) and not trial.fault_injected
+            missing_fault = (args.replacement or args.drop_stock_ack or args.drop_linkwise_ack or args.drop_reconnect_offer) and not trial.fault_injected
             missing_rate_reply = args.raise_stock_rate and not trial.rate_reply_injected
             if isinstance(error, FixtureFailure) and not (missing_fault or missing_rate_reply):
                 manifest["result"] = "fail"
@@ -755,6 +906,10 @@ def main():
             manifest["reason"] = str(error)
             trial.log(manifest["result"].upper(), error)
         manifest["phase"] = trial.phase
+        if args.bw500_rx_through_7:
+            manifest["bw500_responder_accepted_levels"] = trial.responder_data_levels()
+        if args.through_level:
+            manifest["rate_evidence"] = trial.rate_evidence()
         manifest["measurements"] = trial.measurements
         manifest["expected_sha256"] = [sha256(data) for data in trial.expected_streams] if trial.expected_streams else None
         manifest["received_lengths"] = [len(data) for data in trial.received]

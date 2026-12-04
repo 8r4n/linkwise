@@ -1,7 +1,8 @@
 # VARA HF interoperability bench
 
-The live reference is stock VARA HF 4.9.1 in Windows ARM64 UTM guests on
-the MacBook and Mac mini. The tested Windows bridge captures Speakers
+The December level-14 bench runs stock VARA HF 4.9.3 in a Windows 11 ARM64
+UTM guest on the Mac mini. The earlier two-computer trials below used
+VARA HF 4.9.1 on the MacBook and Mac mini. The Windows bridge captures Speakers
 loopback and plays the other modem into VB-CABLE through shared WASAPI,
 with a 250 ms playback prebuffer. VARA receives from CABLE Output.
 Use the existing interactive Windows audio session and isolated bench
@@ -54,6 +55,10 @@ both modems to report disconnect.
 Use `--disconnect-from responder` to initiate teardown from the listener.
 `--verify-reconnect` additionally requires fresh DATA on the same sockets
 and a second two-ended disconnect.
+Use `--drop-reconnect-offer` with `linkwise-responder --bandwidth 500
+--verify-reconnect` to withhold the first Linkwise response to the stock
+caller during the second connection. A pass requires the responder to offer
+the connection again and deliver the fresh 12-byte probe on the same sockets.
 For the BW500 late-write case, use `--payload-length 200
 --late-caller-write-delay 1 --verify-disconnect`. This sends two more
 bytes from the caller one second after `BUFFER 0`. Set the delay to
@@ -62,6 +67,113 @@ delivery and before the caller processes the final ACK.
 Retain the Windows bridge logs and stereo float32 VB-CABLE taps with the run.
 A disconnected bridge, audio fault, or missed injection needs investigation
 before counting a run toward sign-off.
+
+### Stock caller to Linkwise through BW500 level 7
+
+The radio-free mixed high-speed run is pending. Use a stock caller whose
+BW500 setup advertises high-speed support. With the option below, the
+Linkwise virtual responder asks the stock caller to go up one level after
+each accepted full DATA frame, up to level 7. Linkwise sends the reverse
+delivery using its existing transmit path.
+
+```sh
+cargo build --locked --manifest-path rust/Cargo.toml --bin linkwise-modemd
+profile=$(python3 tools/fetch-modem-profile.py)
+tone=$(python3 tools/fetch-modem-profile.py --bw500-tone)
+python3 tools/test-vara-interop.py linkwise-responder /path/to/new/bw500-rx7 \
+  --modem rust/target/debug/linkwise-modemd --profile "$profile" \
+  --bw500-rx-through-7 "$tone" --payload-length 512 --reply-length 6 \
+  --stock-binary-seed 417 --verify-reconnect
+```
+
+The stock caller makes two 512-byte writes around a six-byte reverse
+delivery. Each forward write carries enough data for full frames at levels
+4, 5 and 6 (43, 90 and 132 payload bytes) and level-7 DATA. Seed 417
+makes the host bytes reproducible. The runner checks the exact streams,
+both disconnects and the 12-byte same-socket reconnect probe. A passing
+high-speed run also requires the Linkwise responder to accept stock DATA
+at **each of levels 5, 6 and 7**. Inspect
+`result.json` for `bw500_responder_accepted_levels` and the tone profile
+hash, and `linkwise-1.stderr` for the individual receive events.
+
+### Bidirectional high-speed DATA
+
+Build the native modem and use a fresh output directory for each test.
+From the repository root, the following exercises the full wide ladder
+on the virtual audio cable.
+
+```sh
+cargo build --release --locked --manifest-path rust/Cargo.toml --bin linkwise-modemd
+profile=$(python3 tools/fetch-modem-profile.py)
+tone=$(python3 tools/fetch-modem-profile.py --bw500-tone)
+python3 tools/test-vara-interop.py linkwise /tmp/linkwise-2300-run \
+  --modem rust/target/release/linkwise-modemd --bandwidth 2300 \
+  --through-level 14 --tone-profile "$tone" --verify-reconnect
+```
+
+Use `--bandwidth 2750 --through-level 14` for the other wide channel.
+For narrow, use `--bandwidth 500 --through-level 13 --profile "$profile"`.
+Add `--corrupt-double-once caller` or `--corrupt-double-once responder`
+to the narrow run to exercise a damaged second block. The harness checks
+exact application bytes, delivery after reconnect, and actual transmit and
+receive levels on each endpoint. Its `result.json` records both streams'
+SHA-256 digests, level sequences, and the modem and measurement-file hashes.
+
+With a registered Windows peer, select `linkwise-caller` or
+`linkwise-responder` and start the corresponding stock bridge. Supply
+`--callsigns CALLER RESPONDER` with the registered callsign in the stock
+role. Defaults are KN6MQS and W1A. Acceptance
+requires stock TX and RX BITRATE reports at the target level and native
+DATA events in both directions. The stock trial on the UTM bench advertised
+`high_speed=false` and requested level 4. Its host registration notification
+alone does not establish the negotiated rate. If the stock caller advertises
+a limited setup, the runner reports `blocked` and saves the decoded capability
+in `result.json`.
+
+### Independent Kestrel and recorded stock checks
+
+With Python and the dependencies for the pinned Kestrel checkout available,
+run the fixture below from the Linkwise repository. It starts an independent
+Kestrel station, attaches it to the native modem's audio socket, and saves
+the rate events and original and delivered bytes. Use an unused output
+directory for every run. [Kestrel reference revision](https://github.com/sstjohn/hfmodem/tree/f6b6cf4e07eac6f5d33b631b94b048847bac3658)
+
+```sh
+python tools/test-kestrel-interop.py --kestrel-checkout /path/to/hfmodem \
+  --modem rust/target/release/linkwise-modemd --bandwidth 2750 \
+  --tone-profile "$tone" --native-role responder --output /tmp/linkwise-kestrel-2750
+```
+
+Both caller roles passed on all three bandwidths with 14,831 uncompressed
+binary bytes per session. Every session reached its configured maximum,
+drained the sender's queue and disconnected at both ends. For 500 Hz, add
+`--base-profile "$profile"`. The payload SHA-256 in all six receipts was
+`9e3b43dafa1856154f2f52c8a3a997184b105bfd1fe08a090a706fdd6ae163dc`.
+
+The N4EAC demonstration links two stock Windows VARA processes across
+virtual audio cables. Linkwise and Kestrel independently decoded the same
+complete frames from its public soundtrack. Example offsets below are in
+seconds from the beginning of the recording. Each frame size includes its
+control byte and CRC. [N4EAC demonstration](https://www.youtube.com/watch?v=i3yrqm0G-74)
+
+| Bandwidth | Level | Offset | Wire bytes | CRC |
+| ---: | ---: | ---: | ---: | --- |
+| 500 Hz | 13 | 30.70 s | 713 | `9088` |
+| 2300 Hz | 14 | 150.13 s | 2,159 | `9443` |
+| 2750 Hz | 14 | 222.72 s | 2,167 | `2b28` |
+
+Run `python3 tools/test-recorded-vara.py --binary rust/target/release/linkwise /path/to/full-48k-mono.wav`
+against a locally supplied copy of the complete soundtrack to reproduce
+the selected high-speed frames. The fixture verifies their start times,
+full wire hashes and CRCs. The recording includes 42 independently
+matched frames across 20 bandwidth/level combinations.
+
+A separate VarAC QSO video supplies BW500 level-5 examples from the
+HB9JAQ to SM6USU direction. At 120.568 s both decoders recovered a
+93-byte frame with CRC `7f87`. Three more passed at 135.878, 169.676
+and 198.009 s. Use `--source varac-qso` with the replay tool and set
+`LINKWISE_TONE_PROFILE` to the measured filter file.
+[Listen at the first level-5 frame](https://www.youtube.com/watch?v=RvZ39ouDrlM&t=120s)
 
 ## Impairment fixtures
 

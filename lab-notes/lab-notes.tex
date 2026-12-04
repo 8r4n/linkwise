@@ -56,7 +56,7 @@
 \title{Linkwise: Radio, Modem, and Link Management Research\\[0.4em]
 \large Lab notes and evidence ledger}
 \author{Engineering research log}
-\date{25 November 2026}
+\date{4 December 2026}
 
 \begin{document}
 \maketitle
@@ -74,8 +74,11 @@ a Linkwise-initiated BW500 connection over virtual audio. Later entries record
 exact payload transfer over virtual audio, BW500 sensitivity experiments, and
 receive-only KiwiSDR observations. The 25 November entry records managed
 station operation, Rocky ARM64 server qualification in a disposable guest,
-and Windows WSL image verification under Linux. Controlled RF qualification
-remains open.
+and Windows WSL image verification under Linux. On 3--4 December, Linkwise
+reached level 13 at 500~Hz and level 14 at both wider bandwidths with an
+independent software peer. Public stock recordings verified reception at
+those levels. The Windows trial supported live tests through level 4.
+Controlled RF qualification remains open.
 \end{abstract}
 
 \tableofcontents
@@ -3113,7 +3116,7 @@ DATA carried a decimal byte count, one ASCII space, and exactly that many
 body bytes. The trace contained \texttt{4 \&IT\&}, then \texttt{30 Alpha confirms stock text 123.} The reply was \texttt{30 Bravo confirms stock text 456.} No separator
 followed a body. The Rust decoder counted bytes across TCP reads and
 skipped the typing indicator. The stock trace covered ASCII. See the
-\href{../docs/testing/varac-chat.md}{wire trace and bench procedure}.
+\href{https://github.com/8r4n/linkwise/blob/main/docs/testing/varac-chat.md}{wire trace and bench procedure}.
 
 \subsection{Rust terminal and mixed audio bench}
 The irssi-inspired terminal attached to the Linkwise modem's local command
@@ -3208,7 +3211,7 @@ both ways through the relay. Both received files matched the original
 SHA-256. The prototype was removed when file transfers were restricted
 to FIPS-provider hashing. Mixed stock modem audio and on-air delivery
 remain open. The full wire trace and reproduction
-commands are recorded in \href{../docs/testing/varac-chat.md}{the
+commands are recorded in \href{https://github.com/8r4n/linkwise/blob/main/docs/testing/varac-chat.md}{the
 VarAC chat bench report}.
 
 Linkwise chat uses gzip and AWS-LC FIPS-provider SHA-256 for
@@ -4547,9 +4550,130 @@ an authorized account and client, a commissioned station, and an approved
 test window.
 
 \clearpage
+\section{High-speed HF modem trials, 3--4 December 2026}
+\label{sec:high-speed-dec04}
+
+\textbf{3 December 2026 (PST).} We followed audio through the 500~Hz
+receiver, then tested whether a second modem could recover the original
+bytes at successively higher rates.
+
+\textbf{From a tone to nine bytes.}
+In a clean level-1 test WAV, the receiver accepted a frame starting at
+sample 8,448. At 48,000 samples/s, each 2,048-sample slot lasts 42.67~ms.
+The strongest tone in the first data slot was 1,664.0625~Hz. Its position
+among eight possible tones represented the three coded bits \texttt{010}.
+The receiver combined the tone scores across slots, applied turbo
+decoding and removed the whitening mask. The nine payload bytes
+spelled \texttt{HELLO FRO}. The checksum over the payload and control byte
+was \texttt{B70C}. At the higher OFDM levels, several carriers convey
+data during the same symbol interval.
+
+\textbf{Implementing the rate ladder.}
+We added continuous acquisition for the narrow level-5 and level-6 tones
+and level-7 OFDM, then extended the transmitter, receiver and connected
+DATA exchange to the limits below. The virtual-audio host enables higher
+rates with \texttt{--through-level}. At wide level 14 the receiver reads a
+change of phase on each carrier. At narrow level 13 it uses known pilots
+to estimate the channel before reading both the amplitude and phase.
+
+\begin{center}
+\begin{tabular}{@{}lrlr@{}}
+\toprule
+Channel & First OFDM level & Highest level tested & User bytes/block \\
+\midrule
+500 Hz  & 7 (11 carriers)  & 13, cross-32-QAM & 710 \\
+2300 Hz & 10 (49 carriers) & 14, differential 8-PSK & 2,156 \\
+2750 Hz & 11 (59 carriers) & 14, differential 8-PSK & 2,164 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{Replay against public signals.}
+N4EAC recorded two stock Windows VARA modems connected by virtual audio
+cables. Linkwise and Kestrel, an independent modem in the \texttt{hfmodem}
+project, recovered the same 42 complete
+frames across 20 bandwidth and level combinations. These three bursts
+give a listener a way to find and check each upper limit. Wire sizes
+include the control byte and two checksum bytes.
+
+\begin{center}
+\begin{tabular}{@{}lrrl@{}}
+\toprule
+Recording offset & Channel and level & Wire bytes & CRC-16 \\
+\midrule
+\href{https://www.youtube.com/watch?v=i3yrqm0G-74&t=30s}{30.70 s}  & 500 Hz, 13  & 713   & \texttt{9088} \\
+\href{https://www.youtube.com/watch?v=i3yrqm0G-74&t=150s}{150.13 s} & 2300 Hz, 14 & 2,159 & \texttt{9443} \\
+\href{https://www.youtube.com/watch?v=i3yrqm0G-74&t=222s}{222.72 s} & 2750 Hz, 14 & 2,167 & \texttt{2B28} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+A separate on-air VarAC recording of HB9JAQ and SM6USU supplied the
+missing narrow level-5 example. Both decoders recovered four 93-byte
+frames. The first began at 120.568~s and had CRC \texttt{7F87}.
+\href{https://www.youtube.com/watch?v=RvZ39ouDrlM&t=120s}{Listen to the first burst}.
+
+\clearpage
+\textbf{3 December --- exchanging data and recovering from damage.}
+We ran Linkwise and Saul St John's Kestrel modem as separate peers on
+a virtual audio cable. Kestrel requested a rate above the configured ceiling
+during development. We corrected Linkwise to send at its supported rate
+and retain outstanding bytes until the peer acknowledged them. Each modem
+then called the other at each of the three bandwidths. All six sessions
+reached the target rate, delivered the caller's 14,831 binary bytes exactly,
+drained its queue and disconnected at both ends.
+\href{https://github.com/sstjohn/hfmodem/tree/f6b6cf4e07eac6f5d33b631b94b048847bac3658/packages/hfmodem/hfmodem/kestrel}{Kestrel source at the tested revision}.
+
+Four paired Linkwise runs exercised both directions. Each exchanged three
+12,288-byte writes and a fresh 12-byte probe after reconnecting on the same
+host sockets. In the two narrow runs we damaged only the second block of a
+7.512-second level-13 burst, once in each direction. The receiver withheld
+both blocks. The sender retried the unacknowledged bytes at level 12 and
+returned to 13. The delivered streams matched the originals exactly.
+
+\textbf{3--4 December --- reconnecting to stock VARA.}
+We installed VARA HF 4.9.3 in a Windows 11 ARM64 UTM guest and routed
+48~kHz audio through VB-CABLE. A loopback calibration returned all 8,192
+samples exactly. From the stock captures we changed Linkwise to wait for
+the peer to finish its transmit turn before closing, accept the observed
+terminal control field, and send callsign-keyed training on each setup
+attempt. When the first reconnect response went missing, the stock
+caller shortened its next request to one header tone plus 31 tones keyed
+to the called station. Linkwise now recognizes that request while waiting
+for setup and repeats its response. One development run reconnected but
+then stalled before the stock caller requested a transmit turn. The capture
+did not establish why the caller fell silent.
+
+On 4 December we withheld the first reconnect response in three consecutive
+stock-caller trials. All three captures matched the header and all 31 keyed
+tones. Each trial delivered 203, 6 and 203 bytes, reconnected on the original
+sockets, delivered a fresh 12-byte probe and closed both sessions at both
+ends. An unmodified trial with Windows as responder also passed on the
+same Linkwise build.
+
+\textbf{Qualification and evidence.}
+The stock trial advertised \texttt{high\_speed=false} in decoded setup
+frames at all three bandwidths. Live maximum-rate tests with commercial
+VARA remain open pending a registered high-speed peer. At Linkwise revision
+\texttt{202642e}, 193 local Rust test executions and 22 GitHub checks passed.
+The bench Mac keeps the evidence under \texttt{Virtual Machines/Linkwise Bench Support}
+in the home directory.
+\begin{itemize}[nosep,leftmargin=*]
+  \item \pathtext{Runs/20261203-level14-qualification/qualification.json}
+        identifies the tested binary and links to run reports with payload hashes.
+  \item \pathtext{Recordings/sources.json} identifies the recordings and their origins.
+\end{itemize}
+\href{https://github.com/8r4n/linkwise/blob/202642ebc52d62e1ee1125d42346f2cd632b1a35/docs/testing/vara-interoperability.md#bidirectional-high-speed-data}{Reproduce the tests}.
+\href{https://github.com/8r4n/linkwise/pull/37}{Implementation and review}.
+
+\clearpage
 \section{Next work}
 
 \begin{enumerate}[leftmargin=*]
+  \item Run a registered stock VARA HF peer against Linkwise in each caller
+        role at 500~Hz level 13 and at 2300 and 2750~Hz level 14. Capture
+        the negotiated rates, exact DATA in both directions and disconnect
+        at both endpoints (Section~\ref{sec:high-speed-dec04}).
   \item Qualify the short-gap probe with adjacent-burst and live stock
         VARA regressions. Collect labeled off-air frames and verify a
         repeatable stock comparator before estimating sensitivity.
@@ -4573,7 +4697,7 @@ test window.
 \section{References}
 \begin{enumerate}[leftmargin=*]
   \item Supplied Ghidra beginner guide:
-        \href{../reference/ghidra/docs/GhidraClass/Beginner/Introduction_to_Ghidra_Student_Guide.html}{local guide}.
+        \href{https://github.com/NationalSecurityAgency/ghidra/blob/Ghidra_12.1.4_build/GhidraDocs/GhidraClass/Beginner/Introduction_to_Ghidra_Student_Guide.html}{Ghidra 12.1.4 student guide}.
         Relevant subjects include program import, decompiler, function graphs,
         and cross-references.
   \item VARA HF v4.9.0 local installer and extracted ChangeLog:

@@ -4,6 +4,7 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.88"
 description = "Linkwise cross-platform radio control and modem research scaffold"
+repository = "https://github.com/8r4n/linkwise"
 license = "Apache-2.0"
 default-run = "linkwise"
 
@@ -75,6 +76,7 @@ windows-service = { version = "0.8.1", optional = true }
 windows-sys = { version = "0.61", features = ["Win32_Security", "Win32_System_EventLog"], optional = true }
 
 [dev-dependencies]
+claxon = "0.4.3"
 tokio = { version = "1", features = ["test-util"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]

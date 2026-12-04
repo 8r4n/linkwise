@@ -124,7 +124,7 @@ Use geographically separated KiwiSDR receivers to capture known Linkwise transmi
 
 Test whether point-to-point VOACAP predictions improve the choice of band and UTC hour for one-way Linkwise BW500 reception. The primary endpoint is the probability of exact level-2 DATA frame recovery, conditional on confirmed RF transmission and a usable capture. Assess predicted SNR against measured SNR as a separate propagation endpoint.
 
-The controlled campaign scores a receiver observation when a known RF transmission overlaps a valid capture and Linkwise recovers the expected frame bytes. Exploratory monitoring verified one CRC-valid BW500 level-2 frame from the full Lake Merwin KiwiSDR recording on 7.105 MHz USB at about 5:25 p.m. PST on 10 November 2026. Six filter settings reproduced that same frame. The transmitter-side frame count and payload were unavailable, so this result establishes receive capability for one observed frame. The controlled trial will measure recovery rates with a known denominator. Two-way VARA and Winlink qualification require separate station tests. \href{../../../rust/docs/../../lab-notes/lab-notes.pdf}{Lab notes}
+The controlled campaign scores a receiver observation when a known RF transmission overlaps a valid capture and Linkwise recovers the expected frame bytes. Exploratory monitoring verified one CRC-valid BW500 level-2 frame from the full Lake Merwin KiwiSDR recording on 7.105 MHz USB at about 5:25 p.m. PST on 10 November 2026. Six filter settings reproduced that same frame. The transmitter-side frame count and payload were unavailable, so this result establishes receive capability for one observed frame. The controlled trial will measure recovery rates with a known denominator. Two-way VARA and Winlink qualification require separate station tests. \href{https://github.com/8r4n/linkwise/blob/main/lab-notes/lab-notes.pdf}{Lab notes}
 
 Use three distinct evidence labels:
 
@@ -137,7 +137,7 @@ Use three distinct evidence labels:
 \subsection{Implementation baseline and prerequisites}
 \label{md:2}
 
-The reference checkout is \path{57f705fefaeacd74b341bc63ad7f3551698b210b}. Record the actual binary hashes and runtime profile for every campaign. The values below come from the pinned \href{https://github.com/8r4n/linkwise/blob/57f705fefaeacd74b341bc63ad7f3551698b210b/rust/src/modem/bw500/scan.rs}{acquisition implementation}. The \href{../../../rust/docs/modem.md}{modem guide} describes the surrounding implementation.
+The reference checkout is \path{57f705fefaeacd74b341bc63ad7f3551698b210b}. Record the actual binary hashes and runtime profile for every campaign. The values below come from the pinned \href{https://github.com/8r4n/linkwise/blob/57f705fefaeacd74b341bc63ad7f3551698b210b/rust/src/modem/bw500/scan.rs}{acquisition implementation}. The \href{https://github.com/8r4n/linkwise/blob/main/rust/docs/modem.md}{modem guide} describes the surrounding implementation.
 
 \begin{landscape}\thispagestyle{plain}\centering
 \setlength{\tabcolsep}{5pt}\renewcommand{\arraystretch}{1.25}
@@ -161,7 +161,7 @@ Available now:
 \begin{itemize}
 \item Native level 1--3 synthesis and streaming decode; optional level-4 components.
 \item \path{linkwise decode-wav} and JSON frame reports containing level, control, payload hex, and sample ranges.
-\item Local \href{../../../rust/docs/modem-demo.md}{SigPlot demo}, known waveform examples, and fixture tests.
+\item Local \href{https://github.com/8r4n/linkwise/blob/main/rust/docs/modem-demo.md}{SigPlot demo}, known waveform examples, and fixture tests.
 \end{itemize}
 Needed before an RF campaign:
 
@@ -182,7 +182,7 @@ Primary technical sources reviewed on 9 November 2026:
 \begin{itemize}
 \item \href{https://github.com/jks-prv/kiwiclient/blob/master/README.md}{KiwiClient README}: stream/recording capabilities, resampling, and GNSS-tagged IQ format.
 \item \href{https://github.com/jks-prv/kiwiclient/blob/master/kiwirecorder.py}{Kiwi recorder implementation}: effective gain/AGC, compression, resampling, and sample-writing behavior.
-\item \href{../../../rust/docs/modem.md}{Linkwise modem implementation status} and the current Rust WAV CLI.
+\item \href{https://github.com/8r4n/linkwise/blob/main/rust/docs/modem.md}{Linkwise modem implementation status} and the current Rust WAV CLI.
 \end{itemize}
 Propagation sources reviewed on 17 November 2026 include the \href{https://www.voacap.com/2023/voacap-windows-output.html}{VOACAP output definitions}, \href{https://www.voacap.com/2023/understanding/rel.html}{circuit reliability calculation} and \href{https://github.com/jawatson/voacapl}{VOACAPL source}.
 
@@ -265,7 +265,7 @@ Do not vary power, passband, gain, level, and software simultaneously and then a
 \begin{enumerate}
 \item Extend K2/K3 from one transmitter to a registry of 4--6 cooperating KiwiSDRs, using up to three simultaneous receivers per block and rotating by a fixed schedule. Reuse the 30-burst stimulus design with unique burst IDs across blocks. Hold power, antenna and decoder configuration fixed. Score level 2 as the primary endpoint and levels 1 and 3 as secondary endpoints. Repeat blocks on different UTC dates in hours with both high and low predicted SNR.
 \item Use pilot estimates of availability, decode rates and within-day/path correlation to size the evaluation for precision on the difference in Brier score against the baseline. Freeze the precision target, sample size and stopping rule before evaluation. Start planning with 3--5 transmitters, 12--20 cooperating receivers and two bands over 4--6 weeks. Stratify by distance, latitude and day/night/terminator geometry, including intercontinental paths. Repeat each selected path, band and UTC-hour cell on multiple dates within a month. Use the resulting coverage to bound any generalization beyond the participating sites and sampled months.
-\item Use local VOACAPL. Verify its parser and UTC-hour mapping against a checked point-to-point case. Freeze input decks, raw outputs and schedule before recording. Record the engine and coefficient revisions, month, smoothed sunspot number and source, station coordinates and path choice, channel frequency and USB dial offset, logged transmitter output and feedline loss, antenna patterns and azimuths, receiver noise assumptions and required SNR. Flag estimated inputs and freeze sensitivity cases for uncertain receive antennas or noise. Record departures from the planned configuration. See the \href{../../../rust/docs/../../reference/propagation-toolbox.md}{Linkwise propagation toolbox}.
+\item Use local VOACAPL. Verify its parser and UTC-hour mapping against a checked point-to-point case. Freeze input decks, raw outputs and schedule before recording. Record the engine and coefficient revisions, month, smoothed sunspot number and source, station coordinates and path choice, channel frequency and USB dial offset, logged transmitter output and feedline loss, antenna patterns and azimuths, receiver noise assumptions and required SNR. Flag estimated inputs and freeze sensitivity cases for uncertain receive antennas or noise. Record departures from the planned configuration. See the \href{https://github.com/8r4n/linkwise/blob/main/reference/propagation-toolbox.md}{Linkwise propagation toolbox}.
 \end{enumerate}
 Include background-only windows to check false detections. Log opportunistic VarAC activity separately as observed examples with unknown transmission counts. A stock VARA comparison can use its own interleaved matched-power, matched-bandwidth and matched-level blocks with a byte oracle for each source. That comparison is optional and separate from the primary Linkwise endpoint.
 
@@ -440,7 +440,7 @@ Run manifests include tier/effect IDs; source/split IDs; independent oracle; fil
 
 Readiness gates: independently calibrate models; pass zero-impairment identity and transport controls; screen development data; freeze validation; confirm later; qualify impaired mixed-stock sessions; then consider promotion. Decoder failure is not proof of a correct impairment model. Existing \path{tools/soft-metric-study/} scripts are research prototypes, not a completed 38-effect harness. Assign an owner and record readiness for each effect before execution.
 
-Record test outcomes against the frozen procedure and link the original denominators and limitations. Earlier acquisition and interference experiments are documented in the \href{../../../rust/docs/../../lab-notes/lab-notes.pdf}{lab notes} and \href{../../../rust/docs/../../tools/soft-metric-study/results/acceptance-2026-11-18/environment.json}{acceptance archive}.
+Record test outcomes against the frozen procedure and link the original denominators and limitations. Earlier acquisition and interference experiments are documented in the \href{https://github.com/8r4n/linkwise/blob/main/lab-notes/lab-notes.pdf}{lab notes} and \href{https://github.com/8r4n/linkwise/blob/main/tools/soft-metric-study/results/acceptance-2026-11-18/environment.json}{acceptance archive}.
 
 \subsubsection{Authoritative technical references}
 References checked on 18 November 2026; freeze the actual model/software editions used:
@@ -560,9 +560,9 @@ Record the carrier/dial frequency and the waveform's audio-frequency range separ
 The transmitting station will be in \textbf{Julian, California}. The map uses 33.0786552° N, 116.6019637° W as an approximate Julian locality reference, not the actual antenna location. Replace it with the station coordinates before final path analysis or campaign execution. The locality reference is \href{https://www.topozone.com/california/san-diego-ca/city/julian/}{reported from USGS GNIS}.
 
 \landscapegraphic{figures/kiwisdr-candidate-map.pdf}{GIS candidate network centered on approximate Julian, California. Directory-derived sites were cross-checked through metadata only; geodesics are not propagation forecasts or confirmed links.}{fig:candidate-map}
-In the \href{../../../rust/docs/../../docs/testing/figures/kiwisdr-candidate-map.pdf}{interactive PDF map}, click a receiver ID or its candidate-register name to open its web interface. The full LaTeX/PDF test plan preserves these links; the PNG preview is static.
+In the \href{https://github.com/8r4n/linkwise/blob/main/docs/testing/figures/kiwisdr-candidate-map.pdf}{interactive PDF map}, click a receiver ID or its candidate-register name to open its web interface. The full LaTeX/PDF test plan preserves these links; the PNG preview is static.
 
-Accessibility recheck, \textbf{9 November 2026, 23:54 UTC}: all \textbf{11/11} candidates returned HTTP 200 for both their web interface and \path{/status}; each web response contained the Kiwi interface and every status response reported \path{active} with \path{offline=no}. The \href{../../../rust/docs/../../docs/testing/data/kiwisdr-access-check.json}{timestamped per-receiver results} include effective URLs, response codes and returned metadata. Reproduce from the repository root with \path{python3 tools/check-kiwisdr-candidates.py}; it exits nonzero if any candidate fails either check. These bounded HTTP requests open no audio streams and establish reachability only at the recorded time. Repeat before a capture session; access rules and audio-slot readiness still apply.
+Accessibility recheck, \textbf{9 November 2026, 23:54 UTC}: all \textbf{11/11} candidates returned HTTP 200 for both their web interface and \path{/status}; each web response contained the Kiwi interface and every status response reported \path{active} with \path{offline=no}. The \href{https://github.com/8r4n/linkwise/blob/main/docs/testing/data/kiwisdr-access-check.json}{timestamped per-receiver results} include effective URLs, response codes and returned metadata. Reproduce from the repository root with \path{python3 tools/check-kiwisdr-candidates.py}; it exits nonzero if any candidate fails either check. These bounded HTTP requests open no audio streams and establish reachability only at the recorded time. Repeat before a capture session; access rules and audio-slot readiness still apply.
 
 The map is a GIS product generated with GeoPandas, Cartopy and PROJ, using Natural Earth geographic data. Its global view is WGS84 azimuthal equidistant, centered on Julian, with a western-US inset. Distances and initial true bearings are shortest WGS84 ellipsoidal geodesics. Lines show candidate geometry, not predicted propagation, reliable contact, RF hop counts, or measured coverage. South Africa is a stretch objective, outside the initial pilot denominator.
 
@@ -594,7 +594,7 @@ R11 & Gqeberha, South Africa / ZS2JB / stretch & 16,538 km / 102° true & \href{
 \end{adjustbox}
 \captionof{table}{Julian-centered receiver shortlist; metadata checked, access unconfirmed}
 \end{landscape}
-The \href{../../../rust/docs/../../docs/testing/data/kiwisdr-candidates.json}{candidate registry} retains stable listing IDs, original names, endpoints, owner-reported coordinates, listing timestamps, metadata-check evidence, selection rationale, and the source snapshot SHA-256. The companion CSV, GeoJSON, and GeoPackage can be inspected in QGIS; see the \href{../../../rust/docs/../../docs/testing/data/README.md}{GIS provenance guide}. The full raw directory snapshot is local build evidence, not a newly asserted worldwide inventory count. Refresh registry and endpoint checks before execution.
+The \href{https://github.com/8r4n/linkwise/blob/main/docs/testing/data/kiwisdr-candidates.json}{candidate registry} retains stable listing IDs, original names, endpoints, owner-reported coordinates, listing timestamps, metadata-check evidence, selection rationale, and the source snapshot SHA-256. The companion CSV, GeoJSON, and GeoPackage can be inspected in QGIS; see the \href{https://github.com/8r4n/linkwise/blob/main/docs/testing/data/README.md}{GIS provenance guide}. The full raw directory snapshot is local build evidence, not a newly asserted worldwide inventory count. Refresh registry and endpoint checks before execution.
 
 
 \subsection{Resource and personnel status}
@@ -757,7 +757,7 @@ B08 & Readiness review: inspect gap detection, import conversion tests, and reso
 \captionof{table}{B: oracle review and K0 stop condition}
 \end{landscape}
 \subsection{C --- Provision the reviewed capture client}
-The recorder is pinned to \path{4eb733e6b6147f7fbeb97ced64cdac029b202d18}. Command flags were checked against that revision's option declarations; \href{../../../rust/docs/../../docs/testing/data/kiwiclient-command-reference.json}{the source-check record} contains the URL, source hash and reviewed flags. This is source inspection, not a claim of a successful live recorder run. A missing dependency is resolved before capture; never install or change a decoder dependency mid-evaluation.
+The recorder is pinned to \path{4eb733e6b6147f7fbeb97ced64cdac029b202d18}. Command flags were checked against that revision's option declarations; \href{https://github.com/8r4n/linkwise/blob/main/docs/testing/data/kiwiclient-command-reference.json}{the source-check record} contains the URL, source hash and reviewed flags. This is source inspection, not a claim of a successful live recorder run. A missing dependency is resolved before capture; never install or change a decoder dependency mid-evaluation.
 
 \begin{landscape}\thispagestyle{plain}\centering
 \setlength{\tabcolsep}{5pt}\renewcommand{\arraystretch}{1.25}
@@ -835,7 +835,7 @@ E04 & MANUAL: preserve at least 30 s post-roll after the last actual burst. & Fu
 \end{landscape}
 Run E01 in the capture terminal while the station operator performs E02--E04 concurrently using the separate qualified station console. Do not wait for E01 to finish before beginning the scheduled RF block. Normal return is checked after post-roll, before preservation and restoration.
 
-The versioned launcher contains the exact \path{kiwirecorder.py} command: USB mode, explicit \path{-L}, \path{-H} and \path{-g}, \path{--ncomp}, \path{--tlimit}, five-second connect/busy timeouts and one retry each. It applies an independent subprocess wall limit of capture duration plus 30 s. Normal completion is required; timeout/nonzero exit marks affected data ineligible pending inspection. It opens no transmitter. Inspect \href{../../../rust/docs/../../docs/testing/procedures/capture-audio.sh}{the capture script} before use; script presence or syntax checking is not live qualification.
+The versioned launcher contains the exact \path{kiwirecorder.py} command: USB mode, explicit \path{-L}, \path{-H} and \path{-g}, \path{--ncomp}, \path{--tlimit}, five-second connect/busy timeouts and one retry each. It applies an independent subprocess wall limit of capture duration plus 30 s. Normal completion is required; timeout/nonzero exit marks affected data ineligible pending inspection. It opens no transmitter. Inspect \href{https://github.com/8r4n/linkwise/blob/main/docs/testing/procedures/capture-audio.sh}{the capture script} before use; script presence or syntax checking is not live qualification.
 
 \begin{landscape}\thispagestyle{plain}\centering
 \setlength{\tabcolsep}{5pt}\renewcommand{\arraystretch}{1.25}
@@ -1102,7 +1102,7 @@ Use the repository's \href{https://github.com/8r4n/acq-latex-templates/blob/fef1
 
 This is a system/modem experiment involving software, an RF transmit chain, remote instruments, capture integrity, and data analysis. The broader test-plan template fits better than the \href{https://github.com/8r4n/acq-latex-templates/blob/fef160e37542fd7bc8e62de81404a83b8634a396/templates/engineering/software/stp/main.tex}{Software Test Plan}, which is oriented toward software qualification against software requirements. A later software qualification plan can cover the decoder/import/comparator independently without treating this exploratory RF pilot as formal qualification.
 
-Retain the template's engineering organization and replace acquisition-program metadata with Linkwise document ID, revision, author/maintainer, test lead, configuration baseline, and review status. Do not copy placeholder signatures, agency roles, acquisition milestones, or default distribution markings into the project. This Markdown draft remains the maintained content source. The generated, template-structured LaTeX edition is \href{../../../rust/docs/../../docs/testing/kiwisdr-modem-test-plan.tex}{kiwisdr-modem-test-plan.tex}; run \path{python3 tools/build-kiwisdr-test-plan.py --build} from the repository root.
+Retain the template's engineering organization and replace acquisition-program metadata with Linkwise document ID, revision, author/maintainer, test lead, configuration baseline, and review status. Do not copy placeholder signatures, agency roles, acquisition milestones, or default distribution markings into the project. This Markdown draft remains the maintained content source. The generated, template-structured LaTeX edition is \href{https://github.com/8r4n/linkwise/blob/main/docs/testing/kiwisdr-modem-test-plan.tex}{kiwisdr-modem-test-plan.tex}; run \path{python3 tools/build-kiwisdr-test-plan.py --build} from the repository root.
 
 \begin{landscape}\thispagestyle{plain}\centering
 \setlength{\tabcolsep}{5pt}\renewcommand{\arraystretch}{1.25}

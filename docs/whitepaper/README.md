@@ -4,8 +4,9 @@
 attempt from ranking and authorization through transfer, abort, and cleanup.
 It identifies the installed station paths, the proposed commissioned radio
 boundary, and the evidence needed before live operation. Rocky Linux 9 ARM64
-is the production build target. The WSL development builds have Linux-side
-verification.
+is the production build target. Both Rocky WSL images passed their Linux
+checks. Windows Server 2025 also installed and booted the x64 image under
+WSL 2 and ran the modem simulation. [WSL test record](../install/windows-wsl.md)
 
 ## Build the white paper
 

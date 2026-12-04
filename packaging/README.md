@@ -13,6 +13,8 @@ Run these commands from the repository root.
 | Fedora | `gcc alsa-lib-devel pkgconf-pkg-config rpm-build make selinux-policy-devel systemd-rpm-macros` | `python3 tools/package-modem.py rpm` |
 
 The default output is `dist/`. Each installer has a matching SHA-256 file.
+Links between bundled guides open local files. Links to companion guides
+outside the package open the corresponding document on GitHub.
 Build the Linux packages on the oldest distro release you intend to support
 and test on each supported release. Use native ARM64 or x64 build tools
 for the corresponding package.
@@ -48,8 +50,9 @@ will install the preview.
 python tools/smoke-test-package.py PATH_TO_INSTALLER
 ```
 
-The test verifies the checksum, installs the package, checks both installed
-guides, validates a temporary station configuration, runs the modem
+The test verifies the checksum, installs the package, checks the installed guides
+and their local links, checks each Unix man page's title and section, validates
+a temporary station configuration, runs the modem
 simulation, and removes the package. It checks that the installed files are
 removed and the station configuration survives. Test upgrades separately
 with two distinct package versions before distributing them.

@@ -1371,9 +1371,13 @@ systemd, and leave Linkwise services opt-in. The images are
 \path{linkwise-rocky9-x64.wsl} and \path{linkwise-rocky9-arm64.wsl}, each
 with a SHA-256 sidecar. Linux-side checks verified both archives and
 ran the installed binaries from each through managed BW500 connected abort,
-reaping, and exact transfer. Windows import, first launch, host networking,
-station hardware, and production FIPS and SELinux on WSL remain to be
-qualified. See \path{docs/install/windows-wsl.md}.
+reaping, and exact transfer. A 4 December 2026 follow-up on Windows Server
+2025 verified the x64 image checksum, installed the image directly and
+booted Rocky with systemd under WSL~2. From a root shell the test verified
+the installed RPM and the modem simulation acknowledged 256 bytes.
+ARM64 Windows boot, interactive first-user setup, tar import, host
+networking, station hardware, and production FIPS and SELinux on WSL
+remain to be qualified. See \path{docs/install/windows-wsl.md}.
 
 \section{Implementation roadmap}
 

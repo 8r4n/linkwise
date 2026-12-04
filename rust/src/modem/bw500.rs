@@ -65,7 +65,6 @@ struct Mode {
     span: usize,
     lead: usize,
     info_bits: usize,
-    rate_third: bool,
     channel: Vec<usize>,
     interleaver: Vec<usize>,
     columns: Vec<Column>,
@@ -109,7 +108,6 @@ impl Mode {
             span,
             lead,
             info_bits,
-            rate_third: level != Level::Three,
             channel,
             interleaver,
             columns,
@@ -183,7 +181,7 @@ pub fn synthesize(level: Level, frames: &[Frame]) -> Option<Vec<f32>> {
             .collect();
         bits.resize(mode.info_bits, 0);
         coding::whiten(&mut bits);
-        let coded = coding::encode(&bits, &mode.interleaver, mode.rate_third);
+        let coded = coding::encode(&bits, &mode.interleaver, mode.channel.len())?;
         let mut channel = mode.channel.as_chunks::<3>().0.iter();
         for column in &mode.columns {
             let bin = match column {
@@ -290,9 +288,7 @@ fn decode_aligned(mode: &Mode, tones: &[Tone], samples: &[f32]) -> Option<Frame>
             }
         }
     }
-    coding::decode(&coded, &mode.interleaver, mode.rate_third, |bits| {
-        mode.unpack(bits)
-    })
+    coding::decode(&coded, &mode.interleaver, |bits| mode.unpack(bits))
 }
 
 /// Finds CRC-valid BW500 DATA frames in a candidate burst in 48 kHz audio.

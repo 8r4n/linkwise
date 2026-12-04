@@ -28,6 +28,8 @@ pub struct Established {
     pub caller: String,
     pub called: String,
     pub responder_first_level: u8,
+    /// Capability bit carried in the caller's validated setup frame.
+    pub caller_high_speed: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -58,6 +60,7 @@ pub enum Expected<'a> {
     Request(&'a str),
     Response(&'a str),
     Setup,
+    SetupOrRequest(&'a str),
     ConnectedAck { caller: &'a str, called: &'a str },
     Confirm(&'a str),
 }
@@ -85,6 +88,7 @@ struct Session {
     caller: Option<String>,
     called: String,
     responder_first_level: u8,
+    caller_high_speed: bool,
 }
 
 /// Reusable controller for one pending establishment. Successful completion
@@ -110,7 +114,9 @@ impl Handshake {
             State::Receiving(Wait::Response) => {
                 Some(Expected::Response(&self.session.as_ref()?.called))
             }
-            State::Receiving(Wait::Setup) => Some(Expected::Setup),
+            State::Receiving(Wait::Setup) => {
+                Some(Expected::SetupOrRequest(&self.session.as_ref()?.called))
+            }
             State::Receiving(Wait::ConnectedAck) => {
                 let session = self.session.as_ref()?;
                 Some(Expected::ConnectedAck {
@@ -136,7 +142,9 @@ impl Handshake {
         timeout: Duration,
         profile: Profile,
     ) -> Option<Self> {
-        if timeout.is_zero() || local.requested_level != LEVEL {
+        if timeout.is_zero()
+            || !(LEVEL..=if local.high_speed { 6 } else { LEVEL }).contains(&local.requested_level)
+        {
             return None;
         }
         let encoded = local.encode(profile)?;
@@ -185,7 +193,8 @@ impl Handshake {
                 self.session = Some(Session {
                     caller: Some(self.local.caller.clone()),
                     called: called.clone(),
-                    responder_first_level: LEVEL,
+                    responder_first_level: self.local.requested_level,
+                    caller_high_speed: self.local.high_speed,
                 });
                 Some(self.transmit(
                     now,
@@ -200,6 +209,7 @@ impl Handshake {
                     caller: None,
                     called: called.clone(),
                     responder_first_level: LEVEL,
+                    caller_high_speed: false,
                 });
                 Some(self.transmit(
                     now,
@@ -241,6 +251,9 @@ impl Handshake {
                 Burst::Setup(self.local.clone()),
                 AfterTransmit::Wait(Wait::ConnectedAck),
             ),
+            (Wait::Setup, Burst::Request { called }) if session.called == called => {
+                (Burst::Response { called }, AfterTransmit::Wait(Wait::Setup))
+            }
             (Wait::Setup, Burst::Setup(setup))
                 if setup.caller != session.called
                     && (setup.requested_level >= LEVEL
@@ -248,6 +261,7 @@ impl Handshake {
             {
                 let caller = setup.caller;
                 session.caller = Some(caller.clone());
+                session.caller_high_speed = setup.high_speed;
                 session.responder_first_level = setup.requested_level.min(LEVEL);
                 (
                     Burst::ConnectedAck { caller },
@@ -270,18 +284,21 @@ impl Handshake {
                 (
                     Burst::Confirm {
                         called: session.called.clone(),
-                        level: LEVEL,
+                        level: self.local.requested_level,
                     },
                     AfterTransmit::Establish,
                 )
             }
-            (
-                Wait::Confirm,
-                Burst::Confirm {
-                    called,
-                    level: LEVEL,
-                },
-            ) if session.called == called => {
+            (Wait::Confirm, Burst::Confirm { called, level })
+                if session.called == called
+                    && (level == LEVEL
+                        || self.local.high_speed
+                            && session.caller_high_speed
+                            && (5..=6).contains(&level)) =>
+            {
+                if level > LEVEL {
+                    session.responder_first_level = level;
+                }
                 return Some(self.establish());
             }
             _ => return None,
@@ -310,6 +327,7 @@ impl Handshake {
             caller: session.caller.expect("setup precedes establishment"),
             called: session.called,
             responder_first_level: session.responder_first_level,
+            caller_high_speed: session.caller_high_speed,
         })
     }
 
@@ -407,6 +425,7 @@ mod tests {
                     caller: "KN6MQS".into(),
                     called: "W1A".into(),
                     responder_first_level: 3,
+                    caller_high_speed: false,
                 }))
             );
         }
@@ -483,6 +502,7 @@ mod tests {
                 caller: "W9SSJ".into(),
                 called: "W1AW".into(),
                 responder_first_level: 4,
+                caller_high_speed: false,
             })
         };
         assert_eq!(

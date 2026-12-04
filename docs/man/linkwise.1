@@ -1,4 +1,4 @@
-.TH LINKWISE 1 "2026-11-15" "Linkwise" "User Commands"
+.TH LINKWISE 1 "2026-12-04" "Linkwise" "User Commands"
 .SH NAME
 linkwise \- operate the Linkwise modem
 .SH SYNOPSIS
@@ -36,6 +36,9 @@ linkwise \- operate the Linkwise modem
 .B linkwise mail export
 .RI [ "\-\-pki file [\-\-encrypt]" ]
 .I mailbox message-id
+.br
+.B linkwise mail submit \-\-pki
+.I file mailbox recipient
 .br
 .B linkwise mail smtp
 .I mailbox callsign
@@ -88,7 +91,11 @@ linkwise \- operate the Linkwise modem
 .I config file
 .br
 .B linkwise
-.RI { analyze-wav | decode-wav }
+.B analyze-wav
+.I input
+.br
+.B linkwise decode-wav
+.RI [ \-\-bandwidth " 500|2300|2750" ]
 .I input
 .br
 .B linkwise render-wav
@@ -422,9 +429,9 @@ Success requires B2F termination and a modem disconnection notice.
 .B secure send, secure receive
 Transfer one payload between two Linkwise peers using mutual TLS 1.3
 with 256-bit AES-GCM traffic keys.
-Requires a source build with the
+Requires a build with the
 .B secure-transfer
-feature. Standard modem installers omit this feature.
+feature, available in the full Rocky RPM or when building from source.
 Both peers require a separate JSON configuration with
 .B encryption.enabled
 set to
@@ -449,7 +456,13 @@ Each frame includes its level, sample range, payload in hexadecimal,
 and control byte. Both WAV commands accept
 .B -
 for stdin and support 16-bit PCM and 32-bit float mono WAV input.
-Decoding requires 48 kHz.
+Decoding requires 48 kHz. The default channel bandwidth is 500 Hz. Choose
+2300 or 2750 Hz for a wide channel. The receiver supports levels 1 through 13
+at 500 Hz and levels 1 through 14 at either wide bandwidth. The report uses
+.B bw500_data_frames
+for narrow frames and
+.B wide_data_frames
+for wide frames. Two narrow level-13 blocks in one burst share a sample range.
 .TP
 .B render-wav
 Render a BW500 handshake stimulus from a JSON file to a WAV file.
@@ -502,12 +515,23 @@ Zero-based output channel. Defaults to 0.
 Optional level 4 measurement profile for decoding. Required for rendering
 a BW500 setup stimulus.
 .TP
+.BR LINKWISE_TONE_PROFILE " , " LINKWISE_BW500_TONE_PROFILE
+Optional measured tone filters for BW500 levels 5 and 6 and the wide
+tone levels. LINKWISE_TONE_PROFILE takes precedence in
+.BR decode-wav ,
+.B receive-pcm
+and
+.BR receive-audio .
+.TP
 .B LINKWISE_RADIO_BACKEND
 MCP radio backend. Defaults to
 .BR simulated .
 Set to
 .B rigctld
 to use Hamlib.
+.TP
+.B LINKWISE_OLM_CONFIG
+Optional path to the station inventory or shadow profile for the MCP server.
 .TP
 .B LINKWISE_RIGCTLD_ADDR
 MCP rigctld endpoint. Defaults to

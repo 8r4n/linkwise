@@ -22,6 +22,7 @@ const heading = page === "demos" && locale.code === "en" ? "HF modem and propaga
           </tr>)}</tbody>
         </table>
       </div>
+      <p class="media-links"><a href={repository + "/blob/d392db7f502b22c80fe156e5c41d934b5b5f5275/docs/testing/vara-interoperability.md#bidirectional-high-speed-data"}>Modem speed tests and recording evidence</a></p>
       <section class="project-section" id="station">
         <h2>Station integration and qualification</h2>
         <p>The station manager uses local MCP stdio to rank eligible gateway channels from timestamped RMS snapshots and optional imported VOACAP results. Shadow attempts use a simulated radio, an expiring station lease and a one-use grant. The journal retains decisions, attempt IDs and outcomes across a restart.</p>
