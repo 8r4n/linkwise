@@ -1,0 +1,30 @@
+Description: Run the stable test suite; upstream nightly-only drivers require unpublished git dev-dependencies.
+Author: Linkwise packaging contributors <linkwise.dev@gmail.com>
+Forwarded: not-needed
+Last-Update: 2026-12-04
+
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -54,14 +54,6 @@
+ 
+ [[test]]
+-name = "compiletest"
+-path = "tests/compiletest.rs"
+-
+-[[test]]
+ name = "drop_order"
+ path = "tests/drop_order.rs"
+-
+-[[test]]
+-name = "expandtest"
+-path = "tests/expandtest.rs"
+ 
+ [[test]]
+@@ -72,7 +64,4 @@
+ name = "test"
+ path = "tests/test.rs"
+-
+-[dev-dependencies.build-context]
+-version = "0.1"
+ 
+ [dev-dependencies.static_assertions]

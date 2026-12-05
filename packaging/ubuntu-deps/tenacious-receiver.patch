@@ -1,0 +1,26 @@
+Description: Read receiver references and their optional lifetime from syn 2
+Author: Linkwise development <linkwise.dev@gmail.com>
+Forwarded: no
+Last-Update: 2026-12-04
+--- a/src/prompt.rs
++++ b/src/prompt.rs
+@@ -130,7 +130,7 @@
+         let new_output = syn::parse2::<ReturnType>({
+             let mut lt = quote! { 'static };
+             if let Some(receiver) = fn_item.sig.receiver()
+-                && let syn::ReceiverKind::Reference(_, receiver_lt, _) = &receiver.kind
++                && let Some((_, receiver_lt)) = &receiver.reference
+             {
+                 if let Some(receiver_lt) = receiver_lt {
+                     lt = quote! { #receiver_lt };
+--- a/src/tool.rs
++++ b/src/tool.rs
+@@ -280,7 +280,7 @@
+         let new_output = syn::parse2::<ReturnType>({
+             let mut lt = quote! { 'static };
+             if let Some(receiver) = fn_item.sig.receiver()
+-                && let syn::ReceiverKind::Reference(_, receiver_lt, _) = &receiver.kind
++                && let Some((_, receiver_lt)) = &receiver.reference
+             {
+                 if let Some(receiver_lt) = receiver_lt {
+                     lt = quote! { #receiver_lt };

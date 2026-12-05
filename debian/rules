@@ -1,0 +1,61 @@
+#!/usr/bin/make -f
+
+include /usr/share/dpkg/architecture.mk
+include /usr/share/dpkg/buildflags.mk
+-include /usr/share/rustc/architecture.mk
+export CFLAGS CXXFLAGS CPPFLAGS LDFLAGS RUSTFLAGS
+export DEB_BUILD_GNU_TYPE DEB_HOST_GNU_TYPE DEB_HOST_RUST_TYPE
+export CARGO_HOME = $(CURDIR)/debian/cargo_home
+export CARGO_TARGET_DIR = $(CURDIR)/debian/cargo-target
+export CARGO_NET_OFFLINE = true
+cargo_version = $(shell sed -n 's/^version = "\([^"]*\)"$$/\1/p' rust/Cargo.toml)
+export DEB_CARGO_CRATE = linkwise_$(cargo_version)
+export CARGO_BUILT_USING_TARGET_DIR = $(CARGO_TARGET_DIR)/$(DEB_HOST_RUST_TYPE)/release
+
+cargo = /usr/share/cargo/bin/cargo
+options = --offline --release --manifest-path debian/build/Cargo.toml --features audio-device
+dest = debian/linkwise-modem
+docdir = $(dest)/usr/share/doc/linkwise-modem
+
+%:
+	dh $@ --without=single-binary
+
+override_dh_auto_configure:
+	mkdir -p debian/build
+	cp rust/Cargo.toml debian/build/
+	cp -a rust/src rust/tests rust/examples debian/build/
+	$(cargo) prepare-debian debian/cargo_registry --link-from-system
+
+override_dh_auto_build:
+	$(cargo) build $(options) --bin linkwise --bin linkwise-modemd
+
+# Record linked sources before tests compile any additional Rust crates.
+execute_after_dh_auto_build:
+	/usr/share/cargo/bin/dh-cargo-built-using linkwise-modem
+	mv debian/linkwise-modem.substvars debian/build/cargo.substvars
+	/usr/share/cargo/bin/dh-cargo-built-using > debian/build/linked-packages
+	debian/crate-notices debian/build/linked-packages > debian/build/ThirdPartyNotices
+
+override_dh_auto_test:
+ifeq ($(DEB_BUILD_ARCH),$(DEB_HOST_ARCH))
+	$(cargo) test $(options) --lib --bins --tests
+endif
+
+override_dh_auto_install:
+	install -d $(dest)/usr/bin
+	install -m755 $(CARGO_BUILT_USING_TARGET_DIR)/linkwise $(CARGO_BUILT_USING_TARGET_DIR)/linkwise-modemd $(dest)/usr/bin/
+	install -Dm644 packaging/systemd/linkwise-modem.service $(dest)/usr/lib/systemd/system/linkwise-modem.service
+	install -Dm644 packaging/systemd/linkwise-modem-user.service $(dest)/usr/lib/systemd/user/linkwise-modem.service
+	install -Dm644 packaging/systemd/80-linkwise-modem.preset $(dest)/usr/lib/systemd/system-preset/80-linkwise-modem.preset
+	install -Dm644 packaging/systemd/80-linkwise-modem.preset $(dest)/usr/lib/systemd/user-preset/80-linkwise-modem.preset
+	install -Dm644 debian/build/ThirdPartyNotices $(docdir)/THIRD-PARTY-NOTICES.txt
+	sed 's|](modem-runtime.md|](https://github.com/8r4n/linkwise/blob/main/rust/docs/modem-runtime.md|' rust/docs/modem-setup.md > $(docdir)/Station-setup.md
+
+override_dh_installsystemd:
+	dh_installsystemd --no-enable --no-start
+
+override_dh_installsystemduser:
+	dh_installsystemduser --no-enable
+
+execute_after_dh_shlibdeps:
+	cat debian/build/cargo.substvars >> debian/linkwise-modem.substvars

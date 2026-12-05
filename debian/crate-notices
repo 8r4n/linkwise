@@ -1,0 +1,33 @@
+#!/bin/sh
+# dh-cargo-built-using reports the Debian packages that own linked sources.
+set -eu
+
+printf 'mail-parser and mail-builder base64 lookup tables\n\n'
+cat debian/Nick-Galbreath-BSD-3-Clause.txt
+printf '\n'
+
+while read -r package version requires_source; do
+    printf '%s %s\n\n' "$package" "$version"
+    copyright="/usr/share/doc/${package%:*}/copyright"
+    cat "$copyright"
+    printf '\n'
+
+    case "$package" in
+        librust-futures-channel*)
+            # The original BSD-2-Clause-Views notice precedes the Rust code.
+            file=$(dpkg-query -L "$package" | sed -n '\|/src/mpsc/queue.rs$|p')
+            grep -q 'Dmitry Vyukov' "$file"
+            sed -n '1,/^ \*\/$/p' "$file"
+            ;;
+        librust-tracing-core*)
+            file=$(dpkg-query -L "$package" | sed -n '\|/src/spin/LICENSE$|p')
+            cat "$file"
+            ;;
+        librust-schemars-dev*|librust-schemars-[0-9]*)
+            file=$(dpkg-query -L "$package" | sed -n '\|/src/_private/regex_syntax.rs$|p')
+            grep -q '2014 The Rust Project Developers' "$file"
+            sed -n '/^\/\/ Copyright/,/^$/p' "$file" | sed 's|^// *||'
+            ;;
+    esac
+    printf '\n'
+done < "$1"

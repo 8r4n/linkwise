@@ -1,0 +1,83 @@
+name: Fedora source package
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/distribution-source.yml'
+      - 'packaging/fedora/**'
+      - 'tools/distro-source.py'
+
+permissions:
+  contents: read
+
+jobs:
+  rawhide:
+    name: Rawhide ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {arch: x86_64, runner: ubuntu-24.04}
+          - {arch: aarch64, runner: ubuntu-24.04-arm}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Prepare pinned sources
+        env:
+          RUSTUP_TOOLCHAIN: stable
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/linkwise-rpm"
+          mkdir -p "$work"/{logs,SOURCES,SPECS}
+          spec=packaging/fedora/linkwise-modem.spec
+          revision=$(awk '$1 == "%global" && $2 == "commit" {print $3}' "$spec")
+          version=$(awk '$1 == "%global" && $2 == "upstream_version" {print $3}' "$spec")
+          [[ $revision =~ ^[0-9a-f]{40}$ && $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          cp "$spec" "$work/SPECS/"
+          cp tools/distro-source.py packaging/fedora/{make-vendor.sh,vendor-notices.py,Nick-Galbreath-BSD-3-Clause.txt} "$work/SOURCES/"
+          python3 tools/distro-source.py --revision "$revision" --output-dir "$work/SOURCES"
+          cargo install --locked --version 0.5.18 --root "$RUNNER_TEMP/vendor-filterer" cargo-vendor-filterer 2>&1 | tee "$work/logs/filterer-install.log"
+          export PATH="$RUNNER_TEMP/vendor-filterer/bin:$PATH"
+          packaging/fedora/make-vendor.sh "$work/SOURCES/linkwise-$version.tar.gz" "$work/SOURCES" 2>&1 | tee "$work/logs/vendor.log"
+          cp packaging/fedora/sources.sha256 "$work/SOURCES/"
+          (cd "$work/SOURCES" && sha256sum --check sources.sha256) 2>&1 | tee "$work/logs/source-checksums.log"
+
+      - name: Install Rawhide build requirements
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/linkwise-rpm"
+          docker build --pull --build-arg "BUILDER_UID=$(id -u)" -t linkwise-rawhide-build -f - "$work/SPECS" <<'DOCKERFILE' 2>&1 | tee "$work/logs/buildroot.log"
+          FROM quay.io/fedora/fedora:rawhide
+          ARG BUILDER_UID
+          COPY linkwise-modem.spec /tmp/linkwise-modem.spec
+          RUN dnf -y install rpm-build redhat-rpm-config dnf5-plugins rpmlint fedora-license-data shadow-utils cargo-rpm-macros selinux-policy-devel systemd-rpm-macros \
+              && dnf -y builddep /tmp/linkwise-modem.spec \
+              && dnf clean all \
+              && useradd --create-home --uid "$BUILDER_UID" builder
+          USER builder
+          WORKDIR /work
+          DOCKERFILE
+
+      - name: Build and lint source and binary RPMs offline
+        run: |
+          work="$RUNNER_TEMP/linkwise-rpm"
+          docker run --rm --network none -e CARGO_NET_OFFLINE=true -v "$work:/work" linkwise-rawhide-build bash -euo pipefail -c '
+            rpmbuild --define "_topdir /work" -bs SPECS/linkwise-modem.spec 2>&1 | tee logs/srpm.log
+            rpmbuild --define "_topdir /work" --define "_smp_build_ncpus 1" --rebuild SRPMS/*.src.rpm 2>&1 | tee logs/rebuild.log
+            rpmlint SRPMS/*.src.rpm RPMS/*/*.rpm 2>&1 | tee logs/rpmlint.log
+          '
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: linkwise-rawhide-${{ matrix.arch }}
+          path: |
+            ${{ runner.temp }}/linkwise-rpm/SRPMS/*.src.rpm
+            ${{ runner.temp }}/linkwise-rpm/RPMS/*/*.rpm
+            ${{ runner.temp }}/linkwise-rpm/logs/

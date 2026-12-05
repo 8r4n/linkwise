@@ -1,0 +1,117 @@
+Description: Decode optional FLAC replay fixtures with the distribution decoder
+ Convert the two external recordings losslessly to temporary WAV files, then
+ read the same mono 16-bit samples at 48 kHz with the existing hound crate.
+ The replay commands still accept their original FLAC paths and perform the
+ original timing, frame, and CRC assertions.
+Author: Linkwise maintainers <linkwise.dev@gmail.com>
+Forwarded: not-needed
+
+diff --git a/rust/Cargo.toml b/rust/Cargo.toml
+index 06d871c..1f43464 100644
+--- a/rust/Cargo.toml
++++ b/rust/Cargo.toml
+@@ -50,7 +50,6 @@ unicode-segmentation = "1"
+ unicode-width = { version = "0.2", default-features = false }
+ 
+ [dev-dependencies]
+-claxon = "0.4.3"
+ tokio = { version = "1", features = ["test-util"] }
+ 
+ [features]
+diff --git a/rust/src/modem/bw500_tone/tests.rs b/rust/src/modem/bw500_tone/tests.rs
+index db31b23..0f082b6 100644
+--- a/rust/src/modem/bw500_tone/tests.rs
++++ b/rust/src/modem/bw500_tone/tests.rs
+@@ -1,3 +1,6 @@
++#[path = "../../../tests/support/flac_fixture.rs"]
++mod flac_fixture;
++
+ use super::*;
+ use sha2::{Digest, Sha256};
+ use std::{env, fs};
+@@ -113,21 +116,10 @@ fn wide_tone_audio_matches_kestrel() {
+ #[ignore = "requires W9SSJ's rig monitor and measured tone pulses from tools/test-modem.py"]
+ fn published_wide_tone_monitor() {
+     let path = env::var_os("LINKWISE_WIDE_TONE_FIXTURE").expect("run tools/test-modem.py");
+-    let mut flac = claxon::FlacReader::open(path).unwrap();
+-    let info = flac.streaminfo();
+-    assert_eq!(
+-        (info.channels, info.sample_rate, info.bits_per_sample),
+-        (1, 48000, 16)
+-    );
+     // The publisher's event timeline is 22.22 s behind this monitor.
+     // Feed the entire interval containing its eight CRC-valid tone frames,
+     // with both the peer's received audio and the local transmitter tap.
+-    let audio: Vec<_> = flac
+-        .samples()
+-        .skip(89 * 48000)
+-        .take(66 * 48000)
+-        .map(|sample| sample.unwrap() as f32 / 32768.0)
+-        .collect();
++    let audio = flac_fixture::samples(path, 89 * 48_000, 66 * 48_000);
+     let mut found = Vec::new();
+     let mut detector = acquisition::Scan::for_bandwidth(2300, &pulses()).unwrap();
+     let mut collect = |level: Level, _, frame: Vec<u8>| {
+diff --git a/rust/tests/bw500_ofdm.rs b/rust/tests/bw500_ofdm.rs
+index 06ec1f6..fe125ba 100644
+--- a/rust/tests/bw500_ofdm.rs
++++ b/rust/tests/bw500_ofdm.rs
+@@ -4,6 +4,8 @@ use linkwise::modem::{
+ };
+ use rustfft::num_complex::Complex64;
+ 
++#[path = "support/flac_fixture.rs"]
++mod flac_fixture;
+ #[path = "support/frequency.rs"]
+ mod frequency;
+ use frequency::shift_carriers;
+@@ -121,16 +123,7 @@ fn rejects_a_carrier_followed_by_an_incomplete_burst() {
+ #[ignore = "requires the pinned W9SSJ transmit-monitor recording from tools/test-modem.py"]
+ fn decodes_published_bw500_level7_monitor() {
+     let path = std::env::var_os("LINKWISE_BW500_OFDM_FIXTURE").expect("run tools/test-modem.py");
+-    let mut flac = claxon::FlacReader::open(path).unwrap();
+-    let format = flac.streaminfo();
+-    assert_eq!(
+-        (format.channels, format.sample_rate, format.bits_per_sample),
+-        (1, 48_000, 16)
+-    );
+-    let recording: Vec<_> = flac
+-        .samples()
+-        .map(|sample| sample.unwrap() as f32 / 32768.0)
+-        .collect();
++    let recording = flac_fixture::samples(path, 0, usize::MAX);
+     // Whole-waveform cross-correlation against the independently reconstructed
+     // transmitter peaks at sample 14072 in this 4.4-second monitor excerpt.
+     let start = 14_072;
+diff --git a/rust/tests/support/flac_fixture.rs b/rust/tests/support/flac_fixture.rs
+new file mode 100644
+index 0000000..83d7ac0
+--- /dev/null
++++ b/rust/tests/support/flac_fixture.rs
+@@ -0,0 +1,26 @@
++use std::path::Path;
++use std::process::Command;
++
++/// Decode an external 48 kHz, mono, signed 16-bit test recording to normalized PCM.
++pub fn samples(path: impl AsRef<Path>, skip: usize, count: usize) -> Vec<f32> {
++    let directory = tempfile::tempdir().expect("create FLAC fixture directory");
++    let wav = directory.path().join("fixture.wav");
++    let status = Command::new("flac")
++        .args(["--decode", "--silent", "--output-name"])
++        .arg(&wav)
++        .arg("--")
++        .arg(path.as_ref())
++        .status()
++        .expect("run the FLAC decoder");
++    assert!(status.success(), "FLAC decoding failed for {:?}", path.as_ref());
++
++    let mut reader = hound::WavReader::open(wav).expect("open decoded fixture");
++    let spec = reader.spec();
++    assert_eq!(spec.sample_format, hound::SampleFormat::Int);
++    assert_eq!((spec.channels, spec.sample_rate, spec.bits_per_sample), (1, 48_000, 16));
++    reader.samples::<i16>()
++        .skip(skip)
++        .take(count)
++        .map(|sample| f32::from(sample.expect("read fixture PCM")) / 32768.0)
++        .collect()
++}

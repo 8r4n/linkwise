@@ -1,0 +1,15 @@
+#!/bin/sh
+set -eu
+
+linkwise --version
+linkwise-modemd --version
+linkwise-modemd --simulate
+python3 tools/test-modem-cli.py /usr/bin/linkwise
+
+for page in man1/linkwise.1 man5/linkwise-station.5 man8/linkwise-modemd.8; do
+    test -s "/usr/share/man/$page.gz"
+done
+for manager in system user; do
+    test -s "/usr/lib/systemd/$manager/linkwise-modem.service"
+    grep -Fxq "disable linkwise-modem.service" "/usr/lib/systemd/$manager-preset/80-linkwise-modem.preset"
+done

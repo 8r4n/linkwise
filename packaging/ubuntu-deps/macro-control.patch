@@ -1,0 +1,34 @@
+--- a/debian/control
++++ b/debian/control
+@@ -5,12 +5,12 @@
+ Build-Depends-Arch: cargo:native <!nocheck>,
+  rustc:native (>= 1.88) <!nocheck>,
+  libstd-rust-dev <!nocheck>,
+- librust-darling-0.24+default-dev <!nocheck>,
++ librust-darling-0.23+default-dev <!nocheck>,
+  librust-proc-macro2-1+default-dev <!nocheck>,
+  librust-quote-1+default-dev <!nocheck>,
+  librust-serde-json-1+default-dev <!nocheck>,
+- librust-syn-3+default-dev <!nocheck>,
+- librust-syn-3+full-dev <!nocheck>
++ librust-syn-2+default-dev <!nocheck>,
++ librust-syn-2+full-dev <!nocheck>
+ Maintainer: Debian Rust Maintainers <pkg-rust-maintainers@alioth-lists.debian.net>
+ Uploaders:
+  Brian Cosgrove <cosgroveb@gmail.com>
+@@ -26,12 +26,12 @@
+ Multi-Arch: same
+ Depends:
+  ${misc:Depends},
+- librust-darling-0.24+default-dev,
++ librust-darling-0.23+default-dev,
+  librust-proc-macro2-1+default-dev,
+  librust-quote-1+default-dev,
+  librust-serde-json-1+default-dev,
+- librust-syn-3+default-dev,
+- librust-syn-3+full-dev
++ librust-syn-2+default-dev,
++ librust-syn-2+full-dev
+ Provides:
+  librust-rmcp-macros+default-dev (= ${binary:Version}),
+  librust-rmcp-macros+local-dev (= ${binary:Version}),

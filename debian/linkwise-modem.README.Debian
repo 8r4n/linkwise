@@ -1,0 +1,15 @@
+Linkwise on Debian
+==================
+
+Run "linkwise-modemd --simulate" to exercise a local transfer. See
+linkwise(1) for commands, linkwise-station(5) for the configuration
+format, and linkwise-modemd(8) for daemon and simulation modes.
+
+For a desktop station, create ~/.config/linkwise/station.json as described
+in linkwise-station(5). Run "linkwise-modemd --check-config" with that file
+as its argument. Once configured, enable the service with
+"systemctl --user enable --now linkwise-modem.service".
+
+For a system station, create /etc/linkwise/station.json and enable
+linkwise-modem.service through the system manager. Choose one service per
+station and audio device.
