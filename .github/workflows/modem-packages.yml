@@ -45,6 +45,7 @@ jobs:
       - run: cargo audit --file rust/Cargo.lock
       - run: python3 tools/modem_licenses.py
       - run: python3 tools/test_winget_manifest.py
+      - run: python3 tools/test_winget_candidate.py
       - run: python3 tools/test_windows_installer.py
       - run: cargo test --locked --manifest-path rust/Cargo.toml --bin linkwise
       - run: cargo test --locked --manifest-path rust/Cargo.toml --test olm_station
@@ -120,20 +121,37 @@ jobs:
           ref: 9e465083587438769bcff8cfcbe9a1b6475849c8
           path: previous-standalone
           persist-credentials: false
-      - name: Test native WinGet installation, upgrade and removal
+      - name: Build the older direct installer and test native station upgrades
         if: matrix.os == 'windows'
         shell: pwsh
         env:
           WINGET_ARCH: ${{ matrix.arch }}
         run: |
-          ./tools/prepare-winget-test-host.ps1
           # Reuse compiled dependencies. Build the independent, older source and installer.
           $env:CARGO_TARGET_DIR = Join-Path $env:GITHUB_WORKSPACE 'rust/target'
           python previous-standalone/tools/package-modem.py exe --iscc "$env:RUNNER_TEMP/InnoSetup/ISCC.exe" --output-dir previous-artifacts
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $old = @(Get-ChildItem previous-artifacts -Filter 'linkwise-modem-0.1.0-windows-*.exe')
           if ($old.Count -ne 1) { throw 'Expected one older native installer' }
-          python tools/test-winget-candidate.py --asset-dir installer-artifacts --arch $env:WINGET_ARCH --previous-installer $old[0].FullName --evidence-dir winget-evidence
+          python tools/test-winget-candidate.py --suite direct --asset-dir installer-artifacts --arch $env:WINGET_ARCH --previous-installer $old[0].FullName --evidence-dir direct-evidence
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Keep the native installer lifecycle evidence
+        if: always() && matrix.os == 'windows'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: direct-evidence-${{ matrix.arch }}
+          path: direct-evidence/
+          if-no-files-found: warn
+      - name: Test WinGet silent and default-progress installation independently
+        if: matrix.os == 'windows'
+        shell: pwsh
+        env:
+          WINGET_ARCH: ${{ matrix.arch }}
+        run: |
+          ./tools/prepare-winget-test-host.ps1
+          $old = @(Get-ChildItem previous-artifacts -Filter 'linkwise-modem-0.1.0-windows-*.exe')
+          if ($old.Count -ne 1) { throw 'Expected one older native installer' }
+          python tools/test-winget-candidate.py --suite winget --asset-dir installer-artifacts --arch $env:WINGET_ARCH --previous-installer $old[0].FullName --evidence-dir winget-evidence
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Keep the previous installer for testing the public release
         if: >-

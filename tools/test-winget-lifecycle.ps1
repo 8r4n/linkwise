@@ -7,6 +7,9 @@ Run elevated. The two PreviousInstaller parameters enable direct-Setup-to-WinGet
 upgrade trials for stopped and running stations. Omission is reported as skipped.
 Use -Catalog after indexing to exercise the public source with the same manifest
 as a reference. Local mode restores the original LocalManifestFiles setting.
+-DirectInstaller runs the equivalent native Setup lifecycle without calling WinGet.
+-RunMode Silent covers silent install and both upgrades. DefaultProgress covers
+only the default-progress fresh installation. Each can have its own evidence.
 The harness verifies its fixtures before deleting them. On failure it leaves the
 VM intact for inspection. Restore the VM snapshot before trying again.
 #>
@@ -17,11 +20,58 @@ param(
     [ValidatePattern('^[0-9a-fA-F]{64}$')][string] $PreviousInstallerSha256,
     [ValidateSet('x64', 'arm64')][string] $ExpectedArchitecture,
     [string] $EvidenceDirectory = (Join-Path ([IO.Path]::GetTempPath()) "linkwise-winget-$([guid]::NewGuid())"),
+    [ValidateSet('All','Silent','DefaultProgress')][string] $RunMode = 'All',
+    [string] $DirectInstaller,
     [switch] $Catalog,
     [switch] $RequireSigned
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
+
+function Write-WinGetTimeoutEvidence([string]$Label, [int]$ProcessId, [DateTime]$StartedUtc) {
+    # A headless UAC or reputation prompt may leave the client waiting before
+    # Setup writes an Inno log. Record evidence before terminating the trial.
+    # Restrict process metadata to this command's tree and security UI in its
+    # session. Do not dump command lines or other applications' logs.
+    $processes = @(Get-CimInstance Win32_Process | Select-Object Name,ProcessId,ParentProcessId,SessionId)
+    $tree = [Collections.Generic.HashSet[uint32]]::new()
+    $null = $tree.Add($ProcessId)
+    do {
+        $changed = $false
+        foreach ($item in $processes) {
+            if ($tree.Contains($item.ParentProcessId) -and $tree.Add($item.ProcessId)) { $changed = $true }
+        }
+    } while ($changed)
+    $current = $processes | Where-Object ProcessId -eq $ProcessId | Select-Object -First 1
+    $interesting = @($processes | Where-Object {
+        $tree.Contains($_.ProcessId) -or ($current -and $_.SessionId -eq $current.SessionId -and
+            $_.Name -in 'consent.exe','smartscreen.exe')
+    })
+    $interesting | ConvertTo-Json -AsArray | Set-Content -LiteralPath (Join-Path $EvidenceDirectory "$Label-processes.json")
+    $diag = Join-Path $env:LOCALAPPDATA 'Packages\Microsoft.DesktopAppInstaller_8wekyb3d8bbwe\LocalState\DiagOutputDir'
+    if (Test-Path -LiteralPath $diag) {
+        $index = 0
+        foreach ($file in Get-ChildItem -LiteralPath $diag -Filter '*.log' -File) {
+            if ($file.LastWriteTimeUtc -lt $StartedUtc -or $file.Name -notmatch '^(WinGet-|Linkwise\.Modem\.Preview)') { continue }
+            # Log only recognized milestones. Raw diagnostic lines can
+            # contain request data, identities, command arguments and URLs.
+            $milestones = @(foreach ($line in Get-Content -LiteralPath $file.FullName -Tail 80 -ErrorAction SilentlyContinue) {
+                $stage = switch -Regex ($line) {
+                    'Installer hash verified|Successfully verified installer hash' { 'verified hash'; break }
+                    'Installer args:' { 'prepared Setup'; break }
+                    'Starting:.*with arguments' { 'launched Setup'; break }
+                    'Installer (completed|exit code)' { 'Setup returned'; break }
+                    'SmartScreen' { 'SmartScreen diagnostic'; break }
+                    'failed|error|exception' { 'error diagnostic'; break }
+                    default { $null }
+                }
+                if ($stage) { $stage }
+            })
+            $index++
+            $milestones | Set-Content -LiteralPath (Join-Path $EvidenceDirectory "$Label-log-$index.stages")
+        }
+    }
+}
 
 function Invoke-BenchCommand([string]$Label, [string]$Executable, [string[]]$Arguments) {
     $psi = [Diagnostics.ProcessStartInfo]::new()
@@ -31,12 +81,27 @@ function Invoke-BenchCommand([string]$Label, [string]$Executable, [string[]]$Arg
     $psi.RedirectStandardError = $true
     foreach ($argValue in $Arguments) { $psi.ArgumentList.Add($argValue) }
     Write-Host "[$Label] $Executable $($Arguments -join ' ')"
+    $started = [DateTime]::UtcNow
     $process = [Diagnostics.Process]::Start($psi)
     try {
         $out = $process.StandardOutput.ReadToEndAsync()
         $err = $process.StandardError.ReadToEndAsync()
         if (-not $process.WaitForExit(300000)) {
+            try {
+                if ($IsWindows -and $Executable -like '*winget.exe') {
+                    Write-WinGetTimeoutEvidence $Label $process.Id $started
+                }
+            } catch { Write-Warning "Could not capture timeout diagnostics for ${Label}: $_" }
             $process.Kill($true)
+            $null = $process.WaitForExit(3000)
+            # WinGet may include request URLs in its console output. Export
+            # only counts and recognizable progress markers on a timed-out run.
+            $stdout = if ($out.Wait(3000)) { [string]$out.Result } else { '' }
+            $stderr = if ($err.Wait(3000)) { [string]$err.Result } else { '' }
+            $markers = @('Found Linkwise', 'Downloading', 'verified installer hash', 'Starting package install', 'Successfully installed') |
+                Where-Object { $stdout -match [regex]::Escape($_) }
+            [ordered]@{ timedOut = $true; stdoutChars = $stdout.Length; stderrChars = $stderr.Length; markers = @($markers) } |
+                ConvertTo-Json | Set-Content -LiteralPath (Join-Path $EvidenceDirectory "$Label.log") -Encoding utf8
             throw "$Label timed out after five minutes"
         }
         $log = $out.GetAwaiter().GetResult() + $err.GetAwaiter().GetResult()
@@ -198,7 +263,9 @@ function Test-InstalledCandidate([string]$CaseName,[string]$State) {
     $null = Invoke-BenchCommand "$CaseName-simulation" $modem @('--simulate')
     $null = Invoke-BenchCommand "$CaseName-cli" (Join-Path $appDirectory 'linkwise.exe') @('--help')
     $listArgs = if ($Catalog) { $catalogArgs } else { @('--name',$displayName,'--exact') }
-    $null = Invoke-BenchCommand "$CaseName-list" $winget (@('list') + $listArgs + $common)
+    if (-not $DirectInstaller) {
+        $null = Invoke-BenchCommand "$CaseName-list" $winget (@('list') + $listArgs + $common)
+    }
     return [ordered]@{ registration = $arp; service = $svc
         signatures = @(foreach ($f in 'linkwise.exe','linkwise-modemd.exe','unins000.exe') {
             Get-SignatureRecord (Join-Path $appDirectory $f)
@@ -233,7 +300,9 @@ if ($PreviousInstaller) {
 }
 # A package directory and its execution alias may both occur on PATH. Resolve
 # the first executable using the same precedence as command invocation.
-$winget = @(Get-Command winget.exe -CommandType Application -ErrorAction Stop)[0].Source
+if ($DirectInstaller -and $Catalog) { throw 'Direct installer and catalog modes are separate.' }
+if ($DirectInstaller) { $DirectInstaller = (Resolve-Path -LiteralPath $DirectInstaller).Path }
+else { $winget = @(Get-Command winget.exe -CommandType Application -ErrorAction Stop)[0].Source }
 $productCode = 'io.github.8r4n.linkwise.modem_is1'
 $displayName = 'Linkwise Modem Preview'
 $stationDirectory = Join-Path $env:ProgramData 'Linkwise'
@@ -242,14 +311,6 @@ $profileFile = Join-Path $stationDirectory 'winget-test-profile.json'
 $appDirectory = Join-Path $env:ProgramFiles 'Linkwise Modem'
 $eventSource = 'HKLM:\SYSTEM\CurrentControlSet\Services\EventLog\Application\LinkwiseModem'
 $shortcutDirectory = Join-Path ([Environment]::GetFolderPath('CommonPrograms')) 'Linkwise Modem'
-Assert-CleanInstallLocations
-if (Test-Path -LiteralPath $stationDirectory) {
-    $dir = Get-Item -Force -LiteralPath $stationDirectory
-    if (-not $dir.PSIsContainer -or ($dir.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
-        @(Get-ChildItem -LiteralPath $stationDirectory -Force).Count) {
-        throw 'Refusing to use an existing station directory containing data or a redirection.'
-    }
-}
 if (Test-Path -LiteralPath $EvidenceDirectory) {
     if (@(Get-ChildItem -Force -LiteralPath $EvidenceDirectory).Count) { throw 'Use an empty evidence directory.' }
 } else { $null = New-Item -ItemType Directory -Path $EvidenceDirectory }
@@ -259,76 +320,140 @@ $catalogArgs = @('--id',$id,'--exact','--source','winget')
 $selector = if ($Catalog) { $catalogArgs } else { @('--manifest',$ManifestDirectory) }
 $report = [ordered]@{ status = 'started'; package = $id; version = $version; architecture = $arch
     os = $os.Caption; build = $os.BuildNumber; workstation = ($os.ProductType -eq 1); elevated = $true
-    mode = if ($Catalog) { 'catalog' } else { 'local-manifest' }
+    mode = if ($DirectInstaller) { 'direct-setup' } elseif ($Catalog) { 'catalog' } else { 'local-manifest' }; runMode = $RunMode
     previousInstallerSha256 = $PreviousInstallerSha256; upgrades = 'skipped'; cases = [ordered]@{} }
+$cases = @()
+if ($RunMode -ne 'DefaultProgress') { $cases += 'fresh-silent' }
+if ($PreviousInstaller -and $RunMode -ne 'DefaultProgress') {
+    $cases += 'upgrade-stopped','upgrade-running'; $report.upgrades = 'started'
+}
+if ($RunMode -ne 'Silent') { $cases += 'fresh-default' }
+$directSwitches = @('/SP-','/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART')
+foreach ($case in $cases) { $report.cases[$case] = [ordered]@{ status = 'not-run' } }
 $restoreLocalManifestSetting = $false
+$activeCase = $null
 $setupSigner = $null
 try {
-    $report.winget = Invoke-BenchCommand 'winget-version' $winget @('--version')
-    if (-not $Catalog) {
-        $settings = (Invoke-BenchCommand 'settings-before' $winget @('settings','export')) | ConvertFrom-Json
-        if (-not $settings.adminSettings.LocalManifestFiles) {
-            $restoreLocalManifestSetting = $true
-            $null = Invoke-BenchCommand 'enable-local-manifests' $winget @('settings','--enable','LocalManifestFiles')
+    Assert-CleanInstallLocations
+    if (Test-Path -LiteralPath $stationDirectory) {
+        $dir = Get-Item -Force -LiteralPath $stationDirectory
+        if (-not $dir.PSIsContainer -or ($dir.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
+            @(Get-ChildItem -LiteralPath $stationDirectory -Force).Count) {
+            throw 'Refusing to use an existing station directory containing data or a redirection.'
         }
     }
-    $null = Invoke-BenchCommand 'validate' $winget @('validate','--manifest',$ManifestDirectory)
-    if ($Catalog) { $null = Invoke-BenchCommand 'catalog-show' $winget (@('show') + $selector + $common) }
-    $downloadDir = Join-Path $EvidenceDirectory 'download'
-    $null = Invoke-BenchCommand 'download' $winget (@('download','--architecture',$arch,'--download-directory',$downloadDir) + $selector + $common)
-    $files = @(Get-ChildItem -LiteralPath $downloadDir -Filter '*.exe' -File -Recurse)
-    if ($files.Count -ne 1) { throw 'Expected exactly one downloaded installer for this architecture.' }
-    $setup = $files[0]
+    if ($DirectInstaller) {
+        $setup = Get-Item -LiteralPath $DirectInstaller
+    } else {
+        $report.winget = Invoke-BenchCommand 'winget-version' $winget @('--version')
+        if (-not $Catalog) {
+            $settings = (Invoke-BenchCommand 'settings-before' $winget @('settings','export')) | ConvertFrom-Json
+            if (-not $settings.adminSettings.LocalManifestFiles) {
+                $restoreLocalManifestSetting = $true
+                $null = Invoke-BenchCommand 'enable-local-manifests' $winget @('settings','--enable','LocalManifestFiles')
+            }
+        }
+        $null = Invoke-BenchCommand 'validate' $winget @('validate','--manifest',$ManifestDirectory)
+        if ($Catalog) { $null = Invoke-BenchCommand 'catalog-show' $winget (@('show') + $selector + $common) }
+        $downloadDir = Join-Path $EvidenceDirectory 'download'
+        $null = Invoke-BenchCommand 'download' $winget (@('download','--architecture',$arch,'--download-directory',$downloadDir) + $selector + $common)
+        $files = @(Get-ChildItem -LiteralPath $downloadDir -Filter '*.exe' -File -Recurse)
+        if ($files.Count -ne 1) { throw 'Expected exactly one downloaded installer for this architecture.' }
+        $setup = $files[0]
+    }
     $digest = (Get-FileHash -LiteralPath $setup.FullName -Algorithm SHA256).Hash
     $installerText = Get-Content -Raw -LiteralPath (Join-Path $ManifestDirectory "$id.installer.yaml")
     Assert-ArchitectureDigest $installerText $arch $digest
     $vi = $setup.VersionInfo
     $setupVersion = "$($vi.FileMajorPart).$($vi.FileMinorPart).$($vi.FileBuildPart).$($vi.FilePrivatePart)"
     if ($setupVersion -ne "$version.0") { throw "Unexpected Setup version $setupVersion" }
-    $report.download = [ordered]@{ sha256 = $digest; setupVersion = $setupVersion; signature = Get-SignatureRecord $setup.FullName }
-    $setupSigner = $report.download.signature.signer
-    if ($setupSigner -and -not $report.download.signature.timestamped) { throw 'Signed Setup lacks a timestamp' }
-    Remove-Item -LiteralPath $setup.FullName # Record the digest, keep binaries out of test log artifacts.
+    $source = if ($DirectInstaller) { 'localInstaller' } else { 'download' }
+    $report[$source] = [ordered]@{ sha256 = $digest; setupVersion = $setupVersion; signature = Get-SignatureRecord $setup.FullName }
+    $setupSigner = $report[$source].signature.signer
+    if ($setupSigner -and -not $report[$source].signature.timestamped) { throw 'Signed Setup lacks a timestamp' }
+    if (-not $DirectInstaller) { Remove-Item -LiteralPath $setup.FullName } # Keep downloaded binaries out of log artifacts.
 
-    $cases = @('fresh-default','fresh-silent')
-    if ($PreviousInstaller) { $cases += 'upgrade-stopped','upgrade-running'; $report.upgrades = 'started' }
     foreach ($case in $cases) {
-        Assert-CleanInstallLocations
-        $state = 'Stopped'
-        $entry = [ordered]@{}
-        $report.cases[$case] = $entry
-        if ($case.StartsWith('upgrade-')) {
-            $null = Invoke-BenchCommand "$case-direct" $PreviousInstaller @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART')
-            $entry.previousRegistration = Get-InstalledRegistration
-            if ([version]$entry.previousRegistration.Version -ge [version]$version) { throw 'Upgrade fixture must be an older numeric version.' }
-            New-StationFixtures
-            $entry.fixturesBefore = Get-FixtureRecord
-            if ($case -eq 'upgrade-running') { Start-Service -Name LinkwiseModem; $state = 'Running' }
-            $entry.previousService = Get-CheckedService $state
-            $null = Invoke-BenchCommand "$case-winget" $winget (@('upgrade','--silent') + $selector + $common)
-            $entry.fixturesAfterUpgrade = Assert-FixturesUnchanged $entry.fixturesBefore
-        } else {
-            $installArgs = @('install')
-            if ($case -eq 'fresh-silent') { $installArgs += '--silent' }
-            $null = Invoke-BenchCommand "$case-winget" $winget ($installArgs + $selector + $common)
-            New-StationFixtures
-            $entry.fixturesBefore = Get-FixtureRecord
+        $activeCase = $case
+        try {
+            Assert-CleanInstallLocations
+            if ((Test-Path -LiteralPath $stationDirectory) -and @(Get-ChildItem -LiteralPath $stationDirectory -Force).Count) {
+                throw 'A previous trial left station files on this disposable host.'
+            }
+            $state = 'Stopped'
+            $entry = [ordered]@{ status = 'running' }
+            $report.cases[$case] = $entry
+            if ($case.StartsWith('upgrade-')) {
+                $null = Invoke-BenchCommand "$case-direct" $PreviousInstaller @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART')
+                $entry.previousRegistration = Get-InstalledRegistration
+                if ([version]$entry.previousRegistration.Version -ge [version]$version) { throw 'Upgrade fixture must be an older numeric version.' }
+                New-StationFixtures
+                $entry.fixturesBefore = Get-FixtureRecord
+                if ($case -eq 'upgrade-running') { Start-Service -Name LinkwiseModem; $state = 'Running' }
+                $entry.previousService = Get-CheckedService $state
+                if ($DirectInstaller) { $null = Invoke-BenchCommand "$case-setup" $DirectInstaller $directSwitches }
+                else { $null = Invoke-BenchCommand "$case-winget" $winget (@('upgrade','--silent') + $selector + $common) }
+                $entry.fixturesAfterUpgrade = Assert-FixturesUnchanged $entry.fixturesBefore
+            } else {
+                if ($DirectInstaller) {
+                    $switches = if ($case -eq 'fresh-silent') { $directSwitches } else { @('/SP-','/SILENT','/SUPPRESSMSGBOXES','/NORESTART') }
+                    $null = Invoke-BenchCommand "$case-setup" $DirectInstaller $switches
+                } else {
+                    $installArgs = @('install')
+                    if ($case -eq 'fresh-silent') { $installArgs += '--silent' }
+                    $null = Invoke-BenchCommand "$case-winget" $winget ($installArgs + $selector + $common)
+                }
+                New-StationFixtures
+                $entry.fixturesBefore = Get-FixtureRecord
+            }
+            $entry.installed = Test-InstalledCandidate $case $state
+            if ($DirectInstaller) {
+                $null = Invoke-BenchCommand "$case-remove" (Join-Path $appDirectory 'unins000.exe') $directSwitches
+            } else {
+                $null = Invoke-BenchCommand "$case-remove" $winget (@('uninstall','--silent') + $selector + $common)
+            }
+            # Inno's temporary uninstall process can outlive WinGet briefly.
+            $deadline = [DateTime]::UtcNow.AddSeconds(20)
+            while ((Test-Path -LiteralPath $appDirectory) -and [DateTime]::UtcNow -lt $deadline) { Start-Sleep -Milliseconds 200 }
+            Assert-CleanInstallLocations
+            $entry.fixturesAfterUninstall = Assert-FixturesUnchanged $entry.fixturesBefore
+            Remove-Item -LiteralPath $stationFile, $profileFile
+            $entry.status = 'passed'
+        } catch {
+            $report.cases[$case].status = 'failed'
+            $report.cases[$case].error = $_.Exception.Message
+            $report.status = 'failed'
+            Write-Warning "$case failed: $($_.Exception.Message)"
+            # Continue independent cases only if the host is still clean.
+            # Never remove a station or reset a policy to force another trial.
+            try {
+                Assert-CleanInstallLocations
+                if ((Test-Path -LiteralPath $stationDirectory) -and @(Get-ChildItem -LiteralPath $stationDirectory -Force).Count) {
+                    throw 'Station fixtures remain on the host.'
+                }
+            } catch {
+                foreach ($next in $cases) {
+                    if ($report.cases[$next].status -eq 'not-run') {
+                        $report.cases[$next].status = 'blocked by earlier host or install failure'
+                    }
+                }
+                break
+            }
         }
-        $entry.installed = Test-InstalledCandidate $case $state
-        $null = Invoke-BenchCommand "$case-remove" $winget (@('uninstall','--silent') + $selector + $common)
-        # Inno's temporary uninstall process can outlive WinGet briefly.
-        $deadline = [DateTime]::UtcNow.AddSeconds(20)
-        while ((Test-Path -LiteralPath $appDirectory) -and [DateTime]::UtcNow -lt $deadline) { Start-Sleep -Milliseconds 200 }
-        Assert-CleanInstallLocations
-        $entry.fixturesAfterUninstall = Assert-FixturesUnchanged $entry.fixturesBefore
-        Remove-Item -LiteralPath $stationFile, $profileFile
-        $entry.status = 'passed'
     }
-    if ($PreviousInstaller) { $report.upgrades = 'passed' }
-    $report.status = 'passed'
+    if ($report.upgrades -eq 'started') {
+        $report.upgrades = if ($report.cases['upgrade-stopped'].status -eq 'passed' -and
+            $report.cases['upgrade-running'].status -eq 'passed') { 'passed' } else { 'incomplete' }
+    }
+    if ($report.status -ne 'failed') { $report.status = 'passed' }
 } catch {
     $report.status = 'failed'
     $report.error = $_.Exception.Message
+    if ($activeCase) { $report.cases[$activeCase].status = 'failed' }
+    foreach ($name in $report.cases.Keys) {
+        if ($report.cases[$name].status -eq 'not-run') { $report.cases[$name].status = 'blocked by failed prerequisite' }
+    }
+    if ($report.upgrades -eq 'started') { $report.upgrades = 'incomplete' }
     throw
 } finally {
     if ($restoreLocalManifestSetting) {
