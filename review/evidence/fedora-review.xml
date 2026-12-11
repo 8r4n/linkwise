@@ -3,10 +3,10 @@
     <metadata>
         <generator name="fedora-review" version="0.12.0" build="a08f0fc 2026-09-18 23:23:46 +0200"/>
         <file given-path="linkwise-modem.spec">
-            <hash alg="sha224" hexdigest="8bac4ba7f075b20f85c3da8fc1942daeba68ff4115a032aecca69bf5"/>
+            <hash alg="sha224" hexdigest="5bca9f7c86c81eb8e8784b555b2e48461fbc581812768ec06a5404a6"/>
         </file>
         <sut>
-            <source-rpm name="linkwise-modem" version="0.1.0~preview^20261204.fdccaf5" release="4.fc46"/>
+            <source-rpm name="linkwise-modem" version="0.1.0~preview^20261211.9e46508" release="5.fc46"/>
         </sut>
     </metadata>
     <results>

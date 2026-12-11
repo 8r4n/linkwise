@@ -1,0 +1,92 @@
+{
+  "upstream_commit": "9e465083587438769bcff8cfcbe9a1b6475849c8",
+  "verified_date": "2026-12-11",
+  "fix_version": "1.0.157",
+  "registry_checksum": "debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc",
+  "cargo_audit": "0.22.2",
+  "rustsec_database_commit": "9af89d8dc6de67777f9d58b78106c8add835ea2b",
+  "audits": {
+    "before": {
+      "count": 3,
+      "vulnerabilities": [
+        [
+          "RUSTSEC-2026-0650",
+          [
+            ">=1.0.157"
+          ]
+        ],
+        [
+          "RUSTSEC-2026-0649",
+          [
+            ">=1.0.157"
+          ]
+        ],
+        [
+          "RUSTSEC-2026-0659",
+          [
+            ">=1.0.156"
+          ]
+        ]
+      ],
+      "existing_warnings": {
+        "unmaintained": [
+          "RUSTSEC-2026-0543"
+        ],
+        "unsound": [
+          "RUSTSEC-2026-0253"
+        ]
+      }
+    },
+    "modem": {
+      "count": 0,
+      "vulnerabilities": [],
+      "existing_warnings": {
+        "unmaintained": [
+          "RUSTSEC-2026-0543"
+        ],
+        "unsound": [
+          "RUSTSEC-2026-0253"
+        ]
+      }
+    },
+    "browser": {
+      "count": 0,
+      "vulnerabilities": [],
+      "existing_warnings": {}
+    },
+    "network": {
+      "count": 0,
+      "vulnerabilities": [],
+      "existing_warnings": {
+        "unmaintained": [
+          "RUSTSEC-2026-0542",
+          "RUSTSEC-2021-0127"
+        ]
+      }
+    },
+    "interop": {
+      "count": 0,
+      "vulnerabilities": [],
+      "existing_warnings": {}
+    }
+  },
+  "platform": "aarch64-apple-darwin",
+  "rust_version": "1.100.1",
+  "modem": {
+    "passed": 178,
+    "failed": 0,
+    "ignored": 21
+  },
+  "network": {
+    "passed": 5,
+    "failed": 0,
+    "ignored": 0
+  },
+  "browser_wasm_bands_hz": [
+    500,
+    2300,
+    2750
+  ],
+  "native_cli": "passed",
+  "package_simulator": "passed"
+}

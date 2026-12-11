@@ -1,4 +1,3 @@
-Native Rawhide aarch64 Mock build
 Enforcing
 mock-6.9-1.fc46.noarch
 mock-core-configs-45.2-1.fc46.noarch
@@ -8,18 +7,11 @@ rpm-build-6.1.0-2.fc46.aarch64
 Total Rust tests: 178 passed, 0 failed, 21 ignored.
 Binary modem CLI checks passed
 
-Installed standalone-preview migration, preset, radio-free audio, documentation and erasure
-Current installed preview
+Native installed modem and migrations
 200 linkwise_modem       pp          
 200 linkwise_modem_ports cil         
 ActiveState=inactive
 UnitFileState=disabled
-Ordinary upgrade from standalone preview
-Nothing to do.
-Simulate the local RPM pair against the installed preview
-Downgrading:
-Install the local RPM pair
-Downgrading:
 ActiveState=inactive
 UnitFileState=disabled
 200 linkwise_modem       pp          
@@ -28,10 +20,18 @@ Enforcing
 /etc/linkwise/station.json: OK
 Identical pre/post program usage: cli-help
 Identical pre/post program usage: daemon-help
+bundled(crate(serde_json)) = 1.0.157
+Installed capabilities
 ActiveState=active
+DevicePolicy=closed
+DynamicUser=yes
+NoNewPrivileges=yes
 Running station SELinux context: system_u:system_r:linkwise_modem_t:s0
+station status {'ready': True, 'received_frames': 0, 'last_level': None}
+station status {'ready': True, 'received_frames': 1, 'last_level': 2}
+station status {'ready': True, 'received_frames': 2, 'last_level': 2}
 Installed CPAL capture and playback: two level-2 frames received at 48 kHz through the ALSA kernel loopback.
-Installed CLI-to-CLI received exact 22-byte payload, control 0x99, level 2 and valid CRC from native playback: [{'control': 153, 'level': 2, 'payload_hex': '000102030405060708090a0b0c0d0e0f101112131415', 'samples': {'end': 254208, 'start': 20736}}]
+Installed CLI-to-CLI received exact 22-byte payload, control 0x99, level 2 and valid CRC from native playback: [{'control': 153, 'level': 2, 'payload_hex': '000102030405060708090a0b0c0d0e0f101112131415', 'samples': {'end': 253952, 'start': 20480}}]
 /etc/linkwise/station.json: OK
 Three installed manual pages and reachable versioned modem runtime link verified
 unicode-segmentation/src/tables.rs (Unicode Character Database 17.0.0 data): Unicode-3.0
@@ -40,32 +40,17 @@ Unicode Character Database data in unicode-segmentation (17.0.0) and unicode-wid
 /usr/share/man/man1/linkwise.1.gz 23518 rendered bytes
 /usr/share/man/man5/linkwise-station.5.gz 3010 rendered bytes
 /usr/share/man/man8/linkwise-modemd.8.gz 6840 rendered bytes
+## Serve a wide-mode bench session
 LoadState=not-found
 /etc/linkwise/station.json: OK
 No Linkwise module remains at any SELinux priority after removal.
-
-Earlier review release 1 to release 4
+Ordinary upgrade from review release 1
 linkwise-modem-0.1.0~preview^20261204.fdccaf5-1.fc46.aarch64
 linkwise-modem-selinux-0.1.0~preview^20261204.fdccaf5-1.fc46.noarch
-Upgrading:
+linkwise-modem-0.1.0~preview^20261211.9e46508-5.fc46.aarch64
+linkwise-modem-selinux-0.1.0~preview^20261211.9e46508-5.fc46.noarch
+Ordinary upgrade from review release 4
 linkwise-modem-0.1.0~preview^20261204.fdccaf5-4.fc46.aarch64
 linkwise-modem-selinux-0.1.0~preview^20261204.fdccaf5-4.fc46.noarch
-200 linkwise_modem       pp          
-200 linkwise_modem_ports cil         
-/etc/linkwise/station.json: OK
-/etc/linkwise/station.json: OK
-
-Installed-RPM lint on modem, policy, debuginfo and debugsource packages
-linkwise-modem-0.1.0~preview^20261204.fdccaf5-4.fc46.aarch64
-linkwise-modem-selinux-0.1.0~preview^20261204.fdccaf5-4.fc46.noarch
-linkwise-modem-debuginfo-0.1.0~preview^20261204.fdccaf5-4.fc46.aarch64
-linkwise-modem-debugsource-0.1.0~preview^20261204.fdccaf5-4.fc46.aarch64
-rpmlint: 2.10.0
-linkwise-modem-selinux.noarch: W: spelling-error ('loopback', '%description -l en_US loopback -> loop back, loop-back, blowback')
-linkwise-modem-selinux.noarch: W: no-documentation
-linkwise-modem-selinux.noarch: W: dangerous-command-in-%pre cp
-linkwise-modem-selinux.noarch: W: dangerous-command-in-%postun rm
-linkwise-modem-selinux.noarch: W: dangerous-command-in-%posttrans rm
-linkwise-modem-selinux.noarch: W: dangerous-command-in-%post rm
- 4 packages and 0 specfiles checked; 0 errors, 6 warnings, 27 filtered, 0 badness; has taken 0.6 s 
-/etc/linkwise/station.json: OK
+linkwise-modem-0.1.0~preview^20261211.9e46508-5.fc46.aarch64
+linkwise-modem-selinux-0.1.0~preview^20261211.9e46508-5.fc46.noarch

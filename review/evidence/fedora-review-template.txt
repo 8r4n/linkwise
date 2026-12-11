@@ -57,7 +57,7 @@ Generic:
      License", "Unicode License Agreement - Data Files and Software
      (2016)", "*No copyright* Apache License (v2.0) or MIT license",
      "Apache License (v2.0) or MIT license", "BSD 2-Clause with views
-     sentence", "*No copyright* ISC License". 6087 files have unknown
+     sentence", "*No copyright* ISC License". 6088 files have unknown
      license. Detailed output of licensecheck in
      REVIEW_WORKDIR/review-linkwise-modem/licensecheck.txt
 [ ]: License file installed when any subpackage combination is installed.
@@ -168,9 +168,9 @@ Generic:
 
 Rpmlint
 -------
-Checking: linkwise-modem-0.1.0~preview^20261204.fdccaf5-4.fc46.aarch64.rpm
-          linkwise-modem-selinux-0.1.0~preview^20261204.fdccaf5-4.fc46.noarch.rpm
-          linkwise-modem-0.1.0~preview^20261204.fdccaf5-4.fc46.src.rpm
+Checking: linkwise-modem-0.1.0~preview^20261211.9e46508-5.fc46.aarch64.rpm
+          linkwise-modem-selinux-0.1.0~preview^20261211.9e46508-5.fc46.noarch.rpm
+          linkwise-modem-0.1.0~preview^20261211.9e46508-5.fc46.src.rpm
 ============================ rpmlint session starts ============================
 rpmlint: 2.10.0
 configuration:
@@ -180,7 +180,7 @@ configuration:
     /etc/xdg/rpmlint/scoring.toml
     /etc/xdg/rpmlint/users-groups.toml
     /etc/xdg/rpmlint/warn-on-functions.toml
-rpmlintrc: [PosixPath('TEMP_RPMLINT_CONFIG')]
+rpmlintrc: [PosixPath('/tmp/tmp227_d1le')]
 checks: 33, packages: 3
 
 linkwise-modem-selinux.noarch: W: spelling-error ('loopback', '%description -l en_US loopback -> loop back, loop-back, blowback')
@@ -189,14 +189,14 @@ linkwise-modem-selinux.noarch: W: dangerous-command-in-%pre cp
 linkwise-modem-selinux.noarch: W: dangerous-command-in-%postun rm
 linkwise-modem-selinux.noarch: W: dangerous-command-in-%posttrans rm
 linkwise-modem-selinux.noarch: W: dangerous-command-in-%post rm
- 3 packages and 0 specfiles checked; 0 errors, 6 warnings, 12 filtered, 0 badness; has taken 0.5 s 
+ 3 packages and 0 specfiles checked; 0 errors, 6 warnings, 12 filtered, 0 badness; has taken 0.6 s 
 
 
 
 
 Rpmlint (debuginfo)
 -------------------
-Checking: linkwise-modem-debuginfo-0.1.0~preview^20261204.fdccaf5-4.fc46.aarch64.rpm
+Checking: linkwise-modem-debuginfo-0.1.0~preview^20261211.9e46508-5.fc46.aarch64.rpm
 ============================ rpmlint session starts ============================
 rpmlint: 2.10.0
 configuration:
@@ -206,10 +206,10 @@ configuration:
     /etc/xdg/rpmlint/scoring.toml
     /etc/xdg/rpmlint/users-groups.toml
     /etc/xdg/rpmlint/warn-on-functions.toml
-rpmlintrc: [PosixPath('TEMP_RPMLINT_CONFIG')]
+rpmlintrc: [PosixPath('/tmp/tmpurb8rtjb')]
 checks: 33, packages: 1
 
- 1 packages and 0 specfiles checked; 0 errors, 0 warnings, 11 filtered, 0 badness; has taken 2.8 s 
+ 1 packages and 0 specfiles checked; 0 errors, 0 warnings, 11 filtered, 0 badness; has taken 3.1 s 
 
 
 
@@ -234,34 +234,34 @@ linkwise-modem-selinux.noarch: W: dangerous-command-in-%pre cp
 linkwise-modem-selinux.noarch: W: dangerous-command-in-%postun rm
 linkwise-modem-selinux.noarch: W: dangerous-command-in-%posttrans rm
 linkwise-modem-selinux.noarch: W: dangerous-command-in-%post rm
- 3 packages and 0 specfiles checked; 0 errors, 6 warnings, 21 filtered, 0 badness; has taken 0.5 s 
+ 3 packages and 0 specfiles checked; 0 errors, 6 warnings, 21 filtered, 0 badness; has taken 0.4 s 
 
 
 
 Source checksums
 ----------------
-https://raw.githubusercontent.com/8r4n/linkwise/ea67832afe41d72ca8119b1f45a8060bc8c23445/linkwise-0.1.0.tar.gz :
-  CHECKSUM(SHA256) this package     : 37fcdb56731fcefbdb0b68f35e4e6883a7651346579451d8dab8d5fbd825dfd1
-  CHECKSUM(SHA256) upstream package : 37fcdb56731fcefbdb0b68f35e4e6883a7651346579451d8dab8d5fbd825dfd1
-https://raw.githubusercontent.com/8r4n/linkwise/ea67832afe41d72ca8119b1f45a8060bc8c23445/linkwise-0.1.0-vendor.tar.gz :
-  CHECKSUM(SHA256) this package     : b7020627e3495d95ad3f84f9f0f4456f2f15ccebcffe7c5f3008e102e169d42b
-  CHECKSUM(SHA256) upstream package : b7020627e3495d95ad3f84f9f0f4456f2f15ccebcffe7c5f3008e102e169d42b
-https://raw.githubusercontent.com/8r4n/linkwise/ea67832afe41d72ca8119b1f45a8060bc8c23445/distro-source.py :
+https://raw.githubusercontent.com/8r4n/linkwise/60494b782eb0d86676a8f0a1c3605687bad8da94/linkwise-0.1.0.tar.gz :
+  CHECKSUM(SHA256) this package     : 84138b6fd66e23f4d6b2603068f63b79d0aca82474181f597b4013566a4900af
+  CHECKSUM(SHA256) upstream package : 84138b6fd66e23f4d6b2603068f63b79d0aca82474181f597b4013566a4900af
+https://raw.githubusercontent.com/8r4n/linkwise/60494b782eb0d86676a8f0a1c3605687bad8da94/linkwise-0.1.0-vendor.tar.gz :
+  CHECKSUM(SHA256) this package     : e7860a96c87e4973cbbaff0643f7d2138bb68ece89fed1f23b2baa8d4c117433
+  CHECKSUM(SHA256) upstream package : e7860a96c87e4973cbbaff0643f7d2138bb68ece89fed1f23b2baa8d4c117433
+https://raw.githubusercontent.com/8r4n/linkwise/60494b782eb0d86676a8f0a1c3605687bad8da94/distro-source.py :
   CHECKSUM(SHA256) this package     : 8ac84429532dc0dfc051ce4b16b6509afaba58f9d27495e784897f797407f71e
   CHECKSUM(SHA256) upstream package : 8ac84429532dc0dfc051ce4b16b6509afaba58f9d27495e784897f797407f71e
-https://raw.githubusercontent.com/8r4n/linkwise/ea67832afe41d72ca8119b1f45a8060bc8c23445/make-vendor.sh :
+https://raw.githubusercontent.com/8r4n/linkwise/60494b782eb0d86676a8f0a1c3605687bad8da94/make-vendor.sh :
   CHECKSUM(SHA256) this package     : 6991c6ef2762de56a19fff8dc17bac71c99a44972dc66e0556006863b8b9d53e
   CHECKSUM(SHA256) upstream package : 6991c6ef2762de56a19fff8dc17bac71c99a44972dc66e0556006863b8b9d53e
-https://raw.githubusercontent.com/8r4n/linkwise/ea67832afe41d72ca8119b1f45a8060bc8c23445/vendor-notices.py :
+https://raw.githubusercontent.com/8r4n/linkwise/60494b782eb0d86676a8f0a1c3605687bad8da94/vendor-notices.py :
   CHECKSUM(SHA256) this package     : 69895ab0f9b4c165a50883528cc60acc5d393cfa34d4c7df419b6c6a105979bd
   CHECKSUM(SHA256) upstream package : 69895ab0f9b4c165a50883528cc60acc5d393cfa34d4c7df419b6c6a105979bd
-https://raw.githubusercontent.com/8r4n/linkwise/ea67832afe41d72ca8119b1f45a8060bc8c23445/Nick-Galbreath-BSD-3-Clause.txt :
+https://raw.githubusercontent.com/8r4n/linkwise/60494b782eb0d86676a8f0a1c3605687bad8da94/Nick-Galbreath-BSD-3-Clause.txt :
   CHECKSUM(SHA256) this package     : 7ea4aa6127b3a8fe6318d26059730c0b9a88ca7e7c4f899ac8e1bafe6ed7bc54
   CHECKSUM(SHA256) upstream package : 7ea4aa6127b3a8fe6318d26059730c0b9a88ca7e7c4f899ac8e1bafe6ed7bc54
-https://raw.githubusercontent.com/8r4n/linkwise/ea67832afe41d72ca8119b1f45a8060bc8c23445/Install.md :
+https://raw.githubusercontent.com/8r4n/linkwise/60494b782eb0d86676a8f0a1c3605687bad8da94/Install.md :
   CHECKSUM(SHA256) this package     : 2abc2412cd43d8039d550f435d09defeb479c5d10a80f1e0fadfe9cfb6e867e7
   CHECKSUM(SHA256) upstream package : 2abc2412cd43d8039d550f435d09defeb479c5d10a80f1e0fadfe9cfb6e867e7
-https://raw.githubusercontent.com/8r4n/linkwise/ea67832afe41d72ca8119b1f45a8060bc8c23445/Unicode-3.0.txt :
+https://raw.githubusercontent.com/8r4n/linkwise/60494b782eb0d86676a8f0a1c3605687bad8da94/Unicode-3.0.txt :
   CHECKSUM(SHA256) this package     : e7a93b009565cfce55919a381437ac4db883e9da2126fa28b91d12732bc53d96
   CHECKSUM(SHA256) upstream package : e7a93b009565cfce55919a381437ac4db883e9da2126fa28b91d12732bc53d96
 
@@ -269,7 +269,7 @@ https://raw.githubusercontent.com/8r4n/linkwise/ea67832afe41d72ca8119b1f45a8060b
 Requires
 --------
 linkwise-modem (rpmlib, GLIBC filtered):
-    (linkwise-modem-selinux = 0.1.0~preview^20261204.fdccaf5-4.fc46 if selinux-policy-targeted)
+    (linkwise-modem-selinux = 0.1.0~preview^20261211.9e46508-5.fc46 if selinux-policy-targeted)
     /bin/sh
     glibc
     ld-linux-aarch64.so.1()(64bit)
@@ -571,8 +571,8 @@ linkwise-modem-selinux:
 
 
 Generated by fedora-review 0.12.0 (a08f0fc) last change: 2026-09-18
-Command line :/usr/sbin/fedora-review --no-colors --name linkwise-modem --mock-config fedora-rawhide-aarch64 --mock-options=--uniqueext=linkwise-r4 --no-bootstrap-chroot --no-cleanup-after --macro-file=REVIEW_WORKDIR/review.macros --checksum=sha256
-Buildroot used: fedora-rawhide-aarch64-linkwise-r4
+Command line :/usr/sbin/fedora-review --no-colors --name linkwise-modem --mock-config fedora-rawhide-aarch64 --mock-options=--uniqueext=linkwise-r5 --no-bootstrap-chroot --no-cleanup-after --macro-file=REVIEW_WORKDIR/review.macros --checksum=sha256
+Buildroot used: fedora-rawhide-aarch64-linkwise-r5
 Active plugins: Generic, Shell-api, C/C++
-Disabled plugins: R, Java, PHP, Perl, SugarActivity, Python, Haskell, Ocaml, fonts
+Disabled plugins: Ocaml, SugarActivity, PHP, Python, R, Perl, Haskell, fonts, Java
 Disabled flags: EXARCH, EPEL6, EPEL7, DISTTAG, BATCH, UNRETIREMENT

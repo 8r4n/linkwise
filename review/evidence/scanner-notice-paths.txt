@@ -1,0 +1,8 @@
+Prepared upstream tree paths flagged by the notice scanner. All paths below match release 4.
+*No copyright* Apache License 2.0 and/or Creative Commons Attribution 4.0 and/or MIT License: 2 file paths in release 5; 2 in release 4.
+rust/vendor/rmcp-macros/LICENSE
+rust/vendor/rmcp/LICENSE
+*No copyright* ISC License: 1 file paths in release 5; 1 in release 4.
+rust/vendor/rmcp/tests/test_with_js/package.json
+Unicode License Agreement - Data Files and Software (2016): 1 file paths in release 5; 1 in release 4.
+rust/vendor/unicode-ident/LICENSE-UNICODE

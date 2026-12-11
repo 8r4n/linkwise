@@ -1,0 +1,11 @@
+cargo-audit 0.22.2
+Audited initial SRPM Source0 Cargo.lock with serde_json 1.0.157
+Official advisory database commit: 9af89d8dc6de67777f9d58b78106c8add835ea2b
+Database: {"advisory-count": 1641, "last-commit": null, "last-updated": null}
+Dependencies: {"dependency-count": 297}
+Known vulnerabilities: 0
+Informational warning: unmaintained RUSTSEC-2026-0543, chrono 0.4.45
+Informational warning: unsound RUSTSEC-2026-0253, lru 0.16.4
+Informational warning: yanked registry status, serde 1.0.229
+Informational warning: yanked registry status, serde_core 1.0.229
+Informational warning: yanked registry status, serde_derive 1.0.229

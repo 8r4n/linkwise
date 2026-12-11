@@ -1,0 +1,3 @@
+Old known vulnerabilities 3 ['RUSTSEC-2026-0650', 'RUSTSEC-2026-0649', 'RUSTSEC-2026-0659']
+New known vulnerabilities 0
+Identical informational warnings (including registry yanks): True

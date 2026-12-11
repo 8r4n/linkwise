@@ -1,8 +1,8 @@
 {
-  "queried_at_utc": "2026-12-11T10:38:38+00:00",
-  "source_commit": "fdccaf5b60ba63fe309f88affc2f3a7b366a0d3d",
-  "source0_sha256": "37fcdb56731fcefbdb0b68f35e4e6883a7651346579451d8dab8d5fbd825dfd1",
-  "source1_sha256": "b7020627e3495d95ad3f84f9f0f4456f2f15ccebcffe7c5f3008e102e169d42b",
+  "queried_at_utc": "2026-12-11T11:26:30+00:00",
+  "source_commit": "9e465083587438769bcff8cfcbe9a1b6475849c8",
+  "source0_sha256": "84138b6fd66e23f4d6b2603068f63b79d0aca82474181f597b4013566a4900af",
+  "source1_sha256": "e7860a96c87e4973cbbaff0643f7d2138bb68ece89fed1f23b2baa8d4c117433",
   "cargo_command": "cargo tree --locked --offline --features audio-device --target <arch>-unknown-linux-gnu --edges normal,build --prefix none --format '{p}|{f}'",
   "version_match": "Exact Cargo.lock equality. A different version may satisfy upstream semver after updating the lockfile; this is not a full solver.",
   "scope": "Fedora Everything Rawhide, primary RPM capability entries. Bundled(crate(...)) declarations in compiled applications do not provide buildable crate(...). Dev-only dependencies excluded.",
@@ -17,6 +17,24 @@
       "timestamp": "1796967600",
       "packages": 76016,
       "compose_time_utc": "2026-12-11T05:40:00+00:00",
+      "serde_json": {
+        "locked": "1.0.157",
+        "enabled_features": [
+          "alloc",
+          "default",
+          "std"
+        ],
+        "queried_capabilities": [
+          "crate(serde_json)",
+          "crate(serde_json/alloc)",
+          "crate(serde_json/default)",
+          "crate(serde_json/std)"
+        ],
+        "provided_versions": [
+          "1.0.157"
+        ],
+        "missing_at_locked_version": []
+      },
       "eight_crates": [
         {
           "crate": "cpal",
@@ -228,7 +246,6 @@
           "serde 1.0.229 (provides 1.0.230)",
           "serde_core 1.0.229 (provides 1.0.230)",
           "serde_derive 1.0.229 (provides 1.0.230)",
-          "serde_json 1.0.154 (provides 1.0.157)",
           "sha2 0.11.1 (provides 0.10.9,0.11.3,0.9.9)",
           "signal-hook-registry 1.4.8 (provides 1.4.9)",
           "smallvec 1.16.5 (provides 1.16.6)",
@@ -252,6 +269,24 @@
       "timestamp": "1796967595",
       "packages": 66888,
       "compose_time_utc": "2026-12-11T05:39:55+00:00",
+      "serde_json": {
+        "locked": "1.0.157",
+        "enabled_features": [
+          "alloc",
+          "default",
+          "std"
+        ],
+        "queried_capabilities": [
+          "crate(serde_json)",
+          "crate(serde_json/alloc)",
+          "crate(serde_json/default)",
+          "crate(serde_json/std)"
+        ],
+        "provided_versions": [
+          "1.0.157"
+        ],
+        "missing_at_locked_version": []
+      },
       "eight_crates": [
         {
           "crate": "cpal",
@@ -463,7 +498,6 @@
           "serde 1.0.229 (provides 1.0.230)",
           "serde_core 1.0.229 (provides 1.0.230)",
           "serde_derive 1.0.229 (provides 1.0.230)",
-          "serde_json 1.0.154 (provides 1.0.157)",
           "sha2 0.11.1 (provides 0.10.9,0.11.3,0.9.9)",
           "signal-hook-registry 1.4.8 (provides 1.4.9)",
           "smallvec 1.16.5 (provides 1.16.6)",
