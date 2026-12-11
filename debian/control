@@ -30,7 +30,7 @@ Build-Depends:
  librust-schemars-1+default-dev,
  librust-serde-1+default-dev,
  librust-serde-1+derive-dev,
- librust-serde-json-1+default-dev,
+ librust-serde-json-1+default-dev (>= 1.0.157),
  librust-sha2-0.10+default-dev,
  librust-tempfile-3+default-dev,
  librust-thiserror-2+default-dev,

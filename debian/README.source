@@ -22,3 +22,8 @@ and external-capture tests as ignored; package tests use loopback instead.
 The public packaging contact is linkwise.dev@gmail.com. When the maintainer
 files the Intent to Package, add its bug number to the changelog before
 seeking sponsorship.
+
+The Debian snapshot commit and SHA-256 of its original source tarball are in
+debian/upstream/snapshot. Its Fedora counterpart can advance independently.
+Both Build-Depends and the patched manifest require serde_json 1.0.157 or
+newer to include the December 2026 parser fixes.

@@ -1,6 +1,10 @@
 # Ubuntu Tenacious arm64 compatibility build
 
-## December 11 update on official packages
+## Security gate for December 11 revision 3
+
+The earlier revision 2 builds in this guide used Ubuntu's serde_json 1.0.151-1 and are retained for comparison only. Revision 3 requires serde_json 1.0.157 or later for [RUSTSEC-2026-0649](https://rustsec.org/advisories/RUSTSEC-2026-0649.html), [RUSTSEC-2026-0650](https://rustsec.org/advisories/RUSTSEC-2026-0650.html) and [RUSTSEC-2026-0659](https://rustsec.org/advisories/RUSTSEC-2026-0659.html). The Debian unstable archive has 1.0.157-1. Neither Ubuntu’s 1.0.151-1 release package nor its 1.0.154-1 proposed package meets the new minimum. The Ubuntu test route adds the fixed Debian development package as a fourth local dependency. An Ubuntu archive build needs its own fixed package.
+
+## December 11 revision 2 tests of official rmcp packages
 
 The proposed pocket now publishes arm64 binaries for rmcp 3.10.0-2 and rmcp-macros 3.10.0-1. The release pocket still lacks this pair. APT could resolve the official packages together with the three local Debian crate candidates using [selective APT preferences](tenacious-arm64-20261211.pref). The successful offline build used [30 Rust development packages from proposed](tenacious-arm64-20261211.versions). The compiler and base system came from the release pocket. Preferring only the two rmcp packages left darling unresolved. An intermediate 28-package selection satisfied APT but failed to compile because schemars and serde-derive-internals used different syn versions. The working set explicitly includes `librust-serde-derive-internals-dev` 0.30.0-4 and `librust-schemars-derive-0.8-dev` 0.8.22-5.
 
