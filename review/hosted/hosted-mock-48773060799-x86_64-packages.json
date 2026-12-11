@@ -1,0 +1,94 @@
+{
+  "run": "https://github.com/8r4n/linkwise/actions/runs/48773060799",
+  "job": "https://github.com/8r4n/linkwise/actions/runs/48773060799/job/149941866657",
+  "commit": "db729debdd808c0b1de20c8e847c2b8897007616",
+  "upstream_source_revision": "9e465083587438769bcff8cfcbe9a1b6475849c8",
+  "architecture": "x86_64",
+  "artifact_id": 16520056402,
+  "artifact_digest": "sha256:4fb46d67d9a20f222b9da9d580fda948ceb33970b073f193686408be5ee3d338",
+  "input_srpm": "linkwise-modem-0.1.0~preview^20261211.9e46508-5.fc46.src.rpm",
+  "hosted_input_srpm_sha256": "147e2baa9c41707ea98e4dcfb3073f7bc4170a4153773858de06c6b7f8d8da65",
+  "public_review_srpm_sha256": "5fbe57dd27bae0d600f3b97a583b311db77b8ce6622a681330ddbaf5c8e6f092",
+  "srpm_payload_members_verified": {
+    "Install.md": "2abc2412cd43d8039d550f435d09defeb479c5d10a80f1e0fadfe9cfb6e867e7",
+    "Nick-Galbreath-BSD-3-Clause.txt": "7ea4aa6127b3a8fe6318d26059730c0b9a88ca7e7c4f899ac8e1bafe6ed7bc54",
+    "Unicode-3.0.txt": "e7a93b009565cfce55919a381437ac4db883e9da2126fa28b91d12732bc53d96",
+    "distro-source.py": "8ac84429532dc0dfc051ce4b16b6509afaba58f9d27495e784897f797407f71e",
+    "linkwise-0.1.0-vendor.tar.gz": "e7860a96c87e4973cbbaff0643f7d2138bb68ece89fed1f23b2baa8d4c117433",
+    "linkwise-0.1.0.tar.gz": "84138b6fd66e23f4d6b2603068f63b79d0aca82474181f597b4013566a4900af",
+    "linkwise-modem.spec": "42484d2074d2575cdd0b726f71c0353f8e587283763d877212d4cb70b33fad5b",
+    "make-vendor.sh": "6991c6ef2762de56a19fff8dc17bac71c99a44972dc66e0556006863b8b9d53e",
+    "vendor-notices.py": "69895ab0f9b4c165a50883528cc60acc5d393cfa34d4c7df419b6c6a105979bd"
+  },
+  "serde_json": {
+    "version": "1.0.157",
+    "registry_sha256": "debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc",
+    "verified_vendored_files": 90
+  },
+  "binaries": {
+    "linkwise-modem": {
+      "name": "linkwise-modem",
+      "version": "0.1.0~preview^20261211.9e46508",
+      "release": "5.fc46",
+      "license": "(0BSD OR Apache-2.0 OR MIT) AND Apache-2.0 AND (Apache-2.0 OR Apache-2.0 WITH LLVM-exception OR MIT) AND (Apache-2.0 OR MIT) AND (Apache-2.0 OR MIT OR Zlib) AND BSD-2-Clause-Views AND BSD-3-Clause AND MIT AND (MIT OR Unlicense) AND Unicode-3.0",
+      "arch": "x86_64",
+      "source_rpm": "linkwise-modem-0.1.0~preview^20261211.9e46508-5.fc46.src.rpm",
+      "bundled_serde_json": "1.0.157",
+      "filename": "linkwise-modem-0.1.0~preview^20261211.9e46508-5.fc46.x86_64.rpm",
+      "sha256": "ca165902db57ef1455df349a04c5f3996dc972a4032ea14185734e664d6226f3",
+      "bytes": 3139701,
+      "unicode_license_sha256": "e7a93b009565cfce55919a381437ac4db883e9da2126fa28b91d12732bc53d96",
+      "installed_crate_version_records": [
+        "RPM bundled(crate(serde_json))",
+        "cargo-vendor.txt",
+        "LICENSE.dependencies",
+        "THIRD-PARTY-NOTICES.txt"
+      ],
+      "elf_sha256": {
+        "usr/bin/linkwise": "67bba97c888826bd997c57d5bd654e879fe8abc5d64ea7ca669bcc35a6de5c7a",
+        "usr/bin/linkwise-modemd": "64762fe01f952d16ed21c554a60882ecb5a93a81394496c5c9f6924c3e538b2e"
+      }
+    },
+    "linkwise-modem-debuginfo": {
+      "name": "linkwise-modem-debuginfo",
+      "version": "0.1.0~preview^20261211.9e46508",
+      "release": "5.fc46",
+      "license": "(0BSD OR Apache-2.0 OR MIT) AND Apache-2.0 AND (Apache-2.0 OR Apache-2.0 WITH LLVM-exception OR MIT) AND (Apache-2.0 OR MIT) AND (Apache-2.0 OR MIT OR Zlib) AND BSD-2-Clause-Views AND BSD-3-Clause AND MIT AND (MIT OR Unlicense) AND Unicode-3.0",
+      "arch": "x86_64",
+      "source_rpm": "linkwise-modem-0.1.0~preview^20261211.9e46508-5.fc46.src.rpm",
+      "filename": "linkwise-modem-debuginfo-0.1.0~preview^20261211.9e46508-5.fc46.x86_64.rpm",
+      "sha256": "8ba262e82f1a33eb75c163630f546c934dabbdd2de689c46c09dd21e934ffae0",
+      "bytes": 30900923
+    },
+    "linkwise-modem-debugsource": {
+      "name": "linkwise-modem-debugsource",
+      "version": "0.1.0~preview^20261211.9e46508",
+      "release": "5.fc46",
+      "license": "(0BSD OR Apache-2.0 OR MIT) AND Apache-2.0 AND (Apache-2.0 OR Apache-2.0 WITH LLVM-exception OR MIT) AND (Apache-2.0 OR MIT) AND (Apache-2.0 OR MIT OR Zlib) AND BSD-2-Clause-Views AND BSD-3-Clause AND MIT AND (MIT OR Unlicense) AND Unicode-3.0",
+      "arch": "x86_64",
+      "source_rpm": "linkwise-modem-0.1.0~preview^20261211.9e46508-5.fc46.src.rpm",
+      "filename": "linkwise-modem-debugsource-0.1.0~preview^20261211.9e46508-5.fc46.x86_64.rpm",
+      "sha256": "75a9d227fcf9a4ee132b568243672be0515f24f7a5b33a174edceefff3d49682",
+      "bytes": 2154248
+    },
+    "linkwise-modem-selinux": {
+      "name": "linkwise-modem-selinux",
+      "version": "0.1.0~preview^20261211.9e46508",
+      "release": "5.fc46",
+      "license": "Apache-2.0",
+      "arch": "noarch",
+      "source_rpm": "linkwise-modem-0.1.0~preview^20261211.9e46508-5.fc46.src.rpm",
+      "filename": "linkwise-modem-selinux-0.1.0~preview^20261211.9e46508-5.fc46.noarch.rpm",
+      "sha256": "f99e062dd65c204230b4faf45662e544515cf7cbac088a8ab2c50affd1cc828f",
+      "bytes": 26191
+    }
+  },
+  "cli_check": "passed",
+  "simulated_daemon": "two-role establishment; 256 binary bytes; lost answer recovered by state query",
+  "test_counts": {
+    "passed": 178,
+    "failed": 0,
+    "ignored": 21
+  },
+  "rpmlint": " 5 packages and 0 specfiles checked; 0 errors, 6 warnings, 30 filtered, 0 badness; has taken 5.6 s"
+}
