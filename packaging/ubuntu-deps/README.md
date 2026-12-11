@@ -2,7 +2,7 @@
 
 ## Security gate for December 11 revision 3
 
-The earlier revision 2 builds in this guide used Ubuntu's serde_json 1.0.151-1 and are retained for comparison only. Revision 3 requires serde_json 1.0.157 or later for [RUSTSEC-2026-0649](https://rustsec.org/advisories/RUSTSEC-2026-0649.html), [RUSTSEC-2026-0650](https://rustsec.org/advisories/RUSTSEC-2026-0650.html) and [RUSTSEC-2026-0659](https://rustsec.org/advisories/RUSTSEC-2026-0659.html). The Debian unstable archive has 1.0.157-1. Neither Ubuntu’s 1.0.151-1 release package nor its 1.0.154-1 proposed package meets the new minimum. The Ubuntu test route adds the fixed Debian development package as a fourth local dependency. An Ubuntu archive build needs its own fixed package.
+The earlier revision 2 builds in this guide used Ubuntu's serde_json 1.0.151-1 and are retained for comparison only. Revision 3 requires serde_json 1.0.157 or later for [RUSTSEC-2026-0649](https://rustsec.org/advisories/RUSTSEC-2026-0649.html), [RUSTSEC-2026-0650](https://rustsec.org/advisories/RUSTSEC-2026-0650.html) and [RUSTSEC-2026-0659](https://rustsec.org/advisories/RUSTSEC-2026-0659.html). The Debian unstable archive has 1.0.157-1. Neither Ubuntu’s 1.0.151-1 release package nor its 1.0.154-1 proposed package meets the new minimum. The [unsigned revision 3 source and checksums](https://github.com/8r4n/linkwise/blob/c5941787103c731b49bdd95b9274e24140c3d423/debian/README.md) are available for review. The Ubuntu test route adds the fixed Debian development package as a fourth local dependency. An Ubuntu archive build needs its own fixed package.
 
 ## December 11 revision 2 tests of official rmcp packages
 
