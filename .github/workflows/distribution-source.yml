@@ -40,7 +40,7 @@ jobs:
           version=$(awk '$1 == "%global" && $2 == "upstream_version" {print $3}' "$spec")
           [[ $revision =~ ^[0-9a-f]{40}$ && $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           cp "$spec" "$work/SPECS/"
-          cp tools/distro-source.py packaging/fedora/{make-vendor.sh,vendor-notices.py,Nick-Galbreath-BSD-3-Clause.txt} "$work/SOURCES/"
+          cp tools/distro-source.py packaging/fedora/{make-vendor.sh,vendor-notices.py,Nick-Galbreath-BSD-3-Clause.txt,Install.md} "$work/SOURCES/"
           python3 tools/distro-source.py --revision "$revision" --output-dir "$work/SOURCES"
           cargo install --locked --version 0.5.18 --root "$RUNNER_TEMP/vendor-filterer" cargo-vendor-filterer 2>&1 | tee "$work/logs/filterer-install.log"
           export PATH="$RUNNER_TEMP/vendor-filterer/bin:$PATH"
@@ -48,30 +48,64 @@ jobs:
           cp packaging/fedora/sources.sha256 "$work/SOURCES/"
           (cd "$work/SOURCES" && sha256sum --check sources.sha256) 2>&1 | tee "$work/logs/source-checksums.log"
 
-      - name: Install Rawhide build requirements
+      - name: Prepare Rawhide source packaging, Mock and lint tools
         run: |
           set -euo pipefail
           work="$RUNNER_TEMP/linkwise-rpm"
-          docker build --pull --build-arg "BUILDER_UID=$(id -u)" -t linkwise-rawhide-build -f - "$work/SPECS" <<'DOCKERFILE' 2>&1 | tee "$work/logs/buildroot.log"
+          docker build --pull --build-arg "BUILDER_UID=$(id -u)" -t linkwise-rawhide-build - <<'DOCKERFILE' 2>&1 | tee "$work/logs/buildroot.log"
           FROM quay.io/fedora/fedora:rawhide
           ARG BUILDER_UID
-          COPY linkwise-modem.spec /tmp/linkwise-modem.spec
-          RUN dnf -y install rpm-build redhat-rpm-config dnf5-plugins rpmlint fedora-license-data shadow-utils cargo-rpm-macros selinux-policy-devel systemd-rpm-macros \
-              && dnf -y builddep /tmp/linkwise-modem.spec \
+          RUN dnf -y install rpm-build redhat-rpm-config dnf5-plugins rpmlint fedora-license-data shadow-utils cargo-rpm-macros selinux-policy-devel systemd-rpm-macros mock sudo \
               && dnf clean all \
-              && useradd --create-home --uid "$BUILDER_UID" builder
+              && useradd --create-home --groups mock --uid "$BUILDER_UID" builder \
+              && echo 'builder ALL=(root) NOPASSWD: /usr/libexec/mock/mock' > /etc/sudoers.d/mock-builder \
+              && chmod 0440 /etc/sudoers.d/mock-builder
           USER builder
           WORKDIR /work
           DOCKERFILE
 
-      - name: Build and lint source and binary RPMs offline
+      - name: Build the source RPM offline
         run: |
+          set -euo pipefail
           work="$RUNNER_TEMP/linkwise-rpm"
           docker run --rm --network none -e CARGO_NET_OFFLINE=true -v "$work:/work" linkwise-rawhide-build bash -euo pipefail -c '
             rpmbuild --define "_topdir /work" -bs SPECS/linkwise-modem.spec 2>&1 | tee logs/srpm.log
-            rpmbuild --define "_topdir /work" --define "_smp_build_ncpus 1" --rebuild SRPMS/*.src.rpm 2>&1 | tee logs/rebuild.log
-            rpmlint SRPMS/*.src.rpm RPMS/*/*.rpm 2>&1 | tee logs/rpmlint.log
+            sha256sum SRPMS/*.src.rpm > logs/srpm.sha256
           '
+
+      - name: Rebuild in a clean Rawhide Mock root and lint the RPMs
+        env:
+          TARGET_ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/linkwise-rpm"
+          cd "$work"
+          mkdir -p mock-results
+          srpms=(SRPMS/*.src.rpm)
+          [[ ${#srpms[@]} -eq 1 && -f "${srpms[0]}" ]]
+          input="/srpms/${srpms[0]##*/}"
+          docker run -d --name linkwise-mock --cap-add SYS_ADMIN --security-opt apparmor=unconfined \
+            -v "$work/SRPMS:/srpms:ro" -v "$work/mock-results:/results" \
+            linkwise-rawhide-build sleep infinity
+          trap 'docker rm -f linkwise-mock >/dev/null' EXIT
+          run_mock() {
+            docker exec linkwise-mock sudo -n /usr/libexec/mock/mock \
+              -r "fedora-rawhide-$TARGET_ARCH" --isolation=simple --no-bootstrap-chroot \
+              --disable-plugin=root_cache --resultdir=/results --define "_smp_build_ncpus 1" "$@"
+          }
+          # The disposable root starts empty. Only dependency installation gets network access.
+          run_mock --installdeps "$input" 2>&1 | tee logs/mock-builddeps.log
+          docker network disconnect bridge linkwise-mock
+          run_mock --offline --no-clean --rebuild "$input" 2>&1 | tee logs/rebuild.log
+          sha256sum --check logs/srpm.sha256
+          docker exec linkwise-mock bash -euo pipefail -c '
+            binaries=()
+            for rpm_file in /results/*.rpm; do
+              [[ $rpm_file == *.src.rpm ]] || binaries+=("$rpm_file")
+            done
+            (( ${#binaries[@]} > 0 ))
+            rpmlint /srpms/*.src.rpm "${binaries[@]}"
+          ' 2>&1 | tee logs/rpmlint.log
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
@@ -79,5 +113,5 @@ jobs:
           name: linkwise-rawhide-${{ matrix.arch }}
           path: |
             ${{ runner.temp }}/linkwise-rpm/SRPMS/*.src.rpm
-            ${{ runner.temp }}/linkwise-rpm/RPMS/*/*.rpm
+            ${{ runner.temp }}/linkwise-rpm/mock-results/
             ${{ runner.temp }}/linkwise-rpm/logs/
