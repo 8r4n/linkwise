@@ -40,7 +40,7 @@ jobs:
           version=$(awk '$1 == "%global" && $2 == "upstream_version" {print $3}' "$spec")
           [[ $revision =~ ^[0-9a-f]{40}$ && $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           cp "$spec" "$work/SPECS/"
-          cp tools/distro-source.py packaging/fedora/{make-vendor.sh,vendor-notices.py,Nick-Galbreath-BSD-3-Clause.txt,Install.md} "$work/SOURCES/"
+          cp tools/distro-source.py packaging/fedora/{make-vendor.sh,vendor-notices.py,Nick-Galbreath-BSD-3-Clause.txt,Install.md,Unicode-3.0.txt} "$work/SOURCES/"
           python3 tools/distro-source.py --revision "$revision" --output-dir "$work/SOURCES"
           cargo install --locked --version 0.5.18 --root "$RUNNER_TEMP/vendor-filterer" cargo-vendor-filterer 2>&1 | tee "$work/logs/filterer-install.log"
           export PATH="$RUNNER_TEMP/vendor-filterer/bin:$PATH"
