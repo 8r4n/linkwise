@@ -1,0 +1,68 @@
+{
+  "distribution": "Ubuntu Tenacious (27.04 development) native ARM64",
+  "packaging_git": "61c6a2ffd160bc85db52022e60254b31eb79e297",
+  "architecture": "arm64",
+  "revision": 3,
+  "scope": "official",
+  "app_binary_sha256": "9c7702aef3ce9a4b0ed74979b84aeaeb43351f7de428eda2a2bef59a7ca8bee2",
+  "source_dsc_sha256": "38bdd702836b7f9185ef14783a00b8bbbdcf7659a3b58d0b9bf507993a33a044",
+  "signed_debian_serde_package_sha256": "cca98381b56400aa6fed0a96303efc858bcf92359b2c6812b015bba3d5c4a63d",
+  "registered_serde_source_from_apt_buildinfo_static_built_using_and_linked_notices": "1.0.157-1",
+  "public_ubuntu_arm64_serde_available": {
+    "release": "1.0.151-1",
+    "proposed": "1.0.154-1"
+  },
+  "signed_archive_serde_fix_imported_from_debian": true,
+  "otherwise_unavailable_build_prerequisites": {
+    "librust-hound-dev": "3.5.1+ds-1~linkwise3",
+    "librust-mail-builder-dev": "0.4.4-1~linkwise1",
+    "librust-pin-project-lite-dev": "0.2.19-1~linkwise1",
+    "librust-serde-json-dev": "1.0.157-1"
+  },
+  "proposed_packages": {
+    "librust-env-filter-dev": "2.0.0-1",
+    "librust-jiff-core-dev": "1.1.0-1",
+    "librust-jiff-tzdb-dev": "1.0.0-1",
+    "librust-jiff-static-dev": "1.1.0-1",
+    "librust-jiff-dev": "1.1.0-1",
+    "librust-env-logger-dev": "0.11.12-1",
+    "librust-flate2-dev": "1.1.11-1",
+    "librust-borsh-derive-dev": "1.8.1-1",
+    "librust-darling-core-dev": "0.24.1-1",
+    "librust-darling-macro-dev": "0.24.1-1",
+    "librust-darling-dev": "0.24.1-1",
+    "librust-serde-with-macros-dev": "3.25.0-1",
+    "librust-serde-with-dev": "3.25.0-1",
+    "librust-borsh-dev": "1.8.1-1",
+    "librust-postgres-types-dev": "0.2.14-2",
+    "librust-serde-derive-internals-dev": "0.30.0-4",
+    "librust-schemars-derive-dev": "1.2.3-1",
+    "librust-schemars-dev": "1.2.3-3",
+    "librust-enumset-derive-dev": "0.15.1-1",
+    "librust-enumset-dev": "1.1.15-1",
+    "librust-h3-dev": "0.0.8-1",
+    "librust-h3-datagram-dev": "0.0.2-1",
+    "librust-h3-quinn-dev": "0.0.10-1",
+    "librust-schemars-derive-0.8-dev": "0.8.22-5",
+    "librust-prefix-trie-dev": "0.10.2-1",
+    "librust-hickory-net-dev": "0.26.3-1",
+    "librust-hickory-resolver-dev": "0.26.3-1",
+    "librust-rmcp-macros-dev": "3.10.0-1",
+    "librust-sse-stream-dev": "0.2.6-1",
+    "librust-rmcp-dev": "3.10.0-2"
+  },
+  "proposed_count": 30,
+  "rust_tests": {
+    "passed": 178,
+    "failed": 0,
+    "ignored": 21
+  },
+  "installed_autopkgtest": "modem PASS",
+  "build_and_autopkgtest_network": "none",
+  "full_unicode_notice_sha256": "e7a93b009565cfce55919a381437ac4db883e9da2126fa28b91d12732bc53d96",
+  "native_ubuntu_cloud_image_sha256": "a018f74ce41c4104687917023973f8cea28ad5c3a835b78c6e60d993672377e1",
+  "native_ubuntu_service_audio_manpages_purge": "passed using virtual ALSA loopback; radio hardware disconnected",
+  "lintian_findings": [
+    "P: linkwise source: package-does-not-install-examples [rust/examples/]"
+  ]
+}

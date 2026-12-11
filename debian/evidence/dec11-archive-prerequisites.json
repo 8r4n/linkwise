@@ -1,0 +1,149 @@
+{
+  "debian-sid-amd64": {
+    "url": "https://deb.debian.org/debian/dists/sid/main/binary-amd64/Packages.xz",
+    "sha256": "7cdbc719e26252fa8da5642076d2a1c0e908efb0974ea6d69c2ed54c51840a4f",
+    "last_modified": "Fri, 11 Dec 2026 08:00:55 GMT",
+    "packages": {
+      "librust-cpal-dev": {
+        "Source": "rust-cpal",
+        "Version": "0.18.2-2",
+        "Architecture": "amd64",
+        "remote_control_features": []
+      },
+      "librust-pin-project-lite-dev": {
+        "Source": "rust-pin-project-lite",
+        "Version": "0.2.17-1",
+        "Architecture": "amd64",
+        "remote_control_features": []
+      },
+      "librust-rmcp-dev": {
+        "Source": "rust-rmcp",
+        "Version": "3.10.0-2",
+        "Architecture": "amd64",
+        "remote_control_features": [
+          "librust-rmcp-3+default-dev (= 3.10.0-2)",
+          "librust-rmcp-3+macros-dev (= 3.10.0-2)",
+          "librust-rmcp-3+server-dev (= 3.10.0-2)",
+          "librust-rmcp-3+transport-io-dev (= 3.10.0-2)"
+        ]
+      },
+      "librust-rmcp-macros-dev": {
+        "Source": "rust-rmcp-macros",
+        "Version": "3.10.0-1",
+        "Architecture": "amd64",
+        "remote_control_features": []
+      }
+    },
+    "absent_from_this_index": [
+      "librust-hound-dev",
+      "librust-mail-builder-dev",
+      "librust-rmcp-3-dev",
+      "librust-rmcp-macros-3-dev",
+      "linkwise-modem"
+    ]
+  },
+  "debian-sid-arm64": {
+    "url": "https://deb.debian.org/debian/dists/sid/main/binary-arm64/Packages.xz",
+    "sha256": "89cc7e52f3283bf64b3f321b313c2eee7148990b0b768dd27064e5ba93d24914",
+    "last_modified": "Fri, 11 Dec 2026 08:00:55 GMT",
+    "packages": {
+      "librust-cpal-dev": {
+        "Source": "rust-cpal",
+        "Version": "0.18.2-2",
+        "Architecture": "arm64",
+        "remote_control_features": []
+      },
+      "librust-pin-project-lite-dev": {
+        "Source": "rust-pin-project-lite",
+        "Version": "0.2.17-1",
+        "Architecture": "arm64",
+        "remote_control_features": []
+      },
+      "librust-rmcp-dev": {
+        "Source": "rust-rmcp",
+        "Version": "3.10.0-2",
+        "Architecture": "arm64",
+        "remote_control_features": [
+          "librust-rmcp-3+default-dev (= 3.10.0-2)",
+          "librust-rmcp-3+macros-dev (= 3.10.0-2)",
+          "librust-rmcp-3+server-dev (= 3.10.0-2)",
+          "librust-rmcp-3+transport-io-dev (= 3.10.0-2)"
+        ]
+      },
+      "librust-rmcp-macros-dev": {
+        "Source": "rust-rmcp-macros",
+        "Version": "3.10.0-1",
+        "Architecture": "arm64",
+        "remote_control_features": []
+      }
+    },
+    "absent_from_this_index": [
+      "librust-hound-dev",
+      "librust-mail-builder-dev",
+      "librust-rmcp-3-dev",
+      "librust-rmcp-macros-3-dev",
+      "linkwise-modem"
+    ]
+  },
+  "ubuntu-tenacious-arm64": {
+    "url": "https://ports.ubuntu.com/ubuntu-ports/dists/tenacious/universe/binary-arm64/Packages.xz",
+    "sha256": "afbf399e8dc5e3768bd24299ab6abc6176f2534fe689e27e86ccd12f501f5724",
+    "last_modified": "Fri, 11 Dec 2026 09:25:34 GMT",
+    "packages": {
+      "librust-cpal-dev": {
+        "Source": "rust-cpal",
+        "Architecture": "arm64",
+        "Version": "0.18.2-2",
+        "remote_control_features": []
+      },
+      "librust-pin-project-lite-dev": {
+        "Source": "rust-pin-project-lite",
+        "Architecture": "arm64",
+        "Version": "0.2.17-1",
+        "remote_control_features": []
+      }
+    },
+    "absent_from_this_index": [
+      "librust-hound-dev",
+      "librust-mail-builder-dev",
+      "librust-rmcp-3-dev",
+      "librust-rmcp-dev",
+      "librust-rmcp-macros-3-dev",
+      "librust-rmcp-macros-dev",
+      "linkwise-modem"
+    ]
+  },
+  "ubuntu-tenacious-proposed-arm64": {
+    "url": "https://ports.ubuntu.com/ubuntu-ports/dists/tenacious-proposed/universe/binary-arm64/Packages.xz",
+    "sha256": "7630d0d6ef871d29587879b0bd409cd4853d3dfa30e4845aacda869c2dc5fc1d",
+    "last_modified": "Fri, 11 Dec 2026 10:12:15 GMT",
+    "packages": {
+      "librust-rmcp-dev": {
+        "Source": "rust-rmcp",
+        "Architecture": "arm64",
+        "Version": "3.10.0-2",
+        "remote_control_features": [
+          "librust-rmcp-3+default-dev (= 3.10.0-2)",
+          "librust-rmcp-3+macros-dev (= 3.10.0-2)",
+          "librust-rmcp-3+server-dev (= 3.10.0-2)",
+          "librust-rmcp-3+transport-io-dev (= 3.10.0-2)"
+        ]
+      },
+      "librust-rmcp-macros-dev": {
+        "Source": "rust-rmcp-macros",
+        "Architecture": "arm64",
+        "Version": "3.10.0-1",
+        "remote_control_features": []
+      }
+    },
+    "absent_from_this_index": [
+      "librust-cpal-dev",
+      "librust-hound-dev",
+      "librust-mail-builder-dev",
+      "librust-pin-project-lite-dev",
+      "librust-rmcp-3-dev",
+      "librust-rmcp-macros-3-dev",
+      "linkwise-modem"
+    ]
+  }
+}

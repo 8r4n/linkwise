@@ -1,0 +1,111 @@
+Reading package lists...
+Building dependency tree...
+Reading state information...
+Solving dependencies...
+The following NEW packages will be installed:
+  linkwise-modem
+0 upgraded, 1 newly installed, 0 to remove and 23 not upgraded.
+Need to get 0 B/2819 kB of archives.
+After this operation, 10.2 MB of additional disk space will be used.
+Get:1 <test-directory>/linkwise-modem_0.1.0~git20261204.fdccaf5-3_arm64.deb linkwise-modem arm64 0.1.0~git20261204.fdccaf5-3 [2819 kB]
+debconf: unable to initialize frontend: Dialog
+debconf: (Dialog frontend will not work on a dumb terminal, an emacs shell buffer, or without a controlling terminal.)
+debconf: falling back to frontend: Readline
+debconf: unable to initialize frontend: Readline
+debconf: (This frontend requires a controlling tty.)
+debconf: falling back to frontend: Teletype
+debconf: unable to initialize frontend: Teletype
+debconf: (This frontend requires a controlling tty.)
+debconf: falling back to frontend: Noninteractive
+Selecting previously unselected package linkwise-modem.
+(Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 99035 files and directories currently installed.)
+Preparing to unpack .../linkwise-modem_0.1.0~git20261204.fdccaf5-3_arm64.deb ...
+Unpacking linkwise-modem (0.1.0~git20261204.fdccaf5-3) ...
+Setting up linkwise-modem (0.1.0~git20261204.fdccaf5-3) ...
+linkwise-modem.service is a disabled or a static unit not running, not starting it.
+Processing triggers for man-db (2.13.1-1build1) ...
+debconf: unable to initialize frontend: Dialog
+debconf: (Dialog frontend will not work on a dumb terminal, an emacs shell buffer, or without a controlling terminal.)
+debconf: falling back to frontend: Readline
+debconf: unable to initialize frontend: Readline
+debconf: (This frontend requires a controlling tty.)
+debconf: falling back to frontend: Teletype
+debconf: unable to initialize frontend: Teletype
+debconf: (This frontend requires a controlling tty.)
+debconf: falling back to frontend: Noninteractive
+
+Running kernel seems to be up-to-date (ABI upgrades are not detected).
+
+No services need to be restarted.
+
+No containers need to be restarted.
+
+No user sessions are running outdated binaries.
+
+No VM guests are running outdated hypervisor (qemu) binaries on this host.
+Installed Ubuntu package linkwise-modem 0.1.0~git20261204.fdccaf5-3 arm64
+9c7702aef3ce9a4b0ed74979b84aeaeb43351f7de428eda2a2bef59a7ca8bee2  linkwise-modem_0.1.0~git20261204.fdccaf5-3_arm64.deb
+aed31603942aba6cea5fd1cc08c10fdc715a35b4033ce213078eed8754d50827  /usr/bin/linkwise
+7e341c487c431e27573c44612b782512ce78140acf056b51b6870144bc886a78  /usr/bin/linkwise-modemd
+Configuration valid for N0CALL.
+Station checks passed for N0CALL.
+Input capture and output format checked at 48 kHz.
+Local modem ports available during check: command 127.0.0.1:8300, data 127.0.0.1:8301.
+audio-inputs ['null', 'hw:CARD=Loopback,DEV=0', 'hw:CARD=Loopback,DEV=1', 'plughw:CARD=Loopback,DEV=0', 'plughw:CARD=Loopback,DEV=1', 'default:CARD=Loopback', 'sysdefault:CARD=Loopback', 'front:CARD=Loopback,DEV=0', 'dsnoop:CARD=Loopback,DEV=0', 'dsnoop:CARD=Loopback,DEV=1', 'hw:CARD=0,DEV=0', 'plughw:CARD=0,DEV=0', 'hw:CARD=0,DEV=1', 'plughw:CARD=0,DEV=1']
+audio-outputs ['null', 'hw:CARD=Loopback,DEV=0', 'hw:CARD=Loopback,DEV=1', 'plughw:CARD=Loopback,DEV=0', 'plughw:CARD=Loopback,DEV=1', 'default:CARD=Loopback', 'sysdefault:CARD=Loopback', 'front:CARD=Loopback,DEV=0', 'surround21:CARD=Loopback,DEV=0', 'surround40:CARD=Loopback,DEV=0', 'surround41:CARD=Loopback,DEV=0', 'surround50:CARD=Loopback,DEV=0', 'surround51:CARD=Loopback,DEV=0', 'surround71:CARD=Loopback,DEV=0', 'dmix:CARD=Loopback,DEV=0', 'dmix:CARD=Loopback,DEV=1', 'hw:CARD=0,DEV=0', 'plughw:CARD=0,DEV=0', 'hw:CARD=0,DEV=1', 'plughw:CARD=0,DEV=1']
+ActiveState=active
+MainPID=16066
+DevicePolicy=closed
+DynamicUser=yes
+NoNewPrivileges=yes
+
+Ubuntu unit sandbox, DynamicUser and closed device policy verified.
+station status {'ready': True, 'received_frames': 0, 'last_level': None}
+station status {'ready': True, 'received_frames': 1, 'last_level': 2}
+station status {'ready': True, 'received_frames': 2, 'last_level': 2}
+Installed CPAL capture and playback: two level-2 frames received at 48 kHz through the ALSA kernel loopback.
+Installed CLI-to-CLI received exact 22-byte payload, control 0x99, level 2 and valid CRC from native playback: [{'control': 153, 'level': 2, 'payload_hex': '000102030405060708090a0b0c0d0e0f101112131415', 'samples': {'end': 254208, 'start': 20736}}]
+Station checks passed for N0CALL.
+Input capture and output format checked at 48 kHz.
+Local modem ports available during check: command 127.0.0.1:8300, data 127.0.0.1:8301.
+Station repeat check 1 passed
+Station checks passed for N0CALL.
+Input capture and output format checked at 48 kHz.
+Local modem ports available during check: command 127.0.0.1:8300, data 127.0.0.1:8301.
+Station repeat check 2 passed
+Station checks passed for N0CALL.
+Input capture and output format checked at 48 kHz.
+Local modem ports available during check: command 127.0.0.1:8300, data 127.0.0.1:8301.
+Station repeat check 3 passed
+Station checks passed for N0CALL.
+Input capture and output format checked at 48 kHz.
+Local modem ports available during check: command 127.0.0.1:8300, data 127.0.0.1:8301.
+Station repeat check 4 passed
+Station checks passed for N0CALL.
+Input capture and output format checked at 48 kHz.
+Local modem ports available during check: command 127.0.0.1:8300, data 127.0.0.1:8301.
+Station repeat check 5 passed
+Station checks passed for N0CALL.
+Input capture and output format checked at 48 kHz.
+Local modem ports available during check: command 127.0.0.1:8300, data 127.0.0.1:8301.
+Station repeat check 6 passed
+Station checks passed for N0CALL.
+Input capture and output format checked at 48 kHz.
+Local modem ports available during check: command 127.0.0.1:8300, data 127.0.0.1:8301.
+Station repeat check 7 passed
+Station checks passed for N0CALL.
+Input capture and output format checked at 48 kHz.
+Local modem ports available during check: command 127.0.0.1:8300, data 127.0.0.1:8301.
+Station repeat check 8 passed
+NAME
+/usr/share/man/man1/linkwise.1.gz rendered
+NAME
+/usr/share/man/man5/linkwise-station.5.gz rendered
+NAME
+/usr/share/man/man8/linkwise-modemd.8.gz rendered
+(Reading database ... 99048 files and directories currently installed.)
+Removing linkwise-modem (0.1.0~git20261204.fdccaf5-3) ...
+Purging configuration files for linkwise-modem (0.1.0~git20261204.fdccaf5-3) ...
+Processing triggers for man-db (2.13.1-1build1) ...
+/etc/linkwise/station.json: OK
+LoadState=not-found

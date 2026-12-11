@@ -1,0 +1,51 @@
+{
+  "architecture": "amd64",
+  "job_url": "https://github.com/8r4n/linkwise/actions/runs/48772530115/job/149940051877",
+  "commit": "61c6a2ffd160bc85db52022e60254b31eb79e297",
+  "artifact_id": 16518195272,
+  "zip_sha256": "ad6e323d7e9ecf84b8b814e4589ab9409e8c141cbf96419284b888ce74a14e87",
+  "rust_tests": {
+    "passed": 178,
+    "failed": 0,
+    "ignored": 21
+  },
+  "installed_test": "modem PASS",
+  "dsc": "linkwise_0.1.0~git20261204.fdccaf5-3.dsc",
+  "dsc_sha256": "38bdd702836b7f9185ef14783a00b8bbbdcf7659a3b58d0b9bf507993a33a044",
+  "binary_package": "linkwise-modem_0.1.0~git20261204.fdccaf5-3_amd64.deb",
+  "binary_sha256": "9a7a129111e0414946cf4d0684559e35822f39b14b41a2cce254c6696a218db9",
+  "binary_notice_file": "./usr/share/doc/linkwise-modem/THIRD-PARTY-NOTICES.txt.gz",
+  "unicode_notice_sha256": "e7a93b009565cfce55919a381437ac4db883e9da2126fa28b91d12732bc53d96",
+  "binary_contains_exact_label_and_notice": true,
+  "serde_json_from_binary_static_built_using_and_buildinfo_and_built_notices": "1.0.157-1",
+  "source_compared_to": "Independent Ubuntu arm64 revision 3 build",
+  "independent_source_comparison": {
+    "linkwise_0.1.0~git20261204.fdccaf5-3.debian.tar.xz": {
+      "hosted_sha256": "ea04c478795babf8ef6350170d94a9464be3dfdadad3b67d6076e8f367f429e4",
+      "ubuntu_sha256": "ea04c478795babf8ef6350170d94a9464be3dfdadad3b67d6076e8f367f429e4",
+      "equal": true
+    },
+    "linkwise_0.1.0~git20261204.fdccaf5-3.dsc": {
+      "hosted_sha256": "38bdd702836b7f9185ef14783a00b8bbbdcf7659a3b58d0b9bf507993a33a044",
+      "ubuntu_sha256": "38bdd702836b7f9185ef14783a00b8bbbdcf7659a3b58d0b9bf507993a33a044",
+      "equal": true
+    },
+    "linkwise_0.1.0~git20261204.fdccaf5.orig.tar.gz": {
+      "hosted_sha256": "37fcdb56731fcefbdb0b68f35e4e6883a7651346579451d8dab8d5fbd825dfd1",
+      "ubuntu_sha256": "37fcdb56731fcefbdb0b68f35e4e6883a7651346579451d8dab8d5fbd825dfd1",
+      "equal": true
+    }
+  },
+  "source_and_binary_manifest_references_verified": true,
+  "files": {
+    "linkwise-modem-dbgsym_0.1.0~git20261204.fdccaf5-3_amd64.deb": "ff9e77ef8123f77b173342a7aac5f393793c8a93844483f4504704881f46a0b4",
+    "linkwise-modem_0.1.0~git20261204.fdccaf5-3_amd64.deb": "9a7a129111e0414946cf4d0684559e35822f39b14b41a2cce254c6696a218db9",
+    "linkwise_0.1.0~git20261204.fdccaf5-3.debian.tar.xz": "ea04c478795babf8ef6350170d94a9464be3dfdadad3b67d6076e8f367f429e4",
+    "linkwise_0.1.0~git20261204.fdccaf5-3.dsc": "38bdd702836b7f9185ef14783a00b8bbbdcf7659a3b58d0b9bf507993a33a044",
+    "linkwise_0.1.0~git20261204.fdccaf5-3_amd64.buildinfo": "ec71ffb8115cce7c5fa6f36da92a447f1f97fca87d55a13ceff32ce093f45035",
+    "linkwise_0.1.0~git20261204.fdccaf5-3_amd64.changes": "437943702c40e00f908db9428c38c4cb9d6d91f71eeaae563ee00c13a6948003",
+    "linkwise_0.1.0~git20261204.fdccaf5-3_source.buildinfo": "048e52df31486d2454bfab772db93007f98368b87e51ebe1ac73f726054cd287",
+    "linkwise_0.1.0~git20261204.fdccaf5-3_source.changes": "cd3b33e23bd573770bdcfa5459c92887d2f2d3448b8c318a51159cb109fdf78c",
+    "linkwise_0.1.0~git20261204.fdccaf5.orig.tar.gz": "37fcdb56731fcefbdb0b68f35e4e6883a7651346579451d8dab8d5fbd825dfd1"
+  }
+}

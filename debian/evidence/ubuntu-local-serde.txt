@@ -1,0 +1,20 @@
+Package: librust-serde-json-dev
+Source: rust-serde-json
+Version: 1.0.157-1
+Installed-Size: 819
+Maintainer: Debian Rust Maintainers <pkg-rust-maintainers@alioth-lists.debian.net>
+Architecture: arm64
+Provides: librust-serde-json+alloc-dev (= 1.0.157-1), librust-serde-json+arbitrary-precision-dev (= 1.0.157-1), librust-serde-json+default-dev (= 1.0.157-1), librust-serde-json+float-roundtrip-dev (= 1.0.157-1), librust-serde-json+indexmap-dev (= 1.0.157-1), librust-serde-json+preserve-order-dev (= 1.0.157-1), librust-serde-json+raw-value-dev (= 1.0.157-1), librust-serde-json+std-dev (= 1.0.157-1), librust-serde-json+unbounded-depth-dev (= 1.0.157-1), librust-serde-json-1+alloc-dev (= 1.0.157-1), librust-serde-json-1+arbitrary-precision-dev (= 1.0.157-1), librust-serde-json-1+default-dev (= 1.0.157-1), librust-serde-json-1+float-roundtrip-dev (= 1.0.157-1), librust-serde-json-1+indexmap-dev (= 1.0.157-1), librust-serde-json-1+preserve-order-dev (= 1.0.157-1), librust-serde-json-1+raw-value-dev (= 1.0.157-1), librust-serde-json-1+std-dev (= 1.0.157-1), librust-serde-json-1+unbounded-depth-dev (= 1.0.157-1), librust-serde-json-1-dev (= 1.0.157-1), librust-serde-json-1.0+alloc-dev (= 1.0.157-1), librust-serde-json-1.0+arbitrary-precision-dev (= 1.0.157-1), librust-serde-json-1.0+default-dev (= 1.0.157-1), librust-serde-json-1.0+float-roundtrip-dev (= 1.0.157-1), librust-serde-json-1.0+indexmap-dev (= 1.0.157-1), librust-serde-json-1.0+preserve-order-dev (= 1.0.157-1), librust-serde-json-1.0+raw-value-dev (= 1.0.157-1), librust-serde-json-1.0+std-dev (= 1.0.157-1), librust-serde-json-1.0+unbounded-depth-dev (= 1.0.157-1), librust-serde-json-1.0-dev (= 1.0.157-1), librust-serde-json-1.0.157+alloc-dev (= 1.0.157-1), librust-serde-json-1.0.157+arbitrary-precision-dev (= 1.0.157-1), librust-serde-json-1.0.157+default-dev (= 1.0.157-1), librust-serde-json-1.0.157+float-roundtrip-dev (= 1.0.157-1), librust-serde-json-1.0.157+indexmap-dev (= 1.0.157-1), librust-serde-json-1.0.157+preserve-order-dev (= 1.0.157-1), librust-serde-json-1.0.157+raw-value-dev (= 1.0.157-1), librust-serde-json-1.0.157+std-dev (= 1.0.157-1), librust-serde-json-1.0.157+unbounded-depth-dev (= 1.0.157-1), librust-serde-json-1.0.157-dev (= 1.0.157-1)
+Depends: librust-foldhash-0.2-dev, librust-indexmap-2-dev (>= 2.2.3), librust-itoa-1+default-dev, librust-memchr-2+std-dev, librust-memchr-2-dev, librust-serde-1-dev (>= 1.0.220), librust-serde-core-1+alloc-dev (>= 1.0.220), librust-serde-core-1+std-dev (>= 1.0.220), librust-serde-core-1-dev (>= 1.0.220), librust-zmij-1+default-dev
+Breaks: librust-just-dev (<= 1.35.0-1), rustc (<< 1.71~)
+Description: JSON serialization file format - Rust source code
+Description-md5: 6c8c09eb99697f1e7e46b31e68129c15
+Multi-Arch: same
+Homepage: https://github.com/serde-rs/json
+Section: rust
+Priority: optional
+Filename: pool/main/r/rust-serde-json/librust-serde-json-dev_1.0.157-1_arm64.deb
+Size: 129240
+MD5sum: c332126ed86d50e8191681518fb172ce
+SHA256: cca98381b56400aa6fed0a96303efc858bcf92359b2c6812b015bba3d5c4a63d
+
