@@ -3,7 +3,7 @@
 $ErrorActionPreference = 'Stop'
 $minimum = [version]'1.28'
 function Get-TestWinGetVersion {
-    $command = Get-Command winget.exe -ErrorAction SilentlyContinue
+    $command = Get-Command winget.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
     if ($command) {
         $raw = & $command.Source --version
         if ($LASTEXITCODE -eq 0 -and "$raw" -match '^v?(\d+\.\d+(?:\.\d+){0,2})') { return [version]$Matches[1] }

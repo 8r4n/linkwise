@@ -231,7 +231,9 @@ if ($PreviousInstaller) {
         throw 'Previous installer SHA-256 mismatch.'
     }
 }
-$winget = (Get-Command winget.exe -CommandType Application -ErrorAction Stop).Source
+# A package directory and its execution alias may both occur on PATH. Resolve
+# the first executable using the same precedence as command invocation.
+$winget = @(Get-Command winget.exe -CommandType Application -ErrorAction Stop)[0].Source
 $productCode = 'io.github.8r4n.linkwise.modem_is1'
 $displayName = 'Linkwise Modem Preview'
 $stationDirectory = Join-Path $env:ProgramData 'Linkwise'
