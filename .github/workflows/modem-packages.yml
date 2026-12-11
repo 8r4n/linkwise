@@ -2,6 +2,11 @@ name: Modem preview packages
 
 on:
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Optional. From main only, publish the tested preview under vX.Y.Z-preview.'
+        type: string
+        required: false
   push:
     branches:
       - main
@@ -130,6 +135,16 @@ jobs:
           if ($old.Count -ne 1) { throw 'Expected one older native installer' }
           python tools/test-winget-candidate.py --asset-dir installer-artifacts --arch $env:WINGET_ARCH --previous-installer $old[0].FullName --evidence-dir winget-evidence
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Keep the previous installer for testing the public release
+        if: >-
+          matrix.os == 'windows' && (startsWith(github.ref, 'refs/tags/v') ||
+          (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.release_tag != ''))
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: winget-standalone-${{ matrix.arch }}
+          path: previous-artifacts/
+          if-no-files-found: error
+          retention-days: 7
       - name: Save WinGet lifecycle results
         if: always() && matrix.os == 'windows'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -172,14 +187,16 @@ jobs:
           if-no-files-found: error
 
   publish-preview:
-    if: startsWith(github.ref, 'refs/tags/v') && endsWith(github.ref, '-preview')
+    if: >-
+      (startsWith(github.ref, 'refs/tags/v') && endsWith(github.ref, '-preview')) ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.release_tag != '')
     needs: [native, fedora]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
     env:
       GH_TOKEN: ${{ github.token }}
-      RELEASE_TAG: ${{ github.ref_name }}
+      RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -209,35 +226,63 @@ jobs:
             [[ "$(tr -d '\r' < "$package.sha256")" == "$checksum" ]]
             assets+=("$package" "$package.sha256")
           done
+          # Manual publishing works from main without a pre-existing tag. Never move a tag.
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_REF" == refs/heads/main ]]; then
+            if [[ -z "$(git ls-remote --tags "https://github.com/${GITHUB_REPOSITORY}.git" "refs/tags/$RELEASE_TAG")" ]]; then
+              gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/$RELEASE_TAG" -f "sha=$GITHUB_SHA" >/dev/null
+            fi
+          fi
+          actual=$(gh api "repos/$GITHUB_REPOSITORY/commits/$RELEASE_TAG" --jq .sha)
+          [[ "$actual" == "$GITHUB_SHA" ]]
           # Publish only after every asset is attached to the draft.
           gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --verify-tag \
             --draft --prerelease --title "Linkwise modem $version preview" \
-            --notes "Preview installers for Windows, macOS, Ubuntu and Fedora. See the Linkwise site for setup and compatibility." \
+            --notes "Preview installers for Windows, macOS, Ubuntu and Fedora. The hosted Windows installers are unsigned and require administrator elevation. Compare the SHA-256 with the supplied checksum. The modem preview omits secure transfer. See the Linkwise site for setup and compatibility." \
             "${assets[@]}"
           gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --draft=false
 
   winget-manifests:
-    name: Validate public WinGet manifests
+    name: Test public WinGet manifests on ${{ matrix.arch }}
     needs: publish-preview
-    runs-on: windows-2025
-    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {arch: x64, runner: windows-2025}
+          - {arch: arm64, runner: windows-11-arm}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
-      - name: Generate from the published release and validate the manifest set
+      - uses: actions/download-artifact@v4
+        with:
+          name: winget-standalone-${{ matrix.arch }}
+          path: previous-artifacts
+      - name: Generate from the published release and exercise both-architecture manifests
         shell: pwsh
         env:
-          RELEASE_TAG: ${{ github.ref_name }}
+          RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
         run: |
           if ($env:RELEASE_TAG -notmatch '^v(\d+\.\d+\.\d+)-preview$') { throw 'Unexpected tag' }
           $version = $Matches[1]
           ./tools/prepare-winget-test-host.ps1
           $directory = python tools/winget_manifest.py --version $version --output-dir winget-review
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          winget validate --manifest $directory
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+          $old = @(Get-ChildItem previous-artifacts -Filter '*.exe')
+          if ($old.Count -ne 1) { throw 'Expected one older native installer' }
+          $digest = ((Get-Content -LiteralPath ($old[0].FullName + '.sha256') -Raw) -split '\s+')[0]
+          ./tools/test-winget-lifecycle.ps1 -ManifestDirectory $directory -ExpectedArchitecture ${{ matrix.arch }} -PreviousInstaller $old[0].FullName -PreviousInstallerSha256 $digest -EvidenceDirectory public-evidence
+      - name: Save evidence for the public assets
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: winget-public-evidence-${{ matrix.arch }}
+          path: public-evidence/
+          if-no-files-found: warn
+      - if: matrix.arch == 'x64'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: winget-community-manifests
           path: winget-review/

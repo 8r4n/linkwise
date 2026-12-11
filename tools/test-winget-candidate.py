@@ -6,6 +6,7 @@ from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import re
+from shutil import copyfile
 import subprocess
 import tempfile
 from threading import Thread
@@ -35,7 +36,6 @@ def main():
         parser.error("Expected a numeric installer version")
     # Expose only the candidate and checksum, on loopback for this test's lifetime.
     with tempfile.TemporaryDirectory() as temp:
-        from shutil import copyfile
         served = Path(temp) / "assets"
         served.mkdir()
         for path in (candidates[0], candidates[0].with_suffix(".exe.sha256")):
