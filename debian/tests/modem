@@ -13,3 +13,17 @@ for manager in system user; do
     test -s "/usr/lib/systemd/$manager/linkwise-modem.service"
     grep -Fxq "disable linkwise-modem.service" "/usr/lib/systemd/$manager-preset/80-linkwise-modem.preset"
 done
+
+# Debian may compress large package notices during installation.
+python3 - <<'CHECK_NOTICE'
+from pathlib import Path
+import gzip
+
+base = Path("/usr/share/doc/linkwise-modem/THIRD-PARTY-NOTICES.txt")
+content = (base.read_bytes() if base.exists() else
+           gzip.decompress(base.with_suffix(".txt.gz").read_bytes()))
+label = b"Unicode Character Database lookup tables in unicode-segmentation and unicode-width"
+notice = Path("debian/Unicode-3.0.txt").read_bytes()
+if label + b"\n\n" + notice not in content:
+    raise SystemExit("The installed Unicode data attribution is incomplete")
+CHECK_NOTICE
