@@ -1,12 +1,12 @@
 %global upstream_version 0.1.0
-%global commit fdccaf5b60ba63fe309f88affc2f3a7b366a0d3d
-%global review_sources https://raw.githubusercontent.com/8r4n/linkwise/ea67832afe41d72ca8119b1f45a8060bc8c23445
+%global commit 9e465083587438769bcff8cfcbe9a1b6475849c8
+%global review_sources https://raw.githubusercontent.com/8r4n/linkwise/60494b782eb0d86676a8f0a1c3605687bad8da94
 
 %global modem_license (0BSD OR Apache-2.0 OR MIT) AND Apache-2.0 AND (Apache-2.0 OR Apache-2.0 WITH LLVM-exception OR MIT) AND (Apache-2.0 OR MIT) AND (Apache-2.0 OR MIT OR Zlib) AND BSD-2-Clause-Views AND BSD-3-Clause AND MIT AND (MIT OR Unlicense) AND Unicode-3.0
 
 Name:           linkwise-modem
-Version:        %{upstream_version}~preview^20261204.%{sub %{commit} 1 7}
-Release:        4%{?dist}
+Version:        %{upstream_version}~preview^20261211.%{sub %{commit} 1 7}
+Release:        5%{?dist}
 Summary:        Software modem and station tools for HF radio
 # The executable includes statically linked Rust code; see LICENSE.dependencies.
 License:        %{modem_license}
@@ -125,6 +125,9 @@ target/rpm/linkwise-modemd --simulate
 %{_datadir}/selinux/packages/%{name}/
 
 %changelog
+* Fri Dec 11 2026 Linkwise Developers <linkwise.dev@gmail.com> - 0.1.0~preview^20261211.9e46508-5
+- Update serde_json to 1.0.157 for three December security advisories.
+
 * Fri Dec 11 2026 Linkwise Developers <linkwise.dev@gmail.com> - 0.1.0~preview^20261204.fdccaf5-4
 - Attribute Unicode character data in the bundled text processing libraries.
 

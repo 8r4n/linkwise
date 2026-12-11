@@ -11,7 +11,7 @@ repo=$(pwd)
 topdir=$(mktemp -d)
 mkdir -p "$topdir"/{SOURCES,SPECS}
 python3 tools/distro-source.py \
-    --revision fdccaf5b60ba63fe309f88affc2f3a7b366a0d3d \
+    --revision 9e465083587438769bcff8cfcbe9a1b6475849c8 \
     --output-dir "$topdir/SOURCES"
 packaging/fedora/make-vendor.sh "$topdir/SOURCES/linkwise-0.1.0.tar.gz" "$topdir/SOURCES"
 cp tools/distro-source.py packaging/fedora/{make-vendor.sh,vendor-notices.py,Nick-Galbreath-BSD-3-Clause.txt,Install.md,Unicode-3.0.txt} "$topdir/SOURCES/"
@@ -36,7 +36,7 @@ rpmbuild --define "_topdir $topdir" --rebuild "$topdir"/SRPMS/*.src.rpm
 rpmlint "$topdir"/SRPMS/*.src.rpm "$topdir"/RPMS/*/*.rpm
 ```
 
-The review candidate uses commit-pinned URLs for both source archives, its build helpers and its installation guide. Reviewers can retrieve the exact source package and confirm its SHA-256. [Spec](https://raw.githubusercontent.com/8r4n/linkwise/2ad928b2775418c693707cabefdb065e8e6f7598/review/linkwise-modem.spec) · [Source RPM](https://raw.githubusercontent.com/8r4n/linkwise/2ad928b2775418c693707cabefdb065e8e6f7598/review/linkwise-modem-0.1.0~preview%5E20261204.fdccaf5-4.fc46.src.rpm) · [Checksums](https://raw.githubusercontent.com/8r4n/linkwise/2ad928b2775418c693707cabefdb065e8e6f7598/review/SHA256SUMS) [Submission plan](../distribution-submission.md) · [Fedora package review process](https://docs.fedoraproject.org/en-US/package-maintainers/Package_Review_Process/)
+The review candidate uses commit-pinned URLs for both source archives, its build helpers and its installation guide. Reviewers can retrieve the exact source package and confirm its SHA-256. [Spec](https://raw.githubusercontent.com/8r4n/linkwise/3ff1bcda18f6ad26ea9f79b08e0c0c61a0417005/review/linkwise-modem.spec) · [Source RPM](https://raw.githubusercontent.com/8r4n/linkwise/3ff1bcda18f6ad26ea9f79b08e0c0c61a0417005/review/linkwise-modem-0.1.0~preview%5E20261211.9e46508-5.fc46.src.rpm) · [Checksums](https://raw.githubusercontent.com/8r4n/linkwise/3ff1bcda18f6ad26ea9f79b08e0c0c61a0417005/review/SHA256SUMS) [Submission plan](../distribution-submission.md) · [Fedora package review process](https://docs.fedoraproject.org/en-US/package-maintainers/Package_Review_Process/)
 
 On December 4, 2026, a network-disconnected Rawhide aarch64 rebuild from the SRPM passed 178 Rust tests, the CLI checks, and the daemon simulation. Cargo marked 21 optional tests ignored. A second, booted Rawhide aarch64 system with SELinux enforcing installed the RPMs, started the configured service, decoded two generated BW500 level-2 frames through the kernel ALSA loopback device, then removed both packages and retained the operator configuration. The four Linux targets passed dependency and license resolution. The local executable tests ran on aarch64.
 
@@ -54,4 +54,4 @@ On aarch64 this transaction selected the expected downgrade from the original pr
 
 For December 11 release 3, all seven published sources matched their SRPM members. A clean Rawhide aarch64 Mock build passed 178 Rust tests, with 21 optional tests skipped. The resulting packages passed rpmlint with zero errors and six warnings. The two source-URL warnings from release 1 are resolved. [Reviewer evidence](https://github.com/8r4n/linkwise/pull/39)
 
-Release 4 adds the Unicode data notice and the package revision history. It uses the same modem snapshot as release 3. Build, installed-package and licensing evidence for this revision is collected in [the packaging pull request](https://github.com/8r4n/linkwise/pull/39).
+Release 4 added the Unicode data notice and the package revision history. It used the same modem snapshot as release 3. The current release 5 supersedes both after updating serde_json to 1.0.157. Build, installed-package and licensing evidence for release 5 is collected in [the packaging pull request](https://github.com/8r4n/linkwise/pull/39).

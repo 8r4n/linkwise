@@ -7,8 +7,6 @@ on:
       - '.github/workflows/debian-source.yml'
       - 'debian/**'
       - 'packaging/debian-deps/**'
-      - 'packaging/fedora/linkwise-modem.spec'
-      - 'packaging/fedora/sources.sha256'
       - 'tools/distro-source.py'
 
 permissions:
@@ -38,13 +36,14 @@ jobs:
           set -euo pipefail
           work="$RUNNER_TEMP/linkwise-debian"
           mkdir -p "$work"/{app/source,crates,logs,upstream}
-          revision=$(awk '$1 == "%global" && $2 == "commit" {print $3}' packaging/fedora/linkwise-modem.spec)
-          [[ $revision =~ ^[a-f0-9]{40}$ ]]
+          read -r revision source_digest < debian/upstream/snapshot
+          [[ $revision =~ ^[a-f0-9]{40}$ && $source_digest =~ ^[a-f0-9]{64}$ ]]
           python3 tools/distro-source.py --revision "$revision" --output-dir "$work/upstream"
-          (cd "$work/upstream" && grep -v -- '-vendor.tar.gz$' "$GITHUB_WORKSPACE/packaging/fedora/sources.sha256" | sha256sum --check)
           version=$(dpkg-parsechangelog -SVersion)
           upstream=${version%-*}
           source=("$work"/upstream/*.tar.gz)
+          [[ ${#source[@]} -eq 1 ]]
+          printf '%s  %s\n' "$source_digest" "${source[0]}" | sha256sum --check
           tar --strip-components=1 -xf "${source[0]}" -C "$work/app/source"
           cp -a debian "$work/app/source/"
           cp "${source[0]}" "$work/app/linkwise_${upstream#*:}.orig.tar.gz"
