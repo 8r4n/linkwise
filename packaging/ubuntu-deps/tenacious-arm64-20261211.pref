@@ -1,0 +1,12 @@
+# Tested in a disposable Ubuntu 27.04 arm64 build environment on 2026-12-11.
+Package: librust-borsh-derive-dev librust-borsh-dev librust-darling-core-dev librust-darling-dev librust-darling-macro-dev librust-enumset-derive-dev librust-enumset-dev librust-env-filter-dev librust-env-logger-dev librust-flate2-dev librust-h3-dev librust-h3-quinn-dev librust-hickory-net-dev librust-hickory-resolver-dev librust-jiff-core-dev librust-jiff-dev librust-jiff-static-dev librust-jiff-tzdb-dev librust-postgres-types-dev librust-prefix-trie-dev librust-schemars-derive-dev librust-schemars-dev librust-serde-with-dev librust-serde-with-macros-dev
+Pin: release a=tenacious-proposed
+Pin-Priority: 990
+
+Package: librust-rmcp-dev librust-rmcp-macros-dev librust-serde-derive-internals-dev librust-schemars-derive-0.8-dev
+Pin: release a=tenacious-proposed
+Pin-Priority: 990
+
+Package: *
+Pin: release a=tenacious-proposed
+Pin-Priority: 100

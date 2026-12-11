@@ -6,6 +6,14 @@ printf 'mail-parser and mail-builder base64 lookup tables\n\n'
 cat debian/Nick-Galbreath-BSD-3-Clause.txt
 printf '\n'
 
+# Both crates embed transformed Unicode Character Database property tables.
+# Distro crate copyright files describe the Rust implementations separately.
+if grep -Eq '^librust-unicode-(segmentation|width)(-[0-9][^ :]*)?-dev(:[^ ]+)? ' "$1"; then
+    printf 'Unicode Character Database lookup tables in unicode-segmentation and unicode-width\n\n'
+    cat debian/Unicode-3.0.txt
+    printf '\n'
+fi
+
 while read -r package version requires_source; do
     printf '%s %s\n\n' "$package" "$version"
     copyright="/usr/share/doc/${package%:*}/copyright"
