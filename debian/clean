@@ -1,4 +1,0 @@
-debian/build/
-debian/cargo_home/
-debian/cargo_registry/
-debian/cargo-target/

@@ -1,8 +1,0 @@
-overlay = "."
-maintainer = "8r4n <linkwise.dev@gmail.com>"
-summary = "Read and write WAV audio streams"
-excludes = ["testsamples/**", "examples/cpal.rs"]
-[source]
-vcs_git = "https://github.com/8r4n/linkwise.git"
-vcs_browser = "https://github.com/8r4n/linkwise"
-build_depends = ["python3:native"]

@@ -1,7 +1,0 @@
-overlay = "."
-maintainer = "8r4n <linkwise.dev@gmail.com>"
-summary = "Build MIME email messages"
-collapse_features = true
-[source]
-vcs_git = "https://github.com/8r4n/linkwise.git"
-vcs_browser = "https://github.com/8r4n/linkwise"

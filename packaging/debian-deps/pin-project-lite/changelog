@@ -1,5 +1,0 @@
-rust-pin-project-lite (0.2.19-1~linkwise1) UNRELEASED; urgency=medium
-
-  * Update the Debian 0.2.17 packaging to the maintained upstream patch.
-
- -- 8r4n <linkwise.dev@gmail.com>  Fri, 04 Dec 2026 15:00:00 +0000
