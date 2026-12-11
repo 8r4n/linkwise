@@ -1,6 +1,7 @@
 # Build Linkwise modem preview installers
 
 For inclusion in Fedora and Ubuntu, see the [distribution submission plan](distribution-submission.md) and its source-package recipes.
+For Windows, see the [WinGet distribution plan](windows/winget-plan.md).
 
 Build on the target OS and architecture with Python 3.9 or newer and the
 repository's Rust toolchain. The packager compiles the locked release build

@@ -4,6 +4,11 @@ AppName=Linkwise Modem Preview
 AppPublisher=Linkwise project
 AppPublisherURL=https://github.com/8r4n/linkwise
 AppVersion={#AppVersion}
+VersionInfoVersion={#AppVersion}
+#ifdef LinkwiseSigning
+SignTool=LinkwiseRelease
+SignedUninstaller=yes
+#endif
 ArchitecturesAllowed={#AppArchitecture}
 ArchitecturesInstallIn64BitMode={#AppArchitecture}
 MinVersion=10.0.22000

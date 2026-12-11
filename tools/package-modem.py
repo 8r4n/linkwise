@@ -230,24 +230,35 @@ def build_pkg(work, binary_dir, version, architecture, output, identity, applica
 
 
 def build_exe(work, binary_dir, version, architecture, output, compiler, thumbprint, third_party):
+    sign_options = ()
+    if thumbprint:
+        if not re.fullmatch(r"[0-9a-fA-F]{40}", thumbprint):
+            raise ValueError("expected a 40-digit hexadecimal Windows certificate thumbprint")
+        # ISCC expands $f to the quoted file path. Signing inside Inno also
+        # signs its child Setup process and the uninstaller embedded in Setup.
+        sign_options = (
+            "/DLinkwiseSigning=1",
+            "/SLinkwiseRelease=" + " ".join((*windows_signing_command(thumbprint), "$f")),
+        )
     stage(work, work, binary_dir, ".exe", "windows", third_party)
     shutil.copy2(ROOT / "packaging/windows/Configure-Winlink.ps1", work)
     if thumbprint:
         for program in PROGRAMS:
-            sign_windows(work / (program + ".exe"), thumbprint)
+            path = work / (program + ".exe")
+            run(*windows_signing_command(thumbprint), path)
+            run("signtool", "verify", "/pa", "/tw", path)
     run(
-        compiler, f"/DAppVersion={version}", f"/DAppArchitecture={architecture}",
+        compiler, f"/DAppVersion={version}", f"/DAppArchitecture={architecture}", *sign_options,
         f"/DStageDir={work}", f"/O{output.parent}", f"/F{output.stem}",
         ROOT / "packaging/linkwise-modem.iss",
     )
     if thumbprint:
-        sign_windows(output, thumbprint)
+        run("signtool", "verify", "/pa", "/tw", output)
 
 
-def sign_windows(path, thumbprint):
-    run("signtool", "sign", "/sha1", thumbprint, "/fd", "SHA256",
-        "/tr", "http://timestamp.digicert.com", "/td", "SHA256", path)
-    run("signtool", "verify", "/pa", path)
+def windows_signing_command(thumbprint):
+    return ("signtool.exe", "sign", "/sha1", thumbprint, "/fd", "SHA256",
+            "/tr", "http://timestamp.digicert.com", "/td", "SHA256")
 
 
 
