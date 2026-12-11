@@ -6,8 +6,10 @@ sources. Each distribution supplies its build dependencies separately.
 
 ## Reproduce an archive
 
+The current Fedora review uses the December 11 security update at [9e46508](https://github.com/8r4n/linkwise/commit/9e465083587438769bcff8cfcbe9a1b6475849c8). For Fedora, set `revision=9e465083587438769bcff8cfcbe9a1b6475849c8` and use a separate output directory. Its application tarball SHA-256 is `84138b6fd66e23f4d6b2603068f63b79d0aca82474181f597b4013566a4900af`. Debian pins the original tarball independently in [its snapshot record](../debian/upstream/snapshot) and resolves crates from the distribution archive.
+
 From a Linkwise checkout, use Git and Python 3.11 or later. For the
-December 4 baseline, run:
+December 4 Debian source baseline, use the following commands.
 
 ```sh
 revision=fdccaf5b60ba63fe309f88affc2f3a7b366a0d3d

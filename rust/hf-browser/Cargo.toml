@@ -12,7 +12,7 @@ doctest = false
 [dependencies]
 rustfft = "6"
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+serde_json = "1.0.157"
 thiserror = "2"
 
 [profile.release]

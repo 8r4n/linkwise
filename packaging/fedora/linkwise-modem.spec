@@ -1,23 +1,27 @@
 %global upstream_version 0.1.0
-%global commit fdccaf5b60ba63fe309f88affc2f3a7b366a0d3d
+%global commit 9e465083587438769bcff8cfcbe9a1b6475849c8
+%global review_sources https://raw.githubusercontent.com/8r4n/linkwise/60494b782eb0d86676a8f0a1c3605687bad8da94
 
-%global modem_license (0BSD OR Apache-2.0 OR MIT) AND Apache-2.0 AND (Apache-2.0 OR Apache-2.0 WITH LLVM-exception OR MIT) AND (Apache-2.0 OR MIT) AND (Apache-2.0 OR MIT OR Zlib) AND BSD-2-Clause-Views AND BSD-3-Clause AND MIT AND (MIT OR Unlicense)
+%global modem_license (0BSD OR Apache-2.0 OR MIT) AND Apache-2.0 AND (Apache-2.0 OR Apache-2.0 WITH LLVM-exception OR MIT) AND (Apache-2.0 OR MIT) AND (Apache-2.0 OR MIT OR Zlib) AND BSD-2-Clause-Views AND BSD-3-Clause AND MIT AND (MIT OR Unlicense) AND Unicode-3.0
 
 Name:           linkwise-modem
-Version:        %{upstream_version}~preview^20261204.%{sub %{commit} 1 7}
-Release:        1%{?dist}
+Version:        %{upstream_version}~preview^20261211.%{sub %{commit} 1 7}
+Release:        5%{?dist}
 Summary:        Software modem and station tools for HF radio
 # The executable includes statically linked Rust code; see LICENSE.dependencies.
 License:        %{modem_license}
 URL:            https://github.com/8r4n/linkwise
 # Source0 is a curated upstream snapshot; regenerate from the upstream checkout
 # with Source2. Use Source3 to reconstruct Source1 from the included Cargo.lock.
-Source0:        linkwise-%{upstream_version}.tar.gz
-Source1:        linkwise-%{upstream_version}-vendor.tar.gz
-Source2:        distro-source.py
-Source3:        make-vendor.sh
-Source4:        vendor-notices.py
-Source5:        Nick-Galbreath-BSD-3-Clause.txt
+Source0:        %{review_sources}/linkwise-%{upstream_version}.tar.gz
+Source1:        %{review_sources}/linkwise-%{upstream_version}-vendor.tar.gz
+Source2:        %{review_sources}/distro-source.py
+Source3:        %{review_sources}/make-vendor.sh
+Source4:        %{review_sources}/vendor-notices.py
+Source5:        %{review_sources}/Nick-Galbreath-BSD-3-Clause.txt
+Source6:        %{review_sources}/Install.md
+# Data tables in unicode-segmentation and unicode-width derive from the UCD.
+Source7:        %{review_sources}/Unicode-3.0.txt
 
 BuildRequires:  cargo-rpm-macros
 BuildRequires:  gcc
@@ -46,6 +50,8 @@ loopback TCP ports and configuration directory.
 
 %prep
 %setup -q -n linkwise-%{upstream_version}
+install -pm0644 %{SOURCE6} Install.md
+sed 's|](modem-runtime.md|](https://github.com/8r4n/linkwise/blob/%{commit}/rust/docs/modem-runtime.md|' rust/docs/modem-setup.md > Station-setup.md
 cd rust
 tar -xzf %{SOURCE1}
 %cargo_prep -v vendor
@@ -60,7 +66,7 @@ cd rust
 target=$(rustc -vV | sed -n 's/^host: //p')
 # Fedora macros report every target, including non-Linux Cargo manifest stubs.
 # Verify the License tag against the linked crates on the actual build target.
-PYTHONPATH=../tools python3 %{SOURCE4} "$target" "%{modem_license}" %{SOURCE5}
+PYTHONPATH=../tools python3 %{SOURCE4} "$target" "%{modem_license}" %{SOURCE5} %{SOURCE7}
 
 %install
 install -Dpm0755 -t %{buildroot}%{_bindir} rust/target/rpm/linkwise rust/target/rpm/linkwise-modemd
@@ -104,6 +110,7 @@ target/rpm/linkwise-modemd --simulate
 
 %files
 %license LICENSE rust/LICENSE.dependencies rust/THIRD-PARTY-NOTICES.txt rust/cargo-vendor.txt
+%doc Install.md Station-setup.md
 %dir %{_sysconfdir}/linkwise
 %{_bindir}/linkwise
 %{_bindir}/linkwise-modemd
@@ -118,4 +125,17 @@ target/rpm/linkwise-modemd --simulate
 %{_datadir}/selinux/packages/%{name}/
 
 %changelog
-%autochangelog
+* Fri Dec 11 2026 Linkwise Developers <linkwise.dev@gmail.com> - 0.1.0~preview^20261211.9e46508-5
+- Update serde_json to 1.0.157 for three December security advisories.
+
+* Fri Dec 11 2026 Linkwise Developers <linkwise.dev@gmail.com> - 0.1.0~preview^20261204.fdccaf5-4
+- Attribute Unicode character data in the bundled text processing libraries.
+
+* Fri Dec 11 2026 Linkwise Developers <linkwise.dev@gmail.com> - 0.1.0~preview^20261204.fdccaf5-3
+- Restore the installation and station setup guides.
+
+* Fri Dec 11 2026 Linkwise Developers <linkwise.dev@gmail.com> - 0.1.0~preview^20261204.fdccaf5-2
+- Publish the source archives and build helpers at immutable URLs.
+
+* Fri Dec 04 2026 Linkwise Developers <linkwise.dev@gmail.com> - 0.1.0~preview^20261204.fdccaf5-1
+- Package the upstream snapshot with targeted SELinux policy.
