@@ -1,0 +1,14 @@
+Operator-defined file, SHA-256 recorded before migration
+c8df988818922e50c66559b2aa3f66aabc33f8e9cff87c3667a013e6ae2454f1  /etc/linkwise/station.json
+After final erase and after both migration paths
+c8df988818922e50c66559b2aa3f66aabc33f8e9cff87c3667a013e6ae2454f1  /etc/linkwise/station.json
+/etc/linkwise/station.json: OK
+Final unit load after erase
+LoadState=not-found
+Remaining Linkwise policy module lines
+0
+Native selected packages after final erase
+package linkwise-modem is not installed
+package linkwise-modem-selinux is not installed
+package linkwise-modem-debuginfo is not installed
+package linkwise-modem-debugsource is not installed

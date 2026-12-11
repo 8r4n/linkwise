@@ -1,0 +1,16 @@
+systemd_user_post: complete concrete Fedora macro body occurs in RPM POSTIN after stripping only surrounding whitespace.
+  macro with punctuation visible 'linkwise-modem.service || : \nfi \n'
+  RPM script with punctuation visible 's linkwise-modem.service || : \nfi'
+  FedoraReview 0.12 original regex: False
+  same regex with two trailing newlines supplied: True
+  command(s) ['/usr/lib/systemd/systemd-update-helper install-user-units linkwise-modem.service || :']
+systemd_user_preun: complete concrete Fedora macro body occurs in RPM PREUN after stripping only surrounding whitespace.
+  macro with punctuation visible 'linkwise-modem.service || : \nfi \n'
+  RPM script with punctuation visible 's linkwise-modem.service || : \nfi'
+  FedoraReview 0.12 original regex: False
+  same regex with two trailing newlines supplied: True
+  command(s) ['/usr/lib/systemd/systemd-update-helper remove-user-units linkwise-modem.service || :']
+systemd_user_postun_with_restart: complete concrete Fedora macro body occurs in RPM POSTUN after stripping only surrounding whitespace.
+  macro with punctuation visible 'linkwise-modem.service || : \nfi \n'
+  RPM script with punctuation visible 's linkwise-modem.service || : \nfi'
+  command(s) ['/usr/lib/systemd/systemd-update-helper mark-restart-user-units linkwise-modem.service || :']

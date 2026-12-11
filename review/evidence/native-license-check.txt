@@ -1,0 +1,15 @@
+Release 4 native aarch64 installed license breakdown
+Embedded code and data
+futures-channel/src/mpsc/queue.rs (concurrent queue): BSD-2-Clause-Views
+mail-builder/src/encoders/base64.rs (encoding table): BSD-3-Clause
+mail-parser/src/decoders/base64.rs (decoding table): BSD-3-Clause
+unicode-segmentation/src/tables.rs (Unicode Character Database 17.0.0 data): Unicode-3.0
+unicode-width/src/gen/tables.rs (Unicode Character Database 18.0.0 data): Unicode-3.0
+
+Release 4 Unicode data notice
+22565:Unicode Character Database data in unicode-segmentation (17.0.0) and unicode-width (18.0.0) lookup tables
+22571:Copyright © 1991-2026 Unicode, Inc.
+
+Release 4 notice file checksums
+7e97e4dfd691d76017ae3dbfde542a9e941dac1a835a211daa7564ce0ae91048  LICENSE.dependencies
+3f8ccd09cb27d1f0cf89d440e19434d1ca0e3374af811f64fd0df2a34952a7e5  THIRD-PARTY-NOTICES.txt

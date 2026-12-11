@@ -1,0 +1,481 @@
+{
+  "queried_at_utc": "2026-12-11T10:38:38+00:00",
+  "source_commit": "fdccaf5b60ba63fe309f88affc2f3a7b366a0d3d",
+  "source0_sha256": "37fcdb56731fcefbdb0b68f35e4e6883a7651346579451d8dab8d5fbd825dfd1",
+  "source1_sha256": "b7020627e3495d95ad3f84f9f0f4456f2f15ccebcffe7c5f3008e102e169d42b",
+  "cargo_command": "cargo tree --locked --offline --features audio-device --target <arch>-unknown-linux-gnu --edges normal,build --prefix none --format '{p}|{f}'",
+  "version_match": "Exact Cargo.lock equality. A different version may satisfy upstream semver after updating the lockfile; this is not a full solver.",
+  "scope": "Fedora Everything Rawhide, primary RPM capability entries. Bundled(crate(...)) declarations in compiled applications do not provide buildable crate(...). Dev-only dependencies excluded.",
+  "by_arch": {
+    "x86_64": {
+      "arch": "x86_64",
+      "repomd_url": "https://dl.fedoraproject.org/pub/fedora/linux/development/rawhide/Everything/x86_64/os/repodata/repomd.xml",
+      "repomd_sha256": "8abc082f1d3e0835defd0e2360a53d1d07736842f481fba6cd6101bff5c14057",
+      "primary_url": "https://dl.fedoraproject.org/pub/fedora/linux/development/rawhide/Everything/x86_64/os/repodata/5bc8f631d8fedfe0024e7631a936d23f642319dcdf21761c49faf9c6eac68e37-primary.xml.zst",
+      "primary_sha256": "5bc8f631d8fedfe0024e7631a936d23f642319dcdf21761c49faf9c6eac68e37",
+      "open_sha256": "b46274bf49686972c10bd7acb5c11e400c09b4646ae5ef90319cb3455c86f02e",
+      "timestamp": "1796967600",
+      "packages": 76016,
+      "compose_time_utc": "2026-12-11T05:40:00+00:00",
+      "eight_crates": [
+        {
+          "crate": "cpal",
+          "locked": "0.15.3",
+          "enabled_features": [],
+          "rpm_capabilities": [
+            "crate(cpal)"
+          ],
+          "base_provider_versions": [],
+          "missing_at_locked_version": [
+            "crate(cpal)"
+          ]
+        },
+        {
+          "crate": "dasp_sample",
+          "locked": "0.11.0",
+          "enabled_features": [
+            "default",
+            "std"
+          ],
+          "rpm_capabilities": [
+            "crate(dasp_sample)",
+            "crate(dasp_sample/default)",
+            "crate(dasp_sample/std)"
+          ],
+          "base_provider_versions": [],
+          "missing_at_locked_version": [
+            "crate(dasp_sample)",
+            "crate(dasp_sample/default)",
+            "crate(dasp_sample/std)"
+          ]
+        },
+        {
+          "crate": "hashify",
+          "locked": "0.2.9",
+          "enabled_features": [],
+          "rpm_capabilities": [
+            "crate(hashify)"
+          ],
+          "base_provider_versions": [],
+          "missing_at_locked_version": [
+            "crate(hashify)"
+          ]
+        },
+        {
+          "crate": "hound",
+          "locked": "3.5.1",
+          "enabled_features": [],
+          "rpm_capabilities": [
+            "crate(hound)"
+          ],
+          "base_provider_versions": [],
+          "missing_at_locked_version": [
+            "crate(hound)"
+          ]
+        },
+        {
+          "crate": "mail-builder",
+          "locked": "0.4.4",
+          "enabled_features": [
+            "default",
+            "gethostname"
+          ],
+          "rpm_capabilities": [
+            "crate(mail-builder)",
+            "crate(mail-builder/default)",
+            "crate(mail-builder/gethostname)"
+          ],
+          "base_provider_versions": [],
+          "missing_at_locked_version": [
+            "crate(mail-builder)",
+            "crate(mail-builder/default)",
+            "crate(mail-builder/gethostname)"
+          ]
+        },
+        {
+          "crate": "mail-parser",
+          "locked": "0.11.4",
+          "enabled_features": [
+            "default"
+          ],
+          "rpm_capabilities": [
+            "crate(mail-parser)",
+            "crate(mail-parser/default)"
+          ],
+          "base_provider_versions": [],
+          "missing_at_locked_version": [
+            "crate(mail-parser)",
+            "crate(mail-parser/default)"
+          ]
+        },
+        {
+          "crate": "rmcp",
+          "locked": "3.9.0",
+          "enabled_features": [
+            "base64",
+            "default",
+            "macros",
+            "schemars",
+            "server",
+            "transport-async-rw",
+            "transport-io",
+            "uuid"
+          ],
+          "rpm_capabilities": [
+            "crate(rmcp)",
+            "crate(rmcp/base64)",
+            "crate(rmcp/default)",
+            "crate(rmcp/macros)",
+            "crate(rmcp/schemars)",
+            "crate(rmcp/server)",
+            "crate(rmcp/transport-async-rw)",
+            "crate(rmcp/transport-io)",
+            "crate(rmcp/uuid)"
+          ],
+          "base_provider_versions": [],
+          "missing_at_locked_version": [
+            "crate(rmcp)",
+            "crate(rmcp/base64)",
+            "crate(rmcp/default)",
+            "crate(rmcp/macros)",
+            "crate(rmcp/schemars)",
+            "crate(rmcp/server)",
+            "crate(rmcp/transport-async-rw)",
+            "crate(rmcp/transport-io)",
+            "crate(rmcp/uuid)"
+          ]
+        },
+        {
+          "crate": "rmcp-macros",
+          "locked": "3.9.0",
+          "enabled_features": [],
+          "rpm_capabilities": [
+            "crate(rmcp-macros)"
+          ],
+          "base_provider_versions": [],
+          "missing_at_locked_version": [
+            "crate(rmcp-macros)"
+          ]
+        }
+      ],
+      "positive_control": [
+        {
+          "cap": "crate(rustfft/avx)",
+          "provided_version": "6.4.0",
+          "binary": "rust-rustfft+avx-devel",
+          "arch": "noarch",
+          "rpm_version": "6.4.0-3.fc45"
+        },
+        {
+          "cap": "crate(rustfft/default)",
+          "provided_version": "6.4.0",
+          "binary": "rust-rustfft+default-devel",
+          "arch": "noarch",
+          "rpm_version": "6.4.0-3.fc45"
+        },
+        {
+          "cap": "crate(rustfft/neon)",
+          "provided_version": "6.4.0",
+          "binary": "rust-rustfft+neon-devel",
+          "arch": "noarch",
+          "rpm_version": "6.4.0-3.fc45"
+        },
+        {
+          "cap": "crate(rustfft/sse)",
+          "provided_version": "6.4.0",
+          "binary": "rust-rustfft+sse-devel",
+          "arch": "noarch",
+          "rpm_version": "6.4.0-3.fc45"
+        },
+        {
+          "cap": "crate(rustfft)",
+          "provided_version": "6.4.0",
+          "binary": "rust-rustfft-devel",
+          "arch": "noarch",
+          "rpm_version": "6.4.0-3.fc45"
+        }
+      ],
+      "full_normal_build_graph": {
+        "locked_pairs": 119,
+        "crate_names": 113,
+        "absent_at_all_versions": [
+          "cpal",
+          "dasp_sample",
+          "hashify",
+          "hound",
+          "mail-builder",
+          "mail-parser",
+          "rmcp",
+          "rmcp-macros"
+        ],
+        "locked_pairs_with_other_provider_versions_only": [
+          "alsa 0.9.1 (provides 0.10.0)",
+          "block-buffer 0.12.1 (provides 0.10.4,0.12.2,0.9.0)",
+          "bytes 1.12.1 (provides 1.12.2)",
+          "const-oid 0.10.2 (provides 0.10.3,0.9.6)",
+          "crc32fast 1.5.5 (provides 1.5.6)",
+          "flate2 1.1.11 (provides 1.1.9)",
+          "generic-array 0.14.7 (provides 0.12.4,0.14.9)",
+          "gethostname 1.1.0 (provides 0.4.3)",
+          "getrandom 0.4.3 (provides 0.1.16,0.2.17,0.3.4,0.4.4)",
+          "hashbrown 0.17.1 (provides 0.12.3,0.13.2,0.14.5,0.15.5,0.16.1,0.17.2)",
+          "itoa 1.0.18 (provides 1.0.19)",
+          "litrs 1.0.1 (provides 1.1.0)",
+          "log 0.4.35 (provides 0.4.34)",
+          "memchr 2.8.3 (provides 2.8.4)",
+          "mio 1.2.4 (provides 0.8.11,1.2.5)",
+          "rustfft 6.4.1 (provides 6.4.0)",
+          "serde 1.0.229 (provides 1.0.230)",
+          "serde_core 1.0.229 (provides 1.0.230)",
+          "serde_derive 1.0.229 (provides 1.0.230)",
+          "serde_json 1.0.154 (provides 1.0.157)",
+          "sha2 0.11.1 (provides 0.10.9,0.11.3,0.9.9)",
+          "signal-hook-registry 1.4.8 (provides 1.4.9)",
+          "smallvec 1.16.5 (provides 1.16.6)",
+          "syn 3.0.9 (provides 1.0.109,2.0.119,3.0.10)",
+          "unicode-segmentation 1.13.3 (provides 1.14.0)",
+          "uuid 1.26.1 (provides 1.29.3)"
+        ],
+        "locked_pairs_with_base_version_but_missing_feature_rpm": [
+          "chrono 0.4.45 (crate(chrono/winapi),crate(chrono/windows-link))",
+          "crossterm 0.29.0 (crate(crossterm/windows))"
+        ]
+      }
+    },
+    "aarch64": {
+      "arch": "aarch64",
+      "repomd_url": "https://dl.fedoraproject.org/pub/fedora/linux/development/rawhide/Everything/aarch64/os/repodata/repomd.xml",
+      "repomd_sha256": "6f308df006da60aba55b2d2a60061a1776d92558a148121b952922a6fc67593d",
+      "primary_url": "https://dl.fedoraproject.org/pub/fedora/linux/development/rawhide/Everything/aarch64/os/repodata/4319597f933b5d91f3ee97c3d3acbc469ae46cc4030ff7848335c99fffcdb9e6-primary.xml.zst",
+      "primary_sha256": "4319597f933b5d91f3ee97c3d3acbc469ae46cc4030ff7848335c99fffcdb9e6",
+      "open_sha256": "4fe3e06f839dcdf47ce20f14611f6c22263a039096105bf81a3b30d8727c4b00",
+      "timestamp": "1796967595",
+      "packages": 66888,
+      "compose_time_utc": "2026-12-11T05:39:55+00:00",
+      "eight_crates": [
+        {
+          "crate": "cpal",
+          "locked": "0.15.3",
+          "enabled_features": [],
+          "rpm_capabilities": [
+            "crate(cpal)"
+          ],
+          "base_provider_versions": [],
+          "missing_at_locked_version": [
+            "crate(cpal)"
+          ]
+        },
+        {
+          "crate": "dasp_sample",
+          "locked": "0.11.0",
+          "enabled_features": [
+            "default",
+            "std"
+          ],
+          "rpm_capabilities": [
+            "crate(dasp_sample)",
+            "crate(dasp_sample/default)",
+            "crate(dasp_sample/std)"
+          ],
+          "base_provider_versions": [],
+          "missing_at_locked_version": [
+            "crate(dasp_sample)",
+            "crate(dasp_sample/default)",
+            "crate(dasp_sample/std)"
+          ]
+        },
+        {
+          "crate": "hashify",
+          "locked": "0.2.9",
+          "enabled_features": [],
+          "rpm_capabilities": [
+            "crate(hashify)"
+          ],
+          "base_provider_versions": [],
+          "missing_at_locked_version": [
+            "crate(hashify)"
+          ]
+        },
+        {
+          "crate": "hound",
+          "locked": "3.5.1",
+          "enabled_features": [],
+          "rpm_capabilities": [
+            "crate(hound)"
+          ],
+          "base_provider_versions": [],
+          "missing_at_locked_version": [
+            "crate(hound)"
+          ]
+        },
+        {
+          "crate": "mail-builder",
+          "locked": "0.4.4",
+          "enabled_features": [
+            "default",
+            "gethostname"
+          ],
+          "rpm_capabilities": [
+            "crate(mail-builder)",
+            "crate(mail-builder/default)",
+            "crate(mail-builder/gethostname)"
+          ],
+          "base_provider_versions": [],
+          "missing_at_locked_version": [
+            "crate(mail-builder)",
+            "crate(mail-builder/default)",
+            "crate(mail-builder/gethostname)"
+          ]
+        },
+        {
+          "crate": "mail-parser",
+          "locked": "0.11.4",
+          "enabled_features": [
+            "default"
+          ],
+          "rpm_capabilities": [
+            "crate(mail-parser)",
+            "crate(mail-parser/default)"
+          ],
+          "base_provider_versions": [],
+          "missing_at_locked_version": [
+            "crate(mail-parser)",
+            "crate(mail-parser/default)"
+          ]
+        },
+        {
+          "crate": "rmcp",
+          "locked": "3.9.0",
+          "enabled_features": [
+            "base64",
+            "default",
+            "macros",
+            "schemars",
+            "server",
+            "transport-async-rw",
+            "transport-io",
+            "uuid"
+          ],
+          "rpm_capabilities": [
+            "crate(rmcp)",
+            "crate(rmcp/base64)",
+            "crate(rmcp/default)",
+            "crate(rmcp/macros)",
+            "crate(rmcp/schemars)",
+            "crate(rmcp/server)",
+            "crate(rmcp/transport-async-rw)",
+            "crate(rmcp/transport-io)",
+            "crate(rmcp/uuid)"
+          ],
+          "base_provider_versions": [],
+          "missing_at_locked_version": [
+            "crate(rmcp)",
+            "crate(rmcp/base64)",
+            "crate(rmcp/default)",
+            "crate(rmcp/macros)",
+            "crate(rmcp/schemars)",
+            "crate(rmcp/server)",
+            "crate(rmcp/transport-async-rw)",
+            "crate(rmcp/transport-io)",
+            "crate(rmcp/uuid)"
+          ]
+        },
+        {
+          "crate": "rmcp-macros",
+          "locked": "3.9.0",
+          "enabled_features": [],
+          "rpm_capabilities": [
+            "crate(rmcp-macros)"
+          ],
+          "base_provider_versions": [],
+          "missing_at_locked_version": [
+            "crate(rmcp-macros)"
+          ]
+        }
+      ],
+      "positive_control": [
+        {
+          "cap": "crate(rustfft/avx)",
+          "provided_version": "6.4.0",
+          "binary": "rust-rustfft+avx-devel",
+          "arch": "noarch",
+          "rpm_version": "6.4.0-3.fc45"
+        },
+        {
+          "cap": "crate(rustfft/default)",
+          "provided_version": "6.4.0",
+          "binary": "rust-rustfft+default-devel",
+          "arch": "noarch",
+          "rpm_version": "6.4.0-3.fc45"
+        },
+        {
+          "cap": "crate(rustfft/neon)",
+          "provided_version": "6.4.0",
+          "binary": "rust-rustfft+neon-devel",
+          "arch": "noarch",
+          "rpm_version": "6.4.0-3.fc45"
+        },
+        {
+          "cap": "crate(rustfft/sse)",
+          "provided_version": "6.4.0",
+          "binary": "rust-rustfft+sse-devel",
+          "arch": "noarch",
+          "rpm_version": "6.4.0-3.fc45"
+        },
+        {
+          "cap": "crate(rustfft)",
+          "provided_version": "6.4.0",
+          "binary": "rust-rustfft-devel",
+          "arch": "noarch",
+          "rpm_version": "6.4.0-3.fc45"
+        }
+      ],
+      "full_normal_build_graph": {
+        "locked_pairs": 119,
+        "crate_names": 113,
+        "absent_at_all_versions": [
+          "cpal",
+          "dasp_sample",
+          "hashify",
+          "hound",
+          "mail-builder",
+          "mail-parser",
+          "rmcp",
+          "rmcp-macros"
+        ],
+        "locked_pairs_with_other_provider_versions_only": [
+          "alsa 0.9.1 (provides 0.10.0)",
+          "block-buffer 0.12.1 (provides 0.10.4,0.12.2,0.9.0)",
+          "bytes 1.12.1 (provides 1.12.2)",
+          "const-oid 0.10.2 (provides 0.10.3,0.9.6)",
+          "crc32fast 1.5.5 (provides 1.5.6)",
+          "flate2 1.1.11 (provides 1.1.9)",
+          "generic-array 0.14.7 (provides 0.12.4,0.14.9)",
+          "gethostname 1.1.0 (provides 0.4.3)",
+          "getrandom 0.4.3 (provides 0.1.16,0.2.17,0.3.4,0.4.4)",
+          "hashbrown 0.17.1 (provides 0.12.3,0.13.2,0.14.5,0.15.5,0.16.1,0.17.2)",
+          "itoa 1.0.18 (provides 1.0.19)",
+          "litrs 1.0.1 (provides 1.1.0)",
+          "log 0.4.35 (provides 0.4.34)",
+          "memchr 2.8.3 (provides 2.8.4)",
+          "mio 1.2.4 (provides 0.8.11,1.2.5)",
+          "rustfft 6.4.1 (provides 6.4.0)",
+          "serde 1.0.229 (provides 1.0.230)",
+          "serde_core 1.0.229 (provides 1.0.230)",
+          "serde_derive 1.0.229 (provides 1.0.230)",
+          "serde_json 1.0.154 (provides 1.0.157)",
+          "sha2 0.11.1 (provides 0.10.9,0.11.3,0.9.9)",
+          "signal-hook-registry 1.4.8 (provides 1.4.9)",
+          "smallvec 1.16.5 (provides 1.16.6)",
+          "syn 3.0.9 (provides 1.0.109,2.0.119,3.0.10)",
+          "unicode-segmentation 1.13.3 (provides 1.14.0)",
+          "uuid 1.26.1 (provides 1.29.3)"
+        ],
+        "locked_pairs_with_base_version_but_missing_feature_rpm": [
+          "chrono 0.4.45 (crate(chrono/winapi),crate(chrono/windows-link))",
+          "crossterm 0.29.0 (crate(crossterm/windows))"
+        ]
+      }
+    }
+  }
+}

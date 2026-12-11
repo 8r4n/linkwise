@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<analysis>
+    <metadata>
+        <generator name="fedora-review" version="0.12.0" build="a08f0fc 2026-09-18 23:23:46 +0200"/>
+        <file given-path="linkwise-modem.spec">
+            <hash alg="sha224" hexdigest="8bac4ba7f075b20f85c3da8fc1942daeba68ff4115a032aecca69bf5"/>
+        </file>
+        <sut>
+            <source-rpm name="linkwise-modem" version="0.1.0~preview^20261204.fdccaf5" release="4.fc46"/>
+        </sut>
+    </metadata>
+    <results>
+        <issue test-id="CheckSystemdUserunitdirScriplets" severity="MUST">
+            <message>systemd_user_post is invoked in %post and systemd_user_preun in %preun for Systemd user units service files.</message>
+            <location>
+                <file given-path="linkwise-modem.spec"/>
+            </location>
+            <notes>Systemd user unit service file(s) in linkwise-modem</notes>
+        </issue>
+    </results>
+</analysis>

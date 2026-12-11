@@ -1,0 +1,18 @@
+============================ rpmlint session starts ============================
+rpmlint: 2.10.0
+configuration:
+    /usr/lib/python3.15/site-packages/rpmlint/configdefaults.toml
+    /etc/xdg/rpmlint/fedora-spdx-licenses.toml
+    /etc/xdg/rpmlint/fedora.toml
+    /etc/xdg/rpmlint/scoring.toml
+    /etc/xdg/rpmlint/users-groups.toml
+    /etc/xdg/rpmlint/warn-on-functions.toml
+checks: 33, packages: 6
+
+linkwise-modem-selinux.noarch: W: spelling-error ('loopback', '%description -l en_US loopback -> loop back, loop-back, blowback')
+linkwise-modem-selinux.noarch: W: no-documentation
+linkwise-modem-selinux.noarch: W: dangerous-command-in-%pre cp
+linkwise-modem-selinux.noarch: W: dangerous-command-in-%postun rm
+linkwise-modem-selinux.noarch: W: dangerous-command-in-%posttrans rm
+linkwise-modem-selinux.noarch: W: dangerous-command-in-%post rm
+ 5 packages and 1 specfiles checked; 0 errors, 6 warnings, 30 filtered, 0 badness; has taken 4.4 s 

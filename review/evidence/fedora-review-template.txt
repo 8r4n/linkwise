@@ -1,0 +1,578 @@
+
+This is a review *template*. Besides handling the [ ]-marked tests you are
+also supposed to fix the template before pasting into bugzilla:
+- Add issues you find to the list of issues on top. If there isn't such
+  a list, create one.
+- Add your own remarks to the template checks.
+- Add new lines marked [!] or [?] when you discover new things not
+  listed by fedora-review.
+- Change or remove any text in the template which is plain wrong. In this
+  case you could also file a bug against fedora-review
+- Remove the "[ ] Manual check required", you will not have any such lines
+  in what you paste.
+- Remove attachments which you deem not really useful (the rpmlint
+  ones are mandatory, though)
+- Remove this text
+
+
+
+Package Review
+==============
+
+Legend:
+[x] = Pass, [!] = Fail, [-] = Not applicable, [?] = Not evaluated
+[ ] = Manual review needed
+
+
+Issues:
+=======
+- systemd_user_post is invoked in %post and systemd_user_preun in %preun
+  for Systemd user units service files.
+  Note: Systemd user unit service file(s) in linkwise-modem
+  See: https://docs.fedoraproject.org/en-US/packaging-
+  guidelines/Scriptlets/#_user_units
+
+
+===== MUST items =====
+
+C/C++:
+[ ]: Package does not contain kernel modules.
+[x]: If your application is a C or C++ application you must list a
+     BuildRequires against gcc, gcc-c++ or clang.
+[x]: Package does not contain any libtool archives (.la)
+[x]: Package contains no static executables.
+[x]: Rpath absent or only used for internal libs.
+
+Generic:
+[ ]: Package is licensed with an open-source compatible license and meets
+     other legal requirements as defined in the legal section of Packaging
+     Guidelines.
+[ ]: License field in the package spec file matches the actual license.
+     Note: Checking patched sources after %prep for licenses. Licenses
+     found: "Unknown or generated", "*No copyright* Apache License 2.0",
+     "Apache License 2.0", "BSD 0-Clause License", "*No copyright* MIT
+     License", "MIT License", "Apache License 2.0 and/or MIT License", "*No
+     copyright* The Unlicense", "zlib License", "*No copyright* Apache
+     License 2.0 and/or Creative Commons Attribution 4.0 and/or MIT
+     License", "Unicode License Agreement - Data Files and Software
+     (2016)", "*No copyright* Apache License (v2.0) or MIT license",
+     "Apache License (v2.0) or MIT license", "BSD 2-Clause with views
+     sentence", "*No copyright* ISC License". 6087 files have unknown
+     license. Detailed output of licensecheck in
+     REVIEW_WORKDIR/review-linkwise-modem/licensecheck.txt
+[ ]: License file installed when any subpackage combination is installed.
+[ ]: If the package is under multiple licenses, the licensing breakdown
+     must be documented in the spec.
+[ ]: %build honors applicable compiler flags or justifies otherwise.
+[ ]: Package contains no bundled libraries or specifies bundled libraries
+     with Provides: bundled(<libname>) if unbundling is not possible.
+[ ]: Changelog in prescribed format.
+[ ]: Sources contain only permissible code or content.
+[ ]: Package contains desktop file if it is a GUI application.
+[ ]: Development files must be in a -devel package
+[ ]: Package uses nothing in %doc for runtime.
+[ ]: Package consistently uses macros (instead of hard-coded directory
+     names).
+[ ]: Package is named according to the Package Naming Guidelines.
+[ ]: Package does not generate any conflict.
+[ ]: Package obeys FHS, except libexecdir and /usr/target.
+[ ]: If the package is a rename of another package, proper Obsoletes and
+     Provides are present.
+[ ]: Requires correct, justified where necessary.
+[ ]: Spec file is legible and written in American English.
+[ ]: Package contains systemd file(s) if in need.
+[ ]: Useful -debuginfo package or justification otherwise.
+[ ]: Package is not known to require an ExcludeArch tag.
+[ ]: Package complies to the Packaging Guidelines
+[x]: Package successfully compiles and builds into binary rpms on at least
+     one supported primary architecture.
+[x]: Package installs properly.
+[x]: Rpmlint is run on all rpms the build produces.
+     Note: There are rpmlint messages (see attachment).
+[x]: If (and only if) the source package includes the text of the
+     license(s) in its own file, then that file, containing the text of the
+     license(s) for the package is included in %license.
+[x]: The License field must be a valid SPDX expression.
+[x]: Package requires other packages for directories it uses.
+[x]: Package must own all directories that it creates.
+[x]: Package does not own files or directories owned by other packages.
+[x]: Package uses either %{buildroot} or $RPM_BUILD_ROOT
+[x]: Package does not run rm -rf %{buildroot} (or $RPM_BUILD_ROOT) at the
+     beginning of %install.
+[x]: Macros in Summary, %description expandable at SRPM build time.
+[x]: Dist tag is present.
+[x]: Package does not contain duplicates in %files.
+[x]: Permissions on files are set properly.
+[x]: Package must not depend on deprecated() packages.
+[x]: Package use %makeinstall only when make install DESTDIR=... doesn't
+     work.
+[x]: Package is named using only allowed ASCII characters.
+[x]: Package does not use a name that already exists.
+[x]: Package is not relocatable.
+[x]: Sources used to build the package match the upstream source, as
+     provided in the spec URL.
+[x]: Spec file name must match the spec package %{name}, in the format
+     %{name}.spec.
+[x]: systemd_post is invoked in %post, systemd_preun in %preun, and
+     systemd_postun in %postun for Systemd service files.
+     Note: Systemd service file(s) in linkwise-modem
+[x]: File names are valid UTF-8.
+[x]: Large documentation must go in a -doc subpackage. Large could be size
+     (~1MB) or number of files.
+     Note: Documentation size is 7027 bytes in 2 files.
+[x]: Packages must not store files under /srv, /opt or /usr/local
+
+===== SHOULD items =====
+
+Generic:
+[ ]: If the source package does not include license text(s) as a separate
+     file from upstream, the packager SHOULD query upstream to include it.
+[ ]: Final provides and requires are sane (see attachments).
+[ ]: Fully versioned dependency in subpackages if applicable.
+     Note: No Requires: %{name}%{?_isa} = %{version}-%{release} in
+     linkwise-modem-selinux
+[ ]: Package functions as described.
+[ ]: Latest version is packaged.
+[ ]: Package does not include license text files separate from upstream.
+[ ]: Scriptlets must be sane, if used.
+[ ]: Sources are verified with gpgverify first in %prep if upstream
+     publishes signatures.
+     Note: gpgverify is not used.
+[ ]: Package should compile and build into binary rpms on all supported
+     architectures.
+[ ]: %check is present and all tests pass.
+[ ]: Packages should try to preserve timestamps of original installed
+     files.
+[x]: Reviewer should test that the package builds in mock.
+[x]: Buildroot is not present
+[x]: Package has no %clean section with rm -rf %{buildroot} (or
+     $RPM_BUILD_ROOT)
+[x]: No file requires outside of /etc, /bin, /sbin, /usr/bin, /usr/sbin.
+[x]: Packager, Vendor, PreReq, Copyright tags should not be in spec file
+[x]: Sources can be downloaded from URI in Source: tag
+[x]: SourceX is a working URL.
+[x]: Spec use %global instead of %define unless justified.
+
+===== EXTRA items =====
+
+Generic:
+[ ]: Large data in /usr/share should live in a noarch subpackage if package
+     is arched.
+     Note: Arch-ed rpms have a total of 1249280 bytes in /usr/share
+[x]: Rpmlint is run on debuginfo package(s).
+     Note: No rpmlint messages.
+[x]: Rpmlint is run on all installed packages.
+     Note: There are rpmlint messages (see attachment).
+[x]: Spec file according to URL is the same as in SRPM.
+
+
+Rpmlint
+-------
+Checking: linkwise-modem-0.1.0~preview^20261204.fdccaf5-4.fc46.aarch64.rpm
+          linkwise-modem-selinux-0.1.0~preview^20261204.fdccaf5-4.fc46.noarch.rpm
+          linkwise-modem-0.1.0~preview^20261204.fdccaf5-4.fc46.src.rpm
+============================ rpmlint session starts ============================
+rpmlint: 2.10.0
+configuration:
+    /usr/lib/python3.15/site-packages/rpmlint/configdefaults.toml
+    /etc/xdg/rpmlint/fedora-spdx-licenses.toml
+    /etc/xdg/rpmlint/fedora.toml
+    /etc/xdg/rpmlint/scoring.toml
+    /etc/xdg/rpmlint/users-groups.toml
+    /etc/xdg/rpmlint/warn-on-functions.toml
+rpmlintrc: [PosixPath('TEMP_RPMLINT_CONFIG')]
+checks: 33, packages: 3
+
+linkwise-modem-selinux.noarch: W: spelling-error ('loopback', '%description -l en_US loopback -> loop back, loop-back, blowback')
+linkwise-modem-selinux.noarch: W: no-documentation
+linkwise-modem-selinux.noarch: W: dangerous-command-in-%pre cp
+linkwise-modem-selinux.noarch: W: dangerous-command-in-%postun rm
+linkwise-modem-selinux.noarch: W: dangerous-command-in-%posttrans rm
+linkwise-modem-selinux.noarch: W: dangerous-command-in-%post rm
+ 3 packages and 0 specfiles checked; 0 errors, 6 warnings, 12 filtered, 0 badness; has taken 0.5 s 
+
+
+
+
+Rpmlint (debuginfo)
+-------------------
+Checking: linkwise-modem-debuginfo-0.1.0~preview^20261204.fdccaf5-4.fc46.aarch64.rpm
+============================ rpmlint session starts ============================
+rpmlint: 2.10.0
+configuration:
+    /usr/lib/python3.15/site-packages/rpmlint/configdefaults.toml
+    /etc/xdg/rpmlint/fedora-spdx-licenses.toml
+    /etc/xdg/rpmlint/fedora.toml
+    /etc/xdg/rpmlint/scoring.toml
+    /etc/xdg/rpmlint/users-groups.toml
+    /etc/xdg/rpmlint/warn-on-functions.toml
+rpmlintrc: [PosixPath('TEMP_RPMLINT_CONFIG')]
+checks: 33, packages: 1
+
+ 1 packages and 0 specfiles checked; 0 errors, 0 warnings, 11 filtered, 0 badness; has taken 2.8 s 
+
+
+
+
+
+Rpmlint (installed packages)
+----------------------------
+============================ rpmlint session starts ============================
+rpmlint: 2.10.0
+configuration:
+    /usr/lib/python3.15/site-packages/rpmlint/configdefaults.toml
+    /etc/xdg/rpmlint/fedora-spdx-licenses.toml
+    /etc/xdg/rpmlint/fedora.toml
+    /etc/xdg/rpmlint/scoring.toml
+    /etc/xdg/rpmlint/users-groups.toml
+    /etc/xdg/rpmlint/warn-on-functions.toml
+checks: 33, packages: 3
+
+linkwise-modem-selinux.noarch: W: spelling-error ('loopback', '%description -l en_US loopback -> loop back, loop-back, blowback')
+linkwise-modem-selinux.noarch: W: no-documentation
+linkwise-modem-selinux.noarch: W: dangerous-command-in-%pre cp
+linkwise-modem-selinux.noarch: W: dangerous-command-in-%postun rm
+linkwise-modem-selinux.noarch: W: dangerous-command-in-%posttrans rm
+linkwise-modem-selinux.noarch: W: dangerous-command-in-%post rm
+ 3 packages and 0 specfiles checked; 0 errors, 6 warnings, 21 filtered, 0 badness; has taken 0.5 s 
+
+
+
+Source checksums
+----------------
+https://raw.githubusercontent.com/8r4n/linkwise/ea67832afe41d72ca8119b1f45a8060bc8c23445/linkwise-0.1.0.tar.gz :
+  CHECKSUM(SHA256) this package     : 37fcdb56731fcefbdb0b68f35e4e6883a7651346579451d8dab8d5fbd825dfd1
+  CHECKSUM(SHA256) upstream package : 37fcdb56731fcefbdb0b68f35e4e6883a7651346579451d8dab8d5fbd825dfd1
+https://raw.githubusercontent.com/8r4n/linkwise/ea67832afe41d72ca8119b1f45a8060bc8c23445/linkwise-0.1.0-vendor.tar.gz :
+  CHECKSUM(SHA256) this package     : b7020627e3495d95ad3f84f9f0f4456f2f15ccebcffe7c5f3008e102e169d42b
+  CHECKSUM(SHA256) upstream package : b7020627e3495d95ad3f84f9f0f4456f2f15ccebcffe7c5f3008e102e169d42b
+https://raw.githubusercontent.com/8r4n/linkwise/ea67832afe41d72ca8119b1f45a8060bc8c23445/distro-source.py :
+  CHECKSUM(SHA256) this package     : 8ac84429532dc0dfc051ce4b16b6509afaba58f9d27495e784897f797407f71e
+  CHECKSUM(SHA256) upstream package : 8ac84429532dc0dfc051ce4b16b6509afaba58f9d27495e784897f797407f71e
+https://raw.githubusercontent.com/8r4n/linkwise/ea67832afe41d72ca8119b1f45a8060bc8c23445/make-vendor.sh :
+  CHECKSUM(SHA256) this package     : 6991c6ef2762de56a19fff8dc17bac71c99a44972dc66e0556006863b8b9d53e
+  CHECKSUM(SHA256) upstream package : 6991c6ef2762de56a19fff8dc17bac71c99a44972dc66e0556006863b8b9d53e
+https://raw.githubusercontent.com/8r4n/linkwise/ea67832afe41d72ca8119b1f45a8060bc8c23445/vendor-notices.py :
+  CHECKSUM(SHA256) this package     : 69895ab0f9b4c165a50883528cc60acc5d393cfa34d4c7df419b6c6a105979bd
+  CHECKSUM(SHA256) upstream package : 69895ab0f9b4c165a50883528cc60acc5d393cfa34d4c7df419b6c6a105979bd
+https://raw.githubusercontent.com/8r4n/linkwise/ea67832afe41d72ca8119b1f45a8060bc8c23445/Nick-Galbreath-BSD-3-Clause.txt :
+  CHECKSUM(SHA256) this package     : 7ea4aa6127b3a8fe6318d26059730c0b9a88ca7e7c4f899ac8e1bafe6ed7bc54
+  CHECKSUM(SHA256) upstream package : 7ea4aa6127b3a8fe6318d26059730c0b9a88ca7e7c4f899ac8e1bafe6ed7bc54
+https://raw.githubusercontent.com/8r4n/linkwise/ea67832afe41d72ca8119b1f45a8060bc8c23445/Install.md :
+  CHECKSUM(SHA256) this package     : 2abc2412cd43d8039d550f435d09defeb479c5d10a80f1e0fadfe9cfb6e867e7
+  CHECKSUM(SHA256) upstream package : 2abc2412cd43d8039d550f435d09defeb479c5d10a80f1e0fadfe9cfb6e867e7
+https://raw.githubusercontent.com/8r4n/linkwise/ea67832afe41d72ca8119b1f45a8060bc8c23445/Unicode-3.0.txt :
+  CHECKSUM(SHA256) this package     : e7a93b009565cfce55919a381437ac4db883e9da2126fa28b91d12732bc53d96
+  CHECKSUM(SHA256) upstream package : e7a93b009565cfce55919a381437ac4db883e9da2126fa28b91d12732bc53d96
+
+
+Requires
+--------
+linkwise-modem (rpmlib, GLIBC filtered):
+    (linkwise-modem-selinux = 0.1.0~preview^20261204.fdccaf5-4.fc46 if selinux-policy-targeted)
+    /bin/sh
+    glibc
+    ld-linux-aarch64.so.1()(64bit)
+    libasound.so.2()(64bit)
+    libasound.so.2(ALSA_0.9)(64bit)
+    libasound.so.2(ALSA_0.9.0rc4)(64bit)
+    libasound.so.2(ALSA_0.9.0rc8)(64bit)
+    libc.so.6()(64bit)
+    libgcc_s.so.1()(64bit)
+    libgcc_s.so.1(GCC_3.0)(64bit)
+    libgcc_s.so.1(GCC_3.3)(64bit)
+    libgcc_s.so.1(GCC_4.2.0)(64bit)
+    libm.so.6()(64bit)
+    rtld(GNU_HASH)
+
+linkwise-modem-selinux (rpmlib, GLIBC filtered):
+    /bin/sh
+    libselinux-utils
+    linkwise-modem
+    policycoreutils
+    selinux-policy
+    selinux-policy-base
+
+
+
+Provides
+--------
+linkwise-modem:
+    bundled(crate(adler2))
+    bundled(crate(aho-corasick))
+    bundled(crate(allocator-api2))
+    bundled(crate(alsa))
+    bundled(crate(alsa-sys))
+    bundled(crate(android_system_properties))
+    bundled(crate(async-trait))
+    bundled(crate(atomic-waker))
+    bundled(crate(autocfg))
+    bundled(crate(aws-lc-fips-sys))
+    bundled(crate(aws-lc-rs))
+    bundled(crate(aws-lc-sys))
+    bundled(crate(axum))
+    bundled(crate(axum-core))
+    bundled(crate(base64))
+    bundled(crate(base64ct))
+    bundled(crate(bindgen))
+    bundled(crate(bitflags))
+    bundled(crate(block-buffer))
+    bundled(crate(bumpalo))
+    bundled(crate(bytemuck))
+    bundled(crate(byteorder-lite))
+    bundled(crate(bytes))
+    bundled(crate(cc))
+    bundled(crate(cesu8))
+    bundled(crate(cexpr))
+    bundled(crate(cfg-if))
+    bundled(crate(chrono))
+    bundled(crate(clang-sys))
+    bundled(crate(claxon))
+    bundled(crate(cmake))
+    bundled(crate(cms))
+    bundled(crate(combine))
+    bundled(crate(const-oid))
+    bundled(crate(core-foundation-sys))
+    bundled(crate(coreaudio-rs))
+    bundled(crate(coreaudio-sys))
+    bundled(crate(cpal))
+    bundled(crate(cpufeatures))
+    bundled(crate(crc32fast))
+    bundled(crate(crossterm))
+    bundled(crate(crossterm_winapi))
+    bundled(crate(crypto-common))
+    bundled(crate(darling))
+    bundled(crate(darling_core))
+    bundled(crate(darling_macro))
+    bundled(crate(dasp_sample))
+    bundled(crate(der))
+    bundled(crate(der_derive))
+    bundled(crate(digest))
+    bundled(crate(document-features))
+    bundled(crate(dunce))
+    bundled(crate(dyn-clone))
+    bundled(crate(either))
+    bundled(crate(equivalent))
+    bundled(crate(errno))
+    bundled(crate(fastrand))
+    bundled(crate(fdeflate))
+    bundled(crate(find-msvc-tools))
+    bundled(crate(flagset))
+    bundled(crate(flate2))
+    bundled(crate(foldhash))
+    bundled(crate(foreign-types))
+    bundled(crate(foreign-types-shared))
+    bundled(crate(form_urlencoded))
+    bundled(crate(fs2))
+    bundled(crate(fs_extra))
+    bundled(crate(futures))
+    bundled(crate(futures-channel))
+    bundled(crate(futures-core))
+    bundled(crate(futures-executor))
+    bundled(crate(futures-io))
+    bundled(crate(futures-macro))
+    bundled(crate(futures-sink))
+    bundled(crate(futures-task))
+    bundled(crate(futures-util))
+    bundled(crate(g2gen))
+    bundled(crate(g2p))
+    bundled(crate(g2poly))
+    bundled(crate(generic-array))
+    bundled(crate(gethostname))
+    bundled(crate(getrandom))
+    bundled(crate(glob))
+    bundled(crate(hashbrown))
+    bundled(crate(hashify))
+    bundled(crate(hound))
+    bundled(crate(http))
+    bundled(crate(http-body))
+    bundled(crate(http-body-util))
+    bundled(crate(httparse))
+    bundled(crate(httpdate))
+    bundled(crate(hybrid-array))
+    bundled(crate(hyper))
+    bundled(crate(hyper-util))
+    bundled(crate(iana-time-zone))
+    bundled(crate(iana-time-zone-haiku))
+    bundled(crate(ident_case))
+    bundled(crate(image))
+    bundled(crate(indexmap))
+    bundled(crate(itertools))
+    bundled(crate(itoa))
+    bundled(crate(jni))
+    bundled(crate(jni-sys))
+    bundled(crate(jni-sys-macros))
+    bundled(crate(jobserver))
+    bundled(crate(js-sys))
+    bundled(crate(libc))
+    bundled(crate(libloading))
+    bundled(crate(linux-raw-sys))
+    bundled(crate(litrs))
+    bundled(crate(lock_api))
+    bundled(crate(log))
+    bundled(crate(lru))
+    bundled(crate(mach2))
+    bundled(crate(mail-builder))
+    bundled(crate(mail-parser))
+    bundled(crate(matchit))
+    bundled(crate(memchr))
+    bundled(crate(mime))
+    bundled(crate(minimal-lexical))
+    bundled(crate(miniz_oxide))
+    bundled(crate(mio))
+    bundled(crate(moxcms))
+    bundled(crate(ndk))
+    bundled(crate(ndk-context))
+    bundled(crate(ndk-sys))
+    bundled(crate(nom))
+    bundled(crate(num-complex))
+    bundled(crate(num-derive))
+    bundled(crate(num-integer))
+    bundled(crate(num-traits))
+    bundled(crate(num_enum))
+    bundled(crate(num_enum_derive))
+    bundled(crate(oboe))
+    bundled(crate(oboe-sys))
+    bundled(crate(once_cell))
+    bundled(crate(openssl))
+    bundled(crate(openssl-macros))
+    bundled(crate(openssl-sys))
+    bundled(crate(parking_lot))
+    bundled(crate(parking_lot_core))
+    bundled(crate(pastey))
+    bundled(crate(pdf-writer))
+    bundled(crate(pem-rfc7468))
+    bundled(crate(percent-encoding))
+    bundled(crate(pin-project-lite))
+    bundled(crate(pkg-config))
+    bundled(crate(png))
+    bundled(crate(prettyplease))
+    bundled(crate(primal-check))
+    bundled(crate(proc-macro-crate))
+    bundled(crate(proc-macro2))
+    bundled(crate(pxfm))
+    bundled(crate(qrcode))
+    bundled(crate(quote))
+    bundled(crate(r-efi))
+    bundled(crate(redox_syscall))
+    bundled(crate(ref-cast))
+    bundled(crate(ref-cast-impl))
+    bundled(crate(regex))
+    bundled(crate(regex-automata))
+    bundled(crate(regex-syntax))
+    bundled(crate(ring))
+    bundled(crate(rmcp))
+    bundled(crate(rmcp-macros))
+    bundled(crate(rqrr))
+    bundled(crate(rustc-hash))
+    bundled(crate(rustfft))
+    bundled(crate(rustix))
+    bundled(crate(rustls))
+    bundled(crate(rustls-pki-types))
+    bundled(crate(rustls-webpki))
+    bundled(crate(rustversion))
+    bundled(crate(ryu))
+    bundled(crate(same-file))
+    bundled(crate(schemars))
+    bundled(crate(schemars_derive))
+    bundled(crate(scopeguard))
+    bundled(crate(serde))
+    bundled(crate(serde_core))
+    bundled(crate(serde_derive))
+    bundled(crate(serde_derive_internals))
+    bundled(crate(serde_json))
+    bundled(crate(serde_path_to_error))
+    bundled(crate(serde_urlencoded))
+    bundled(crate(sha2))
+    bundled(crate(shlex))
+    bundled(crate(signal-hook))
+    bundled(crate(signal-hook-mio))
+    bundled(crate(signal-hook-registry))
+    bundled(crate(simd-adler32))
+    bundled(crate(slab))
+    bundled(crate(smallvec))
+    bundled(crate(socket2))
+    bundled(crate(spki))
+    bundled(crate(strength_reduce))
+    bundled(crate(strsim))
+    bundled(crate(subtle))
+    bundled(crate(syn))
+    bundled(crate(sync_wrapper))
+    bundled(crate(tempfile))
+    bundled(crate(thiserror))
+    bundled(crate(thiserror-impl))
+    bundled(crate(tokio))
+    bundled(crate(tokio-macros))
+    bundled(crate(tokio-openssl))
+    bundled(crate(tokio-rustls))
+    bundled(crate(tokio-stream))
+    bundled(crate(tokio-util))
+    bundled(crate(toml_datetime))
+    bundled(crate(toml_edit))
+    bundled(crate(toml_parser))
+    bundled(crate(tower))
+    bundled(crate(tower-layer))
+    bundled(crate(tower-service))
+    bundled(crate(tracing))
+    bundled(crate(tracing-attributes))
+    bundled(crate(tracing-core))
+    bundled(crate(transpose))
+    bundled(crate(typenum))
+    bundled(crate(unicode-ident))
+    bundled(crate(unicode-segmentation))
+    bundled(crate(unicode-width))
+    bundled(crate(untrusted))
+    bundled(crate(uuid))
+    bundled(crate(vcpkg))
+    bundled(crate(version_check))
+    bundled(crate(walkdir))
+    bundled(crate(wasi))
+    bundled(crate(wasm-bindgen))
+    bundled(crate(wasm-bindgen-futures))
+    bundled(crate(wasm-bindgen-macro))
+    bundled(crate(wasm-bindgen-macro-support))
+    bundled(crate(wasm-bindgen-shared))
+    bundled(crate(web-sys))
+    bundled(crate(widestring))
+    bundled(crate(winapi))
+    bundled(crate(winapi-i686-pc-windows-gnu))
+    bundled(crate(winapi-util))
+    bundled(crate(winapi-x86_64-pc-windows-gnu))
+    bundled(crate(windows))
+    bundled(crate(windows-core))
+    bundled(crate(windows-implement))
+    bundled(crate(windows-interface))
+    bundled(crate(windows-link))
+    bundled(crate(windows-result))
+    bundled(crate(windows-service))
+    bundled(crate(windows-strings))
+    bundled(crate(windows-sys))
+    bundled(crate(windows-targets))
+    bundled(crate(windows_aarch64_gnullvm))
+    bundled(crate(windows_aarch64_msvc))
+    bundled(crate(windows_i686_gnu))
+    bundled(crate(windows_i686_gnullvm))
+    bundled(crate(windows_i686_msvc))
+    bundled(crate(windows_x86_64_gnu))
+    bundled(crate(windows_x86_64_gnullvm))
+    bundled(crate(windows_x86_64_msvc))
+    bundled(crate(winnow))
+    bundled(crate(x509-cert))
+    bundled(crate(zeroize))
+    bundled(crate(zmij))
+    bundled(crate(zune-core))
+    bundled(crate(zune-jpeg))
+    linkwise-modem
+    linkwise-modem(aarch-64)
+
+linkwise-modem-selinux:
+    linkwise-modem-selinux
+
+
+
+Generated by fedora-review 0.12.0 (a08f0fc) last change: 2026-09-18
+Command line :/usr/sbin/fedora-review --no-colors --name linkwise-modem --mock-config fedora-rawhide-aarch64 --mock-options=--uniqueext=linkwise-r4 --no-bootstrap-chroot --no-cleanup-after --macro-file=REVIEW_WORKDIR/review.macros --checksum=sha256
+Buildroot used: fedora-rawhide-aarch64-linkwise-r4
+Active plugins: Generic, Shell-api, C/C++
+Disabled plugins: R, Java, PHP, Perl, SugarActivity, Python, Haskell, Ocaml, fonts
+Disabled flags: EXARCH, EPEL6, EPEL7, DISTTAG, BATCH, UNRETIREMENT
