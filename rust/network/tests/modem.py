@@ -73,6 +73,23 @@ if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
     for name in ("binary","modem","profile"):
         parser.add_argument(name,type=Path)
+    parser.add_argument("--paced", action="store_true", help="run paced calibration with retained evidence")
+    parser.add_argument("--output", type=Path, help="new evidence directory, required with --paced")
+    parser.add_argument("--payload-bytes", type=int, default=32, help="binary payload size (1–4096 for calibration)")
+    parser.add_argument("--sender-role", choices=("caller", "responder"), default="caller")
+    parser.add_argument("--fault", choices=("clean", "lost_sync"), default="clean")
+    parser.add_argument("--split", choices=("train", "heldout"), default="train")
+    parser.add_argument("--trial-id", default="trial")
+    parser.add_argument("--timeout", type=float, default=300, help="seconds per setup, transfer and teardown stage")
     a=parser.parse_args()
+    if a.paced:
+        if a.output is None or not 1 <= a.payload_bytes <= 4096 or not 0 < a.timeout <= 3600:
+            parser.error("--paced requires --output, payload size 1–4096 and timeout 0–3600 seconds")
+        import paced_modem
+        result = paced_modem.run(a.binary.resolve(), a.modem.resolve(), a.profile.resolve(),
+                                 a.output.resolve(), a.payload_bytes, a.sender_role, a.fault,
+                                 a.split, a.trial_id, a.timeout)
+        print(json.dumps(result, sort_keys=True))
+        raise SystemExit(0)
     with tempfile.TemporaryDirectory() as t:
         main(a.binary.resolve(),a.modem.resolve(),a.profile.resolve(),Path(t))
