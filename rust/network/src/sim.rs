@@ -93,7 +93,7 @@ impl Scenario {
                     && c.to < self.nodes
                     && c.from != c.to
                     && c.slot < self.slots
-                    && c.bytes > CONTROL + OVERHEAD,
+                    && c.bytes >= CONTROL + OVERHEAD,
                 "invalid contact"
             );
         }
@@ -514,6 +514,33 @@ pub fn global(n: usize) -> Result<Scenario> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn a_contact_with_zero_payload_capacity_keeps_all_offers_accounted_for() -> Result<()> {
+        let mut scenario = six();
+        for contact in &mut scenario.contacts {
+            contact.bytes = CONTROL + OVERHEAD;
+        }
+        for adapt_routes in [false, true] {
+            for adapt_contacts in [false, true] {
+                let result = run(
+                    &scenario,
+                    Policy {
+                        adapt_routes,
+                        adapt_contacts,
+                    },
+                    17,
+                    true,
+                )?;
+                assert_eq!(result.offered, 1);
+                assert_eq!(result.delivered, 0);
+                assert_eq!(result.expired, 1);
+                assert_eq!(result.failed_calls, 0);
+                assert!(result.trace.is_empty());
+            }
+        }
+        Ok(())
+    }
+
     #[test]
     fn waiting_for_a_contact_beats_shortest_hop_forwarding() -> Result<()> {
         for adaptive in [false, true] {

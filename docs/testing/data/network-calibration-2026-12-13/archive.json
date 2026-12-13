@@ -1,0 +1,19 @@
+{
+  "archive_layout": [
+    "measurements/",
+    "diagnostic-full-pilot/",
+    "diagnostic-raw-pilot.log",
+    "diagnostic-unpaced-compat.log",
+    "diagnostic-build-manifest.json",
+    "evidence-manifest.json"
+  ],
+  "archive_sha256": "797e68c5d6729673757282f94437cf81f3d63a6119824fef0b4c671d4be9e29c",
+  "compressed_bytes": 162124254,
+  "manifest_sha256": "edf0faa15d132b889a2c767e337fe8a3464d5f40cd1c465cada16f0d5f6f6ed4",
+  "remote_path": "/home/agent/Linkwise-Qualification/network-calibration-2026-12-13/raw-797e68c5d6729673757282f94437cf81f3d63a6119824fef0b4c671d4be9e29c.tar.gz",
+  "ssh_alias": "xavier-linkwise-usb",
+  "ssh_config": "~/.ssh/jetson-rocky9-linkwise.conf",
+  "verified_regular_files": 268,
+  "verified_uncompressed_bytes": 385603444,
+  "verified_utc": "2026-12-13T17:41:23.740339+00:00"
+}

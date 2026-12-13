@@ -1,0 +1,12 @@
+{
+  "analysis_script_sha256": "c975269d086d98b454c6109c12b3f3e5d2763e67cbfd433f903d497e634926c0",
+  "analysis_script_unchanged_since_freeze": true,
+  "frozen_at_utc": "2026-12-13T17:20:34.744587+00:00",
+  "frozen_model_sha256": "a65a922dbb2febda035055693ba930c7cafd55c5d565e097cf0e196cba78bdbc",
+  "heldout_used_to_refit": false,
+  "model_numerical_parameters_match_exactly": true,
+  "model_sha256": "66626652a3b70fb8784f2602fad935e9847f2bbc93f18d9130e850612a895d82",
+  "schema": 1,
+  "training_ids_and_sizes_match_ignoring_order": true,
+  "training_input_hashes_unchanged": true
+}

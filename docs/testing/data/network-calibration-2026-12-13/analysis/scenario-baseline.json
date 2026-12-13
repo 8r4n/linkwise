@@ -1,0 +1,72 @@
+{
+  "contacts": [
+    {
+      "bytes": 512,
+      "channel": 0,
+      "from": 0,
+      "group": 0,
+      "primary": true,
+      "slot": 1,
+      "to": 1
+    },
+    {
+      "bytes": 512,
+      "channel": 0,
+      "from": 1,
+      "group": 0,
+      "primary": true,
+      "slot": 8,
+      "to": 2
+    },
+    {
+      "bytes": 512,
+      "channel": 0,
+      "from": 2,
+      "group": 0,
+      "primary": true,
+      "slot": 25,
+      "to": 5
+    },
+    {
+      "bytes": 512,
+      "channel": 0,
+      "from": 0,
+      "group": 0,
+      "primary": true,
+      "slot": 4,
+      "to": 3
+    },
+    {
+      "bytes": 512,
+      "channel": 0,
+      "from": 3,
+      "group": 0,
+      "primary": true,
+      "slot": 6,
+      "to": 4
+    },
+    {
+      "bytes": 512,
+      "channel": 0,
+      "from": 4,
+      "group": 0,
+      "primary": true,
+      "slot": 9,
+      "to": 5
+    }
+  ],
+  "nodes": 6,
+  "offers": [
+    {
+      "deadline": 20,
+      "destination": 5,
+      "size": 256,
+      "source": 0,
+      "start": 0,
+      "weight": 1
+    }
+  ],
+  "outage_percent": 0,
+  "queue_limit": 4,
+  "slots": 27
+}

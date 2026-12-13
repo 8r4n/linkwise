@@ -1,0 +1,40 @@
+{
+  "caller": {
+    "fixed_seconds": {
+      "receipt_s": 55.65020610399999,
+      "session_overhead_s": 0.3345721674999993,
+      "setup_s": 8.842090396,
+      "teardown_s": 1.6886708545000033
+    },
+    "negative_slope_constrained_to_zero": false,
+    "training_ids": [
+      "calibration-clean-caller-128",
+      "calibration-clean-caller-32"
+    ],
+    "training_payload_bytes": [
+      128,
+      32
+    ],
+    "transfer_intercept_s": 42.54838188866667,
+    "transfer_seconds_per_payload_byte": 0.16868051779166673
+  },
+  "responder": {
+    "fixed_seconds": {
+      "receipt_s": 56.288118729000004,
+      "session_overhead_s": 0.34044089599998983,
+      "setup_s": 8.856278625,
+      "teardown_s": 2.4210633540000046
+    },
+    "negative_slope_constrained_to_zero": false,
+    "training_ids": [
+      "calibration-clean-responder-128",
+      "calibration-clean-responder-32"
+    ],
+    "training_payload_bytes": [
+      128,
+      32
+    ],
+    "transfer_intercept_s": 41.64229083266666,
+    "transfer_seconds_per_payload_byte": 0.1677042890729167
+  }
+}
