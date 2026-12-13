@@ -1,0 +1,12 @@
+{
+  "archive_sha256": "90c3fd335c7995297d5dc9991dcce34e76d9513d1429f4ab128ef0b60cb7ab32",
+  "manifest_sha256": "d1c60e9c09d5ec15109c8a191666a90b262aa381cf51bf9b4ce90e5896b7d1ec",
+  "method": "streaming tarfile member read with duplicate/path/type/size checks; every regular data member matched to separately hashed manifest; no extraction",
+  "path": "/home/agent/Linkwise-Qualification/station-policy-2026-12-13/raw-90c3fd335c7995297d5dc9991dcce34e76d9513d1429f4ab128ef0b60cb7ab32.tar.gz",
+  "verified": true,
+  "verified_data_bytes": 19670592,
+  "verified_regular_archive_bytes": 21028495,
+  "verified_regular_archive_files": 5822,
+  "verified_regular_data_files": 5821,
+  "verified_utc": "2026-12-13T19:01:59.936501+00:00"
+}

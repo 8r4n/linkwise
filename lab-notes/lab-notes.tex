@@ -4897,9 +4897,120 @@ the evidence index and the verified 268-file Xavier archive receipt are in the
 \href{https://github.com/8r4n/linkwise/blob/main/docs/testing/network-calibration.md}{calibration report}.
 
 \clearpage
+\section{Ranking replay and policy evaluation, 13 December 2026}
+\label{sec:station-policy-dec13}
+
+\textbf{Replay contract.}
+For \href{https://github.com/8r4n/linkwise/issues/54}{issue~\#54}, new
+rankings retain versioned input values, configuration and profile IDs,
+evaluation time, ranker and policy revisions, inventory, scoped forecasts,
+and relevant terminal attempt state. The capture bounds history to the
+latest success and the cooling failures that affect visible channels.
+Forecasts retain modeled provenance. Validation covers the whole provider
+document, while the public replay bundle retains only profile-visible
+forecast rows and a separate digest for the full source document.
+
+The read-only \texttt{link\_replay\_ranking} tool recomputes a ranking from
+those retained values. It compares the decision, order, exclusions and
+scores after restart, including when the source files are gone or the
+current profile has changed. Corrupt hashes fail validation. Legacy or
+unsupported implementation records report unavailable evidence. Replaying
+an old profile grants no authority to prepare or execute its candidate.
+
+\textbf{Declared evaluation.}
+The production ranker and freshest-eligible selector use the same station
+ranking, preparation, authorization, start and outcome methods. Their
+external evidence and eligibility rules match. Their own attempts can
+produce different cooldown exclusions. The separate evaluator has a
+paused virtual clock, a scripted shadow backend and a simulated radio.
+Policies receive no world seed, hidden outcome or future observation
+schedule. Evaluator controls are absent from production MCP.
+
+Six declared families cover accurate and misleading priors, stale-to-fresh
+inventory, input and eligibility failures, cooldown failures and deadline
+pressure. Each policy receives one admitted object, three attempts and
+a 30-second mission deadline. Development uses four seeds, producing
+24 pairs. The holdout uses 32 new seeds within those same families,
+producing 192 pairs. It does not hold out whole families or field sites.
+The paired percentile bootstrap resamples seed clusters, retaining all
+six families, 10,000 times for its declared 95\% interval.
+
+The initial plan preceded evaluation. A release-mode development launch
+at \texttt{63176c6} failed before completing its first case because exact
+clock advancement exposed millisecond timer rounding. Its output and
+binary remain retained. A pre-held-out amendment adds the same fixed
+1~ms observation tick to every attempt under both policies. Optimized
+tests now exercise fractional clock origins. The corrected source was
+frozen at \texttt{4abe091} before both formal runs, with all plan versions
+and their hashes retained.
+
+\textbf{Held-out results.}
+The corrected development run completed 24 pairs. All 192 held-out pairs
+and 384 policy runs completed on the same release executable, built with
+Rust/Cargo 1.100.1 on the Apple M4 Mac running macOS 27.2.1 ARM64.
+Neither policy was tuned after these runs.
+
+\begin{center}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Held-out count & Production & Freshest \\
+\midrule
+Offered and admitted objects & 192 & 192 \\
+Local transfer by deadline & 117 & 135 \\
+Attempts & 300 & 207 \\
+Connected / known & 194 / 268 & 169 / 194 \\
+Client transfers / known & 149 / 268 & 149 / 194 \\
+Late client transfers & 32 & 14 \\
+Timeouts with unknown outcomes & 32 & 13 \\
+Expired objects & 75 & 57 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\clearpage
+Production minus freshest deadline-completion rate is $-9.375$ percentage
+points, with the declared seed-cluster interval
+$[-11.9792,-6.25]$ percentage points. Both policies eventually complete
+149 local transfers. Four families tie on deadline completion. The
+deadline-pressure family accounts for most of the difference, with zero
+timely completions for production and 19 for freshest. The stale-to-fresh
+family slightly favors production, 15 versus 14. Production also uses
+fewer attempts under accurate priors, 39 versus 62.
+
+The outcome motivates
+\href{https://github.com/8r4n/linkwise/issues/71}{issue~\#71}, a separate
+deadline-aware selection investigation with a new held-out plan. These
+scripted results do not establish a globally better gateway selector.
+CMS acceptance, recipient retrieval, actual forecast skill and physical
+RF performance remain unmeasured here. The benchmark does not import
+the separate modem timing calibration from issue~\#62.
+
+\textbf{Verification and retained evidence.}
+Independent reconciliation checked 955 held-out ranking observations,
+507 attempts and 3,954 raw journal records, including frozen inputs,
+source and executable hashes, exact denominators and the paired interval.
+Every ranking recomputed after restart with both mutable provider files
+removed. The independent verifier rejects changed counts, duplicate
+cases and altered interval values. Development adds 120 observations
+and 498 verified journal records.
+
+Six replay tests, eleven station tests, two evaluator tests, the journal
+regression and the separately invoked managed virtual BW500 MCP test
+passed locally. Changed Rust formatting passed. Existing all-target
+Clippy warnings in unchanged files are tracked in
+\href{https://github.com/8r4n/linkwise/issues/70}{issue~\#70}.
+The documented evaluator and verification utility, compact traces,
+execution index and verified full raw archive receipt are linked from
+the \href{https://github.com/8r4n/linkwise/blob/main/docs/testing/station-policy-evaluation.md}{station policy report}.
+
+\clearpage
 \section{Next work}
 
 \begin{enumerate}[leftmargin=*]
+  \item Investigate \href{https://github.com/8r4n/linkwise/issues/71}{deadline-aware
+        station selection} using attributable node-visible estimates and
+        a newly frozen evaluation plan. Preserve the production and
+        freshest baselines and report conditions where each regresses.
   \item Run a registered stock VARA HF peer against Linkwise in each caller
         role at 500~Hz level 13 and at 2300 and 2750~Hz level 14. Capture
         the negotiated rates, exact DATA in both directions and disconnect

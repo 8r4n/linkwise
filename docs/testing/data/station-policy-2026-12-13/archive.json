@@ -1,0 +1,45 @@
+{
+  "archive_regular_bytes": 21028495,
+  "archive_regular_files": 5822,
+  "archive_sha256": "90c3fd335c7995297d5dc9991dcce34e76d9513d1429f4ab128ef0b60cb7ab32",
+  "compressed_bytes": 4072087,
+  "created_utc": "2026-12-13T19:00:42.631729+00:00",
+  "failed_development_revision": "63176c6983217150934a6d49a795739747a398f5",
+  "local_archive": "/private/tmp/linkwise-station-policy-2026-12-13-90c3fd335c7995297d5dc9991dcce34e76d9513d1429f4ab128ef0b60cb7ab32.tar.gz",
+  "manifest_data_bytes": 19670592,
+  "manifest_regular_data_files": 5821,
+  "manifest_sha256": "d1c60e9c09d5ec15109c8a191666a90b262aa381cf51bf9b4ce90e5896b7d1ec",
+  "originals_retained": true,
+  "remote_free_bytes_before_transfer": 883620892672,
+  "remote_mount": {
+    "fstype": "ext4",
+    "options": "rw,relatime,stripe=32",
+    "source": "/dev/nvme0n1",
+    "target": "/home/agent"
+  },
+  "remote_path": "/home/agent/Linkwise-Qualification/station-policy-2026-12-13/raw-90c3fd335c7995297d5dc9991dcce34e76d9513d1429f4ab128ef0b60cb7ab32.tar.gz",
+  "retrieval_commands": [
+    "scp -F ~/.ssh/jetson-rocky9-linkwise.conf xavier-linkwise-usb:/home/agent/Linkwise-Qualification/station-policy-2026-12-13/raw-90c3fd335c7995297d5dc9991dcce34e76d9513d1429f4ab128ef0b60cb7ab32.tar.gz ./raw-90c3fd335c7995297d5dc9991dcce34e76d9513d1429f4ab128ef0b60cb7ab32.tar.gz",
+    "shasum -a 256 ./raw-90c3fd335c7995297d5dc9991dcce34e76d9513d1429f4ab128ef0b60cb7ab32.tar.gz",
+    "mkdir station-policy-2026-12-13-recovered",
+    "tar -xzf ./raw-90c3fd335c7995297d5dc9991dcce34e76d9513d1429f4ab128ef0b60cb7ab32.tar.gz -C station-policy-2026-12-13-recovered"
+  ],
+  "retrieval_prerequisites": "Mac with existing pinned SSH config and USB-C Xavier reachability; choose a new recovery directory. Compare compressed SHA-256 to archive_sha256 before extracting. The data manifest excludes itself and is independently pinned by manifest_sha256.",
+  "source_revision": "4abe0917c8de4657aa99a87afbfbedb20218713e",
+  "ssh_alias": "xavier-linkwise-usb",
+  "ssh_config": "~/.ssh/jetson-rocky9-linkwise.conf",
+  "staging_path": "/private/tmp/linkwise-54-archive-stage",
+  "verification": {
+    "archive_sha256": "90c3fd335c7995297d5dc9991dcce34e76d9513d1429f4ab128ef0b60cb7ab32",
+    "manifest_sha256": "d1c60e9c09d5ec15109c8a191666a90b262aa381cf51bf9b4ce90e5896b7d1ec",
+    "method": "streaming tarfile member read with duplicate/path/type/size checks; every regular data member matched to separately hashed manifest; no extraction",
+    "path": "/home/agent/Linkwise-Qualification/station-policy-2026-12-13/raw-90c3fd335c7995297d5dc9991dcce34e76d9513d1429f4ab128ef0b60cb7ab32.tar.gz",
+    "verified": true,
+    "verified_data_bytes": 19670592,
+    "verified_regular_archive_bytes": 21028495,
+    "verified_regular_archive_files": 5822,
+    "verified_regular_data_files": 5821,
+    "verified_utc": "2026-12-13T19:01:59.936501+00:00"
+  },
+  "version": 1
+}

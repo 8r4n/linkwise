@@ -410,6 +410,19 @@ without a forecast has unknown utility and falls back to report recency.
    process. The journal records interrupted attempts on restart. It retains
    identifiers and stage outcomes without message bodies.
 
+Call the read-only `link_replay_ranking` tool with a retained `ranking_id` to
+independently recompute its decision, ordering, exclusions and score fields.
+New rankings retain a versioned, hash-checked input bundle containing the
+evaluation time, profile configuration, inventory and forecast values, and
+relevant attempt history. Replay uses those retained values even after the
+source files or current profile change. It reports unavailable evidence for
+older rankings without a bundle. Historical replay grants no authority to
+prepare or execute an old candidate under a new profile.
+
+The separate [station policy benchmark](../../docs/testing/station-policy-evaluation.md)
+uses these station methods with virtual time and simulated outcomes. Evaluator
+controls and hidden outcomes are outside the production MCP tool surface.
+
 Run the station regression on generated fixtures with
 `cargo test --locked --manifest-path rust/Cargo.toml --test olm_station`.
 Run the managed waveform case with the pinned profile.

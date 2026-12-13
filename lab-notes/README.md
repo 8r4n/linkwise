@@ -25,3 +25,7 @@ trials, unattended SmartScreen failure, and the archived x64 test environment.
 The December 13 roadmap review traces the proposed Rocky BW500 gateway trial
 from receive-only checks through conducted commissioning and links the
 parallel modem and network tasks.
+The later December 13 entries record native session ownership, paced BW500
+contact calibration, historical ranking replay and a paired station-policy
+benchmark. The policy experiment retains its initial development failure,
+pre-held-out timer amendment, complete outcome counts and scoped uncertainty.

@@ -244,11 +244,15 @@ observed RF and service outcomes are qualification work.
 \subsection{Persistence, replay, and information boundaries}
 
 After restart, the MCP client can query a previously recorded ranking
-by ID. This verifies persistence. Reproducing a ranking
-independently would require its input snapshot, configuration, evaluation
-time, forecast values, and algorithm revision. A future replay check
-should recompute the decision and compare its order and exclusions with
-the recorded result.
+by ID. New rankings also retain a versioned, hash-checked input bundle
+with the profile configuration, inventory and forecast values, evaluation
+time, relevant attempt history and ranker revision. The read-only
+\texttt{link\_replay\_ranking} tool recomputes the decision and compares
+its order, exclusions and score fields with the recorded result. It uses
+retained inputs across source-file and profile changes. Older rankings
+without a bundle report unavailable replay evidence. Historical replay
+does not authorize execution under a changed profile.
+\repolink{docs/testing/station-policy-evaluation.md}{Replay and policy evaluation evidence}.
 
 The managed journal retains the attempt identities, scoped outcomes,
 attachment lengths and digests, and waveform profile digest. The fixture's

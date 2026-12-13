@@ -1,0 +1,29 @@
+{
+  "verifier_sha256": "1ba542f14fa7917f141cdf3d111fda5469ba3126362482463bc375859ae256f1",
+  "checks": [
+    {
+      "case": "compact-control",
+      "expected_exit": 0,
+      "observed_exit": 0,
+      "diagnostic": ""
+    },
+    {
+      "case": "counts-with-updated-file-hash",
+      "expected_exit": 1,
+      "observed_exit": 1,
+      "diagnostic": "verification failed: case counts disagree with trace"
+    },
+    {
+      "case": "duplicate-case-with-updated-file-hash",
+      "expected_exit": 1,
+      "observed_exit": 1,
+      "diagnostic": "verification failed: case coverage/duplicate"
+    },
+    {
+      "case": "bootstrap-interval",
+      "expected_exit": 1,
+      "observed_exit": 1,
+      "diagnostic": "verification failed: paired bootstrap ci95_lower"
+    }
+  ]
+}
