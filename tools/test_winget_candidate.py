@@ -71,6 +71,16 @@ class CandidateTrialTests(unittest.TestCase):
         self.assertEqual(list(results), ["direct-setup", "winget-default", "winget-silent"])
         self.assertEqual(results["direct-setup"]["exitCode"], 1)
 
+    def test_isolated_winget_modes_propagate_failures(self):
+        for suite, mode in (("winget-default", "DefaultProgress"), ("winget-silent", "Silent")):
+            with self.subTest(suite=suite):
+                commands, results = self.run_trials(suite, suite)
+                self.assertEqual(list(results), [suite])
+                self.assertEqual(results[suite]["exitCode"], 1)
+                argv = commands[0][1]
+                self.assertEqual(argv[argv.index("-RunMode") + 1], mode)
+                self.assertNotIn("-DirectInstaller", argv)
+
 
 if __name__ == "__main__":
     unittest.main()

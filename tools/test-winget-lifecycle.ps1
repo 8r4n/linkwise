@@ -74,6 +74,11 @@ function Write-WinGetTimeoutEvidence([string]$Label, [int]$ProcessId, [DateTime]
 }
 
 function Invoke-BenchCommand([string]$Label, [string]$Executable, [string[]]$Arguments) {
+    # Direct Inno invocations can fail after extracting files while suppressing
+    # dialogs. Save their own log so a service-registration failure is visible.
+    if ($Arguments -contains '/SUPPRESSMSGBOXES') {
+        $Arguments += '/LOG=' + (Join-Path $EvidenceDirectory "$Label-inno.log")
+    }
     $psi = [Diagnostics.ProcessStartInfo]::new()
     $psi.FileName = $Executable
     $psi.UseShellExecute = $false

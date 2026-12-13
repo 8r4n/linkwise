@@ -121,7 +121,7 @@ jobs:
           ref: 9e465083587438769bcff8cfcbe9a1b6475849c8
           path: previous-standalone
           persist-credentials: false
-      - name: Build the older direct installer and test native station upgrades
+      - name: Build the older direct installer
         if: matrix.os == 'windows'
         shell: pwsh
         env:
@@ -133,6 +133,22 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $old = @(Get-ChildItem previous-artifacts -Filter 'linkwise-modem-0.1.0-windows-*.exe')
           if ($old.Count -ne 1) { throw 'Expected one older native installer' }
+      - name: Keep the previous installer for lifecycle tests
+        if: matrix.os == 'windows'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: winget-standalone-${{ matrix.arch }}
+          path: previous-artifacts/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Test native station installation and upgrades
+        if: matrix.os == 'windows'
+        shell: pwsh
+        env:
+          WINGET_ARCH: ${{ matrix.arch }}
+        run: |
+          $old = @(Get-ChildItem previous-artifacts -Filter 'linkwise-modem-0.1.0-windows-*.exe')
+          if ($old.Count -ne 1) { throw 'Expected one older native installer' }
           python tools/test-winget-candidate.py --suite direct --asset-dir installer-artifacts --arch $env:WINGET_ARCH --previous-installer $old[0].FullName --evidence-dir direct-evidence
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Keep the native installer lifecycle evidence
@@ -142,32 +158,54 @@ jobs:
           name: direct-evidence-${{ matrix.arch }}
           path: direct-evidence/
           if-no-files-found: warn
-      - name: Test WinGet silent and default-progress installation independently
-        if: matrix.os == 'windows'
+  winget-candidate:
+    # Keep each mode on its own disposable runner, including when the direct
+    # lifecycle fails. A failed or missing fixture still fails this job.
+    if: always() && (needs.native.result == 'success' || needs.native.result == 'failure')
+    needs: native
+    name: WinGet ${{ matrix.arch }} ${{ matrix.mode }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {arch: x64, runner: windows-2025, mode: default}
+          - {arch: x64, runner: windows-2025, mode: silent}
+          - {arch: arm64, runner: windows-11-arm, mode: default}
+          - {arch: arm64, runner: windows-11-arm, mode: silent}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.13'
+          architecture: ${{ matrix.arch }}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: linkwise-windows-${{ matrix.arch }}
+          path: installer-artifacts
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: winget-standalone-${{ matrix.arch }}
+          path: previous-artifacts
+      - name: Test WinGet installation and station lifecycle
         shell: pwsh
         env:
           WINGET_ARCH: ${{ matrix.arch }}
+          WINGET_MODE: ${{ matrix.mode }}
         run: |
           ./tools/prepare-winget-test-host.ps1
           $old = @(Get-ChildItem previous-artifacts -Filter 'linkwise-modem-0.1.0-windows-*.exe')
           if ($old.Count -ne 1) { throw 'Expected one older native installer' }
-          python tools/test-winget-candidate.py --suite winget --asset-dir installer-artifacts --arch $env:WINGET_ARCH --previous-installer $old[0].FullName --evidence-dir winget-evidence
+          python tools/test-winget-candidate.py --suite "winget-$env:WINGET_MODE" --asset-dir installer-artifacts --arch $env:WINGET_ARCH --previous-installer $old[0].FullName --evidence-dir winget-evidence
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: Keep the previous installer for testing the public release
-        if: >-
-          matrix.os == 'windows' && (startsWith(github.ref, 'refs/tags/v') ||
-          (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.release_tag != ''))
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: winget-standalone-${{ matrix.arch }}
-          path: previous-artifacts/
-          if-no-files-found: error
-          retention-days: 7
       - name: Save WinGet lifecycle results
-        if: always() && matrix.os == 'windows'
+        if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: winget-evidence-${{ matrix.arch }}
+          name: winget-evidence-${{ matrix.arch }}-${{ matrix.mode }}
           path: winget-evidence/
           if-no-files-found: warn
 
@@ -208,7 +246,7 @@ jobs:
     if: >-
       (startsWith(github.ref, 'refs/tags/v') && endsWith(github.ref, '-preview')) ||
       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.release_tag != '')
-    needs: [native, fedora]
+    needs: [native, fedora, winget-candidate]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
