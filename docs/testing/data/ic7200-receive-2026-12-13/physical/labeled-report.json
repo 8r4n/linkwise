@@ -1,0 +1,156 @@
+{
+  "by_evidence_kind": {
+    "physical_receive": {
+      "abstention_count": 1,
+      "captures": 1,
+      "confusion_matrix": {
+        "busy": {
+          "busy": 0,
+          "clear": 0,
+          "unknown": 1
+        },
+        "clear": {
+          "busy": 0,
+          "clear": 0,
+          "unknown": 0
+        },
+        "unknown": {
+          "busy": 0,
+          "clear": 0,
+          "unknown": 0
+        }
+      },
+      "false_busy_count": 0,
+      "false_clear_count": 0,
+      "known_label_error_count": 0,
+      "label_counts": {
+        "busy": 1,
+        "clear": 0,
+        "unknown": 0
+      },
+      "prediction_counts": {
+        "busy": 0,
+        "clear": 0,
+        "unknown": 1
+      },
+      "reasons": {
+        "context_mismatch": 1,
+        "context_unsupported_stale_or_missing": 1,
+        "gain_verified_not_verified": 1,
+        "squelch_open_not_verified": 1
+      },
+      "rejected_capture_count": 1,
+      "rejected_label_count": 0
+    },
+    "synthetic_fixture": {
+      "abstention_count": 0,
+      "captures": 0,
+      "confusion_matrix": {
+        "busy": {
+          "busy": 0,
+          "clear": 0,
+          "unknown": 0
+        },
+        "clear": {
+          "busy": 0,
+          "clear": 0,
+          "unknown": 0
+        },
+        "unknown": {
+          "busy": 0,
+          "clear": 0,
+          "unknown": 0
+        }
+      },
+      "false_busy_count": 0,
+      "false_clear_count": 0,
+      "known_label_error_count": 0,
+      "label_counts": {
+        "busy": 0,
+        "clear": 0,
+        "unknown": 0
+      },
+      "prediction_counts": {
+        "busy": 0,
+        "clear": 0,
+        "unknown": 0
+      },
+      "reasons": {},
+      "rejected_capture_count": 0,
+      "rejected_label_count": 0
+    }
+  },
+  "estimator": "ic7200-audio-energy-v1",
+  "evaluated_at_utc": "2026-12-13T23:10:16.693787Z",
+  "evaluator_sha256": "e1b9491818d581ab0bbcab6d71164091c9ffa5f36798b5ca8824fef127f346d4",
+  "implementation_limits": {
+    "classification_uses_unrounded_rms": true,
+    "clip_abs_sample": 32760,
+    "dc_energy_fraction_rejection": 0.95,
+    "max_duration_seconds": 120,
+    "max_wav_bytes": 67108864,
+    "reported_rms_decimal_places": 9
+  },
+  "manifest_sha256": "65081e2607d52d491ab411d7dd7c70e534088e0fd07bf5304b771c4c93ea8c45",
+  "production_integration": false,
+  "profile": {
+    "busy_above_dbfs": -30,
+    "channel": 0,
+    "channels": 2,
+    "clear_assessment_supported": false,
+    "clear_below_dbfs": -50,
+    "clear_support_basis": null,
+    "duration_tolerance_ms": 250,
+    "estimator": "ic7200-audio-energy-v1",
+    "expected_context": {
+      "frequency_hz": 15000000,
+      "gain_profile": "not-verified-at-capture",
+      "mode": "USB",
+      "passband_hz": 2400,
+      "receiver_id": "IC-7200",
+      "route_id": "hw:CARD=CODEC,DEV=0"
+    },
+    "max_age_ms": 5000,
+    "min_duration_ms": 1000,
+    "profile_id": "ic7200-physical-audio-prototype-v1",
+    "sample_rate_hz": 48000,
+    "silence_floor_dbfs": -100
+  },
+  "profile_sha256": "84fc41e99fe8be94f845c43a49637518c9125eccff895dbfb5e87e2fa640cd2f",
+  "results": [
+    {
+      "capture_id": "receive-preflight-receive-01",
+      "capture_valid": false,
+      "channel_clear": false,
+      "evidence_kind": "physical_receive",
+      "expected_wav_sha256": "309551c9b0f928f4c401a7773b9c6c34c15e42875f26508d73ebcb456e46bed4",
+      "label": {
+        "basis": "Station operator independently listened to this exact SHA-256 WAV before detector output: Recognizable radio activity. Later described possible NIST timing signal; station identity unconfirmed. Label applies only to this four-second clip; no RF-clear ground truth.",
+        "method": "independent_receive_review",
+        "value": "busy"
+      },
+      "label_error": null,
+      "observation_age_ms": 1000.0,
+      "observed_at_utc": "2026-12-13T23:10:15.693787Z",
+      "reasons": [
+        "gain_verified_not_verified",
+        "squelch_open_not_verified",
+        "context_unsupported_stale_or_missing",
+        "context_mismatch"
+      ],
+      "signal": {
+        "clipped_samples": 0,
+        "dc_energy_fraction": 3.672876249838826e-12,
+        "duration_ms": 4000.0,
+        "frames": 192000,
+        "peak_fraction": 0.2254638671875,
+        "rms_dbfs": -28.445789379
+      },
+      "state": "unknown",
+      "wav_sha256": "309551c9b0f928f4c401a7773b9c6c34c15e42875f26508d73ebcb456e46bed4"
+    }
+  ],
+  "schema_version": 1,
+  "scope": "tuned_demodulated_audio_proxy",
+  "transmit_authorized": false
+}

@@ -1,0 +1,89 @@
+{
+  "schema_version": 1,
+  "scope": "Controlled time replay of a recorded hardware response, not physical freezing of CAT or a live observation.",
+  "source_receipt_sha256": "caecfb6cb816b59d36b95a38d0a733061e78e7de2c6ac2188e0bb2307624998e",
+  "source_envelope": {
+    "data": {
+      "field_errors": {
+        "ptt_asserted": "invalid radio response: t: RPRT -11"
+      },
+      "frequency_hz": 15000000,
+      "mode": "USB",
+      "observed_at_utc": "2026-12-13T23:25:43.914845314+00:00",
+      "passband_hz": 2400,
+      "ptt_asserted": null,
+      "radio_info": "None",
+      "rf_power_fraction": 1.0,
+      "state_revision": 0
+    },
+    "errors": [],
+    "observed_at_utc": "2026-12-13T23:25:43.914856099+00:00",
+    "status": "ok",
+    "warnings": []
+  },
+  "max_age_seconds": 5,
+  "max_future_skew_seconds": 2,
+  "cases": [
+    {
+      "case": "at_age_limit",
+      "evaluated_at_utc": "2026-12-13T23:25:48.914845+00:00",
+      "assessment": {
+        "valid_for_use": true,
+        "reason": "response_timestamp_within_limit",
+        "response_age_ms": 5000.0,
+        "usable_values": {
+          "field_errors": {
+            "ptt_asserted": "invalid radio response: t: RPRT -11"
+          },
+          "frequency_hz": 15000000,
+          "mode": "USB",
+          "observed_at_utc": "2026-12-13T23:25:43.914845314+00:00",
+          "passband_hz": 2400,
+          "ptt_asserted": null,
+          "radio_info": "None",
+          "rf_power_fraction": 1.0,
+          "state_revision": 0
+        }
+      },
+      "occupancy_outcome": "unknown",
+      "channel_clear_allowed": false
+    },
+    {
+      "case": "past_age_limit",
+      "evaluated_at_utc": "2026-12-13T23:25:48.915845+00:00",
+      "assessment": {
+        "valid_for_use": false,
+        "reason": "stale_or_future_response",
+        "response_age_ms": 5001.0,
+        "usable_values": null
+      },
+      "occupancy_outcome": "unknown",
+      "channel_clear_allowed": false
+    },
+    {
+      "case": "far_stale",
+      "evaluated_at_utc": "2026-12-13T23:26:43.914845+00:00",
+      "assessment": {
+        "valid_for_use": false,
+        "reason": "stale_or_future_response",
+        "response_age_ms": 60000.0,
+        "usable_values": null
+      },
+      "occupancy_outcome": "unknown",
+      "channel_clear_allowed": false
+    },
+    {
+      "case": "beyond_future_skew",
+      "evaluated_at_utc": "2026-12-13T23:25:41.913845+00:00",
+      "assessment": {
+        "valid_for_use": false,
+        "reason": "stale_or_future_response",
+        "response_age_ms": -2001.0,
+        "usable_values": null
+      },
+      "occupancy_outcome": "unknown",
+      "channel_clear_allowed": false
+    }
+  ],
+  "source_envelope_sanitization": "Only random request/correlation IDs removed; measurement data/status/timestamps unchanged."
+}

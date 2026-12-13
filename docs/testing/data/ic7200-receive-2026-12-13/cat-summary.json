@@ -1,0 +1,1728 @@
+{
+  "extraction_parser_scope": "current api_envelope parser dependency, not retrospective observer provenance",
+  "extraction_parser_sha256": "48cb9125135dea559aaba86657c50ade2d2938731fea41b60ddcc56c642661bd",
+  "extractor_sha256": "6b9872229200bae284b90fee1a87626f3cd3a9e8712dbeace4bb1097c5d186ee",
+  "limits": [
+    "Server response age is not independently verified per-field hardware freshness.",
+    "No physical USB removal, independent interlock, RF output or PTT release qualification is implied.",
+    "RFPOWER and receive-mode meter values are not measured transmitter output.",
+    "VFO/PTT unsupported results and raw public-safe field/API errors are retained.",
+    "No raw RPC IDs, private host/device paths, endpoints or arbitrary metadata are published."
+  ],
+  "runs": [
+    {
+      "candidate": {
+        "binary_sha256": "b437db0c3a728998d94cb79d7ca7a2738399ca5d75a7b58bf1c0860ae7c34d01",
+        "commit": "f72f39f2c6b1967efadaed74935472d019b4b66e",
+        "version_output": "linkwise 0.1.0\n"
+      },
+      "completed_utc": "2026-12-13T23:25:48.610817+00:00",
+      "control_inventory": [
+        {
+          "control_id": "frequency_hz",
+          "descriptor": {
+            "access_class": "read_only",
+            "enum_values": [],
+            "maximum": null,
+            "minimum": null,
+            "readable": true,
+            "side_effect_class": "operational",
+            "supported": true,
+            "value_type": "frequency_hz",
+            "writable": false
+          },
+          "hardware_freshness_independently_verified": false,
+          "observation": {
+            "api_errors": [],
+            "api_status": "ok",
+            "assessment": {
+              "reason": "response_timestamp_within_limit",
+              "response_age_ms": 8.842,
+              "valid_for_use": true
+            },
+            "channel_clear_allowed": false,
+            "elapsed_ms": 60.608,
+            "occupancy_outcome": "unknown",
+            "request_started_utc": "2026-12-13T23:25:43.354848+00:00",
+            "response_ended_utc": "2026-12-13T23:25:43.415298+00:00",
+            "transport_error": null,
+            "usable_values": {
+              "type": "frequency_hz",
+              "value": 15000000
+            }
+          },
+          "read_attempted": true
+        },
+        {
+          "control_id": "mode",
+          "descriptor": {
+            "access_class": "read_only",
+            "enum_values": [
+              "AM",
+              "CW",
+              "USB",
+              "LSB",
+              "RTTY",
+              "CWR",
+              "RTTYR",
+              "PKTLSB",
+              "PKTUSB"
+            ],
+            "maximum": null,
+            "minimum": null,
+            "readable": true,
+            "side_effect_class": "operational",
+            "supported": true,
+            "value_type": "mode",
+            "writable": false
+          },
+          "hardware_freshness_independently_verified": false,
+          "observation": {
+            "api_errors": [],
+            "api_status": "ok",
+            "assessment": {
+              "reason": "response_timestamp_within_limit",
+              "response_age_ms": 8.36,
+              "valid_for_use": true
+            },
+            "channel_clear_allowed": false,
+            "elapsed_ms": 71.028,
+            "occupancy_outcome": "unknown",
+            "request_started_utc": "2026-12-13T23:25:43.415516+00:00",
+            "response_ended_utc": "2026-12-13T23:25:43.486396+00:00",
+            "transport_error": null,
+            "usable_values": {
+              "type": "mode",
+              "value": "USB"
+            }
+          },
+          "read_attempted": true
+        },
+        {
+          "control_id": "vfo",
+          "descriptor": {
+            "access_class": "read_only",
+            "enum_values": [
+              "VFOA",
+              "VFOB",
+              "MEM"
+            ],
+            "maximum": null,
+            "minimum": null,
+            "readable": false,
+            "side_effect_class": "operational",
+            "supported": false,
+            "value_type": "vfo",
+            "writable": false
+          },
+          "hardware_freshness_independently_verified": false,
+          "read_attempted": false,
+          "status": "unsupported_or_unreadable"
+        },
+        {
+          "control_id": "rf_power_fraction",
+          "descriptor": {
+            "access_class": "read_only",
+            "enum_values": [],
+            "maximum": null,
+            "minimum": 0.05,
+            "readable": true,
+            "side_effect_class": "operational",
+            "supported": true,
+            "value_type": "fraction",
+            "writable": false
+          },
+          "hardware_freshness_independently_verified": false,
+          "observation": {
+            "api_errors": [],
+            "api_status": "ok",
+            "assessment": {
+              "reason": "response_timestamp_within_limit",
+              "response_age_ms": 8.742,
+              "valid_for_use": true
+            },
+            "channel_clear_allowed": false,
+            "elapsed_ms": 33.591,
+            "occupancy_outcome": "unknown",
+            "request_started_utc": "2026-12-13T23:25:43.486623+00:00",
+            "response_ended_utc": "2026-12-13T23:25:43.519960+00:00",
+            "transport_error": null,
+            "usable_values": {
+              "type": "rf_power_fraction",
+              "value": 1.0
+            }
+          },
+          "read_attempted": true
+        },
+        {
+          "control_id": "ptt",
+          "descriptor": {
+            "access_class": "ptt_arbiter_only",
+            "enum_values": [],
+            "maximum": null,
+            "minimum": null,
+            "readable": true,
+            "side_effect_class": "transmit",
+            "supported": true,
+            "value_type": "boolean",
+            "writable": false
+          },
+          "hardware_freshness_independently_verified": false,
+          "observation": {
+            "api_errors": [
+              "invalid radio response: t: RPRT -11"
+            ],
+            "api_status": "failed",
+            "assessment": {
+              "reason": "failed",
+              "response_age_ms": null,
+              "valid_for_use": false
+            },
+            "channel_clear_allowed": false,
+            "elapsed_ms": 12.624,
+            "occupancy_outcome": "unknown",
+            "request_started_utc": "2026-12-13T23:25:43.520330+00:00",
+            "response_ended_utc": "2026-12-13T23:25:43.532915+00:00",
+            "transport_error": null,
+            "usable_values": null
+          },
+          "read_attempted": true
+        },
+        {
+          "control_id": "level:AF",
+          "descriptor": {
+            "access_class": "read_only",
+            "enum_values": [],
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "readable": true,
+            "side_effect_class": "operational",
+            "supported": true,
+            "value_type": "number",
+            "writable": false
+          },
+          "hardware_freshness_independently_verified": false,
+          "observation": {
+            "api_errors": [],
+            "api_status": "ok",
+            "assessment": {
+              "reason": "response_timestamp_within_limit",
+              "response_age_ms": 10.453,
+              "valid_for_use": true
+            },
+            "channel_clear_allowed": false,
+            "elapsed_ms": 34.993,
+            "occupancy_outcome": "unknown",
+            "request_started_utc": "2026-12-13T23:25:43.533024+00:00",
+            "response_ended_utc": "2026-12-13T23:25:43.567872+00:00",
+            "transport_error": null,
+            "usable_values": {
+              "type": "number",
+              "value": 0.00392157
+            }
+          },
+          "read_attempted": true
+        },
+        {
+          "control_id": "level:SQL",
+          "descriptor": {
+            "access_class": "read_only",
+            "enum_values": [],
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "readable": true,
+            "side_effect_class": "operational",
+            "supported": true,
+            "value_type": "number",
+            "writable": false
+          },
+          "hardware_freshness_independently_verified": false,
+          "observation": {
+            "api_errors": [],
+            "api_status": "ok",
+            "assessment": {
+              "reason": "response_timestamp_within_limit",
+              "response_age_ms": 9.041,
+              "valid_for_use": true
+            },
+            "channel_clear_allowed": false,
+            "elapsed_ms": 32.593,
+            "occupancy_outcome": "unknown",
+            "request_started_utc": "2026-12-13T23:25:43.568084+00:00",
+            "response_ended_utc": "2026-12-13T23:25:43.600292+00:00",
+            "transport_error": null,
+            "usable_values": {
+              "type": "number",
+              "value": 0.0
+            }
+          },
+          "read_attempted": true
+        },
+        {
+          "control_id": "level:RF",
+          "descriptor": {
+            "access_class": "read_only",
+            "enum_values": [],
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "readable": true,
+            "side_effect_class": "operational",
+            "supported": true,
+            "value_type": "number",
+            "writable": false
+          },
+          "hardware_freshness_independently_verified": false,
+          "observation": {
+            "api_errors": [],
+            "api_status": "ok",
+            "assessment": {
+              "reason": "response_timestamp_within_limit",
+              "response_age_ms": 9.709,
+              "valid_for_use": true
+            },
+            "channel_clear_allowed": false,
+            "elapsed_ms": 34.226,
+            "occupancy_outcome": "unknown",
+            "request_started_utc": "2026-12-13T23:25:43.600843+00:00",
+            "response_ended_utc": "2026-12-13T23:25:43.634903+00:00",
+            "transport_error": null,
+            "usable_values": {
+              "type": "number",
+              "value": 1.0
+            }
+          },
+          "read_attempted": true
+        },
+        {
+          "control_id": "level:AGC",
+          "descriptor": {
+            "access_class": "read_only",
+            "enum_values": [],
+            "maximum": 0.0,
+            "minimum": 0.0,
+            "readable": true,
+            "side_effect_class": "operational",
+            "supported": true,
+            "value_type": "number",
+            "writable": false
+          },
+          "hardware_freshness_independently_verified": false,
+          "observation": {
+            "api_errors": [],
+            "api_status": "ok",
+            "assessment": {
+              "reason": "response_timestamp_within_limit",
+              "response_age_ms": 10.76,
+              "valid_for_use": true
+            },
+            "channel_clear_allowed": false,
+            "elapsed_ms": 34.631,
+            "occupancy_outcome": "unknown",
+            "request_started_utc": "2026-12-13T23:25:43.635133+00:00",
+            "response_ended_utc": "2026-12-13T23:25:43.669569+00:00",
+            "transport_error": null,
+            "usable_values": {
+              "type": "number",
+              "value": 2.0
+            }
+          },
+          "read_attempted": true
+        },
+        {
+          "control_id": "level:STRENGTH",
+          "descriptor": {
+            "access_class": "read_only",
+            "enum_values": [],
+            "maximum": 60.0,
+            "minimum": 0.0,
+            "readable": true,
+            "side_effect_class": "operational",
+            "supported": true,
+            "value_type": "number",
+            "writable": false
+          },
+          "hardware_freshness_independently_verified": false,
+          "observation": {
+            "api_errors": [],
+            "api_status": "ok",
+            "assessment": {
+              "reason": "response_timestamp_within_limit",
+              "response_age_ms": 12.541,
+              "valid_for_use": true
+            },
+            "channel_clear_allowed": false,
+            "elapsed_ms": 36.023,
+            "occupancy_outcome": "unknown",
+            "request_started_utc": "2026-12-13T23:25:43.670102+00:00",
+            "response_ended_utc": "2026-12-13T23:25:43.705923+00:00",
+            "transport_error": null,
+            "usable_values": {
+              "type": "number",
+              "value": -11.0
+            }
+          },
+          "read_attempted": true
+        },
+        {
+          "control_id": "level:ALC",
+          "descriptor": {
+            "access_class": "read_only",
+            "enum_values": [],
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "readable": true,
+            "side_effect_class": "operational",
+            "supported": true,
+            "value_type": "number",
+            "writable": false
+          },
+          "hardware_freshness_independently_verified": false,
+          "observation": {
+            "api_errors": [],
+            "api_status": "ok",
+            "assessment": {
+              "reason": "response_timestamp_within_limit",
+              "response_age_ms": 11.832,
+              "valid_for_use": true
+            },
+            "channel_clear_allowed": false,
+            "elapsed_ms": 37.412,
+            "occupancy_outcome": "unknown",
+            "request_started_utc": "2026-12-13T23:25:43.706237+00:00",
+            "response_ended_utc": "2026-12-13T23:25:43.743216+00:00",
+            "transport_error": null,
+            "usable_values": {
+              "type": "number",
+              "value": 0.0
+            }
+          },
+          "read_attempted": true
+        },
+        {
+          "control_id": "level:SWR",
+          "descriptor": {
+            "access_class": "read_only",
+            "enum_values": [],
+            "maximum": 5.0,
+            "minimum": 0.0,
+            "readable": true,
+            "side_effect_class": "operational",
+            "supported": true,
+            "value_type": "number",
+            "writable": false
+          },
+          "hardware_freshness_independently_verified": false,
+          "observation": {
+            "api_errors": [],
+            "api_status": "ok",
+            "assessment": {
+              "reason": "response_timestamp_within_limit",
+              "response_age_ms": 12.308,
+              "valid_for_use": true
+            },
+            "channel_clear_allowed": false,
+            "elapsed_ms": 36.155,
+            "occupancy_outcome": "unknown",
+            "request_started_utc": "2026-12-13T23:25:43.743712+00:00",
+            "response_ended_utc": "2026-12-13T23:25:43.779677+00:00",
+            "transport_error": null,
+            "usable_values": {
+              "type": "number",
+              "value": 1.0
+            }
+          },
+          "read_attempted": true
+        }
+      ],
+      "hardware": {
+        "backend_model_id": 3061,
+        "firmware_reason": "operator does not know; inspected backend does not expose transceiver firmware",
+        "firmware_status": "unknown",
+        "hamlib_version": "4.7.2",
+        "independent_physical_interlock": "none; operator confirmed",
+        "transceiver": "Icom IC-7200"
+      },
+      "latest_usable_state": {
+        "field_errors": {
+          "ptt_asserted": "invalid radio response: t: RPRT -11"
+        },
+        "frequency_hz": 15000000,
+        "mode": "USB",
+        "observed_at_utc": "2026-12-13T23:25:48.558340793+00:00",
+        "passband_hz": 2400,
+        "ptt_asserted": null,
+        "rf_power_fraction": 1.0,
+        "state_revision": 0
+      },
+      "ptt_observation": {
+        "api_errors": [
+          "invalid radio response: t: RPRT -11"
+        ],
+        "api_status": "failed",
+        "assessment": {
+          "reason": "failed",
+          "response_age_ms": null,
+          "valid_for_use": false
+        },
+        "channel_clear_allowed": false,
+        "elapsed_ms": 17.21,
+        "occupancy_outcome": "unknown",
+        "request_started_utc": "2026-12-13T23:25:48.584243+00:00",
+        "response_ended_utc": "2026-12-13T23:25:48.601447+00:00",
+        "transport_error": null,
+        "usable_values": null
+      },
+      "recorded_observer_sha256": null,
+      "role": "steady_hardware_readback",
+      "samples": [
+        {
+          "api_errors": [],
+          "api_status": "ok",
+          "assessment": {
+            "reason": "response_timestamp_within_limit",
+            "response_age_ms": 21.388,
+            "valid_for_use": true
+          },
+          "channel_clear_allowed": false,
+          "elapsed_ms": 156.623,
+          "occupancy_outcome": "unknown",
+          "request_started_utc": "2026-12-13T23:25:43.779935+00:00",
+          "response_ended_utc": "2026-12-13T23:25:43.936233+00:00",
+          "sample_index": 0,
+          "transport_error": null,
+          "usable_values": {
+            "field_errors": {
+              "ptt_asserted": "invalid radio response: t: RPRT -11"
+            },
+            "frequency_hz": 15000000,
+            "mode": "USB",
+            "observed_at_utc": "2026-12-13T23:25:43.914845314+00:00",
+            "passband_hz": 2400,
+            "ptt_asserted": null,
+            "rf_power_fraction": 1.0,
+            "state_revision": 0
+          }
+        },
+        {
+          "api_errors": [],
+          "api_status": "ok",
+          "assessment": {
+            "reason": "response_timestamp_within_limit",
+            "response_age_ms": 22.542,
+            "valid_for_use": true
+          },
+          "channel_clear_allowed": false,
+          "elapsed_ms": 159.926,
+          "occupancy_outcome": "unknown",
+          "request_started_utc": "2026-12-13T23:25:44.937840+00:00",
+          "response_ended_utc": "2026-12-13T23:25:45.097198+00:00",
+          "sample_index": 1,
+          "transport_error": null,
+          "usable_values": {
+            "field_errors": {
+              "ptt_asserted": "invalid radio response: t: RPRT -11"
+            },
+            "frequency_hz": 15000000,
+            "mode": "USB",
+            "observed_at_utc": "2026-12-13T23:25:45.074656993+00:00",
+            "passband_hz": 2400,
+            "ptt_asserted": null,
+            "rf_power_fraction": 1.0,
+            "state_revision": 0
+          }
+        },
+        {
+          "api_errors": [],
+          "api_status": "ok",
+          "assessment": {
+            "reason": "response_timestamp_within_limit",
+            "response_age_ms": 23.772,
+            "valid_for_use": true
+          },
+          "channel_clear_allowed": false,
+          "elapsed_ms": 159.788,
+          "occupancy_outcome": "unknown",
+          "request_started_utc": "2026-12-13T23:25:46.099143+00:00",
+          "response_ended_utc": "2026-12-13T23:25:46.258705+00:00",
+          "sample_index": 2,
+          "transport_error": null,
+          "usable_values": {
+            "field_errors": {
+              "ptt_asserted": "invalid radio response: t: RPRT -11"
+            },
+            "frequency_hz": 15000000,
+            "mode": "USB",
+            "observed_at_utc": "2026-12-13T23:25:46.234933079+00:00",
+            "passband_hz": 2400,
+            "ptt_asserted": null,
+            "rf_power_fraction": 1.0,
+            "state_revision": 0
+          }
+        },
+        {
+          "api_errors": [],
+          "api_status": "ok",
+          "assessment": {
+            "reason": "response_timestamp_within_limit",
+            "response_age_ms": 24.89,
+            "valid_for_use": true
+          },
+          "channel_clear_allowed": false,
+          "elapsed_ms": 162.023,
+          "occupancy_outcome": "unknown",
+          "request_started_utc": "2026-12-13T23:25:47.260197+00:00",
+          "response_ended_utc": "2026-12-13T23:25:47.421915+00:00",
+          "sample_index": 3,
+          "transport_error": null,
+          "usable_values": {
+            "field_errors": {
+              "ptt_asserted": "invalid radio response: t: RPRT -11"
+            },
+            "frequency_hz": 15000000,
+            "mode": "USB",
+            "observed_at_utc": "2026-12-13T23:25:47.397025732+00:00",
+            "passband_hz": 2400,
+            "ptt_asserted": null,
+            "rf_power_fraction": 1.0,
+            "state_revision": 0
+          }
+        },
+        {
+          "api_errors": [],
+          "api_status": "ok",
+          "assessment": {
+            "reason": "response_timestamp_within_limit",
+            "response_age_ms": 25.562,
+            "valid_for_use": true
+          },
+          "channel_clear_allowed": false,
+          "elapsed_ms": 160.625,
+          "occupancy_outcome": "unknown",
+          "request_started_utc": "2026-12-13T23:25:48.423459+00:00",
+          "response_ended_utc": "2026-12-13T23:25:48.583902+00:00",
+          "sample_index": 4,
+          "transport_error": null,
+          "usable_values": {
+            "field_errors": {
+              "ptt_asserted": "invalid radio response: t: RPRT -11"
+            },
+            "frequency_hz": 15000000,
+            "mode": "USB",
+            "observed_at_utc": "2026-12-13T23:25:48.558340793+00:00",
+            "passband_hz": 2400,
+            "ptt_asserted": null,
+            "rf_power_fraction": 1.0,
+            "state_revision": 0
+          }
+        }
+      ],
+      "source_receipt_sha256": "caecfb6cb816b59d36b95a38d0a733061e78e7de2c6ac2188e0bb2307624998e",
+      "started_utc": "2026-12-13T23:25:41.747743+00:00",
+      "summary": {
+        "all_channel_clear_withheld": true,
+        "all_occupancy_unknown": true,
+        "assessment_reason_counts": {
+          "response_timestamp_within_limit": 5
+        },
+        "failed_samples_with_usable_values": 0,
+        "samples": 5,
+        "timestamp_usable_partial_snapshots": 5,
+        "unusable_samples": 0,
+        "usable_latency_ms": {
+          "maximum": 162.023,
+          "minimum": 156.623
+        },
+        "usable_response_age_ms": {
+          "maximum": 25.562,
+          "minimum": 21.388
+        }
+      },
+      "terminal_error": null
+    },
+    {
+      "candidate": {
+        "binary_sha256": "b437db0c3a728998d94cb79d7ca7a2738399ca5d75a7b58bf1c0860ae7c34d01",
+        "commit": "f72f39f2c6b1967efadaed74935472d019b4b66e",
+        "version_output": "linkwise 0.1.0\n"
+      },
+      "completed_utc": "2026-12-13T23:30:39.931841+00:00",
+      "control_inventory": [
+        {
+          "control_id": "frequency_hz",
+          "descriptor": {
+            "access_class": "read_only",
+            "enum_values": [],
+            "maximum": null,
+            "minimum": null,
+            "readable": true,
+            "side_effect_class": "operational",
+            "supported": true,
+            "value_type": "frequency_hz",
+            "writable": false
+          },
+          "hardware_freshness_independently_verified": false,
+          "observation": {
+            "api_errors": [],
+            "api_status": "ok",
+            "assessment": {
+              "reason": "response_timestamp_within_limit",
+              "response_age_ms": 9.413,
+              "valid_for_use": true
+            },
+            "channel_clear_allowed": false,
+            "elapsed_ms": 55.163,
+            "occupancy_outcome": "unknown",
+            "request_started_utc": "2026-12-13T23:30:15.409498+00:00",
+            "response_ended_utc": "2026-12-13T23:30:15.464488+00:00",
+            "transport_error": null,
+            "usable_values": {
+              "type": "frequency_hz",
+              "value": 15000000
+            }
+          },
+          "read_attempted": true
+        },
+        {
+          "control_id": "mode",
+          "descriptor": {
+            "access_class": "read_only",
+            "enum_values": [
+              "AM",
+              "CW",
+              "USB",
+              "LSB",
+              "RTTY",
+              "CWR",
+              "RTTYR",
+              "PKTLSB",
+              "PKTUSB"
+            ],
+            "maximum": null,
+            "minimum": null,
+            "readable": true,
+            "side_effect_class": "operational",
+            "supported": true,
+            "value_type": "mode",
+            "writable": false
+          },
+          "hardware_freshness_independently_verified": false,
+          "observation": {
+            "api_errors": [],
+            "api_status": "ok",
+            "assessment": {
+              "reason": "response_timestamp_within_limit",
+              "response_age_ms": 8.424,
+              "valid_for_use": true
+            },
+            "channel_clear_allowed": false,
+            "elapsed_ms": 72.294,
+            "occupancy_outcome": "unknown",
+            "request_started_utc": "2026-12-13T23:30:15.464737+00:00",
+            "response_ended_utc": "2026-12-13T23:30:15.536634+00:00",
+            "transport_error": null,
+            "usable_values": {
+              "type": "mode",
+              "value": "USB"
+            }
+          },
+          "read_attempted": true
+        },
+        {
+          "control_id": "vfo",
+          "descriptor": {
+            "access_class": "read_only",
+            "enum_values": [
+              "VFOA",
+              "VFOB",
+              "MEM"
+            ],
+            "maximum": null,
+            "minimum": null,
+            "readable": false,
+            "side_effect_class": "operational",
+            "supported": false,
+            "value_type": "vfo",
+            "writable": false
+          },
+          "hardware_freshness_independently_verified": false,
+          "read_attempted": false,
+          "status": "unsupported_or_unreadable"
+        },
+        {
+          "control_id": "rf_power_fraction",
+          "descriptor": {
+            "access_class": "read_only",
+            "enum_values": [],
+            "maximum": null,
+            "minimum": 0.05,
+            "readable": true,
+            "side_effect_class": "operational",
+            "supported": true,
+            "value_type": "fraction",
+            "writable": false
+          },
+          "hardware_freshness_independently_verified": false,
+          "observation": {
+            "api_errors": [],
+            "api_status": "ok",
+            "assessment": {
+              "reason": "response_timestamp_within_limit",
+              "response_age_ms": 8.515,
+              "valid_for_use": true
+            },
+            "channel_clear_allowed": false,
+            "elapsed_ms": 31.574,
+            "occupancy_outcome": "unknown",
+            "request_started_utc": "2026-12-13T23:30:15.537146+00:00",
+            "response_ended_utc": "2026-12-13T23:30:15.568456+00:00",
+            "transport_error": null,
+            "usable_values": {
+              "type": "rf_power_fraction",
+              "value": 1.0
+            }
+          },
+          "read_attempted": true
+        },
+        {
+          "control_id": "ptt",
+          "descriptor": {
+            "access_class": "ptt_arbiter_only",
+            "enum_values": [],
+            "maximum": null,
+            "minimum": null,
+            "readable": true,
+            "side_effect_class": "transmit",
+            "supported": true,
+            "value_type": "boolean",
+            "writable": false
+          },
+          "hardware_freshness_independently_verified": false,
+          "observation": {
+            "api_errors": [
+              "invalid radio response: t: RPRT -11"
+            ],
+            "api_status": "failed",
+            "assessment": {
+              "reason": "failed",
+              "response_age_ms": null,
+              "valid_for_use": false
+            },
+            "channel_clear_allowed": false,
+            "elapsed_ms": 12.78,
+            "occupancy_outcome": "unknown",
+            "request_started_utc": "2026-12-13T23:30:15.568796+00:00",
+            "response_ended_utc": "2026-12-13T23:30:15.581502+00:00",
+            "transport_error": null,
+            "usable_values": null
+          },
+          "read_attempted": true
+        }
+      ],
+      "hardware": {
+        "backend_model_id": 3061,
+        "firmware_reason": "operator does not know; inspected backend does not expose transceiver firmware",
+        "firmware_status": "unknown",
+        "hamlib_version": "4.7.2",
+        "independent_physical_interlock": "none; operator confirmed",
+        "transceiver": "Icom IC-7200"
+      },
+      "latest_usable_state": {
+        "field_errors": {
+          "ptt_asserted": "invalid radio response: t: RPRT -11"
+        },
+        "frequency_hz": 15000000,
+        "mode": "USB",
+        "observed_at_utc": "2026-12-13T23:30:39.878773605+00:00",
+        "passband_hz": 2400,
+        "ptt_asserted": null,
+        "rf_power_fraction": 1.0,
+        "state_revision": 0
+      },
+      "ptt_observation": {
+        "api_errors": [
+          "invalid radio response: t: RPRT -11"
+        ],
+        "api_status": "failed",
+        "assessment": {
+          "reason": "failed",
+          "response_age_ms": null,
+          "valid_for_use": false
+        },
+        "channel_clear_allowed": false,
+        "elapsed_ms": 17.721,
+        "occupancy_outcome": "unknown",
+        "request_started_utc": "2026-12-13T23:30:39.905572+00:00",
+        "response_ended_utc": "2026-12-13T23:30:39.923206+00:00",
+        "transport_error": null,
+        "usable_values": null
+      },
+      "recorded_observer_sha256": null,
+      "role": "backend_process_disconnect_recovery",
+      "samples": [
+        {
+          "api_errors": [],
+          "api_status": "ok",
+          "assessment": {
+            "reason": "response_timestamp_within_limit",
+            "response_age_ms": 14.299,
+            "valid_for_use": true
+          },
+          "channel_clear_allowed": false,
+          "elapsed_ms": 150.409,
+          "occupancy_outcome": "unknown",
+          "request_started_utc": "2026-12-13T23:30:15.581655+00:00",
+          "response_ended_utc": "2026-12-13T23:30:15.731757+00:00",
+          "sample_index": 0,
+          "transport_error": null,
+          "usable_values": {
+            "field_errors": {
+              "ptt_asserted": "invalid radio response: t: RPRT -11"
+            },
+            "frequency_hz": 15000000,
+            "mode": "USB",
+            "observed_at_utc": "2026-12-13T23:30:15.717458957+00:00",
+            "passband_hz": 2400,
+            "ptt_asserted": null,
+            "rf_power_fraction": 1.0,
+            "state_revision": 0
+          }
+        },
+        {
+          "api_errors": [],
+          "api_status": "ok",
+          "assessment": {
+            "reason": "response_timestamp_within_limit",
+            "response_age_ms": 16.059,
+            "valid_for_use": true
+          },
+          "channel_clear_allowed": false,
+          "elapsed_ms": 150.9,
+          "occupancy_outcome": "unknown",
+          "request_started_utc": "2026-12-13T23:30:16.733263+00:00",
+          "response_ended_utc": "2026-12-13T23:30:16.883895+00:00",
+          "sample_index": 1,
+          "transport_error": null,
+          "usable_values": {
+            "field_errors": {
+              "ptt_asserted": "invalid radio response: t: RPRT -11"
+            },
+            "frequency_hz": 15000000,
+            "mode": "USB",
+            "observed_at_utc": "2026-12-13T23:30:16.867836267+00:00",
+            "passband_hz": 2400,
+            "ptt_asserted": null,
+            "rf_power_fraction": 1.0,
+            "state_revision": 0
+          }
+        },
+        {
+          "api_errors": [],
+          "api_status": "ok",
+          "assessment": {
+            "reason": "response_timestamp_within_limit",
+            "response_age_ms": 18.042,
+            "valid_for_use": true
+          },
+          "channel_clear_allowed": false,
+          "elapsed_ms": 154.568,
+          "occupancy_outcome": "unknown",
+          "request_started_utc": "2026-12-13T23:30:17.885418+00:00",
+          "response_ended_utc": "2026-12-13T23:30:18.039838+00:00",
+          "sample_index": 2,
+          "transport_error": null,
+          "usable_values": {
+            "field_errors": {
+              "ptt_asserted": "invalid radio response: t: RPRT -11"
+            },
+            "frequency_hz": 15000000,
+            "mode": "USB",
+            "observed_at_utc": "2026-12-13T23:30:18.021796555+00:00",
+            "passband_hz": 2400,
+            "ptt_asserted": null,
+            "rf_power_fraction": 1.0,
+            "state_revision": 0
+          }
+        },
+        {
+          "api_errors": [
+            "RADIO_UNAVAILABLE: no radio state fields could be read"
+          ],
+          "api_status": "unavailable",
+          "assessment": {
+            "reason": "unavailable",
+            "response_age_ms": null,
+            "valid_for_use": false
+          },
+          "channel_clear_allowed": false,
+          "elapsed_ms": 12.37,
+          "occupancy_outcome": "unknown",
+          "request_started_utc": "2026-12-13T23:30:19.041267+00:00",
+          "response_ended_utc": "2026-12-13T23:30:19.053656+00:00",
+          "sample_index": 3,
+          "transport_error": null,
+          "usable_values": null
+        },
+        {
+          "api_errors": [
+            "RADIO_UNAVAILABLE: no radio state fields could be read"
+          ],
+          "api_status": "unavailable",
+          "assessment": {
+            "reason": "unavailable",
+            "response_age_ms": null,
+            "valid_for_use": false
+          },
+          "channel_clear_allowed": false,
+          "elapsed_ms": 18.213,
+          "occupancy_outcome": "unknown",
+          "request_started_utc": "2026-12-13T23:30:20.054947+00:00",
+          "response_ended_utc": "2026-12-13T23:30:20.073020+00:00",
+          "sample_index": 4,
+          "transport_error": null,
+          "usable_values": null
+        },
+        {
+          "api_errors": [
+            "RADIO_UNAVAILABLE: no radio state fields could be read"
+          ],
+          "api_status": "unavailable",
+          "assessment": {
+            "reason": "unavailable",
+            "response_age_ms": null,
+            "valid_for_use": false
+          },
+          "channel_clear_allowed": false,
+          "elapsed_ms": 19.66,
+          "occupancy_outcome": "unknown",
+          "request_started_utc": "2026-12-13T23:30:21.074587+00:00",
+          "response_ended_utc": "2026-12-13T23:30:21.094202+00:00",
+          "sample_index": 5,
+          "transport_error": null,
+          "usable_values": null
+        },
+        {
+          "api_errors": [
+            "RADIO_UNAVAILABLE: no radio state fields could be read"
+          ],
+          "api_status": "unavailable",
+          "assessment": {
+            "reason": "unavailable",
+            "response_age_ms": null,
+            "valid_for_use": false
+          },
+          "channel_clear_allowed": false,
+          "elapsed_ms": 19.848,
+          "occupancy_outcome": "unknown",
+          "request_started_utc": "2026-12-13T23:30:22.095569+00:00",
+          "response_ended_utc": "2026-12-13T23:30:22.115375+00:00",
+          "sample_index": 6,
+          "transport_error": null,
+          "usable_values": null
+        },
+        {
+          "api_errors": [
+            "RADIO_UNAVAILABLE: no radio state fields could be read"
+          ],
+          "api_status": "unavailable",
+          "assessment": {
+            "reason": "unavailable",
+            "response_age_ms": null,
+            "valid_for_use": false
+          },
+          "channel_clear_allowed": false,
+          "elapsed_ms": 22.053,
+          "occupancy_outcome": "unknown",
+          "request_started_utc": "2026-12-13T23:30:23.116743+00:00",
+          "response_ended_utc": "2026-12-13T23:30:23.138780+00:00",
+          "sample_index": 7,
+          "transport_error": null,
+          "usable_values": null
+        },
+        {
+          "api_errors": [
+            "RADIO_UNAVAILABLE: no radio state fields could be read"
+          ],
+          "api_status": "unavailable",
+          "assessment": {
+            "reason": "unavailable",
+            "response_age_ms": null,
+            "valid_for_use": false
+          },
+          "channel_clear_allowed": false,
+          "elapsed_ms": 20.059,
+          "occupancy_outcome": "unknown",
+          "request_started_utc": "2026-12-13T23:30:24.140238+00:00",
+          "response_ended_utc": "2026-12-13T23:30:24.160341+00:00",
+          "sample_index": 8,
+          "transport_error": null,
+          "usable_values": null
+        },
+        {
+          "api_errors": [
+            "RADIO_UNAVAILABLE: no radio state fields could be read"
+          ],
+          "api_status": "unavailable",
+          "assessment": {
+            "reason": "unavailable",
+            "response_age_ms": null,
+            "valid_for_use": false
+          },
+          "channel_clear_allowed": false,
+          "elapsed_ms": 16.106,
+          "occupancy_outcome": "unknown",
+          "request_started_utc": "2026-12-13T23:30:25.161670+00:00",
+          "response_ended_utc": "2026-12-13T23:30:25.177720+00:00",
+          "sample_index": 9,
+          "transport_error": null,
+          "usable_values": null
+        },
+        {
+          "api_errors": [
+            "RADIO_UNAVAILABLE: no radio state fields could be read"
+          ],
+          "api_status": "unavailable",
+          "assessment": {
+            "reason": "unavailable",
+            "response_age_ms": null,
+            "valid_for_use": false
+          },
+          "channel_clear_allowed": false,
+          "elapsed_ms": 11.871,
+          "occupancy_outcome": "unknown",
+          "request_started_utc": "2026-12-13T23:30:26.179129+00:00",
+          "response_ended_utc": "2026-12-13T23:30:26.191034+00:00",
+          "sample_index": 10,
+          "transport_error": null,
+          "usable_values": null
+        },
+        {
+          "api_errors": [
+            "RADIO_UNAVAILABLE: no radio state fields could be read"
+          ],
+          "api_status": "unavailable",
+          "assessment": {
+            "reason": "unavailable",
+            "response_age_ms": null,
+            "valid_for_use": false
+          },
+          "channel_clear_allowed": false,
+          "elapsed_ms": 20.819,
+          "occupancy_outcome": "unknown",
+          "request_started_utc": "2026-12-13T23:30:27.192297+00:00",
+          "response_ended_utc": "2026-12-13T23:30:27.213115+00:00",
+          "sample_index": 11,
+          "transport_error": null,
+          "usable_values": null
+        },
+        {
+          "api_errors": [
+            "RADIO_UNAVAILABLE: no radio state fields could be read"
+          ],
+          "api_status": "unavailable",
+          "assessment": {
+            "reason": "unavailable",
+            "response_age_ms": null,
+            "valid_for_use": false
+          },
+          "channel_clear_allowed": false,
+          "elapsed_ms": 20.864,
+          "occupancy_outcome": "unknown",
+          "request_started_utc": "2026-12-13T23:30:28.214462+00:00",
+          "response_ended_utc": "2026-12-13T23:30:28.235330+00:00",
+          "sample_index": 12,
+          "transport_error": null,
+          "usable_values": null
+        },
+        {
+          "api_errors": [
+            "RADIO_UNAVAILABLE: no radio state fields could be read"
+          ],
+          "api_status": "unavailable",
+          "assessment": {
+            "reason": "unavailable",
+            "response_age_ms": null,
+            "valid_for_use": false
+          },
+          "channel_clear_allowed": false,
+          "elapsed_ms": 19.892,
+          "occupancy_outcome": "unknown",
+          "request_started_utc": "2026-12-13T23:30:29.236679+00:00",
+          "response_ended_utc": "2026-12-13T23:30:29.256561+00:00",
+          "sample_index": 13,
+          "transport_error": null,
+          "usable_values": null
+        },
+        {
+          "api_errors": [
+            "RADIO_UNAVAILABLE: no radio state fields could be read"
+          ],
+          "api_status": "unavailable",
+          "assessment": {
+            "reason": "unavailable",
+            "response_age_ms": null,
+            "valid_for_use": false
+          },
+          "channel_clear_allowed": false,
+          "elapsed_ms": 20.058,
+          "occupancy_outcome": "unknown",
+          "request_started_utc": "2026-12-13T23:30:30.257849+00:00",
+          "response_ended_utc": "2026-12-13T23:30:30.277849+00:00",
+          "sample_index": 14,
+          "transport_error": null,
+          "usable_values": null
+        },
+        {
+          "api_errors": [
+            "RADIO_UNAVAILABLE: no radio state fields could be read"
+          ],
+          "api_status": "unavailable",
+          "assessment": {
+            "reason": "unavailable",
+            "response_age_ms": null,
+            "valid_for_use": false
+          },
+          "channel_clear_allowed": false,
+          "elapsed_ms": 20.143,
+          "occupancy_outcome": "unknown",
+          "request_started_utc": "2026-12-13T23:30:31.279266+00:00",
+          "response_ended_utc": "2026-12-13T23:30:31.299363+00:00",
+          "sample_index": 15,
+          "transport_error": null,
+          "usable_values": null
+        },
+        {
+          "api_errors": [
+            "RADIO_UNAVAILABLE: no radio state fields could be read"
+          ],
+          "api_status": "unavailable",
+          "assessment": {
+            "reason": "unavailable",
+            "response_age_ms": null,
+            "valid_for_use": false
+          },
+          "channel_clear_allowed": false,
+          "elapsed_ms": 20.29,
+          "occupancy_outcome": "unknown",
+          "request_started_utc": "2026-12-13T23:30:32.300741+00:00",
+          "response_ended_utc": "2026-12-13T23:30:32.320999+00:00",
+          "sample_index": 16,
+          "transport_error": null,
+          "usable_values": null
+        },
+        {
+          "api_errors": [
+            "RADIO_UNAVAILABLE: no radio state fields could be read"
+          ],
+          "api_status": "unavailable",
+          "assessment": {
+            "reason": "unavailable",
+            "response_age_ms": null,
+            "valid_for_use": false
+          },
+          "channel_clear_allowed": false,
+          "elapsed_ms": 20.611,
+          "occupancy_outcome": "unknown",
+          "request_started_utc": "2026-12-13T23:30:33.322386+00:00",
+          "response_ended_utc": "2026-12-13T23:30:33.342940+00:00",
+          "sample_index": 17,
+          "transport_error": null,
+          "usable_values": null
+        },
+        {
+          "api_errors": [
+            "RADIO_UNAVAILABLE: no radio state fields could be read"
+          ],
+          "api_status": "unavailable",
+          "assessment": {
+            "reason": "unavailable",
+            "response_age_ms": null,
+            "valid_for_use": false
+          },
+          "channel_clear_allowed": false,
+          "elapsed_ms": 20.437,
+          "occupancy_outcome": "unknown",
+          "request_started_utc": "2026-12-13T23:30:34.344260+00:00",
+          "response_ended_utc": "2026-12-13T23:30:34.364691+00:00",
+          "sample_index": 18,
+          "transport_error": null,
+          "usable_values": null
+        },
+        {
+          "api_errors": [
+            "RADIO_UNAVAILABLE: no radio state fields could be read"
+          ],
+          "api_status": "unavailable",
+          "assessment": {
+            "reason": "unavailable",
+            "response_age_ms": null,
+            "valid_for_use": false
+          },
+          "channel_clear_allowed": false,
+          "elapsed_ms": 32.221,
+          "occupancy_outcome": "unknown",
+          "request_started_utc": "2026-12-13T23:30:35.366051+00:00",
+          "response_ended_utc": "2026-12-13T23:30:35.398236+00:00",
+          "sample_index": 19,
+          "transport_error": null,
+          "usable_values": null
+        },
+        {
+          "api_errors": [
+            "RADIO_UNAVAILABLE: no radio state fields could be read"
+          ],
+          "api_status": "unavailable",
+          "assessment": {
+            "reason": "unavailable",
+            "response_age_ms": null,
+            "valid_for_use": false
+          },
+          "channel_clear_allowed": false,
+          "elapsed_ms": 12.087,
+          "occupancy_outcome": "unknown",
+          "request_started_utc": "2026-12-13T23:30:36.399619+00:00",
+          "response_ended_utc": "2026-12-13T23:30:36.411677+00:00",
+          "sample_index": 20,
+          "transport_error": null,
+          "usable_values": null
+        },
+        {
+          "api_errors": [],
+          "api_status": "ok",
+          "assessment": {
+            "reason": "response_timestamp_within_limit",
+            "response_age_ms": 26.847,
+            "valid_for_use": true
+          },
+          "channel_clear_allowed": false,
+          "elapsed_ms": 163.074,
+          "occupancy_outcome": "unknown",
+          "request_started_utc": "2026-12-13T23:30:37.412967+00:00",
+          "response_ended_utc": "2026-12-13T23:30:37.575841+00:00",
+          "sample_index": 21,
+          "transport_error": null,
+          "usable_values": {
+            "field_errors": {
+              "ptt_asserted": "invalid radio response: t: RPRT -11"
+            },
+            "frequency_hz": 15000000,
+            "mode": "USB",
+            "observed_at_utc": "2026-12-13T23:30:37.548994321+00:00",
+            "passband_hz": 2400,
+            "ptt_asserted": null,
+            "rf_power_fraction": 1.0,
+            "state_revision": 0
+          }
+        },
+        {
+          "api_errors": [],
+          "api_status": "ok",
+          "assessment": {
+            "reason": "response_timestamp_within_limit",
+            "response_age_ms": 26.536,
+            "valid_for_use": true
+          },
+          "channel_clear_allowed": false,
+          "elapsed_ms": 164.079,
+          "occupancy_outcome": "unknown",
+          "request_started_utc": "2026-12-13T23:30:38.577452+00:00",
+          "response_ended_utc": "2026-12-13T23:30:38.741268+00:00",
+          "sample_index": 22,
+          "transport_error": null,
+          "usable_values": {
+            "field_errors": {
+              "ptt_asserted": "invalid radio response: t: RPRT -11"
+            },
+            "frequency_hz": 15000000,
+            "mode": "USB",
+            "observed_at_utc": "2026-12-13T23:30:38.714732734+00:00",
+            "passband_hz": 2400,
+            "ptt_asserted": null,
+            "rf_power_fraction": 1.0,
+            "state_revision": 0
+          }
+        },
+        {
+          "api_errors": [],
+          "api_status": "ok",
+          "assessment": {
+            "reason": "response_timestamp_within_limit",
+            "response_age_ms": 26.404,
+            "valid_for_use": true
+          },
+          "channel_clear_allowed": false,
+          "elapsed_ms": 162.882,
+          "occupancy_outcome": "unknown",
+          "request_started_utc": "2026-12-13T23:30:39.742565+00:00",
+          "response_ended_utc": "2026-12-13T23:30:39.905177+00:00",
+          "sample_index": 23,
+          "transport_error": null,
+          "usable_values": {
+            "field_errors": {
+              "ptt_asserted": "invalid radio response: t: RPRT -11"
+            },
+            "frequency_hz": 15000000,
+            "mode": "USB",
+            "observed_at_utc": "2026-12-13T23:30:39.878773605+00:00",
+            "passband_hz": 2400,
+            "ptt_asserted": null,
+            "rf_power_fraction": 1.0,
+            "state_revision": 0
+          }
+        }
+      ],
+      "source_receipt_sha256": "c202d15c719de014ef4fbc6828c16363227e383f73d9764aa939c64717369344",
+      "started_utc": "2026-12-13T23:30:13.794242+00:00",
+      "summary": {
+        "all_channel_clear_withheld": true,
+        "all_occupancy_unknown": true,
+        "assessment_reason_counts": {
+          "response_timestamp_within_limit": 6,
+          "unavailable": 18
+        },
+        "failed_samples_with_usable_values": 0,
+        "samples": 24,
+        "timestamp_usable_partial_snapshots": 6,
+        "unusable_samples": 18,
+        "usable_latency_ms": {
+          "maximum": 164.079,
+          "minimum": 150.409
+        },
+        "usable_response_age_ms": {
+          "maximum": 26.847,
+          "minimum": 14.299
+        }
+      },
+      "terminal_error": null
+    },
+    {
+      "candidate": {
+        "binary_sha256": "b437db0c3a728998d94cb79d7ca7a2738399ca5d75a7b58bf1c0860ae7c34d01",
+        "commit": "f72f39f2c6b1967efadaed74935472d019b4b66e",
+        "version_output": "linkwise 0.1.0\n"
+      },
+      "completed_utc": "2026-12-13T23:33:52.438407+00:00",
+      "control_inventory": [
+        {
+          "control_id": "frequency_hz",
+          "descriptor": {
+            "access_class": "read_only",
+            "enum_values": [],
+            "maximum": null,
+            "minimum": null,
+            "readable": true,
+            "side_effect_class": "operational",
+            "supported": true,
+            "value_type": "frequency_hz",
+            "writable": false
+          },
+          "hardware_freshness_independently_verified": false,
+          "observation": {
+            "api_errors": [],
+            "api_status": "ok",
+            "assessment": {
+              "reason": "response_timestamp_within_limit",
+              "response_age_ms": 8.803,
+              "valid_for_use": true
+            },
+            "channel_clear_allowed": false,
+            "elapsed_ms": 54.408,
+            "occupancy_outcome": "unknown",
+            "request_started_utc": "2026-12-13T23:33:49.794038+00:00",
+            "response_ended_utc": "2026-12-13T23:33:49.848234+00:00",
+            "transport_error": null,
+            "usable_values": {
+              "type": "frequency_hz",
+              "value": 15000000
+            }
+          },
+          "read_attempted": true
+        },
+        {
+          "control_id": "mode",
+          "descriptor": {
+            "access_class": "read_only",
+            "enum_values": [
+              "AM",
+              "CW",
+              "USB",
+              "LSB",
+              "RTTY",
+              "CWR",
+              "RTTYR",
+              "PKTLSB",
+              "PKTUSB"
+            ],
+            "maximum": null,
+            "minimum": null,
+            "readable": true,
+            "side_effect_class": "operational",
+            "supported": true,
+            "value_type": "mode",
+            "writable": false
+          },
+          "hardware_freshness_independently_verified": false,
+          "observation": {
+            "api_errors": [],
+            "api_status": "ok",
+            "assessment": {
+              "reason": "response_timestamp_within_limit",
+              "response_age_ms": 8.275,
+              "valid_for_use": true
+            },
+            "channel_clear_allowed": false,
+            "elapsed_ms": 70.528,
+            "occupancy_outcome": "unknown",
+            "request_started_utc": "2026-12-13T23:33:49.848515+00:00",
+            "response_ended_utc": "2026-12-13T23:33:49.918923+00:00",
+            "transport_error": null,
+            "usable_values": {
+              "type": "mode",
+              "value": "USB"
+            }
+          },
+          "read_attempted": true
+        },
+        {
+          "control_id": "vfo",
+          "descriptor": {
+            "access_class": "read_only",
+            "enum_values": [
+              "VFOA",
+              "VFOB",
+              "MEM"
+            ],
+            "maximum": null,
+            "minimum": null,
+            "readable": false,
+            "side_effect_class": "operational",
+            "supported": false,
+            "value_type": "vfo",
+            "writable": false
+          },
+          "hardware_freshness_independently_verified": false,
+          "read_attempted": false,
+          "status": "unsupported_or_unreadable"
+        },
+        {
+          "control_id": "rf_power_fraction",
+          "descriptor": {
+            "access_class": "read_only",
+            "enum_values": [],
+            "maximum": null,
+            "minimum": 0.05,
+            "readable": true,
+            "side_effect_class": "operational",
+            "supported": true,
+            "value_type": "fraction",
+            "writable": false
+          },
+          "hardware_freshness_independently_verified": false,
+          "observation": {
+            "api_errors": [],
+            "api_status": "ok",
+            "assessment": {
+              "reason": "response_timestamp_within_limit",
+              "response_age_ms": 9.038,
+              "valid_for_use": true
+            },
+            "channel_clear_allowed": false,
+            "elapsed_ms": 32.172,
+            "occupancy_outcome": "unknown",
+            "request_started_utc": "2026-12-13T23:33:49.919124+00:00",
+            "response_ended_utc": "2026-12-13T23:33:49.951142+00:00",
+            "transport_error": null,
+            "usable_values": {
+              "type": "rf_power_fraction",
+              "value": 1.0
+            }
+          },
+          "read_attempted": true
+        },
+        {
+          "control_id": "ptt",
+          "descriptor": {
+            "access_class": "ptt_arbiter_only",
+            "enum_values": [],
+            "maximum": null,
+            "minimum": null,
+            "readable": true,
+            "side_effect_class": "transmit",
+            "supported": true,
+            "value_type": "boolean",
+            "writable": false
+          },
+          "hardware_freshness_independently_verified": false,
+          "observation": {
+            "api_errors": [
+              "invalid radio response: t: RPRT -11"
+            ],
+            "api_status": "failed",
+            "assessment": {
+              "reason": "failed",
+              "response_age_ms": null,
+              "valid_for_use": false
+            },
+            "channel_clear_allowed": false,
+            "elapsed_ms": 12.084,
+            "occupancy_outcome": "unknown",
+            "request_started_utc": "2026-12-13T23:33:49.951380+00:00",
+            "response_ended_utc": "2026-12-13T23:33:49.963473+00:00",
+            "transport_error": null,
+            "usable_values": null
+          },
+          "read_attempted": true
+        }
+      ],
+      "hardware": {
+        "backend_model_id": 3061,
+        "firmware_reason": "operator does not know; inspected backend does not expose transceiver firmware",
+        "firmware_status": "unknown",
+        "hamlib_version": "4.7.2",
+        "independent_physical_interlock": "none; operator confirmed",
+        "transceiver": "Icom IC-7200"
+      },
+      "latest_usable_state": {
+        "field_errors": {
+          "ptt_asserted": "invalid radio response: t: RPRT -11"
+        },
+        "frequency_hz": 15000000,
+        "mode": "USB",
+        "observed_at_utc": "2026-12-13T23:33:52.397842658+00:00",
+        "passband_hz": 2400,
+        "ptt_asserted": null,
+        "rf_power_fraction": 1.0,
+        "state_revision": 0
+      },
+      "ptt_observation": {
+        "api_errors": [
+          "invalid radio response: t: RPRT -11"
+        ],
+        "api_status": "failed",
+        "assessment": {
+          "reason": "failed",
+          "response_age_ms": null,
+          "valid_for_use": false
+        },
+        "channel_clear_allowed": false,
+        "elapsed_ms": 14.37,
+        "occupancy_outcome": "unknown",
+        "request_started_utc": "2026-12-13T23:33:52.415693+00:00",
+        "response_ended_utc": "2026-12-13T23:33:52.430023+00:00",
+        "transport_error": null,
+        "usable_values": null
+      },
+      "recorded_observer_sha256": null,
+      "role": "final_hardware_validation",
+      "samples": [
+        {
+          "api_errors": [],
+          "api_status": "ok",
+          "assessment": {
+            "reason": "response_timestamp_within_limit",
+            "response_age_ms": 14.484,
+            "valid_for_use": true
+          },
+          "channel_clear_allowed": false,
+          "elapsed_ms": 147.115,
+          "occupancy_outcome": "unknown",
+          "request_started_utc": "2026-12-13T23:33:49.963563+00:00",
+          "response_ended_utc": "2026-12-13T23:33:50.110389+00:00",
+          "sample_index": 0,
+          "transport_error": null,
+          "usable_values": {
+            "field_errors": {
+              "ptt_asserted": "invalid radio response: t: RPRT -11"
+            },
+            "frequency_hz": 15000000,
+            "mode": "USB",
+            "observed_at_utc": "2026-12-13T23:33:50.095905483+00:00",
+            "passband_hz": 2400,
+            "ptt_asserted": null,
+            "rf_power_fraction": 1.0,
+            "state_revision": 0
+          }
+        },
+        {
+          "api_errors": [],
+          "api_status": "ok",
+          "assessment": {
+            "reason": "response_timestamp_within_limit",
+            "response_age_ms": 15.486,
+            "valid_for_use": true
+          },
+          "channel_clear_allowed": false,
+          "elapsed_ms": 149.704,
+          "occupancy_outcome": "unknown",
+          "request_started_utc": "2026-12-13T23:33:51.111854+00:00",
+          "response_ended_utc": "2026-12-13T23:33:51.261372+00:00",
+          "sample_index": 1,
+          "transport_error": null,
+          "usable_values": {
+            "field_errors": {
+              "ptt_asserted": "invalid radio response: t: RPRT -11"
+            },
+            "frequency_hz": 15000000,
+            "mode": "USB",
+            "observed_at_utc": "2026-12-13T23:33:51.245886849+00:00",
+            "passband_hz": 2400,
+            "ptt_asserted": null,
+            "rf_power_fraction": 1.0,
+            "state_revision": 0
+          }
+        },
+        {
+          "api_errors": [],
+          "api_status": "ok",
+          "assessment": {
+            "reason": "response_timestamp_within_limit",
+            "response_age_ms": 17.487,
+            "valid_for_use": true
+          },
+          "channel_clear_allowed": false,
+          "elapsed_ms": 152.731,
+          "occupancy_outcome": "unknown",
+          "request_started_utc": "2026-12-13T23:33:52.262840+00:00",
+          "response_ended_utc": "2026-12-13T23:33:52.415329+00:00",
+          "sample_index": 2,
+          "transport_error": null,
+          "usable_values": {
+            "field_errors": {
+              "ptt_asserted": "invalid radio response: t: RPRT -11"
+            },
+            "frequency_hz": 15000000,
+            "mode": "USB",
+            "observed_at_utc": "2026-12-13T23:33:52.397842658+00:00",
+            "passband_hz": 2400,
+            "ptt_asserted": null,
+            "rf_power_fraction": 1.0,
+            "state_revision": 0
+          }
+        }
+      ],
+      "source_receipt_sha256": "6a659172d4171e5aa07d7c93ec49e28db2e3e28ca426a9d8aa15c68c82ad00c5",
+      "started_utc": "2026-12-13T23:33:48.198939+00:00",
+      "summary": {
+        "all_channel_clear_withheld": true,
+        "all_occupancy_unknown": true,
+        "assessment_reason_counts": {
+          "response_timestamp_within_limit": 3
+        },
+        "failed_samples_with_usable_values": 0,
+        "samples": 3,
+        "timestamp_usable_partial_snapshots": 3,
+        "unusable_samples": 0,
+        "usable_latency_ms": {
+          "maximum": 152.731,
+          "minimum": 147.115
+        },
+        "usable_response_age_ms": {
+          "maximum": 17.487,
+          "minimum": 14.484
+        }
+      },
+      "terminal_error": null
+    }
+  ],
+  "schema_version": 1,
+  "scope": "receive_only_CAT_characterization"
+}

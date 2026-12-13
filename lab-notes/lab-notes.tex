@@ -5004,6 +5004,114 @@ execution index and verified full raw archive receipt are linked from
 the \href{https://github.com/8r4n/linkwise/blob/main/docs/testing/station-policy-evaluation.md}{station policy report}.
 
 \clearpage
+\section{IC-7200 receive characterization, 13 December 2026}
+\label{sec:ic7200-receive-dec13}
+
+\textbf{Scope and frozen runtime.}
+For \href{https://github.com/8r4n/linkwise/issues/48}{issue~\#48}, the
+Xavier was checked at the antenna site using Wi-Fi only. DHCP, name
+resolution and outbound HTTPS worked, the NVMe home filesystem was mounted,
+and the IC-7200 USB serial and audio interfaces enumerated. The initial
+native account lacked the serial device's \texttt{dialout} group. After
+the authorized account update, a fresh login had read/write permission;
+the managed Codex daemon was restarted from that login to inherit the
+new supplementary group. Its relay and existing phone pairing were retained.
+
+The software candidate is a native Ubuntu 20.04 ARM64 build on
+\texttt{5.10.216-tegra}, with glibc 2.31. Linkwise source was frozen at
+\pathtext{f72f39f2c6b1967efadaed74935472d019b4b66e}; Rust/Cargo 1.100.1 built
+the original lockfile with \texttt{audio-device}. Both executables report
+0.1.0. Hamlib 4.7.2 matches the repository's source pin and selects
+IC-7200 model 3061. The official archive, compiler, source revision,
+configuration and executable hashes were retained in private receipts.
+The tools were installed under a separate user-owned qualification prefix;
+the field checkout, archived VMs and normal Codex service were preserved.
+This Ubuntu candidate is not production Rocky package certification.
+
+\textbf{Receive boundary and observations.}
+The operator reported no independent physical transmit interlock, and the
+radio firmware remains unknown. The reviewed combined Hamlib configuration
+sets the actual PTT and DCD ports to \texttt{None}, automatic power actions
+off, RTS/DTR off, and polling/cache intervals to zero. Static configuration
+and capability dumps verified those selections before serial opening.
+\texttt{-P NONE -D NONE} alone do not reliably replace backend defaults in
+this Hamlib release. Likewise, configuration listing with \texttt{-L} alone
+continues into opening the backend; the guarded launcher uses the direct
+model with \texttt{-L -u}, which exits before that operation.
+
+The foreground launcher verifies the pinned binaries and static profile,
+requires explicit hardware opt-in, checks the registered serial TTY and
+account permissions, and binds the backend only to IPv4 loopback. Linkwise
+CAT writes were forced off with no enabled write controls. The observer
+allows only the reviewed read tools; capture uses input only, without
+playback. These controls do not turn Hamlib's TCP protocol into a general
+read-command filter or establish a physical interlock. Hamlib initialization
+and readback can select a VFO, so this is a constrained receive profile,
+not proof that every CI-V byte is a pure query. No qualification tool
+requested PTT, tune or audio output.
+
+Repeated usable partial snapshots returned 15,000,000~Hz, USB and a
+2,400~Hz passband. The RFPOWER value 1.0 is a normalized setpoint, not
+measured RF output. VFO remained unsupported/unreadable. PTT returned
+\texttt{RPRT -11} and was retained as null with its error, not converted
+to a confirmed released state. Response timestamps describe the assembled
+snapshot, not independently measured freshness of every hardware field.
+
+\clearpage
+\thispagestyle{fancy}
+\textbf{Input captures and physical assessment.}
+Five recording attempts produced four completed four-second stereo
+PCM16LE WAVs at 48~kHz; one immediate-reopen attempt failed and remains
+in the denominator. The USB Audio CODEC route, exact WAV hashes, recorder
+diagnostics and timing were retained privately. Completed-file diagnostics
+do not independently verify the whole receive path or continuity.
+
+The operator listened to the first completed clip before seeing an
+estimator prediction and labeled its audible radio activity busy. A
+possible NIST timing signal was suggested, but source identity is
+unconfirmed and supplies no transmitter or propagation ground truth.
+The three later clips have no independent labels. Later CAT observations
+cannot retroactively establish the earlier captures' tuned context or gain.
+The physical assessment therefore remains conservatively unknown where
+gain, contemporaneous context or independent labeling is missing, with
+channel-clear withheld. Quiet audio does not establish an RF-clear channel.
+
+\textbf{Synthetic limits and real backend loss.}
+The separately retained, reproducible fixture corpus has 25 attempted
+cases: one busy, three clear and 21 unknown predictions. It includes a
+known weak-tone stimulus labeled busy but predicted clear: one false clear
+that exposes a limit of the audio-energy prototype. All 21 unknown
+predictions withhold channel-clear. Its declared clear support is
+synthetic-only; these counts are not pooled with physical recordings and
+do not qualify a physical clear detector.
+
+A real process-disconnect test collected 24 observations across backend
+interruption and guarded restart: six timestamp-usable partial responses
+and 18 unavailable responses. Frequency and mode observations recovered
+after restart. All 24 withheld channel-clear; unavailable observations did
+not inherit the preceding successful frequency/mode as current evidence.
+This is backend-process interruption, not physical USB removal or a
+qualified independent watchdog/release trial.
+
+The \href{https://github.com/8r4n/linkwise/blob/main/docs/testing/ic7200-receive-qualification.md}{receive characterization report}
+retains supported and unsupported telemetry, capture attempts and labels,
+separate physical and synthetic assessments, failure evidence and limits.
+The \href{https://github.com/8r4n/linkwise/blob/main/docs/runtime-build.md}{runtime and guarded-launch procedure}
+and \href{https://github.com/8r4n/linkwise/blob/main/tools/ic7200-qualification/README.md}{capture and evaluation utilities}
+document repetition. These results do not establish calibrated RF meters,
+balanced physical occupancy accuracy, RF-clear authorization, actual PTT
+release or transmit qualification. Issue~\#48 remains open because its
+physical transmit-inhibit clause is not established by the software profile.
+The physical clear-assessment qualification is tracked separately in
+\href{https://github.com/8r4n/linkwise/issues/73}{issue~\#73}.
+Independent inhibit/fault recovery and conducted commissioning remain
+the distinct scopes of
+\href{https://github.com/8r4n/linkwise/issues/49}{issue~\#49} and
+\href{https://github.com/8r4n/linkwise/issues/59}{issue~\#59}.
+After collection, the temporary backend was stopped; no corresponding
+serial/audio descriptor or port 4532 listener remained open.
+
+\clearpage
 \section{Next work}
 
 \begin{enumerate}[leftmargin=*]

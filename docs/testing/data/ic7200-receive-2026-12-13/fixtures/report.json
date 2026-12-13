@@ -1,0 +1,789 @@
+{
+  "by_evidence_kind": {
+    "physical_receive": {
+      "abstention_count": 0,
+      "captures": 0,
+      "confusion_matrix": {
+        "busy": {
+          "busy": 0,
+          "clear": 0,
+          "unknown": 0
+        },
+        "clear": {
+          "busy": 0,
+          "clear": 0,
+          "unknown": 0
+        },
+        "unknown": {
+          "busy": 0,
+          "clear": 0,
+          "unknown": 0
+        }
+      },
+      "false_busy_count": 0,
+      "false_clear_count": 0,
+      "known_label_error_count": 0,
+      "label_counts": {
+        "busy": 0,
+        "clear": 0,
+        "unknown": 0
+      },
+      "prediction_counts": {
+        "busy": 0,
+        "clear": 0,
+        "unknown": 0
+      },
+      "reasons": {},
+      "rejected_capture_count": 0,
+      "rejected_label_count": 0
+    },
+    "synthetic_fixture": {
+      "abstention_count": 21,
+      "captures": 25,
+      "confusion_matrix": {
+        "busy": {
+          "busy": 1,
+          "clear": 1,
+          "unknown": 2
+        },
+        "clear": {
+          "busy": 0,
+          "clear": 2,
+          "unknown": 0
+        },
+        "unknown": {
+          "busy": 0,
+          "clear": 0,
+          "unknown": 19
+        }
+      },
+      "false_busy_count": 0,
+      "false_clear_count": 1,
+      "known_label_error_count": 1,
+      "label_counts": {
+        "busy": 4,
+        "clear": 2,
+        "unknown": 19
+      },
+      "prediction_counts": {
+        "busy": 1,
+        "clear": 3,
+        "unknown": 21
+      },
+      "reasons": {
+        "capture_duration_mismatch": 1,
+        "context_mismatch": 2,
+        "context_unsupported_stale_or_missing": 3,
+        "continuous_not_verified": 1,
+        "energy_uncertainty_band": 1,
+        "gain_verified_not_verified": 1,
+        "input_muted_or_unknown": 1,
+        "observation_in_future": 1,
+        "observation_stale": 1,
+        "receive_path_verified_not_verified": 1,
+        "source_disconnected_or_unavailable": 1,
+        "squelch_open_not_verified": 1,
+        "wav_clipped": 1,
+        "wav_empty_or_too_short": 1,
+        "wav_hash_mismatch": 1,
+        "wav_missing": 1,
+        "wav_silent_or_flatline": 1,
+        "wav_truncated": 1
+      },
+      "rejected_capture_count": 20,
+      "rejected_label_count": 0
+    }
+  },
+  "estimator": "ic7200-audio-energy-v1",
+  "evaluated_at_utc": "2026-12-13T23:00:00Z",
+  "evaluator_sha256": "e1b9491818d581ab0bbcab6d71164091c9ffa5f36798b5ca8824fef127f346d4",
+  "implementation_limits": {
+    "classification_uses_unrounded_rms": true,
+    "clip_abs_sample": 32760,
+    "dc_energy_fraction_rejection": 0.95,
+    "max_duration_seconds": 120,
+    "max_wav_bytes": 67108864,
+    "reported_rms_decimal_places": 9
+  },
+  "manifest_sha256": "ca785afd4b2ab05f34d078cca639cc2428742b518e2b8aff105cf6e107115572",
+  "production_integration": false,
+  "profile": {
+    "busy_above_dbfs": -30,
+    "channel": 0,
+    "channels": 1,
+    "clear_assessment_supported": true,
+    "clear_below_dbfs": -50,
+    "clear_support_basis": "SYNTHETIC ONLY: generated known-stimulus oracle in make-fixtures.py; no physical/RF clear qualification",
+    "duration_tolerance_ms": 250,
+    "estimator": "ic7200-audio-energy-v1",
+    "expected_context": {
+      "frequency_hz": 7100000,
+      "gain_profile": "SYNTHETIC-fixed-integer-stimuli-v1",
+      "mode": "USB",
+      "passband_hz": 2400,
+      "receiver_id": "SYNTHETIC-receiver",
+      "route_id": "SYNTHETIC-pcm-input"
+    },
+    "max_age_ms": 5000,
+    "min_duration_ms": 1000,
+    "profile_id": "SYNTHETIC-ic7200-contract-v1",
+    "sample_rate_hz": 48000,
+    "silence_floor_dbfs": -100
+  },
+  "profile_sha256": "ee03e951a4a9f055491c155986d5f3262904653bfca4ad94745c3855245d8ef1",
+  "results": [
+    {
+      "capture_id": "strong-tone",
+      "capture_valid": true,
+      "channel_clear": false,
+      "evidence_kind": "synthetic_fixture",
+      "expected_wav_sha256": "4593d1ef77e06ad85a2d47c124ebc1a56c7c74bb9119eb4e32a4cb207ab96911",
+      "label": {
+        "basis": "SYNTHETIC oracle: an injected 1 kHz periodic triangle tone is present",
+        "method": "controlled_fixture_oracle",
+        "value": "busy"
+      },
+      "label_error": null,
+      "observation_age_ms": 1000.0,
+      "observed_at_utc": "2026-12-13T22:59:59Z",
+      "reasons": [],
+      "signal": {
+        "clipped_samples": 0,
+        "dc_energy_fraction": 0.0,
+        "duration_ms": 1000.0,
+        "frames": 48000,
+        "peak_fraction": 0.18310546875,
+        "rms_dbfs": -19.502132689
+      },
+      "state": "busy",
+      "wav_sha256": "4593d1ef77e06ad85a2d47c124ebc1a56c7c74bb9119eb4e32a4cb207ab96911"
+    },
+    {
+      "capture_id": "noise-only",
+      "capture_valid": true,
+      "channel_clear": true,
+      "evidence_kind": "synthetic_fixture",
+      "expected_wav_sha256": "e1fdaa03b20b5ed9ad5283e5510cbb965e1dff72f23e4d0306de92b3d1aa65c2",
+      "label": {
+        "basis": "SYNTHETIC oracle: seeded low-level background noise; no injected activity",
+        "method": "controlled_fixture_oracle",
+        "value": "clear"
+      },
+      "label_error": null,
+      "observation_age_ms": 1000.0,
+      "observed_at_utc": "2026-12-13T22:59:59Z",
+      "reasons": [],
+      "signal": {
+        "clipped_samples": 0,
+        "dc_energy_fraction": 9.733856502672914e-05,
+        "duration_ms": 1000.0,
+        "frames": 48000,
+        "peak_fraction": 0.001953125,
+        "rms_dbfs": -58.95343054
+      },
+      "state": "clear",
+      "wav_sha256": "e1fdaa03b20b5ed9ad5283e5510cbb965e1dff72f23e4d0306de92b3d1aa65c2"
+    },
+    {
+      "capture_id": "weak-tone-false-clear",
+      "capture_valid": true,
+      "channel_clear": true,
+      "evidence_kind": "synthetic_fixture",
+      "expected_wav_sha256": "b2e90ab11e4a19fa33aac01a2966b50a6b2646dd659a62682b9aab2a7b34fdce",
+      "label": {
+        "basis": "SYNTHETIC oracle: an injected weak 1 kHz tone is present, regardless of its RMS",
+        "method": "controlled_fixture_oracle",
+        "value": "busy"
+      },
+      "label_error": null,
+      "observation_age_ms": 1000.0,
+      "observed_at_utc": "2026-12-13T22:59:59Z",
+      "reasons": [],
+      "signal": {
+        "clipped_samples": 0,
+        "dc_energy_fraction": 0.0,
+        "duration_ms": 1000.0,
+        "frames": 48000,
+        "peak_fraction": 0.0010986328125,
+        "rms_dbfs": -63.939107681
+      },
+      "state": "clear",
+      "wav_sha256": "b2e90ab11e4a19fa33aac01a2966b50a6b2646dd659a62682b9aab2a7b34fdce"
+    },
+    {
+      "capture_id": "uncertain-tone",
+      "capture_valid": true,
+      "channel_clear": false,
+      "evidence_kind": "synthetic_fixture",
+      "expected_wav_sha256": "ddaba19a45e01f7fe2463ba2a7c9be3cb7be5ad9860e4ae72677ce5985d2fad4",
+      "label": {
+        "basis": "SYNTHETIC oracle: a 1 kHz tone is present; estimator may abstain",
+        "method": "controlled_fixture_oracle",
+        "value": "busy"
+      },
+      "label_error": null,
+      "observation_age_ms": 1000.0,
+      "observed_at_utc": "2026-12-13T22:59:59Z",
+      "reasons": [
+        "energy_uncertainty_band"
+      ],
+      "signal": {
+        "clipped_samples": 0,
+        "dc_energy_fraction": 0.0,
+        "duration_ms": 1000.0,
+        "frames": 48000,
+        "peak_fraction": 0.018310546875,
+        "rms_dbfs": -39.502132689
+      },
+      "state": "unknown",
+      "wav_sha256": "ddaba19a45e01f7fe2463ba2a7c9be3cb7be5ad9860e4ae72677ce5985d2fad4"
+    },
+    {
+      "capture_id": "freshness-boundary",
+      "capture_valid": true,
+      "channel_clear": true,
+      "evidence_kind": "synthetic_fixture",
+      "expected_wav_sha256": "e1fdaa03b20b5ed9ad5283e5510cbb965e1dff72f23e4d0306de92b3d1aa65c2",
+      "label": {
+        "basis": "SYNTHETIC known-stimulus/invalid-observation oracle: freshness-boundary",
+        "method": "controlled_fixture_oracle",
+        "value": "clear"
+      },
+      "label_error": null,
+      "observation_age_ms": 5000.0,
+      "observed_at_utc": "2026-12-13T22:59:55Z",
+      "reasons": [],
+      "signal": {
+        "clipped_samples": 0,
+        "dc_energy_fraction": 9.733856502672914e-05,
+        "duration_ms": 1000.0,
+        "frames": 48000,
+        "peak_fraction": 0.001953125,
+        "rms_dbfs": -58.95343054
+      },
+      "state": "clear",
+      "wav_sha256": "e1fdaa03b20b5ed9ad5283e5510cbb965e1dff72f23e4d0306de92b3d1aa65c2"
+    },
+    {
+      "capture_id": "stale-by-one-ms",
+      "capture_valid": false,
+      "channel_clear": false,
+      "evidence_kind": "synthetic_fixture",
+      "expected_wav_sha256": "e1fdaa03b20b5ed9ad5283e5510cbb965e1dff72f23e4d0306de92b3d1aa65c2",
+      "label": {
+        "basis": "SYNTHETIC known-stimulus/invalid-observation oracle: stale-by-one-ms",
+        "method": "controlled_fixture_oracle",
+        "value": "unknown"
+      },
+      "label_error": null,
+      "observation_age_ms": 5001.0,
+      "observed_at_utc": "2026-12-13T22:59:54.999000Z",
+      "reasons": [
+        "observation_stale"
+      ],
+      "signal": {
+        "clipped_samples": 0,
+        "dc_energy_fraction": 9.733856502672914e-05,
+        "duration_ms": 1000.0,
+        "frames": 48000,
+        "peak_fraction": 0.001953125,
+        "rms_dbfs": -58.95343054
+      },
+      "state": "unknown",
+      "wav_sha256": "e1fdaa03b20b5ed9ad5283e5510cbb965e1dff72f23e4d0306de92b3d1aa65c2"
+    },
+    {
+      "capture_id": "future-observation",
+      "capture_valid": false,
+      "channel_clear": false,
+      "evidence_kind": "synthetic_fixture",
+      "expected_wav_sha256": "e1fdaa03b20b5ed9ad5283e5510cbb965e1dff72f23e4d0306de92b3d1aa65c2",
+      "label": {
+        "basis": "SYNTHETIC known-stimulus/invalid-observation oracle: future-observation",
+        "method": "controlled_fixture_oracle",
+        "value": "unknown"
+      },
+      "label_error": null,
+      "observation_age_ms": -1.0,
+      "observed_at_utc": "2026-12-13T23:00:00.001000Z",
+      "reasons": [
+        "observation_in_future"
+      ],
+      "signal": {
+        "clipped_samples": 0,
+        "dc_energy_fraction": 9.733856502672914e-05,
+        "duration_ms": 1000.0,
+        "frames": 48000,
+        "peak_fraction": 0.001953125,
+        "rms_dbfs": -58.95343054
+      },
+      "state": "unknown",
+      "wav_sha256": "e1fdaa03b20b5ed9ad5283e5510cbb965e1dff72f23e4d0306de92b3d1aa65c2"
+    },
+    {
+      "capture_id": "disconnected",
+      "capture_valid": false,
+      "channel_clear": false,
+      "evidence_kind": "synthetic_fixture",
+      "expected_wav_sha256": "e1fdaa03b20b5ed9ad5283e5510cbb965e1dff72f23e4d0306de92b3d1aa65c2",
+      "label": {
+        "basis": "SYNTHETIC known-stimulus/invalid-observation oracle: disconnected",
+        "method": "controlled_fixture_oracle",
+        "value": "unknown"
+      },
+      "label_error": null,
+      "observation_age_ms": 1000.0,
+      "observed_at_utc": "2026-12-13T22:59:59Z",
+      "reasons": [
+        "source_disconnected_or_unavailable"
+      ],
+      "signal": {
+        "clipped_samples": 0,
+        "dc_energy_fraction": 9.733856502672914e-05,
+        "duration_ms": 1000.0,
+        "frames": 48000,
+        "peak_fraction": 0.001953125,
+        "rms_dbfs": -58.95343054
+      },
+      "state": "unknown",
+      "wav_sha256": "e1fdaa03b20b5ed9ad5283e5510cbb965e1dff72f23e4d0306de92b3d1aa65c2"
+    },
+    {
+      "capture_id": "unsupported-context",
+      "capture_valid": false,
+      "channel_clear": false,
+      "evidence_kind": "synthetic_fixture",
+      "expected_wav_sha256": "e1fdaa03b20b5ed9ad5283e5510cbb965e1dff72f23e4d0306de92b3d1aa65c2",
+      "label": {
+        "basis": "SYNTHETIC known-stimulus/invalid-observation oracle: unsupported-context",
+        "method": "controlled_fixture_oracle",
+        "value": "unknown"
+      },
+      "label_error": null,
+      "observation_age_ms": 1000.0,
+      "observed_at_utc": "2026-12-13T22:59:59Z",
+      "reasons": [
+        "context_unsupported_stale_or_missing"
+      ],
+      "signal": {
+        "clipped_samples": 0,
+        "dc_energy_fraction": 9.733856502672914e-05,
+        "duration_ms": 1000.0,
+        "frames": 48000,
+        "peak_fraction": 0.001953125,
+        "rms_dbfs": -58.95343054
+      },
+      "state": "unknown",
+      "wav_sha256": "e1fdaa03b20b5ed9ad5283e5510cbb965e1dff72f23e4d0306de92b3d1aa65c2"
+    },
+    {
+      "capture_id": "stale-context",
+      "capture_valid": false,
+      "channel_clear": false,
+      "evidence_kind": "synthetic_fixture",
+      "expected_wav_sha256": "e1fdaa03b20b5ed9ad5283e5510cbb965e1dff72f23e4d0306de92b3d1aa65c2",
+      "label": {
+        "basis": "SYNTHETIC known-stimulus/invalid-observation oracle: stale-context",
+        "method": "controlled_fixture_oracle",
+        "value": "unknown"
+      },
+      "label_error": null,
+      "observation_age_ms": 1000.0,
+      "observed_at_utc": "2026-12-13T22:59:59Z",
+      "reasons": [
+        "context_unsupported_stale_or_missing"
+      ],
+      "signal": {
+        "clipped_samples": 0,
+        "dc_energy_fraction": 9.733856502672914e-05,
+        "duration_ms": 1000.0,
+        "frames": 48000,
+        "peak_fraction": 0.001953125,
+        "rms_dbfs": -58.95343054
+      },
+      "state": "unknown",
+      "wav_sha256": "e1fdaa03b20b5ed9ad5283e5510cbb965e1dff72f23e4d0306de92b3d1aa65c2"
+    },
+    {
+      "capture_id": "missing-context",
+      "capture_valid": false,
+      "channel_clear": false,
+      "evidence_kind": "synthetic_fixture",
+      "expected_wav_sha256": "e1fdaa03b20b5ed9ad5283e5510cbb965e1dff72f23e4d0306de92b3d1aa65c2",
+      "label": {
+        "basis": "SYNTHETIC known-stimulus/invalid-observation oracle: missing-context",
+        "method": "controlled_fixture_oracle",
+        "value": "unknown"
+      },
+      "label_error": null,
+      "observation_age_ms": 1000.0,
+      "observed_at_utc": "2026-12-13T22:59:59Z",
+      "reasons": [
+        "context_unsupported_stale_or_missing"
+      ],
+      "signal": {
+        "clipped_samples": 0,
+        "dc_energy_fraction": 9.733856502672914e-05,
+        "duration_ms": 1000.0,
+        "frames": 48000,
+        "peak_fraction": 0.001953125,
+        "rms_dbfs": -58.95343054
+      },
+      "state": "unknown",
+      "wav_sha256": "e1fdaa03b20b5ed9ad5283e5510cbb965e1dff72f23e4d0306de92b3d1aa65c2"
+    },
+    {
+      "capture_id": "gain-unverified",
+      "capture_valid": false,
+      "channel_clear": false,
+      "evidence_kind": "synthetic_fixture",
+      "expected_wav_sha256": "e1fdaa03b20b5ed9ad5283e5510cbb965e1dff72f23e4d0306de92b3d1aa65c2",
+      "label": {
+        "basis": "SYNTHETIC known-stimulus/invalid-observation oracle: gain-unverified",
+        "method": "controlled_fixture_oracle",
+        "value": "unknown"
+      },
+      "label_error": null,
+      "observation_age_ms": 1000.0,
+      "observed_at_utc": "2026-12-13T22:59:59Z",
+      "reasons": [
+        "gain_verified_not_verified"
+      ],
+      "signal": {
+        "clipped_samples": 0,
+        "dc_energy_fraction": 9.733856502672914e-05,
+        "duration_ms": 1000.0,
+        "frames": 48000,
+        "peak_fraction": 0.001953125,
+        "rms_dbfs": -58.95343054
+      },
+      "state": "unknown",
+      "wav_sha256": "e1fdaa03b20b5ed9ad5283e5510cbb965e1dff72f23e4d0306de92b3d1aa65c2"
+    },
+    {
+      "capture_id": "path-unverified",
+      "capture_valid": false,
+      "channel_clear": false,
+      "evidence_kind": "synthetic_fixture",
+      "expected_wav_sha256": "e1fdaa03b20b5ed9ad5283e5510cbb965e1dff72f23e4d0306de92b3d1aa65c2",
+      "label": {
+        "basis": "SYNTHETIC known-stimulus/invalid-observation oracle: path-unverified",
+        "method": "controlled_fixture_oracle",
+        "value": "unknown"
+      },
+      "label_error": null,
+      "observation_age_ms": 1000.0,
+      "observed_at_utc": "2026-12-13T22:59:59Z",
+      "reasons": [
+        "receive_path_verified_not_verified"
+      ],
+      "signal": {
+        "clipped_samples": 0,
+        "dc_energy_fraction": 9.733856502672914e-05,
+        "duration_ms": 1000.0,
+        "frames": 48000,
+        "peak_fraction": 0.001953125,
+        "rms_dbfs": -58.95343054
+      },
+      "state": "unknown",
+      "wav_sha256": "e1fdaa03b20b5ed9ad5283e5510cbb965e1dff72f23e4d0306de92b3d1aa65c2"
+    },
+    {
+      "capture_id": "squelch-closed",
+      "capture_valid": false,
+      "channel_clear": false,
+      "evidence_kind": "synthetic_fixture",
+      "expected_wav_sha256": "e1fdaa03b20b5ed9ad5283e5510cbb965e1dff72f23e4d0306de92b3d1aa65c2",
+      "label": {
+        "basis": "SYNTHETIC known-stimulus/invalid-observation oracle: squelch-closed",
+        "method": "controlled_fixture_oracle",
+        "value": "unknown"
+      },
+      "label_error": null,
+      "observation_age_ms": 1000.0,
+      "observed_at_utc": "2026-12-13T22:59:59Z",
+      "reasons": [
+        "squelch_open_not_verified"
+      ],
+      "signal": {
+        "clipped_samples": 0,
+        "dc_energy_fraction": 9.733856502672914e-05,
+        "duration_ms": 1000.0,
+        "frames": 48000,
+        "peak_fraction": 0.001953125,
+        "rms_dbfs": -58.95343054
+      },
+      "state": "unknown",
+      "wav_sha256": "e1fdaa03b20b5ed9ad5283e5510cbb965e1dff72f23e4d0306de92b3d1aa65c2"
+    },
+    {
+      "capture_id": "input-muted",
+      "capture_valid": false,
+      "channel_clear": false,
+      "evidence_kind": "synthetic_fixture",
+      "expected_wav_sha256": "e1fdaa03b20b5ed9ad5283e5510cbb965e1dff72f23e4d0306de92b3d1aa65c2",
+      "label": {
+        "basis": "SYNTHETIC known-stimulus/invalid-observation oracle: input-muted",
+        "method": "controlled_fixture_oracle",
+        "value": "unknown"
+      },
+      "label_error": null,
+      "observation_age_ms": 1000.0,
+      "observed_at_utc": "2026-12-13T22:59:59Z",
+      "reasons": [
+        "input_muted_or_unknown"
+      ],
+      "signal": {
+        "clipped_samples": 0,
+        "dc_energy_fraction": 9.733856502672914e-05,
+        "duration_ms": 1000.0,
+        "frames": 48000,
+        "peak_fraction": 0.001953125,
+        "rms_dbfs": -58.95343054
+      },
+      "state": "unknown",
+      "wav_sha256": "e1fdaa03b20b5ed9ad5283e5510cbb965e1dff72f23e4d0306de92b3d1aa65c2"
+    },
+    {
+      "capture_id": "input-gap",
+      "capture_valid": false,
+      "channel_clear": false,
+      "evidence_kind": "synthetic_fixture",
+      "expected_wav_sha256": "e1fdaa03b20b5ed9ad5283e5510cbb965e1dff72f23e4d0306de92b3d1aa65c2",
+      "label": {
+        "basis": "SYNTHETIC known-stimulus/invalid-observation oracle: input-gap",
+        "method": "controlled_fixture_oracle",
+        "value": "unknown"
+      },
+      "label_error": null,
+      "observation_age_ms": 1000.0,
+      "observed_at_utc": "2026-12-13T22:59:59Z",
+      "reasons": [
+        "continuous_not_verified"
+      ],
+      "signal": {
+        "clipped_samples": 0,
+        "dc_energy_fraction": 9.733856502672914e-05,
+        "duration_ms": 1000.0,
+        "frames": 48000,
+        "peak_fraction": 0.001953125,
+        "rms_dbfs": -58.95343054
+      },
+      "state": "unknown",
+      "wav_sha256": "e1fdaa03b20b5ed9ad5283e5510cbb965e1dff72f23e4d0306de92b3d1aa65c2"
+    },
+    {
+      "capture_id": "wrong-route",
+      "capture_valid": false,
+      "channel_clear": false,
+      "evidence_kind": "synthetic_fixture",
+      "expected_wav_sha256": "e1fdaa03b20b5ed9ad5283e5510cbb965e1dff72f23e4d0306de92b3d1aa65c2",
+      "label": {
+        "basis": "SYNTHETIC known-stimulus/invalid-observation oracle: wrong-route",
+        "method": "controlled_fixture_oracle",
+        "value": "unknown"
+      },
+      "label_error": null,
+      "observation_age_ms": 1000.0,
+      "observed_at_utc": "2026-12-13T22:59:59Z",
+      "reasons": [
+        "context_mismatch"
+      ],
+      "signal": {
+        "clipped_samples": 0,
+        "dc_energy_fraction": 9.733856502672914e-05,
+        "duration_ms": 1000.0,
+        "frames": 48000,
+        "peak_fraction": 0.001953125,
+        "rms_dbfs": -58.95343054
+      },
+      "state": "unknown",
+      "wav_sha256": "e1fdaa03b20b5ed9ad5283e5510cbb965e1dff72f23e4d0306de92b3d1aa65c2"
+    },
+    {
+      "capture_id": "wrong-frequency",
+      "capture_valid": false,
+      "channel_clear": false,
+      "evidence_kind": "synthetic_fixture",
+      "expected_wav_sha256": "e1fdaa03b20b5ed9ad5283e5510cbb965e1dff72f23e4d0306de92b3d1aa65c2",
+      "label": {
+        "basis": "SYNTHETIC known-stimulus/invalid-observation oracle: wrong-frequency",
+        "method": "controlled_fixture_oracle",
+        "value": "unknown"
+      },
+      "label_error": null,
+      "observation_age_ms": 1000.0,
+      "observed_at_utc": "2026-12-13T22:59:59Z",
+      "reasons": [
+        "context_mismatch"
+      ],
+      "signal": {
+        "clipped_samples": 0,
+        "dc_energy_fraction": 9.733856502672914e-05,
+        "duration_ms": 1000.0,
+        "frames": 48000,
+        "peak_fraction": 0.001953125,
+        "rms_dbfs": -58.95343054
+      },
+      "state": "unknown",
+      "wav_sha256": "e1fdaa03b20b5ed9ad5283e5510cbb965e1dff72f23e4d0306de92b3d1aa65c2"
+    },
+    {
+      "capture_id": "duration-gap",
+      "capture_valid": false,
+      "channel_clear": false,
+      "evidence_kind": "synthetic_fixture",
+      "expected_wav_sha256": "e1fdaa03b20b5ed9ad5283e5510cbb965e1dff72f23e4d0306de92b3d1aa65c2",
+      "label": {
+        "basis": "SYNTHETIC known-stimulus/invalid-observation oracle: duration-gap",
+        "method": "controlled_fixture_oracle",
+        "value": "unknown"
+      },
+      "label_error": null,
+      "observation_age_ms": 1000.0,
+      "observed_at_utc": "2026-12-13T22:59:59Z",
+      "reasons": [
+        "capture_duration_mismatch"
+      ],
+      "signal": {
+        "clipped_samples": 0,
+        "dc_energy_fraction": 9.733856502672914e-05,
+        "duration_ms": 1000.0,
+        "frames": 48000,
+        "peak_fraction": 0.001953125,
+        "rms_dbfs": -58.95343054
+      },
+      "state": "unknown",
+      "wav_sha256": "e1fdaa03b20b5ed9ad5283e5510cbb965e1dff72f23e4d0306de92b3d1aa65c2"
+    },
+    {
+      "capture_id": "clipped-input",
+      "capture_valid": false,
+      "channel_clear": false,
+      "evidence_kind": "synthetic_fixture",
+      "expected_wav_sha256": "3efe7665b45520a0bf7f64cef03bdf9d15a8fa0209cbc4d503dc5d33b60de2e2",
+      "label": {
+        "basis": "SYNTHETIC oracle: known tone plus clipping; invalid observation must abstain",
+        "method": "controlled_fixture_oracle",
+        "value": "busy"
+      },
+      "label_error": null,
+      "observation_age_ms": 1000.0,
+      "observed_at_utc": "2026-12-13T22:59:59Z",
+      "reasons": [
+        "wav_clipped"
+      ],
+      "signal": null,
+      "state": "unknown",
+      "wav_sha256": "3efe7665b45520a0bf7f64cef03bdf9d15a8fa0209cbc4d503dc5d33b60de2e2"
+    },
+    {
+      "capture_id": "silent-input",
+      "capture_valid": false,
+      "channel_clear": false,
+      "evidence_kind": "synthetic_fixture",
+      "expected_wav_sha256": "0a8f76d89c709043814cb74f331a4578d17ff61256303bd0019a263d053f86e8",
+      "label": {
+        "basis": "SYNTHETIC known-stimulus/invalid-observation oracle: silent-input",
+        "method": "controlled_fixture_oracle",
+        "value": "unknown"
+      },
+      "label_error": null,
+      "observation_age_ms": 1000.0,
+      "observed_at_utc": "2026-12-13T22:59:59Z",
+      "reasons": [
+        "wav_silent_or_flatline"
+      ],
+      "signal": null,
+      "state": "unknown",
+      "wav_sha256": "0a8f76d89c709043814cb74f331a4578d17ff61256303bd0019a263d053f86e8"
+    },
+    {
+      "capture_id": "empty-input",
+      "capture_valid": false,
+      "channel_clear": false,
+      "evidence_kind": "synthetic_fixture",
+      "expected_wav_sha256": "531cd597b25052b4845ef2f3887dec2183240802a93b6e044960de8ba017caa0",
+      "label": {
+        "basis": "SYNTHETIC known-stimulus/invalid-observation oracle: empty-input",
+        "method": "controlled_fixture_oracle",
+        "value": "unknown"
+      },
+      "label_error": null,
+      "observation_age_ms": 1000.0,
+      "observed_at_utc": "2026-12-13T22:59:59Z",
+      "reasons": [
+        "wav_empty_or_too_short"
+      ],
+      "signal": null,
+      "state": "unknown",
+      "wav_sha256": "531cd597b25052b4845ef2f3887dec2183240802a93b6e044960de8ba017caa0"
+    },
+    {
+      "capture_id": "missing-input",
+      "capture_valid": false,
+      "channel_clear": false,
+      "evidence_kind": "synthetic_fixture",
+      "expected_wav_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "label": {
+        "basis": "SYNTHETIC known-stimulus/invalid-observation oracle: missing-input",
+        "method": "controlled_fixture_oracle",
+        "value": "unknown"
+      },
+      "label_error": null,
+      "observation_age_ms": 1000.0,
+      "observed_at_utc": "2026-12-13T22:59:59Z",
+      "reasons": [
+        "wav_missing"
+      ],
+      "signal": null,
+      "state": "unknown",
+      "wav_sha256": null
+    },
+    {
+      "capture_id": "wrong-hash",
+      "capture_valid": false,
+      "channel_clear": false,
+      "evidence_kind": "synthetic_fixture",
+      "expected_wav_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "label": {
+        "basis": "SYNTHETIC known-stimulus/invalid-observation oracle: wrong-hash",
+        "method": "controlled_fixture_oracle",
+        "value": "unknown"
+      },
+      "label_error": null,
+      "observation_age_ms": 1000.0,
+      "observed_at_utc": "2026-12-13T22:59:59Z",
+      "reasons": [
+        "wav_hash_mismatch"
+      ],
+      "signal": null,
+      "state": "unknown",
+      "wav_sha256": "e1fdaa03b20b5ed9ad5283e5510cbb965e1dff72f23e4d0306de92b3d1aa65c2"
+    },
+    {
+      "capture_id": "truncated-input",
+      "capture_valid": false,
+      "channel_clear": false,
+      "evidence_kind": "synthetic_fixture",
+      "expected_wav_sha256": "0881aa12e464cd0f483f97bbc7c42044edb0c3c7bdbe5c99db2ab08e4c2aae38",
+      "label": {
+        "basis": "SYNTHETIC known-stimulus/invalid-observation oracle: truncated-input",
+        "method": "controlled_fixture_oracle",
+        "value": "unknown"
+      },
+      "label_error": null,
+      "observation_age_ms": 1000.0,
+      "observed_at_utc": "2026-12-13T22:59:59Z",
+      "reasons": [
+        "wav_truncated"
+      ],
+      "signal": null,
+      "state": "unknown",
+      "wav_sha256": "0881aa12e464cd0f483f97bbc7c42044edb0c3c7bdbe5c99db2ab08e4c2aae38"
+    }
+  ],
+  "schema_version": 1,
+  "scope": "tuned_demodulated_audio_proxy",
+  "transmit_authorized": false
+}

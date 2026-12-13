@@ -29,3 +29,21 @@ The later December 13 entries record native session ownership, paced BW500
 contact calibration, historical ranking replay and a paired station-policy
 benchmark. The policy experiment retains its initial development failure,
 pre-held-out timer amendment, complete outcome counts and scoped uncertainty.
+The IC-7200 entry records the native Xavier receive candidate, software PTT
+boundary, partial CAT readbacks, five audio-capture attempts, one independent
+busy label, the synthetic false-clear limitation, and actual backend-process
+disconnect/recovery. Physical gain/context uncertainty, unknown firmware and
+the absent independent interlock remain explicit; no RF-clear or transmit
+qualification is claimed.
+Issue #48 remains open for its physical transmit-inhibit clause; separate
+physical clear-assessment qualification is tracked in issue #73.
+
+When Tectonic is available instead of latexmk, the equivalent lab-notes build is:
+
+```sh
+mkdir -p build
+tectonic --keep-logs --keep-intermediates --outdir build lab-notes.tex
+```
+
+After inspecting the rendered result, copy `build/lab-notes.pdf` to the published
+`lab-notes.pdf` path.

@@ -1,0 +1,33 @@
+name: IC-7200 receive qualification tools
+
+on:
+  pull_request:
+    paths:
+      - 'tools/ic7200-qualification/**'
+      - 'docs/testing/data/ic7200-receive-*/**'
+      - '.github/workflows/ic7200-receive.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  offline-qualification:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    strategy:
+      matrix:
+        python: ['3.8', '3.12']
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Test read-only policy and conservative occupancy failures
+        run: python -m unittest discover -s tools/ic7200-qualification -p 'test_*.py' -v
+      - name: Reproduce retained synthetic corpus
+        run: python tools/ic7200-qualification/make-fixtures.py --verify docs/testing/data/ic7200-receive-2026-12-13/fixtures
+      - name: Check runtime installer syntax without executing it
+        run: bash -n tools/ic7200-qualification/install-runtime.sh
