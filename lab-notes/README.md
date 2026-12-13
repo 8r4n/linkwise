@@ -20,5 +20,5 @@ The December 3–4 entry follows one decoded audio frame through the receiver,
 records the modem and Windows bench work, and links to the tested Kestrel
 source and recordings. It documents the live high-speed test that still
 requires a registered commercial peer.
-The December 11–12 entry records the Windows package review, ARM64 WinGet
-trials, unattended SmartScreen failure, and the paused x64 qualification.
+The December 11–13 entry records the Windows package review, ARM64 WinGet
+trials, unattended SmartScreen failure, and the archived x64 test environment.

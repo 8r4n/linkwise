@@ -56,7 +56,7 @@
 \title{Linkwise: Radio, Modem, and Link Management Research\\[0.4em]
 \large Lab notes and evidence ledger}
 \author{Engineering research log}
-\date{12 December 2026}
+\date{13 December 2026}
 
 \begin{document}
 \maketitle
@@ -78,7 +78,7 @@ and Windows WSL image verification under Linux. On 3--4 December, Linkwise
 reached level 13 at 500~Hz and level 14 at both wider bandwidths with an
 independent software peer. Public stock recordings verified reception at
 those levels. The Windows trial supported live tests through level 4.
-The 11--12 December entry records Windows packaging and WinGet qualification;
+The 11--13 December entry records Windows packaging and WinGet qualification;
 unattended installation remains blocked by SmartScreen. Controlled RF
 qualification remains open.
 \end{abstract}
@@ -4669,7 +4669,7 @@ in the home directory.
 \href{https://github.com/8r4n/linkwise/pull/37}{Implementation and review}.
 
 \clearpage
-\section{Windows package qualification, 11--12 December 2026}
+\section{Windows package qualification, 11--13 December 2026}
 \label{sec:windows-package-dec12}
 
 \textbf{Review and hosted packaging.}
@@ -4706,11 +4706,22 @@ The Microsoft Windows 11 x64 ISO SHA-256 was\\
 \hashtext{BD4307DF32BC8AF3}{3B39CCECB1174AEB}{345386630F89A2B8}{6C7A4E36B55EA650}.
 The x64 candidate installer SHA-256 was\\
 \hashtext{f7c80915b0e5fa12}{228d5adb4d7fcc6a}{95dcca2f5e0de781}{9665fde3e4293859}.
-Windows 11 Pro installation was paused with approximately 10~GiB of host
-space free. No x64 Windows client qualification was completed. The Mac
-keeps the ARM64 results and logs under the home directory at
+With approximately 10~GiB free on the Mac, we paused the installation. UTM
+could not save its live state with accelerated graphics; at the operator's
+direction we force-stopped the guest for archival. Windows Setup may need
+repair or a fresh installation. No x64 Windows client qualification was
+completed. The Mac keeps the ARM64 results and logs under the home directory at
 \texttt{Virtual\ Machines/Linkwise\ Qualification/}\allowbreak
 \pathtext{Evidence/PR-42-289c0d3/}.
+
+\textbf{13 December --- preserving the test environment.}
+The Xavier's 1~TB SSD was reachable over USB. We shut down the ARM64 guest
+cleanly and copied both stopped VM archives, the separate x64 Windows ISO,
+test payload and evidence to the SSD. Archive transfer hashes and extracted
+file hashes matched their sources; neither restored VM was boot-tested.
+The local VMs remain in place. A documented archive utility was drafted and
+exercised with mock SSH and UTM commands; it was not used to create these
+VM archives.
 
 \textbf{Disposition.} Standard-user elevation, a public-catalog install,
 and qualification on native x64 hardware remain untested. The assisted
