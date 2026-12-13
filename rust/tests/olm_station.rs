@@ -693,6 +693,60 @@ impl Drop for Mcp {
 }
 
 #[test]
+fn stdio_mcp_recomputes_a_retained_ranking_across_profile_changes() {
+    let fixture = Fixture::new(json!({}));
+    let mut mcp = Mcp::start(&fixture);
+    mcp.initialize();
+    let listing = mcp.request("tools/list", json!({}));
+    let replay_tool = listing["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|tool| tool["name"] == "link_replay_ranking")
+        .expect("historical replay must be discoverable");
+    assert_eq!(replay_tool["annotations"]["readOnlyHint"], true);
+    assert!(!listing["tools"].as_array().unwrap().iter().any(|tool| {
+        tool["name"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("evaluation")
+    }));
+    let ranking = mcp.tool("link_rank_gateways", json!({}), "ok");
+    let id = ranking["ranking_id"].clone();
+    let original_profile = ranking["profile_id"].clone();
+    mcp.close();
+
+    // The new profile and unavailable current provider file must not alter
+    // the old decision, or make its historical handle executable now.
+    let mut config: Value =
+        serde_json::from_slice(&fs::read(fixture.path("station.json")).unwrap()).unwrap();
+    config["report_max_age_seconds"] = json!(3599);
+    fixture.write("station.json", &config);
+    fs::remove_file(fixture.path("forecast.json")).unwrap();
+    let mut restarted = Mcp::start(&fixture);
+    restarted.initialize();
+    let status = restarted.tool("link_get_status", json!({}), "ok");
+    assert_ne!(status["profile_id"], original_profile);
+    let replay = restarted.tool("link_replay_ranking", json!({"ranking_id": id}), "ok");
+    assert_eq!(replay["status"], "matched");
+    assert_eq!(replay["matched"], true);
+    assert_eq!(replay["profile_id"], original_profile);
+    assert_eq!(replay["recomputed"]["decision"], ranking["decision"]);
+    assert_eq!(replay["recomputed"]["entries"], ranking["entries"]);
+    restarted.tool(
+        "link_prepare_candidate",
+        json!({"ranking_id": id, "channel_id": ALPHA}),
+        "invalid_request",
+    );
+    restarted.tool(
+        "link_replay_ranking",
+        json!({"ranking_id": "invalid-uuid"}),
+        "invalid_request",
+    );
+    restarted.close();
+}
+
+#[test]
 fn stdio_mcp_runs_a_shadow_session_with_radio_controls_gated() {
     let fixture = Fixture::new(json!({ (ALPHA): simulated_result(150, true) }));
     let mut mcp = Mcp::start(&fixture);
@@ -765,8 +819,7 @@ fn managed_test_binaries() -> (PathBuf, PathBuf) {
                 cfg!(all(
                     target_os = "linux",
                     any(target_arch = "aarch64", target_arch = "x86_64")
-                ))
-                    && cli == Path::new("/usr/bin/linkwise")
+                )) && cli == Path::new("/usr/bin/linkwise")
                     && modem == Path::new("/usr/bin/linkwise-modemd"),
                 "installed overrides require /usr/bin/linkwise and /usr/bin/linkwise-modemd on ARM64 or x86-64 Linux"
             );

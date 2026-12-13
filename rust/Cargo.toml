@@ -25,6 +25,11 @@ name = "modem-demo"
 path = "src/bin/modem-demo.rs"
 required-features = ["demo"]
 
+[[bin]]
+name = "station-policy-bench"
+path = "src/bin/station-policy-bench.rs"
+required-features = ["station-evaluation"]
+
 [dependencies]
 aws-lc-rs = { version = "=1.19.0", default-features = false, features = ["fips"], optional = true }
 rustls = { version = "0.23.46", default-features = false, features = ["std"], optional = true }
@@ -83,6 +88,7 @@ tokio = { version = "1", features = ["test-util"] }
 tokio-openssl = { version = "0.6", optional = true }
 
 [features]
+station-evaluation = ["tokio/test-util"]
 audio-device = ["dep:cpal", "dep:windows-service", "dep:windows-sys"]
 demo = ["dep:axum", "dep:tokio-stream"]
 rocky-mail-tls = ["dep:openssl", "dep:tokio-openssl"]
