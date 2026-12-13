@@ -10,6 +10,9 @@ as a reference. Local mode restores the original LocalManifestFiles setting.
 -DirectInstaller runs the equivalent native Setup lifecycle without calling WinGet.
 -RunMode Silent covers silent install and both upgrades. DefaultProgress covers
 only the default-progress fresh installation. Each can have its own evidence.
+An initially absent station directory is removed after its test files survive
+uninstall and are verified. -CleanupEmptyTestStationDirectory permits the same
+cleanup of a pre-existing empty directory on a disposable test host.
 The harness verifies its fixtures before deleting them. On failure it leaves the
 VM intact for inspection. Restore the VM snapshot before trying again.
 #>
@@ -85,6 +88,11 @@ function Invoke-BenchCommand([string]$Label, [string]$Executable, [string[]]$Arg
     $psi.UseShellExecute = $false
     $psi.RedirectStandardOutput = $true
     $psi.RedirectStandardError = $true
+    if ($DirectInstaller -and $Executable -eq $DirectInstaller) {
+        # Exercise an inherited PowerShell 7 module path when launching Setup.
+        # Setup must still resolve the built-in modules of its PowerShell 5 child.
+        $psi.Environment['PSModulePath'] = $PSHOME + '\Modules'
+    }
     foreach ($argValue in $Arguments) { $psi.ArgumentList.Add($argValue) }
     Write-Host "[$Label] $Executable $($Arguments -join ' ')"
     $started = [DateTime]::UtcNow
@@ -351,27 +359,6 @@ try {
             @(Get-ChildItem -LiteralPath $stationDirectory -Force).Count) {
             throw 'Refusing to use an existing station directory containing data or a redirection.'
         }
-        # Reproduce Setup's existing-directory ACL branch under the same
-        # Windows PowerShell version. Setup suppresses its exception text.
-        $aclProbe = @'
-$ErrorActionPreference = 'Stop'
-$p = Join-Path $env:ProgramData 'Linkwise'
-try {
-    $acl = [System.Security.AccessControl.DirectorySecurity]::new()
-    $acl.SetSecurityDescriptorSddlForm('O:BAG:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;GRGX;;;LS)')
-    $old = Get-Acl -LiteralPath $p
-    $owner = $old.GetOwner([System.Security.Principal.SecurityIdentifier]).Value
-    Write-Output "ownerSid=$owner"
-    if ($owner -notin @('S-1-5-18', 'S-1-5-32-544')) { throw 'Untrusted directory owner' }
-    Set-Acl -LiteralPath $p -AclObject $acl
-    Write-Output 'setAcl=success'
-} catch {
-    Write-Output "errorType=$($_.Exception.GetType().FullName)"
-    Write-Output "error=$($_.Exception.Message.Replace($p, '[station directory]'))"
-}
-'@
-        $encodedProbe = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($aclProbe))
-        $report.stationDirectoryProbe = Invoke-BenchCommand 'station-directory-probe' powershell.exe @('-NoProfile', '-NonInteractive', '-EncodedCommand', $encodedProbe)
     }
     if ($DirectInstaller) {
         $setup = Get-Item -LiteralPath $DirectInstaller
@@ -460,7 +447,9 @@ try {
                         @('S-1-5-18', 'S-1-5-32-544')) {
                     throw 'Refusing to remove an untrusted or nonempty test station directory.'
                 }
-                Remove-Item -LiteralPath $stationDirectory
+                # Directory.Delete(path, false) fails atomically if another
+                # file appears after the emptiness check; it does not recurse.
+                [IO.Directory]::Delete($stationDirectory, $false)
             }
             $entry.status = 'passed'
         } catch {

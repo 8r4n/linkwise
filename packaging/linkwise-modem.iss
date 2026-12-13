@@ -76,7 +76,9 @@ var
   Code: Integer;
 begin
   Result := Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
-    '-NoProfile -NonInteractive -Command "' + Command + '"',
+    '-NoProfile -NonInteractive -Command "' +
+    '$env:PSModulePath = $PSHOME + ''\Modules'' + [IO.Path]::PathSeparator + $env:PSModulePath; ' +
+    Command + '"',
     '', SW_HIDE, ewWaitUntilTerminated, Code) and (Code = 0);
 end;
 
@@ -103,16 +105,13 @@ begin
     '$ErrorActionPreference = ''Stop''; try { ' +
     '$p = Join-Path $env:ProgramData ''Linkwise''; ' +
     '$acl = [System.Security.AccessControl.DirectorySecurity]::new(); ' +
-    '$sections = [System.Security.AccessControl.AccessControlSections]::Owner -bor ' +
-    '[System.Security.AccessControl.AccessControlSections]::Group -bor ' +
-    '[System.Security.AccessControl.AccessControlSections]::Access; ' +
-    '$acl.SetSecurityDescriptorSddlForm(''O:BAG:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;GRGX;;;LS)'', $sections); ' +
+    '$acl.SetSecurityDescriptorSddlForm(''O:BAG:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;GRGX;;;LS)''); ' +
     'if (Test-Path -LiteralPath $p) { ' +
     '$d = Get-Item -LiteralPath $p -Force; if (!$d.PSIsContainer -or ' +
     '($d.Attributes -band [IO.FileAttributes]::ReparsePoint)) { exit 1 }; ' +
     '$old = Get-Acl -LiteralPath $p; ' +
     'if ($old.GetOwner([System.Security.Principal.SecurityIdentifier]).Value -notin ' +
-    '@(''S-1-5-18'', ''S-1-5-32-544'')) { exit 1 }; $d.SetAccessControl($acl) ' +
+    '@(''S-1-5-18'', ''S-1-5-32-544'')) { exit 1 }; Set-Acl -LiteralPath $p -AclObject $acl ' +
     '} else { [IO.Directory]::CreateDirectory($p, $acl) | Out-Null } ' +
     '} catch { exit 1 }');
 end;
