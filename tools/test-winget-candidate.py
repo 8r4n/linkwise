@@ -24,7 +24,7 @@ def main():
     parser.add_argument("--require-signed", action="store_true")
     parser.add_argument("--cleanup-empty-test-station-directory", action="store_true",
                         help="On a disposable host, remove the verified empty test station directory between trials")
-    parser.add_argument("--suite", choices=("all", "direct", "winget", "winget-default", "winget-silent"),
+    parser.add_argument("--suite", choices=("all", "direct", "validate", "winget", "winget-default", "winget-silent"),
                         default="all", help="Run all trials or select independent Setup or WinGet trials")
     args = parser.parse_args()
     old = args.previous_installer.resolve(strict=True)
@@ -69,7 +69,7 @@ def main():
             reference = generate(version[1], temp / "direct", fixture_dir=assets,
                                  fixture_base_url="http://127.0.0.1", fixture_arch=args.arch)
             trial("direct-setup", reference, ["-DirectInstaller", str(candidates[0])])
-        if args.suite in ("all", "winget", "winget-default", "winget-silent"):
+        if args.suite in ("all", "validate", "winget", "winget-default", "winget-silent"):
             # Serve only the candidate and checksum on a transient loopback port.
             served = temp / "assets"
             served.mkdir()
@@ -83,6 +83,9 @@ def main():
                 worker = Thread(target=server.serve_forever, daemon=True)
                 worker.start()
                 try:
+                    if args.suite == "validate":
+                        # Validate and download only; this is not installation qualification.
+                        trial("winget-validation", manifest, ["-ValidateOnly"])
                     # Each process requires a clean host and restores local manifest settings.
                     # A failure remains a failure, even if another install mode succeeds.
                     # The default fresh trial never seeds an older station, so a blocked

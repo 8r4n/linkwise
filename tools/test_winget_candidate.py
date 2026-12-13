@@ -59,6 +59,14 @@ class CandidateTrialTests(unittest.TestCase):
         argv = commands[0][1]
         self.assertEqual(argv[argv.index("-DirectInstaller") + 1], str(self.new.resolve()))
 
+    def test_validation_only_is_separate_and_propagates_failures(self):
+        commands, results = self.run_trials("validate", "winget-validation")
+        self.assertEqual(list(results), ["winget-validation"])
+        self.assertEqual(results["winget-validation"]["status"], "failed")
+        self.assertIn("-ValidateOnly", commands[0][1])
+        self.assertNotIn("-DirectInstaller", commands[0][1])
+        self.assertNotIn("-RunMode", commands[0][1])
+
     def test_true_winget_attempts_both_modes_even_if_first_fails(self):
         commands, results = self.run_trials("winget", "winget-default")
         self.assertEqual(list(results), ["winget-default", "winget-silent"])

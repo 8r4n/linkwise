@@ -10,6 +10,8 @@ as a reference. Local mode restores the original LocalManifestFiles setting.
 -DirectInstaller runs the equivalent native Setup lifecycle without calling WinGet.
 -RunMode Silent covers silent install and both upgrades. DefaultProgress covers
 only the default-progress fresh installation. Each can have its own evidence.
+-ValidateOnly checks the manifest and the downloaded installer without running
+Setup. Its evidence explicitly records that installation was not qualified.
 An initially absent station directory is removed after its test files survive
 uninstall and are verified. -CleanupEmptyTestStationDirectory permits the same
 cleanup of a pre-existing empty directory on a disposable test host.
@@ -27,6 +29,7 @@ param(
     [string] $DirectInstaller,
     [switch] $Catalog,
     [switch] $RequireSigned,
+    [switch] $ValidateOnly,
     [switch] $CleanupEmptyTestStationDirectory
 )
 $ErrorActionPreference = 'Stop'
@@ -338,7 +341,7 @@ if ($PreviousInstaller) {
 }
 # A package directory and its execution alias may both occur on PATH. Resolve
 # the first executable using the same precedence as command invocation.
-if ($DirectInstaller -and $Catalog) { throw 'Direct installer and catalog modes are separate.' }
+if ($DirectInstaller -and ($Catalog -or $ValidateOnly)) { throw 'Direct installer and WinGet validation modes are separate.' }
 if ($DirectInstaller) { $DirectInstaller = (Resolve-Path -LiteralPath $DirectInstaller).Path }
 else { $winget = @(Get-Command winget.exe -CommandType Application -ErrorAction Stop)[0].Source }
 $productCode = 'io.github.8r4n.linkwise.modem_is1'
@@ -359,13 +362,16 @@ $selector = if ($Catalog) { $catalogArgs } else { @('--manifest',$ManifestDirect
 $report = [ordered]@{ status = 'started'; package = $id; version = $version; architecture = $arch
     os = $os.Caption; build = $os.BuildNumber; workstation = ($os.ProductType -eq 1); elevated = $true
     mode = if ($DirectInstaller) { 'direct-setup' } elseif ($Catalog) { 'catalog' } else { 'local-manifest' }; runMode = $RunMode
+    validationOnly = [bool]$ValidateOnly; installationQualification = if ($ValidateOnly) { 'not-run' } else { 'started' }
     previousInstallerSha256 = $PreviousInstallerSha256; upgrades = 'skipped'; cases = [ordered]@{} }
 $cases = @()
-if ($RunMode -ne 'DefaultProgress') { $cases += 'fresh-silent' }
-if ($PreviousInstaller -and $RunMode -ne 'DefaultProgress') {
-    $cases += 'upgrade-stopped','upgrade-running'; $report.upgrades = 'started'
+if (-not $ValidateOnly) {
+    if ($RunMode -ne 'DefaultProgress') { $cases += 'fresh-silent' }
+    if ($PreviousInstaller -and $RunMode -ne 'DefaultProgress') {
+        $cases += 'upgrade-stopped','upgrade-running'; $report.upgrades = 'started'
+    }
+    if ($RunMode -ne 'Silent') { $cases += 'fresh-default' }
 }
-if ($RunMode -ne 'Silent') { $cases += 'fresh-default' }
 $directSwitches = @('/SP-','/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART')
 foreach ($case in $cases) { $report.cases[$case] = [ordered]@{ status = 'not-run' } }
 $restoreLocalManifestSetting = $false
@@ -510,6 +516,7 @@ try {
             $report.cases['upgrade-running'].status -eq 'passed') { 'passed' } else { 'incomplete' }
     }
     if ($report.status -ne 'failed') { $report.status = 'passed' }
+    if (-not $ValidateOnly) { $report.installationQualification = $report.status }
 } catch {
     $report.status = 'failed'
     $report.error = $_.Exception.Message
