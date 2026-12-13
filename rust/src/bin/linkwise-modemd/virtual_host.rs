@@ -1357,7 +1357,8 @@ impl<'a> Engine<'a> {
                         self.acknowledge_delivery(cable).await?;
                     } else if !self.retried_data
                         && (matches(Message::QueryMissingData, &link.called)
-                            || matches(Message::Bw500DataNakQuery, &link.called))
+                            || matches(Message::Bw500DataNakQuery, &link.called)
+                            || matches(Message::Bw500ResponderOverNak, &link.called))
                     {
                         let retry = if self.send_index == 0 {
                             data::TransmitPlan::level3_retry(self.delivery_len)
@@ -1375,14 +1376,6 @@ impl<'a> Engine<'a> {
                             self.plan = Some(plan);
                             self.send_over(cable).await?;
                         }
-                    } else if !self.retried_data
-                        && matches(Message::Bw500ResponderOverNak, &link.called)
-                        && let Some(retry) = data::TransmitPlan::level3_retry(self.delivery_len)
-                    {
-                        self.retried_data = true;
-                        self.plan = Some(retry);
-                        self.send_index = 0;
-                        self.send_over(cable).await?;
                     } else if self.pending.len() == self.delivery_len
                         && matches(Message::Bw500ResponderTurnRequest, &link.caller)
                     {
@@ -2619,6 +2612,91 @@ mod tests {
             waveform: Box::new(wide_level4::Waveform::new(Bandwidth::Hz2300).unwrap()),
             rates: None,
         }
+    }
+
+    #[tokio::test]
+    async fn final_over_nak_retries_only_the_unacknowledged_suffix() {
+        timeout(Duration::from_secs(5), async {
+            let grid: Vec<_> = (0..2)
+                .flat_map(|band| (0..393).map(move |column| (band * 471 + column, 0)))
+                .collect();
+            let mut pulse = vec![0.0; 513];
+            pulse[256] = 1.0;
+            // This synthetic placeholder is never transmitted. The retry is
+            // level 3 and the control NAK uses the production tone codec.
+            let profile = serde_json::json!({"grid": grid, "pulse": pulse}).to_string();
+            let mode = Mode::Bw500 {
+                waveform: Box::new(Waveform::from_json(&profile).unwrap()),
+                profile,
+                rates: None,
+            };
+            for phase in [Phase::FinalQueryShort, Phase::FinalQueryLong] {
+                let identity = Identity {
+                    owner: uuid::Uuid::new_v4(),
+                    epoch: uuid::Uuid::new_v4(),
+                };
+                let mut ledger = SessionLedger::memory();
+                ledger.begin(identity, MAX_PAYLOAD).unwrap();
+                let owner = SessionOwner {
+                    identity,
+                    ledger: Arc::new(Mutex::new(ledger)),
+                };
+                let (notices, _notices) = mpsc::channel(8);
+                let (received, _received) = mpsc::channel(1);
+                let mut engine = Engine::new(
+                    owner.clone(),
+                    "W1AW",
+                    &mode,
+                    Admission::Consumed,
+                    false,
+                    notices,
+                    received,
+                )
+                .unwrap();
+                engine.phase = Phase::CallerReady;
+                let payload: Vec<_> = (0..400).map(|i| (i % 251) as u8).collect();
+                engine.host_data(&payload).unwrap();
+                engine.plan_delivery().unwrap();
+                assert!(engine.plan.as_ref().unwrap().full_frames() > 0);
+                engine.session = Some(Established {
+                    caller: "W1AW".into(),
+                    called: "W9SSJ".into(),
+                    responder_first_level: 4,
+                    caller_high_speed: false,
+                });
+                engine.send_index = 1;
+                engine.report_buffer().unwrap();
+                let acknowledged = owner.ledger.lock().unwrap().snapshot().bytes.acknowledged;
+                assert!(acknowledged > 0);
+                engine.phase = phase;
+                let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+                let peer = TcpStream::connect(listener.local_addr().unwrap())
+                    .await
+                    .unwrap();
+                let (stream, _) = listener.accept().await.unwrap();
+                let mut audio = Audio::virtual_cable(Cable::new(stream));
+                audio.owner = Some(owner.clone());
+                let mut peer = Cable::new(peer);
+                let mut nak = vec![0.0; 4800];
+                nak.extend(
+                    Message::Bw500ResponderOverNak
+                        .synthesize_on("W9SSJ", Hz500)
+                        .unwrap(),
+                );
+                nak.resize(nak.len() + 4800, 0.0);
+                let (result, output) = tokio::join!(engine.audio(&nak, &mut audio), peer.read());
+                result.unwrap();
+                assert!(!output.unwrap().is_empty());
+                assert!(engine.retried_data);
+                assert_eq!(engine.pending, payload[acknowledged..]);
+                let counts = owner.ledger.lock().unwrap().snapshot().bytes;
+                assert_eq!(counts.acknowledged, acknowledged);
+                assert_eq!(counts.queued, payload.len() - acknowledged);
+                assert!(counts.balanced());
+            }
+        })
+        .await
+        .unwrap();
     }
 
     #[test]
