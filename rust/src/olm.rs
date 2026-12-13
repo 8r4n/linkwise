@@ -286,6 +286,7 @@ struct State {
 struct Local {
     state: State,
     journal: Journal,
+    workers: Vec<JoinHandle<()>>,
 }
 
 pub struct Olm {
@@ -293,6 +294,7 @@ pub struct Olm {
     profile_id: String,
     shadow: Option<Shadow>,
     local: Mutex<Local>,
+    shutdown: Mutex<()>,
 }
 
 struct Shadow {
@@ -427,7 +429,12 @@ impl Olm {
             config,
             profile_id,
             shadow,
-            local: Mutex::new(Local { state, journal }),
+            local: Mutex::new(Local {
+                state,
+                journal,
+                workers: Vec::new(),
+            }),
+            shutdown: Mutex::new(()),
         }))
     }
 
@@ -1135,7 +1142,8 @@ impl Olm {
         let service = self.clone();
         let operation = attempt.clone();
         let started = Instant::now();
-        tokio::spawn(async move {
+        local.workers.retain(|worker| !worker.is_finished());
+        local.workers.push(tokio::spawn(async move {
             let mut cleanup_cancel = canceled.clone();
             let run = service.run(
                 &operation,
@@ -1165,7 +1173,7 @@ impl Olm {
                 .map(|_| ())
                 .map_err(|error| error.to_string());
             let _ = complete.send(Some(finished));
-        });
+        }));
         Ok(attempt)
     }
 
@@ -1325,16 +1333,29 @@ impl Olm {
     }
 
     pub async fn shutdown(&self) -> Result<()> {
-        let active = {
+        let _shutdown = self.shutdown.lock().await;
+        let (active, workers) = {
             let mut local = self.local.lock().await;
             local.state.closing = true;
             local.state.prepared = None;
-            local.state.active.as_ref().map(|active| active.id)
+            (
+                local.state.active.as_ref().map(|active| active.id),
+                std::mem::take(&mut local.workers),
+            )
         };
-        if let Some(id) = active {
-            self.abort(id).await?;
+        let mut result = match active {
+            Some(id) => self.abort(id).await.map(|_| ()),
+            None => Ok(()),
+        };
+        // A terminal attempt can be visible before its worker has dropped its
+        // service reference. Join after releasing the local mutex so shutdown
+        // also waits for the worker's journal ownership to end.
+        for worker in workers {
+            if let Err(error) = worker.await {
+                result = Err(io::Error::other(format!("station worker stopped: {error}")).into());
+            }
         }
-        Ok(())
+        result
     }
 
     pub async fn attempt(&self, id: Uuid) -> Result<Attempt> {

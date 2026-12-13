@@ -75,7 +75,7 @@ pub fn spawn<D: ExecutionDevice + Send + 'static>(
             }
         }
 
-        runtime.fault(Failure::RunnerStopped);
+        runtime.interrupt(Failure::RunnerStopped);
         runtime
             .tick(epoch.elapsed())
             .expect("monotonic runner clock");
@@ -212,6 +212,18 @@ impl<D: ExecutionDevice + Send + 'static> Handle<D> {
     ) -> Result<Result<(), Error>, RequestError> {
         self.request(true, move |runtime, now| runtime.abort(now, owner, session))
             .await
+    }
+
+    /// Host loss requests release while preserving unconfirmed bytes.
+    pub async fn detach(
+        &self,
+        owner: Uuid,
+        session: Uuid,
+    ) -> Result<Result<(), Error>, RequestError> {
+        self.request(true, move |runtime, now| {
+            runtime.detach(now, owner, session)
+        })
+        .await
     }
 
     pub async fn snapshot(&self) -> Result<Snapshot, RequestError> {

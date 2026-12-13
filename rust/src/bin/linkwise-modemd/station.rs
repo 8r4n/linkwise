@@ -1,6 +1,7 @@
 //! Native audio for the two-way modem and the receive diagnostics service.
 use std::{collections::VecDeque, io, net::Ipv4Addr, ops::Range, path::Path, time::Duration};
 
+use linkwise::host::session::{Identity, PlaybackToken};
 use linkwise::{
     audio::{
         device::Capture,
@@ -143,6 +144,8 @@ pub(super) struct NativeAudio {
     position: u64,
     completed: VecDeque<Range<u64>>,
     playback_pending: bool,
+    owner: Option<Identity>,
+    active_token: Option<PlaybackToken>,
 }
 
 impl NativeAudio {
@@ -164,6 +167,8 @@ impl NativeAudio {
             position: 0,
             completed: VecDeque::new(),
             playback_pending: false,
+            owner: None,
+            active_token: None,
         };
         playback::check_output(&output.name, output.channel).map_err(|error| {
             io::Error::other(format!("Check output {:?}: {error}", output.name))
@@ -228,7 +233,15 @@ impl NativeAudio {
         }
     }
 
-    pub(super) async fn write(&mut self, samples: &[f32]) -> io::Result<()> {
+    pub(super) async fn write(&mut self, samples: &[f32], token: PlaybackToken) -> io::Result<()> {
+        if self.playback_pending || self.owner.is_some_and(|owner| owner != token.identity) {
+            return Err(io::Error::new(
+                io::ErrorKind::PermissionDenied,
+                "playback owner or epoch mismatch",
+            ));
+        }
+        self.owner = Some(token.identity);
+        self.active_token = Some(token);
         // Give the peer time to finish its output and resume capture.
         let mut burst = vec![0.0; AUDIO_RATE / 5];
         burst.extend_from_slice(samples);
@@ -256,6 +269,10 @@ impl NativeAudio {
             }
             tokio::time::sleep(Duration::from_millis(5)).await;
         }
+        if self.active_token != Some(token) {
+            return Err(io::Error::other("stale native playback completion"));
+        }
+        self.active_token = None;
         self.playback_pending = false;
         self.reset_capture();
         Ok(())

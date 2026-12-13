@@ -127,7 +127,10 @@ impl ModemPort for BenchPort {
     }
 
     async fn closed(&self, _: Channel) {
-        if let Err(error) = self.stop().await {
+        let pair = self.pair.lock().await.take();
+        if let Some(pair) = pair
+            && let Err(error) = pair.detach().await
+        {
             eprintln!("Bench cleanup: {error}");
         }
     }

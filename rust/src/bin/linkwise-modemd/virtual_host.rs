@@ -4,9 +4,10 @@ use linkwise::modem::multirate;
 mod rates;
 
 use std::{
-    io::{self, Read, Write},
+    io::{self, Write},
     net::SocketAddr,
     path::Path,
+    sync::{Arc, Mutex},
     time::Duration,
 };
 
@@ -15,7 +16,9 @@ use linkwise::{
     api::Command,
     host::{
         Channel, ModemPort, Reply,
-        tcp::{Listener, serve_pair},
+        reservation::{Capability, HostReservation, ReservedPair},
+        session::{Identity, PlaybackToken, SessionLedger},
+        tcp::Listener,
     },
     modem::{
         audio_handshake::{Action, AudioHandshake},
@@ -30,7 +33,6 @@ use linkwise::{
         wide_level4,
     },
 };
-use sha2::{Digest, Sha256};
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     net::{TcpListener, TcpStream},
@@ -50,8 +52,6 @@ const MAX_RATE_PAYLOAD: usize = 16 * 1024;
 const MAX_RECEIVE: usize = 4096;
 const HOST_BATCH_WINDOW: Duration = Duration::from_millis(100);
 const FIRST_RESPONDER_POLL_WAIT: Duration = Duration::from_millis(1600);
-const CAPABILITY_SIZE: usize = 65;
-const PREFIX_TIMEOUT: Duration = Duration::from_secs(1);
 
 enum Request {
     Command(Command, oneshot::Sender<Reply>),
@@ -65,7 +65,7 @@ enum HostAction {
 
 enum HostAttachment<'a> {
     Legacy(&'a mut Listener),
-    Managed { control: TcpStream, data: TcpStream },
+    Managed(ReservedPair),
 }
 
 #[derive(PartialEq, Eq)]
@@ -215,7 +215,38 @@ impl Mode {
     }
 }
 
+#[derive(Clone)]
+struct SessionOwner {
+    identity: Identity,
+    ledger: Arc<Mutex<SessionLedger>>,
+}
+
+impl SessionOwner {
+    fn queued(&self, remaining: usize) -> io::Result<()> {
+        let mut ledger = self
+            .ledger
+            .lock()
+            .map_err(|_| io::Error::other("session ledger poisoned"))?;
+        let queued = ledger.snapshot().bytes.queued;
+        if remaining > queued {
+            return Err(io::Error::other("waveform queue exceeds admitted bytes"));
+        }
+        if queued == remaining {
+            return Ok(());
+        }
+        ledger.acknowledge(self.identity, queued - remaining)
+    }
+
+    fn interrupt(&self) -> io::Result<()> {
+        self.ledger
+            .lock()
+            .map_err(|_| io::Error::other("session ledger poisoned"))?
+            .interrupt(self.identity)
+    }
+}
+
 struct Engine<'a> {
+    owner: SessionOwner,
     local: &'a str,
     log_sessions: bool,
     mode: &'a Mode,
@@ -254,7 +285,57 @@ struct Engine<'a> {
     received: mpsc::Sender<Vec<u8>>,
 }
 
-impl Engine<'_> {
+impl<'a> Engine<'a> {
+    fn new(
+        owner: SessionOwner,
+        local: &'a str,
+        mode: &'a Mode,
+        admission: Admission,
+        log_sessions: bool,
+        notices: mpsc::Sender<Vec<u8>>,
+        received: mpsc::Sender<Vec<u8>>,
+    ) -> io::Result<Self> {
+        Ok(Self {
+            owner,
+            local,
+            log_sessions,
+            mode,
+            admission,
+            wide_lead: None,
+            wide_level3: wide_level4::LowerWaveform::new_level3(mode.bandwidth()),
+            wide_level2: wide_level4::RobustWaveform::new_level2(mode.bandwidth()),
+            wide_rate: 4,
+            wide_outstanding: Vec::new(),
+            handshake: mode.handshake(local, false)?,
+            session: None,
+            rates: None,
+            phase: Phase::Handshake,
+            listen: false,
+            disconnect_pending: false,
+            pending: Vec::new(),
+            plan: None,
+            delivery_len: 0,
+            send_index: 0,
+            intermediate_transmissions: 0,
+            retried_data: false,
+            retry_on_confirm: false,
+            returned_turn: false,
+            caller_requested_turn: false,
+            turn_retries: 0,
+            initial_poll: false,
+            first_responder_poll: false,
+            first_responder_level3: false,
+            closed_at_level3: false,
+            rejected_over: false,
+            receive_bytes: Vec::new(),
+            last_received: None,
+            deadline: None,
+            start: Instant::now(),
+            notices,
+            received,
+        })
+    }
+
     fn consume_admission(&mut self) {
         if self.admission == Admission::Available {
             self.admission = Admission::Consumed;
@@ -262,6 +343,8 @@ impl Engine<'_> {
     }
 
     fn reset(&mut self) -> io::Result<()> {
+        self.owner.queued(self.unacknowledged_bytes())?;
+        self.owner.interrupt()?;
         if self.session.is_some() {
             self.session_log("Modem session closed");
         }
@@ -325,6 +408,7 @@ impl Engine<'_> {
     }
 
     async fn disconnect(&mut self, cable: &mut Audio) -> io::Result<()> {
+        self.owner.queued(self.unacknowledged_bytes())?;
         if let Some(link) = &self.session {
             cable
                 .send(
@@ -453,7 +537,7 @@ impl Engine<'_> {
         let response = match command {
             Command::Version => Reply::Version(format!(
                 "LINKWISE {}BW{}",
-                if matches!(cable, Audio::Virtual(_)) {
+                if matches!(cable.route, AudioRoute::Virtual(_)) {
                     "VIRTUAL "
                 } else {
                     ""
@@ -569,6 +653,11 @@ impl Engine<'_> {
                 ));
             }
         }
+        self.owner
+            .ledger
+            .lock()
+            .map_err(|_| io::Error::other("session ledger poisoned"))?
+            .accept(self.owner.identity, bytes.len())?;
         self.pending.extend_from_slice(bytes);
         self.report_buffer()
     }
@@ -587,6 +676,7 @@ impl Engine<'_> {
     }
 
     fn report_buffer(&self) -> io::Result<()> {
+        self.owner.queued(self.unacknowledged_bytes())?;
         self.notify(format!("BUFFER {}\r", self.unacknowledged_bytes()))
     }
 
@@ -1267,7 +1357,8 @@ impl Engine<'_> {
                         self.acknowledge_delivery(cable).await?;
                     } else if !self.retried_data
                         && (matches(Message::QueryMissingData, &link.called)
-                            || matches(Message::Bw500DataNakQuery, &link.called))
+                            || matches(Message::Bw500DataNakQuery, &link.called)
+                            || matches(Message::Bw500ResponderOverNak, &link.called))
                     {
                         let retry = if self.send_index == 0 {
                             data::TransmitPlan::level3_retry(self.delivery_len)
@@ -1285,14 +1376,6 @@ impl Engine<'_> {
                             self.plan = Some(plan);
                             self.send_over(cable).await?;
                         }
-                    } else if !self.retried_data
-                        && matches(Message::Bw500ResponderOverNak, &link.called)
-                        && let Some(retry) = data::TransmitPlan::level3_retry(self.delivery_len)
-                    {
-                        self.retried_data = true;
-                        self.plan = Some(retry);
-                        self.send_index = 0;
-                        self.send_over(cable).await?;
                     } else if self.pending.len() == self.delivery_len
                         && matches(Message::Bw500ResponderTurnRequest, &link.caller)
                     {
@@ -1469,6 +1552,7 @@ impl Engine<'_> {
         Ok(())
     }
     async fn send_over(&mut self, cable: &mut Audio) -> io::Result<()> {
+        self.owner.queued(self.unacknowledged_bytes())?;
         if self
             .rates
             .as_ref()
@@ -1842,34 +1926,89 @@ impl Cable {
     }
 }
 
-enum Audio {
+enum AudioRoute {
     Virtual(Cable),
     #[cfg(feature = "audio-device")]
     Native(Box<super::station::NativeAudio>),
 }
 
+struct Audio {
+    route: AudioRoute,
+    owner: Option<SessionOwner>,
+    active: Option<PlaybackToken>,
+}
+
 impl Audio {
+    fn virtual_cable(cable: Cable) -> Self {
+        Self {
+            route: AudioRoute::Virtual(cable),
+            owner: None,
+            active: None,
+        }
+    }
+
+    #[cfg(feature = "audio-device")]
+    fn native(device: Box<super::station::NativeAudio>) -> Self {
+        Self {
+            route: AudioRoute::Native(device),
+            owner: None,
+            active: None,
+        }
+    }
+
+    fn cancel_playback(&mut self) -> io::Result<()> {
+        if let (Some(token), Some(owner)) = (self.active.take(), &self.owner) {
+            owner
+                .ledger
+                .lock()
+                .map_err(|_| io::Error::other("session ledger poisoned"))?
+                .cancel(token)?;
+        }
+        Ok(())
+    }
+
     async fn read(&mut self) -> io::Result<Vec<f32>> {
-        match self {
-            Self::Virtual(cable) => cable.read().await,
+        match &mut self.route {
+            AudioRoute::Virtual(cable) => cable.read().await,
             #[cfg(feature = "audio-device")]
-            Self::Native(device) => device.read().await,
+            AudioRoute::Native(device) => device.read().await,
         }
     }
 
     async fn write(&mut self, samples: &[f32]) -> io::Result<()> {
-        match self {
-            Self::Virtual(cable) => cable.write(samples).await,
+        let owner = self
+            .owner
+            .as_ref()
+            .ok_or_else(|| io::Error::other("audio has no session owner"))?;
+        let token = owner
+            .ledger
+            .lock()
+            .map_err(|_| io::Error::other("session ledger poisoned"))?
+            .begin_playback(owner.identity)?;
+        self.active = Some(token);
+        let result = match &mut self.route {
+            AudioRoute::Virtual(cable) => cable.write(samples).await,
             #[cfg(feature = "audio-device")]
-            Self::Native(device) => device.write(samples).await,
+            AudioRoute::Native(device) => device.write(samples, token).await,
+        };
+        if result.is_ok() {
+            let mut ledger = owner
+                .ledger
+                .lock()
+                .map_err(|_| io::Error::other("session ledger poisoned"))?;
+            if !ledger.presented(token)? || !ledger.released(token)? {
+                return Err(io::Error::other("stale playback completion"));
+            }
+            self.active = None;
         }
+        result
     }
 
     fn transmission_remaining(&self, samples: usize) -> Duration {
-        match self {
-            Self::Virtual(_) => Duration::from_secs_f64(samples as f64 / 48_000.0),
+        match &self.route {
+            AudioRoute::Virtual(_) => Duration::from_secs_f64(samples as f64 / 48_000.0),
             #[cfg(feature = "audio-device")]
-            Self::Native(_) => Duration::ZERO,
+            AudioRoute::Native(_) => Duration::ZERO,
         }
     }
 
@@ -1879,15 +2018,16 @@ impl Audio {
     }
 
     fn discard_after_abort(&mut self) -> io::Result<()> {
-        match self {
+        self.cancel_playback()?;
+        match &mut self.route {
             // A stopped write may have emitted only part of the PCM record.
-            Self::Virtual(cable) if cable.write_pending => Err(io::Error::new(
+            AudioRoute::Virtual(cable) if cable.write_pending => Err(io::Error::new(
                 io::ErrorKind::ConnectionAborted,
                 "waveform record was interrupted. Reconnect the cable and host",
             )),
-            Self::Virtual(_) => Ok(()),
+            AudioRoute::Virtual(_) => Ok(()),
             #[cfg(feature = "audio-device")]
-            Self::Native(device) => device.discard_after_abort(),
+            AudioRoute::Native(device) => device.discard_after_abort(),
         }
     }
 }
@@ -1939,6 +2079,7 @@ async fn step(
         audio = cable.read() => engine.audio(&audio?, cable).await?,
         _ = expiry => engine.expire(cable).await?,
     }
+    engine.owner.queued(engine.unacknowledged_bytes())?;
     Ok(true)
 }
 
@@ -2006,18 +2147,7 @@ pub async fn serve(args: &[String], wide: bool) -> Result<(), Box<dyn std::error
 }
 
 pub(super) async fn serve_managed(call: &str, profile: &Path) -> io::Result<()> {
-    let capability = {
-        let mut prefix = [0; CAPABILITY_SIZE];
-        io::stdin().lock().read_exact(&mut prefix)?;
-        let (newline, digits) = prefix.split_last().expect("fixed-size capability");
-        if *newline != b'\n' || !digits.iter().all(u8::is_ascii_hexdigit) {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidInput,
-                "managed modem capability must be 64 hexadecimal digits and a newline",
-            ));
-        }
-        Sha256::digest(prefix).into()
-    };
+    let capability = Capability::read_from(io::stdin().lock())?;
     let local = normalize_callsign(call)?;
     let profile = super::setup::read_text(profile, 128 * 1024).map_err(io::Error::other)?;
     let waveform = Box::new(Waveform::from_json(&profile).map_err(io::Error::other)?);
@@ -2027,70 +2157,41 @@ pub(super) async fn serve_managed(call: &str, profile: &Path) -> io::Result<()> 
         rates: None,
     };
     let loopback = SocketAddr::from(([127, 0, 0, 1], 0));
-    let (control, data, audio) = tokio::try_join!(
-        TcpListener::bind(loopback),
-        TcpListener::bind(loopback),
+    let (host, audio) = tokio::try_join!(
+        HostReservation::bind(&capability),
         TcpListener::bind(loopback)
     )?;
+    let (control_port, data_port) = host.ports()?;
     {
         let mut ready = io::stdout().lock();
         writeln!(
             ready,
             "{}",
             serde_json::json!({
-                "control_port": control.local_addr()?.port(),
-                "data_port": data.local_addr()?.port(),
+                "control_port": control_port,
+                "data_port": data_port,
                 "audio_port": audio.local_addr()?.port(),
             })
         )?;
         ready.flush()?;
     }
 
-    let (command, bytes, cable) = timeout(IO_TIMEOUT, async {
-        tokio::try_join!(
-            accept_managed(&control, &capability),
-            accept_managed(&data, &capability),
-            accept_managed(&audio, &capability)
-        )
-    })
-    .await
-    .map_err(|_| io::Error::new(io::ErrorKind::TimedOut, "managed modem attachment expired"))??;
-    drop((control, data, audio));
+    let deadline = Instant::now() + IO_TIMEOUT;
+    let (pair, cable) = tokio::try_join!(
+        host.accept(deadline),
+        capability.accept_socket(audio, deadline)
+    )?;
 
     let (_stop, mut stopped) = tokio::sync::watch::channel(false);
     serve_audio(
-        HostAttachment::Managed {
-            control: command,
-            data: bytes,
-        },
+        HostAttachment::Managed(pair),
         &local,
         &mode,
-        Audio::Virtual(Cable::new(cable)),
+        Audio::virtual_cable(Cable::new(cable)),
         false,
         &mut stopped,
     )
     .await
-}
-
-async fn accept_managed(listener: &TcpListener, capability: &[u8; 32]) -> io::Result<TcpStream> {
-    loop {
-        let (mut stream, _) = listener.accept().await?;
-        let mut prefix = [0; CAPABILITY_SIZE];
-        if !matches!(
-            timeout(PREFIX_TIMEOUT, stream.read_exact(&mut prefix)).await,
-            Ok(Ok(_))
-        ) {
-            continue;
-        }
-        let digest = Sha256::digest(prefix);
-        let difference = digest
-            .iter()
-            .zip(capability)
-            .fold(0, |bits, (actual, expected)| bits | (actual ^ expected));
-        if difference == 0 {
-            return Ok(stream);
-        }
-    }
 }
 
 #[cfg(all(windows, feature = "audio-device"))]
@@ -2151,7 +2252,7 @@ async fn serve_mode(
             HostAttachment::Legacy(&mut listener),
             &local,
             &mode,
-            Audio::Virtual(Cable::new(stream)),
+            Audio::virtual_cable(Cable::new(stream)),
             _service,
             &mut stop,
         )
@@ -2187,21 +2288,52 @@ async fn serve_audio(
     attachment: HostAttachment<'_>,
     local: &str,
     mode: &Mode,
+    audio: Audio,
+    service: bool,
+    stop: &mut tokio::sync::watch::Receiver<bool>,
+) -> io::Result<()> {
+    let identity = Identity {
+        owner: uuid::Uuid::new_v4(),
+        epoch: uuid::Uuid::new_v4(),
+    };
+    let mut ledger = SessionLedger::memory();
+    ledger.begin(
+        identity,
+        if mode.rates().is_some() {
+            MAX_RATE_PAYLOAD
+        } else {
+            MAX_PAYLOAD
+        },
+    )?;
+    serve_owned_audio(
+        attachment,
+        local,
+        mode,
+        audio,
+        service,
+        stop,
+        SessionOwner {
+            identity,
+            ledger: Arc::new(Mutex::new(ledger)),
+        },
+    )
+    .await
+}
+
+async fn serve_owned_audio(
+    attachment: HostAttachment<'_>,
+    local: &str,
+    mode: &Mode,
     mut audio: Audio,
     _service: bool,
     stop: &mut tokio::sync::watch::Receiver<bool>,
+    owner: SessionOwner,
 ) -> io::Result<()> {
-    let admission = match (&attachment, &audio) {
-        (HostAttachment::Legacy(_), _) => Admission::Legacy,
-        (HostAttachment::Managed { .. }, Audio::Virtual(_)) => Admission::Available,
-        #[cfg(feature = "audio-device")]
-        (HostAttachment::Managed { .. }, Audio::Native(_)) => {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidInput,
-                "managed modem requires a virtual waveform cable",
-            ));
-        }
+    let admission = match attachment {
+        HostAttachment::Legacy(_) => Admission::Legacy,
+        HostAttachment::Managed(_) => Admission::Available,
     };
+    audio.owner = Some(owner.clone());
     let (send, host) = mpsc::channel(8);
     let (abort, aborts) = mpsc::channel(1);
     let (notices, control_rx) = mpsc::channel(8);
@@ -2217,64 +2349,41 @@ async fn serve_audio(
         #[cfg(all(windows, feature = "audio-device"))]
         report_attachment: std::sync::atomic::AtomicBool::new(_service),
     };
-    let log_sessions = match &audio {
-        Audio::Virtual(_) => _service,
+    let log_sessions = match &audio.route {
+        AudioRoute::Virtual(_) => _service,
         #[cfg(feature = "audio-device")]
-        Audio::Native(_) => true,
+        AudioRoute::Native(_) => true,
     };
-    let engine = Engine {
+    let engine = Engine::new(
+        owner.clone(),
         local,
-        log_sessions,
         mode,
         admission,
-        wide_lead: None,
-        wide_level3: wide_level4::LowerWaveform::new_level3(mode.bandwidth()),
-        wide_level2: wide_level4::RobustWaveform::new_level2(mode.bandwidth()),
-        wide_rate: 4,
-        wide_outstanding: Vec::new(),
-        handshake: mode.handshake(local, false)?,
-        session: None,
-        rates: None,
-        phase: Phase::Handshake,
-        listen: false,
-        disconnect_pending: false,
-        pending: Vec::new(),
-        plan: None,
-        delivery_len: 0,
-        send_index: 0,
-        intermediate_transmissions: 0,
-        retried_data: false,
-        retry_on_confirm: false,
-        returned_turn: false,
-        caller_requested_turn: false,
-        turn_retries: 0,
-        initial_poll: false,
-        first_responder_poll: false,
-        first_responder_level3: false,
-        closed_at_level3: false,
-        rejected_over: false,
-        receive_bytes: Vec::new(),
-        last_received: None,
-        deadline: None,
-        start: Instant::now(),
+        log_sessions,
         notices,
         received,
-    };
+    )?;
     let result = tokio::select! {
         biased;
         // Drop the engine and its in-flight playback before returning. A
         // forced stop must not queue a protocol disconnect on the audio route.
-        _ = stop.wait_for(|stopping| *stopping) => return Ok(()),
+        _ = stop.wait_for(|stopping| *stopping) => Ok(()),
         result = async {
             match attachment {
                 HostAttachment::Legacy(listener) => listener.serve_one(&port, control_rx, data_rx).await,
-                HostAttachment::Managed { control, data } => serve_pair(control, data, &port, control_rx, data_rx).await,
+                HostAttachment::Managed(pair) => pair.serve(&port, control_rx, data_rx).await,
             }
         } => result,
         result = run(engine, &mut audio, host, aborts) => result,
     };
+    audio.cancel_playback()?;
+    owner
+        .ledger
+        .lock()
+        .map_err(|_| io::Error::other("session ledger poisoned"))?
+        .finish(owner.identity)?;
     #[cfg(feature = "audio-device")]
-    if let Audio::Native(device) = &audio {
+    if let AudioRoute::Native(device) = &audio.route {
         device.check_presentation()?;
     }
     result
@@ -2288,34 +2397,8 @@ pub(super) async fn serve_native(
     mut stop: tokio::sync::watch::Receiver<bool>,
     on_bound: impl FnOnce() -> Result<(), String>,
 ) -> Result<(), String> {
-    let mode = match bandwidth {
-        500 => {
-            let path = station.profile_path(path).ok_or("Missing BW500 profile")?;
-            let profile = super::setup::read_text(&path, 128 * 1024)?;
-            let waveform =
-                Box::new(Waveform::from_json(&profile).map_err(|error| error.to_string())?);
-            Mode::Bw500 {
-                profile,
-                waveform,
-                rates: None,
-            }
-        }
-        2300 | 2750 => {
-            let bandwidth = if bandwidth == 2300 {
-                Bandwidth::Hz2300
-            } else {
-                Bandwidth::Hz2750
-            };
-            let waveform =
-                Box::new(wide_level4::Waveform::new(bandwidth).ok_or("Invalid bandwidth")?);
-            Mode::Wide {
-                bandwidth,
-                waveform,
-                rates: None,
-            }
-        }
-        _ => return Err("Invalid station bandwidth".into()),
-    };
+    let _lease = super::station_lease::StationLease::acquire(station).map_err(|e| e.to_string())?;
+    let mode = native_mode(station, path, bandwidth)?;
     let local = normalize_callsign(&station.callsign).map_err(|error| error.to_string())?;
     let address = |port| SocketAddr::from(([127, 0, 0, 1], port));
     let mut listener = Listener::bind(
@@ -2343,7 +2426,7 @@ pub(super) async fn serve_native(
                     HostAttachment::Legacy(&mut listener),
                     &local,
                     &mode,
-                    Audio::Native(Box::new(audio)),
+                    Audio::native(Box::new(audio)),
                     cfg!(windows),
                     &mut stop,
                 )
@@ -2375,6 +2458,72 @@ pub(super) async fn serve_native(
         }
         delay = (delay * 2).min(Duration::from_secs(30));
     }
+}
+
+#[cfg(feature = "audio-device")]
+fn native_mode(
+    station: &super::setup::Station,
+    path: &Path,
+    bandwidth: u16,
+) -> Result<Mode, String> {
+    Ok(match bandwidth {
+        500 => {
+            let path = station.profile_path(path).ok_or("Missing BW500 profile")?;
+            let profile = super::setup::read_text(&path, 128 * 1024)?;
+            let waveform =
+                Box::new(Waveform::from_json(&profile).map_err(|error| error.to_string())?);
+            Mode::Bw500 {
+                profile,
+                waveform,
+                rates: None,
+            }
+        }
+        2300 | 2750 => {
+            let bandwidth = if bandwidth == 2300 {
+                Bandwidth::Hz2300
+            } else {
+                Bandwidth::Hz2750
+            };
+            let waveform =
+                Box::new(wide_level4::Waveform::new(bandwidth).ok_or("Invalid bandwidth")?);
+            Mode::Wide {
+                bandwidth,
+                waveform,
+                rates: None,
+            }
+        }
+        _ => return Err("Invalid station bandwidth".into()),
+    })
+}
+
+#[cfg(feature = "audio-device")]
+pub(super) async fn serve_native_managed(
+    station: &super::setup::Station,
+    path: &Path,
+    bandwidth: u16,
+    pair: ReservedPair,
+    identity: Identity,
+    ledger: Arc<Mutex<SessionLedger>>,
+    mut stop: tokio::sync::watch::Receiver<bool>,
+) -> Result<(), String> {
+    let mode = native_mode(station, path, bandwidth)?;
+    let local = normalize_callsign(&station.callsign).map_err(|e| e.to_string())?;
+    let result = async {
+        let audio = tokio::select! {
+            biased;
+            _ = stop.wait_for(|stopping| *stopping) => return Ok(()),
+            opened = super::station::NativeAudio::open(&station.input, &station.output, bandwidth == 500) => opened,
+        }.map_err(|e| e.to_string())?;
+        serve_owned_audio(HostAttachment::Managed(pair), &local, &mode,
+            Audio::native(Box::new(audio)), false, &mut stop,
+            SessionOwner { identity, ledger: ledger.clone() }).await.map_err(|e| e.to_string())
+    }.await;
+    ledger
+        .lock()
+        .map_err(|_| "session ledger poisoned")?
+        .finish(identity)
+        .map_err(|e| e.to_string())?;
+    result
 }
 
 /// Bridge the virtual socket to explicitly selected, isolated audio devices.
@@ -2457,32 +2606,246 @@ mod tests {
     use super::*;
     use tokio::{net::TcpSocket, sync::watch};
 
+    fn wide_mode() -> Mode {
+        Mode::Wide {
+            bandwidth: Bandwidth::Hz2300,
+            waveform: Box::new(wide_level4::Waveform::new(Bandwidth::Hz2300).unwrap()),
+            rates: None,
+        }
+    }
+
     #[tokio::test]
-    async fn managed_attachment_discards_wrong_capability_and_preserves_wire_bytes() {
-        timeout(Duration::from_secs(3), async {
-            let listener = TcpListener::bind(SocketAddr::from(([127, 0, 0, 1], 0)))
-                .await
+    async fn final_over_nak_retries_only_the_unacknowledged_suffix() {
+        timeout(Duration::from_secs(5), async {
+            let grid: Vec<_> = (0..2)
+                .flat_map(|band| (0..393).map(move |column| (band * 471 + column, 0)))
+                .collect();
+            let mut pulse = vec![0.0; 513];
+            pulse[256] = 1.0;
+            // This synthetic placeholder is never transmitted. The retry is
+            // level 3 and the control NAK uses the production tone codec.
+            let profile = serde_json::json!({"grid": grid, "pulse": pulse}).to_string();
+            let mode = Mode::Bw500 {
+                waveform: Box::new(Waveform::from_json(&profile).unwrap()),
+                profile,
+                rates: None,
+            };
+            for phase in [Phase::FinalQueryShort, Phase::FinalQueryLong] {
+                let identity = Identity {
+                    owner: uuid::Uuid::new_v4(),
+                    epoch: uuid::Uuid::new_v4(),
+                };
+                let mut ledger = SessionLedger::memory();
+                ledger.begin(identity, MAX_PAYLOAD).unwrap();
+                let owner = SessionOwner {
+                    identity,
+                    ledger: Arc::new(Mutex::new(ledger)),
+                };
+                let (notices, _notices) = mpsc::channel(8);
+                let (received, _received) = mpsc::channel(1);
+                let mut engine = Engine::new(
+                    owner.clone(),
+                    "W1AW",
+                    &mode,
+                    Admission::Consumed,
+                    false,
+                    notices,
+                    received,
+                )
                 .unwrap();
-            let address = listener.local_addr().unwrap();
-            let mut prefix = [b'a'; CAPABILITY_SIZE];
-            prefix[CAPABILITY_SIZE - 1] = b'\n';
-            let capability = Sha256::digest(prefix).into();
-            let server = async {
-                let mut stream = accept_managed(&listener, &capability).await.unwrap();
-                let mut command = [0; 8];
-                stream.read_exact(&mut command).await.unwrap();
-                assert_eq!(&command, b"VERSION\r");
-            };
-            let client = async {
-                let mut wrong = TcpStream::connect(address).await.unwrap();
-                wrong.write_all(&[b'f'; CAPABILITY_SIZE]).await.unwrap();
-                assert_eq!(wrong.read(&mut [0]).await.unwrap(), 0);
-                let mut accepted = TcpStream::connect(address).await.unwrap();
-                let mut wire = prefix.to_vec();
-                wire.extend_from_slice(b"VERSION\r");
-                accepted.write_all(&wire).await.unwrap();
-            };
-            tokio::join!(server, client);
+                engine.phase = Phase::CallerReady;
+                let payload: Vec<_> = (0..400).map(|i| (i % 251) as u8).collect();
+                engine.host_data(&payload).unwrap();
+                engine.plan_delivery().unwrap();
+                assert!(engine.plan.as_ref().unwrap().full_frames() > 0);
+                engine.session = Some(Established {
+                    caller: "W1AW".into(),
+                    called: "W9SSJ".into(),
+                    responder_first_level: 4,
+                    caller_high_speed: false,
+                });
+                engine.send_index = 1;
+                engine.report_buffer().unwrap();
+                let acknowledged = owner.ledger.lock().unwrap().snapshot().bytes.acknowledged;
+                assert!(acknowledged > 0);
+                engine.phase = phase;
+                let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+                let peer = TcpStream::connect(listener.local_addr().unwrap())
+                    .await
+                    .unwrap();
+                let (stream, _) = listener.accept().await.unwrap();
+                let mut audio = Audio::virtual_cable(Cable::new(stream));
+                audio.owner = Some(owner.clone());
+                let mut peer = Cable::new(peer);
+                let mut nak = vec![0.0; 4800];
+                nak.extend(
+                    Message::Bw500ResponderOverNak
+                        .synthesize_on("W9SSJ", Hz500)
+                        .unwrap(),
+                );
+                nak.resize(nak.len() + 4800, 0.0);
+                let (result, output) = tokio::join!(engine.audio(&nak, &mut audio), peer.read());
+                result.unwrap();
+                assert!(!output.unwrap().is_empty());
+                assert!(engine.retried_data);
+                assert_eq!(engine.pending, payload[acknowledged..]);
+                let counts = owner.ledger.lock().unwrap().snapshot().bytes;
+                assert_eq!(counts.acknowledged, acknowledged);
+                assert_eq!(counts.queued, payload.len() - acknowledged);
+                assert!(counts.balanced());
+            }
+        })
+        .await
+        .unwrap();
+    }
+
+    #[test]
+    fn waveform_reset_persists_partial_acknowledgment_before_retiring_queue() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("session.json");
+        let identity = Identity {
+            owner: uuid::Uuid::new_v4(),
+            epoch: uuid::Uuid::new_v4(),
+        };
+        let mut ledger = SessionLedger::open(&path).unwrap();
+        ledger.begin(identity, MAX_PAYLOAD).unwrap();
+        let owner = SessionOwner {
+            identity,
+            ledger: Arc::new(Mutex::new(ledger)),
+        };
+        let mode = wide_mode();
+        let (notices, _notices) = mpsc::channel(8);
+        let (received, _received) = mpsc::channel(1);
+        let mut engine = Engine::new(
+            owner.clone(),
+            "W1AW",
+            &mode,
+            Admission::Available,
+            false,
+            notices,
+            received,
+        )
+        .unwrap();
+        engine.phase = Phase::CallerReady;
+        engine.host_data(&vec![1; MAX_PAYLOAD]).unwrap();
+        assert!(engine.host_data(&[2]).is_err());
+        // One validated intermediate reply has advanced the production frame
+        // cursor. Reset must persist it before discarding the waveform plan.
+        engine.send_index = 1;
+        let acknowledged = engine.wide_block_bytes();
+        engine.reset().unwrap();
+        owner.ledger.lock().unwrap().finish(identity).unwrap();
+        drop(engine);
+        drop(owner);
+        let mut recovered = SessionLedger::open(&path).unwrap();
+        let bytes = recovered.snapshot().bytes;
+        assert_eq!(bytes.acknowledged, acknowledged);
+        assert_eq!(bytes.unresolved, MAX_PAYLOAD - acknowledged);
+        assert_eq!(bytes.discarded, 0);
+        assert!(bytes.balanced());
+        let next = Identity {
+            epoch: uuid::Uuid::new_v4(),
+            ..identity
+        };
+        assert!(recovered.begin(next, MAX_PAYLOAD).is_err());
+        recovered.reconcile(identity, 0, bytes.unresolved).unwrap();
+        recovered.begin(next, MAX_PAYLOAD).unwrap();
+        assert_eq!(recovered.snapshot().bytes.accepted, 0);
+    }
+
+    #[tokio::test]
+    async fn owned_attachment_loss_retires_inflight_playback_and_ignores_stale_completion() {
+        timeout(Duration::from_secs(8), async {
+            for ending in ["command_eof", "data_eof", "abort", "supervisor_stop"] {
+                let directory = tempfile::tempdir().unwrap();
+                let path = directory.path().join("session.json");
+                let identity = Identity {
+                    owner: uuid::Uuid::new_v4(),
+                    epoch: uuid::Uuid::new_v4(),
+                };
+                let mut ledger = SessionLedger::open(&path).unwrap();
+                ledger.begin(identity, MAX_PAYLOAD).unwrap();
+                let owner = SessionOwner {
+                    identity,
+                    ledger: Arc::new(Mutex::new(ledger)),
+                };
+                let secret = format!("{}\n", "a".repeat(64));
+                let capability = Capability::read_from(secret.as_bytes()).unwrap();
+                let reservation = HostReservation::bind(&capability).await.unwrap();
+                let (control_port, data_port) = reservation.ports().unwrap();
+                let mut command = TcpStream::connect(("127.0.0.1", control_port))
+                    .await
+                    .unwrap();
+                command.write_all(secret.as_bytes()).await.unwrap();
+                let mut data = TcpStream::connect(("127.0.0.1", data_port)).await.unwrap();
+                data.write_all(secret.as_bytes()).await.unwrap();
+                let pair = reservation
+                    .accept(Instant::now() + IO_TIMEOUT)
+                    .await
+                    .unwrap();
+
+                let listener = TcpSocket::new_v4().unwrap();
+                listener.set_send_buffer_size(1024).unwrap();
+                listener
+                    .bind(SocketAddr::from(([127, 0, 0, 1], 0)))
+                    .unwrap();
+                let listener = listener.listen(1).unwrap();
+                let peer = TcpSocket::new_v4().unwrap();
+                peer.set_recv_buffer_size(1024).unwrap();
+                let _peer = peer.connect(listener.local_addr().unwrap()).await.unwrap();
+                let (bridge, _) = listener.accept().await.unwrap();
+                bridge.writable().await.unwrap();
+                while let Ok(n) = bridge.try_write(&[0; 8192]) {
+                    assert!(n > 0);
+                }
+
+                let (stop, mut stopped) = watch::channel(false);
+                let task_owner = owner.clone();
+                let mode = wide_mode();
+                let server = async move {
+                    serve_owned_audio(
+                        HostAttachment::Managed(pair),
+                        "W1AW",
+                        &mode,
+                        Audio::virtual_cable(Cable::new(bridge)),
+                        false,
+                        &mut stopped,
+                        task_owner,
+                    )
+                    .await
+                };
+                let client = async {
+                    command.write_all(b"CONNECT W1AW W9SSJ\r").await.unwrap();
+                    let mut reply = [0; 3];
+                    command.read_exact(&mut reply).await.unwrap();
+                    assert_eq!(&reply, b"OK\r");
+                    let token = loop {
+                        if let Some(token) = owner.ledger.lock().unwrap().snapshot().playback {
+                            break token;
+                        }
+                        tokio::task::yield_now().await;
+                    };
+                    match ending {
+                        "command_eof" => drop(command),
+                        "data_eof" => drop(data),
+                        "abort" => {
+                            command.write_all(b"ABORT\r").await.unwrap();
+                        }
+                        _ => {
+                            stop.send_replace(true);
+                        }
+                    }
+                    token
+                };
+                let (_, token) = tokio::join!(server, client);
+                assert!(!owner.ledger.lock().unwrap().snapshot().active);
+                drop(owner);
+                let mut recovered = SessionLedger::open(&path).unwrap();
+                assert!(recovered.snapshot().playback_interrupted);
+                assert!(!recovered.presented(token).unwrap());
+                assert!(!recovered.released(token).unwrap());
+                assert_eq!(recovered.snapshot().bytes.discarded, 0);
+            }
         })
         .await
         .unwrap();
@@ -2528,7 +2891,7 @@ mod tests {
                     HostAttachment::Legacy(&mut host),
                     "W1AW",
                     &mode,
-                    Audio::Virtual(Cable::new(bridge)),
+                    Audio::virtual_cable(Cable::new(bridge)),
                     false,
                     &mut stopped,
                 )
