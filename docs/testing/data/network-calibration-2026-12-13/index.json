@@ -1,0 +1,226 @@
+{
+  "artifacts": {
+    "modem": {
+      "path": "/private/tmp/linkwise-62-build/modem/release/linkwise-modemd",
+      "sha256": "d39edd899fe5023df9cf5077d539eee4efae93221b078ea888e2cd78e7fcafb7"
+    },
+    "network": {
+      "path": "/private/tmp/linkwise-62-build/network/release/linkwise-network",
+      "sha256": "2b27dc79d9e4dc34c3628b298165f5feaf13b18239dda2d0d2fa8bfe46454906"
+    },
+    "profile": {
+      "path": "/private/tmp/linkwise-issue47/reference/vara/fixtures/level4/bw500-level4.json",
+      "sha256": "7fe1eed44ca50f20cb7f64e1e70b9e21d8fe9c348a920609b9888bfdde82bb48"
+    }
+  },
+  "concurrent_trials": 1,
+  "finished_utc": "2026-12-13T17:33:00.503382+00:00",
+  "host": {
+    "machine": "arm64",
+    "platform": "macOS-27.2.1-arm64-arm-64bit"
+  },
+  "plan": {
+    "analysis": {
+      "contact_window_seconds": [
+        60,
+        120
+      ],
+      "fit": "clean calibration trials only",
+      "heldout": "both roles, unseen payload sizes and lost durable-hop acknowledgment recovery",
+      "maximum_evaluated_payload_bytes": 256,
+      "policy_seed": 17,
+      "scenario": "canonical six"
+    },
+    "baseline_commit": "fac8c755e7b153ecaa67e255d7e05b44555b7bb3",
+    "claim_scope": "Software engines over a paced loopback PCM cable; physical audio, RF channel behavior and PTT release require separate qualification",
+    "declared_at_utc": "2026-12-13T17:06:00.968900+00:00",
+    "label_convention": "train and lost_sync are the command-line labels for the declared calibration and lost-SYNC cases",
+    "pacing": {
+      "delivery": "complete record withheld for at least sample_count/sample_rate elapsed wall seconds",
+      "sample_rate_hz": 48000
+    },
+    "schema": 1,
+    "trials": [
+      {
+        "fault": "clean",
+        "payload_bytes": 32,
+        "sender_role": "caller",
+        "split": "train",
+        "trial_id": "calibration-clean-caller-32"
+      },
+      {
+        "fault": "clean",
+        "payload_bytes": 32,
+        "sender_role": "responder",
+        "split": "train",
+        "trial_id": "calibration-clean-responder-32"
+      },
+      {
+        "fault": "clean",
+        "payload_bytes": 128,
+        "sender_role": "caller",
+        "split": "train",
+        "trial_id": "calibration-clean-caller-128"
+      },
+      {
+        "fault": "clean",
+        "payload_bytes": 128,
+        "sender_role": "responder",
+        "split": "train",
+        "trial_id": "calibration-clean-responder-128"
+      },
+      {
+        "fault": "clean",
+        "payload_bytes": 64,
+        "sender_role": "caller",
+        "split": "heldout",
+        "trial_id": "heldout-clean-caller-64"
+      },
+      {
+        "fault": "clean",
+        "payload_bytes": 64,
+        "sender_role": "responder",
+        "split": "heldout",
+        "trial_id": "heldout-clean-responder-64"
+      },
+      {
+        "fault": "clean",
+        "payload_bytes": 256,
+        "sender_role": "caller",
+        "split": "heldout",
+        "trial_id": "heldout-clean-caller-256"
+      },
+      {
+        "fault": "clean",
+        "payload_bytes": 256,
+        "sender_role": "responder",
+        "split": "heldout",
+        "trial_id": "heldout-clean-responder-256"
+      },
+      {
+        "fault": "lost_sync",
+        "payload_bytes": 64,
+        "sender_role": "caller",
+        "split": "heldout",
+        "trial_id": "heldout-lost-sync-caller-64"
+      },
+      {
+        "fault": "lost_sync",
+        "payload_bytes": 64,
+        "sender_role": "responder",
+        "split": "heldout",
+        "trial_id": "heldout-lost-sync-responder-64"
+      }
+    ]
+  },
+  "plan_sha256": "4701a456e1bd1a8554ba7e74630d2118c290201a338b2d8977b9e54eff2db172",
+  "schema": 1,
+  "source_hashes": {
+    "rust/network/tests/modem.py": "a6fd6de3978a7638e38ad6a23bd8b6e3ee044b26ec0127fdcb5294812bb8509d",
+    "rust/network/tests/paced_modem.py": "94d545ad09e87e8cfccaad981d0a2a2f6c2870a801115cd5602828d174fcccf0",
+    "tools/test-virtual-bw500.py": "6a298d72dc874ae4cfaa7ff0dc672353d5936d72b7c96e05264ad9e7bb4f3500"
+  },
+  "started_utc": "2026-12-13T17:11:11.314637+00:00",
+  "trials": [
+    {
+      "elapsed_s": 114.795125417,
+      "fault": "clean",
+      "payload_bytes": 32,
+      "result": "calibration-clean-caller-32/result.json",
+      "returncode": 0,
+      "sender_role": "caller",
+      "split": "train",
+      "trial_id": "calibration-clean-caller-32"
+    },
+    {
+      "elapsed_s": 115.077027625,
+      "fault": "clean",
+      "payload_bytes": 32,
+      "result": "calibration-clean-responder-32/result.json",
+      "returncode": 0,
+      "sender_role": "responder",
+      "split": "train",
+      "trial_id": "calibration-clean-responder-32"
+    },
+    {
+      "elapsed_s": 130.83106466700002,
+      "fault": "clean",
+      "payload_bytes": 128,
+      "result": "calibration-clean-caller-128/result.json",
+      "returncode": 0,
+      "sender_role": "caller",
+      "split": "train",
+      "trial_id": "calibration-clean-caller-128"
+    },
+    {
+      "elapsed_s": 131.199557583,
+      "fault": "clean",
+      "payload_bytes": 128,
+      "result": "calibration-clean-responder-128/result.json",
+      "returncode": 0,
+      "sender_role": "responder",
+      "split": "train",
+      "trial_id": "calibration-clean-responder-128"
+    },
+    {
+      "elapsed_s": 120.03266400000007,
+      "fault": "clean",
+      "payload_bytes": 64,
+      "result": "heldout-clean-caller-64/result.json",
+      "returncode": 0,
+      "sender_role": "caller",
+      "split": "heldout",
+      "trial_id": "heldout-clean-caller-64"
+    },
+    {
+      "elapsed_s": 120.44098304199997,
+      "fault": "clean",
+      "payload_bytes": 64,
+      "result": "heldout-clean-responder-64/result.json",
+      "returncode": 0,
+      "sender_role": "responder",
+      "split": "heldout",
+      "trial_id": "heldout-clean-responder-64"
+    },
+    {
+      "elapsed_s": 145.62002058400003,
+      "fault": "clean",
+      "payload_bytes": 256,
+      "result": "heldout-clean-caller-256/result.json",
+      "returncode": 0,
+      "sender_role": "caller",
+      "split": "heldout",
+      "trial_id": "heldout-clean-caller-256"
+    },
+    {
+      "elapsed_s": 145.8936165,
+      "fault": "clean",
+      "payload_bytes": 256,
+      "result": "heldout-clean-responder-256/result.json",
+      "returncode": 0,
+      "sender_role": "responder",
+      "split": "heldout",
+      "trial_id": "heldout-clean-responder-256"
+    },
+    {
+      "elapsed_s": 142.60877366600016,
+      "fault": "lost_sync",
+      "payload_bytes": 64,
+      "result": "heldout-lost-sync-caller-64/result.json",
+      "returncode": 0,
+      "sender_role": "caller",
+      "split": "heldout",
+      "trial_id": "heldout-lost-sync-caller-64"
+    },
+    {
+      "elapsed_s": 142.66355666699997,
+      "fault": "lost_sync",
+      "payload_bytes": 64,
+      "result": "heldout-lost-sync-responder-64/result.json",
+      "returncode": 0,
+      "sender_role": "responder",
+      "split": "heldout",
+      "trial_id": "heldout-lost-sync-responder-64"
+    }
+  ]
+}

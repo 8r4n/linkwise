@@ -1,0 +1,48 @@
+{
+  "created_utc": "2026-12-13T17:10:07.074618+00:00",
+  "source_commit": "fac8c755e7b153ecaa67e255d7e05b44555b7bb3",
+  "source_tree": "1188e69f446b3a65ba8ed8add6e5aa3216828cac",
+  "source_clean_at_build_completion": false,
+  "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+  "cargo": "cargo 1.100.1 (3acc79c0c 2026-11-05)",
+  "build_profile": "release optimized, locked dependencies, CARGO_INCREMENTAL=0",
+  "host": {
+    "os": "macOS",
+    "version": "27.2.1",
+    "arch": "arm64",
+    "cpu": "Apple M4",
+    "physical_cpus": 10,
+    "logical_cpus": 10,
+    "memory_bytes": 17179869184
+  },
+  "artifacts": {
+    "modem": {
+      "path": "/private/tmp/linkwise-62-build/modem/release/linkwise-modemd",
+      "sha256": "d39edd899fe5023df9cf5077d539eee4efae93221b078ea888e2cd78e7fcafb7",
+      "bytes": 3003040
+    },
+    "network": {
+      "path": "/private/tmp/linkwise-62-build/network/release/linkwise-network",
+      "sha256": "2b27dc79d9e4dc34c3628b298165f5feaf13b18239dda2d0d2fa8bfe46454906",
+      "bytes": 2437824
+    },
+    "profile": {
+      "path": "/private/tmp/linkwise-issue47/reference/vara/fixtures/level4/bw500-level4.json",
+      "sha256": "7fe1eed44ca50f20cb7f64e1e70b9e21d8fe9c348a920609b9888bfdde82bb48",
+      "bytes": 36472
+    },
+    "modem_cargo_lock": {
+      "path": "rust/Cargo.lock",
+      "sha256": "645fbfad68957eb547d284326d746e7d2dd5f2a421f2c651ae7ec5ffcc676573",
+      "bytes": 71663
+    },
+    "network_cargo_lock": {
+      "path": "rust/network/Cargo.lock",
+      "sha256": "a8c149ce0cf2c565226f963c9ebb105b0d9952d2b7815ea4a2c67adcde853884",
+      "bytes": 14585
+    }
+  },
+  "network_source_modifications": {
+    "rust/network/src/sim.rs": "27379d5373f145b1a12aceb58db784dae0291d389dbd9805035fb23f23785262"
+  }
+}

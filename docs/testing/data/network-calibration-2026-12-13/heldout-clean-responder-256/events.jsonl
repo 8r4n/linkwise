@@ -1,0 +1,230 @@
+{"kind": "command_tx", "line": "LISTEN ON", "station": "A", "t_s": 0.102250458}
+{"kind": "command_rx", "line": "OK", "station": "A", "t_s": 0.102493875}
+{"attempt": "initial", "kind": "setup_requested", "sender_role": "responder", "t_s": 0.1025235}
+{"kind": "command_tx", "line": "CONNECT 0000 KN6MQS", "station": "B", "t_s": 0.102542958}
+{"kind": "command_rx", "line": "OK", "station": "B", "t_s": 0.10333316699999999}
+{"attempt": "initial", "direction": "B-A", "duration_s": 1.75, "kind": "waveform_start", "samples": 84000, "scheduled_delivery_s": 1.853557417, "start_s": 0.103557417, "t_s": 0.103559042}
+{"attempt": "initial", "direction": "B-A", "duration_s": 1.75, "kind": "waveform_delivered", "pacing_late_s": 0.010651749999999849, "samples": 84000, "t_s": 1.864230208}
+{"attempt": "initial", "direction": "A-B", "duration_s": 0.982, "kind": "waveform_start", "samples": 47136, "scheduled_delivery_s": 2.853190125, "start_s": 1.8711901249999998, "t_s": 1.8711982079999998}
+{"attempt": "initial", "direction": "A-B", "duration_s": 0.982, "kind": "waveform_delivered", "pacing_late_s": 0.010506958000000122, "samples": 47136, "t_s": 2.863716125}
+{"attempt": "initial", "direction": "B-A", "duration_s": 4.288020833333333, "kind": "waveform_start", "samples": 205825, "scheduled_delivery_s": 7.165174208333333, "start_s": 2.877153375, "t_s": 2.877174208}
+{"attempt": "initial", "direction": "B-A", "duration_s": 4.288020833333333, "kind": "waveform_delivered", "pacing_late_s": 0.0065668336666666605, "samples": 205825, "t_s": 7.171757375}
+{"attempt": "initial", "direction": "A-B", "duration_s": 0.47, "kind": "waveform_start", "samples": 22560, "scheduled_delivery_s": 7.664009708, "start_s": 7.194009708, "t_s": 7.194024}
+{"attempt": "initial", "direction": "A-B", "duration_s": 0.47, "kind": "waveform_delivered", "pacing_late_s": 0.010314458999999943, "samples": 22560, "t_s": 7.674340625}
+{"attempt": "initial", "direction": "B-A", "duration_s": 0.6833333333333333, "kind": "waveform_start", "samples": 32800, "scheduled_delivery_s": 8.362205875333334, "start_s": 7.678872542, "t_s": 7.678888667}
+{"attempt": "initial", "direction": "B-A", "duration_s": 0.6833333333333333, "kind": "waveform_delivered", "pacing_late_s": 0.008807582666666036, "samples": 32800, "t_s": 8.371034750000002}
+{"kind": "command_rx", "line": "CONNECTED 0000 KN6MQS 500", "station": "A", "t_s": 8.375291125}
+{"attempt": "initial", "direction": "A-B", "duration_s": 0.47, "kind": "waveform_start", "samples": 22560, "scheduled_delivery_s": 8.948736833000002, "start_s": 8.478736833000001, "t_s": 8.478757875000001}
+{"attempt": "initial", "direction": "A-B", "duration_s": 0.47, "kind": "waveform_delivered", "pacing_late_s": 0.005445166999999529, "samples": 22560, "t_s": 8.954196750000001}
+{"kind": "command_rx", "line": "CONNECTED 0000 KN6MQS 500", "station": "B", "t_s": 8.957933667}
+{"bundle_bytes": 348, "kind": "transfer_started", "label": "payload", "t_s": 8.958192583}
+{"channel": "payload-source", "direction": "to_modem", "hex": "4c574e31313064383533363463336666353535656632373535333437343064653130656461333635633365396464343961393534373838653566343063316464373432630000015c", "kind": "application_bytes", "t_s": 8.994462375000001}
+{"kind": "command_rx", "line": "BUFFER 72", "station": "A", "t_s": 8.998046333000001}
+{"attempt": "initial", "direction": "A-B", "duration_s": 1.366, "kind": "waveform_start", "samples": 65568, "scheduled_delivery_s": 11.968433583000001, "start_s": 10.602433583000002, "t_s": 10.602477375000001}
+{"attempt": "initial", "direction": "A-B", "duration_s": 1.366, "kind": "waveform_delivered", "pacing_late_s": 0.0023792499999988337, "samples": 65568, "t_s": 11.9708245}
+{"attempt": "initial", "direction": "B-A", "duration_s": 0.47, "kind": "waveform_start", "samples": 22560, "scheduled_delivery_s": 12.444561833000002, "start_s": 11.974561833000001, "t_s": 11.974564917}
+{"attempt": "initial", "direction": "B-A", "duration_s": 0.47, "kind": "waveform_delivered", "pacing_late_s": 0.010319041999999001, "samples": 22560, "t_s": 12.454894375}
+{"attempt": "initial", "direction": "A-B", "duration_s": 4.288020833333333, "kind": "waveform_start", "samples": 205825, "scheduled_delivery_s": 16.75524654133333, "start_s": 12.467225708, "t_s": 12.467242292000002}
+{"attempt": "initial", "direction": "A-B", "duration_s": 4.288020833333333, "kind": "waveform_delivered", "pacing_late_s": 0.011147791666665796, "samples": 205825, "t_s": 16.76641325}
+{"attempt": "initial", "direction": "B-A", "duration_s": 0.342, "kind": "waveform_start", "samples": 16416, "scheduled_delivery_s": 17.157507125, "start_s": 16.815507125, "t_s": 16.815512166999998}
+{"attempt": "initial", "direction": "B-A", "duration_s": 0.342, "kind": "waveform_delivered", "pacing_late_s": 0.010245957999998723, "samples": 16416, "t_s": 17.167767375}
+{"kind": "command_rx", "line": "BUFFER 29", "station": "A", "t_s": 17.174309792}
+{"attempt": "initial", "direction": "A-B", "duration_s": 4.906666666666666, "kind": "waveform_start", "samples": 235520, "scheduled_delivery_s": 22.081449583666664, "start_s": 17.174782916999998, "t_s": 17.174842625}
+{"attempt": "initial", "direction": "A-B", "duration_s": 4.906666666666666, "kind": "waveform_delivered", "pacing_late_s": 0.006762458333334109, "samples": 235520, "t_s": 22.088228583}
+{"channel": "payload-destination", "direction": "from_modem", "hex": "4c574e31313064383533363463336666353535656632373535333437343064653130656461333635633365396464343961393534373838653566343063316464373432630000015c", "kind": "application_bytes", "t_s": 22.130964499999997}
+{"attempt": "initial", "direction": "B-A", "duration_s": 0.47, "kind": "waveform_start", "samples": 22560, "scheduled_delivery_s": 22.6010675, "start_s": 22.1310675, "t_s": 22.131121167}
+{"channel": "payload-destination", "direction": "to_modem", "hex": "00000000", "kind": "application_bytes", "t_s": 22.136535}
+{"kind": "command_rx", "line": "BUFFER 4", "station": "B", "t_s": 22.136692208}
+{"attempt": "initial", "direction": "B-A", "duration_s": 0.47, "kind": "waveform_delivered", "pacing_late_s": 0.010309958000000563, "samples": 22560, "t_s": 22.611394708}
+{"attempt": "initial", "direction": "B-A", "duration_s": 1.366, "kind": "waveform_start", "samples": 65568, "scheduled_delivery_s": 23.977897541999997, "start_s": 22.611897541999998, "t_s": 22.611904958}
+{"kind": "command_rx", "line": "BUFFER 0", "station": "A", "t_s": 22.619823208}
+{"attempt": "initial", "direction": "A-B", "duration_s": 0.726, "kind": "waveform_start", "samples": 34848, "scheduled_delivery_s": 23.34593, "start_s": 22.61993, "t_s": 22.619999916999998}
+{"attempt": "initial", "direction": "A-B", "duration_s": 0.726, "kind": "waveform_delivered", "pacing_late_s": 0.008310083000001356, "samples": 34848, "t_s": 23.354257667}
+{"attempt": "initial", "direction": "B-A", "duration_s": 1.366, "kind": "waveform_delivered", "pacing_late_s": 0.0057547910000010916, "samples": 65568, "t_s": 23.983671542}
+{"attempt": "initial", "direction": "B-A", "duration_s": 4.288020833333333, "kind": "waveform_start", "samples": 205825, "scheduled_delivery_s": 28.272731500333332, "start_s": 23.984710666999998, "t_s": 23.984719416999997}
+{"attempt": "initial", "direction": "A-B", "duration_s": 0.47, "kind": "waveform_start", "samples": 22560, "scheduled_delivery_s": 24.467125666999998, "start_s": 23.997125667, "t_s": 23.997142625}
+{"attempt": "initial", "direction": "A-B", "duration_s": 0.47, "kind": "waveform_delivered", "pacing_late_s": 0.009146208000000655, "samples": 22560, "t_s": 24.476286166999998}
+{"attempt": "initial", "direction": "B-A", "duration_s": 4.288020833333333, "kind": "waveform_delivered", "pacing_late_s": 0.011124999666666469, "samples": 205825, "t_s": 28.283875917}
+{"attempt": "initial", "direction": "A-B", "duration_s": 0.47, "kind": "waveform_start", "samples": 22560, "scheduled_delivery_s": 28.812336499999997, "start_s": 28.3423365, "t_s": 28.342342}
+{"channel": "payload-source", "direction": "from_modem", "hex": "00000000", "kind": "application_bytes", "t_s": 28.342408958}
+{"channel": "payload-source", "direction": "to_modem", "hex": "9f890704028201692f2f422f696e626f788201692f2f412f696e626f788201692f2f412f696e626f78821b000000c605a0cee0011a0036ee8044e5306c35860a020002448218200144f2292ce8860101000259010100004992db246db6ff4891da236cb5fe4790d9226bb4fd468fd8216ab3fc458ed72069b2fb448dd61f68b1fa438cd51e67b0f9428bd41d66aff8418ad31c65aef74089d21b64adf63f88d11a63acf53e87d01962abf43d86cf1861aaf33c85ce1760a9f23b84cd165fa8f13a83cc155ea7f03982cb145da6ef3881ca135ca5ee3780c9125ba4ed367fc8115aa3ec357ec71059a2eb347dc60f58a1ea337cc50e57a0e9327bc40d569fe8317ac30c559ee73079c20b549de62f78c10a539ce52e77c009529be42d76bf08519ae32c75be075099e22b74bd064f98e12a73bc054e97e02972bb044d96df2871ba034c95de2770b9024b94dd266fb8014a93dc256eb74435a9ad31ff", "kind": "application_bytes", "t_s": 28.34254825}
+{"kind": "command_rx", "line": "BUFFER 348", "station": "A", "t_s": 28.3426865}
+{"attempt": "initial", "direction": "A-B", "duration_s": 0.47, "kind": "waveform_delivered", "pacing_late_s": 0.010259167000000957, "samples": 22560, "t_s": 28.822613999999998}
+{"attempt": "initial", "direction": "A-B", "duration_s": 1.366, "kind": "waveform_start", "samples": 65568, "scheduled_delivery_s": 30.1890525, "start_s": 28.8230525, "t_s": 28.823058167}
+{"kind": "command_rx", "line": "BUFFER 0", "station": "B", "t_s": 28.830244874999998}
+{"attempt": "initial", "direction": "A-B", "duration_s": 1.366, "kind": "waveform_delivered", "pacing_late_s": 0.001534249999998849, "samples": 65568, "t_s": 30.190606792}
+{"attempt": "initial", "direction": "B-A", "duration_s": 0.47, "kind": "waveform_start", "samples": 22560, "scheduled_delivery_s": 30.668048042, "start_s": 30.198048042, "t_s": 30.198053542}
+{"attempt": "initial", "direction": "B-A", "duration_s": 0.47, "kind": "waveform_delivered", "pacing_late_s": 0.010262166000000406, "samples": 22560, "t_s": 30.678323708}
+{"attempt": "initial", "direction": "A-B", "duration_s": 4.288020833333333, "kind": "waveform_start", "samples": 205825, "scheduled_delivery_s": 34.97799283333333, "start_s": 30.689971999999997, "t_s": 30.689990875}
+{"attempt": "initial", "direction": "A-B", "duration_s": 4.288020833333333, "kind": "waveform_delivered", "pacing_late_s": 0.011013916666669843, "samples": 205825, "t_s": 34.989032}
+{"attempt": "initial", "direction": "B-A", "duration_s": 0.342, "kind": "waveform_start", "samples": 16416, "scheduled_delivery_s": 35.382537542, "start_s": 35.040537542, "t_s": 35.040547708000005}
+{"attempt": "initial", "direction": "B-A", "duration_s": 0.342, "kind": "waveform_delivered", "pacing_late_s": 0.010275708000001771, "samples": 16416, "t_s": 35.392828042000005}
+{"kind": "command_rx", "line": "BUFFER 305", "station": "A", "t_s": 35.403064917}
+{"attempt": "initial", "direction": "A-B", "duration_s": 4.288020833333333, "kind": "waveform_start", "samples": 205825, "scheduled_delivery_s": 39.69146979133334, "start_s": 35.403448958000006, "t_s": 35.403452708}
+{"attempt": "initial", "direction": "A-B", "duration_s": 4.288020833333333, "kind": "waveform_delivered", "pacing_late_s": 0.011143916666661369, "samples": 205825, "t_s": 39.702630708}
+{"attempt": "initial", "direction": "B-A", "duration_s": 0.342, "kind": "waveform_start", "samples": 16416, "scheduled_delivery_s": 40.07936475, "start_s": 39.737364750000005, "t_s": 39.737375042000004}
+{"attempt": "initial", "direction": "B-A", "duration_s": 0.342, "kind": "waveform_delivered", "pacing_late_s": 0.010291582999997217, "samples": 16416, "t_s": 40.089673667}
+{"attempt": "initial", "direction": "A-B", "duration_s": 4.288020833333333, "kind": "waveform_start", "samples": 205825, "scheduled_delivery_s": 44.389051208333335, "start_s": 40.101030375, "t_s": 40.101036708}
+{"kind": "command_rx", "line": "BUFFER 262", "station": "A", "t_s": 40.101127250000005}
+{"attempt": "initial", "direction": "A-B", "duration_s": 4.288020833333333, "kind": "waveform_delivered", "pacing_late_s": 0.011145833666667215, "samples": 205825, "t_s": 44.40021575}
+{"attempt": "initial", "direction": "B-A", "duration_s": 0.342, "kind": "waveform_start", "samples": 16416, "scheduled_delivery_s": 44.776762792, "start_s": 44.434762792, "t_s": 44.434773958}
+{"attempt": "initial", "direction": "B-A", "duration_s": 0.342, "kind": "waveform_delivered", "pacing_late_s": 0.010190791000006527, "samples": 16416, "t_s": 44.786964292}
+{"kind": "command_rx", "line": "BUFFER 219", "station": "A", "t_s": 44.798381500000005}
+{"attempt": "initial", "direction": "A-B", "duration_s": 4.288020833333333, "kind": "waveform_start", "samples": 205825, "scheduled_delivery_s": 49.086734875333335, "start_s": 44.798714042, "t_s": 44.798765583000005}
+{"attempt": "initial", "direction": "A-B", "duration_s": 4.288020833333333, "kind": "waveform_delivered", "pacing_late_s": 0.007912541666669881, "samples": 205825, "t_s": 49.094664167000005}
+{"attempt": "initial", "direction": "B-A", "duration_s": 0.342, "kind": "waveform_start", "samples": 16416, "scheduled_delivery_s": 49.472796708000004, "start_s": 49.130796708000005, "t_s": 49.130808958}
+{"attempt": "initial", "direction": "B-A", "duration_s": 0.342, "kind": "waveform_delivered", "pacing_late_s": 0.01026604199999781, "samples": 16416, "t_s": 49.483075833}
+{"attempt": "initial", "direction": "A-B", "duration_s": 4.288020833333333, "kind": "waveform_start", "samples": 205825, "scheduled_delivery_s": 53.783546208333334, "start_s": 49.495525375, "t_s": 49.495545917}
+{"kind": "command_rx", "line": "BUFFER 176", "station": "A", "t_s": 49.49576075}
+{"attempt": "initial", "direction": "A-B", "duration_s": 4.288020833333333, "kind": "waveform_delivered", "pacing_late_s": 0.0030456246666688003, "samples": 205825, "t_s": 53.786606375000005}
+{"attempt": "initial", "direction": "B-A", "duration_s": 0.47, "kind": "waveform_start", "samples": 22560, "scheduled_delivery_s": 54.291513208000005, "start_s": 53.821513208000006, "t_s": 53.821519167000005}
+{"channel": "payload-destination", "direction": "from_modem", "hex": "9f890704028201692f2f422f696e626f788201692f2f412f696e626f788201692f2f412f696e626f78821b000000c605a0cee0011a0036ee8044e5306c35860a020002448218200144f2292ce8860101000259010100004992db246db6ff4891da236cb5fe4790d9226bb4fd468fd8216ab3fc458ed72069b2fb448dd61f68b1fa438cd51e67b0f9428bd41d66aff8418ad31c65aef74089d21b64adf63f88d11a63acf53e87d01962abf43d86cf1861aaf33c85ce1760a9f23b84cd165fa8f13a83cc155ea7f03982cb14", "kind": "application_bytes", "t_s": 53.821617792000005}
+{"attempt": "initial", "direction": "B-A", "duration_s": 0.47, "kind": "waveform_delivered", "pacing_late_s": 0.010295541999994384, "samples": 22560, "t_s": 54.301826500000004}
+{"kind": "command_rx", "line": "BUFFER 145", "station": "A", "t_s": 54.313360292000006}
+{"attempt": "initial", "direction": "A-B", "duration_s": 1.366, "kind": "waveform_start", "samples": 65568, "scheduled_delivery_s": 55.679479833, "start_s": 54.313479833, "t_s": 54.313512792000004}
+{"attempt": "initial", "direction": "A-B", "duration_s": 1.366, "kind": "waveform_delivered", "pacing_late_s": 0.010455417000002853, "samples": 65568, "t_s": 55.689954375}
+{"attempt": "initial", "direction": "B-A", "duration_s": 0.47, "kind": "waveform_start", "samples": 22560, "scheduled_delivery_s": 56.174079792, "start_s": 55.704079792, "t_s": 55.704088958}
+{"attempt": "initial", "direction": "B-A", "duration_s": 0.47, "kind": "waveform_delivered", "pacing_late_s": 0.010286874999998474, "samples": 22560, "t_s": 56.184381}
+{"attempt": "initial", "direction": "A-B", "duration_s": 4.288020833333333, "kind": "waveform_start", "samples": 205825, "scheduled_delivery_s": 60.48349133333334, "start_s": 56.195470500000006, "t_s": 56.195481292000004}
+{"kind": "command_rx", "line": "IAMALIVE", "station": "A", "t_s": 60.104247583}
+{"kind": "command_rx", "line": "IAMALIVE", "station": "B", "t_s": 60.104548458000004}
+{"attempt": "initial", "direction": "A-B", "duration_s": 4.288020833333333, "kind": "waveform_delivered", "pacing_late_s": 0.001701999666664733, "samples": 205825, "t_s": 60.485212833000006}
+{"attempt": "initial", "direction": "B-A", "duration_s": 0.342, "kind": "waveform_start", "samples": 16416, "scheduled_delivery_s": 60.877449792, "start_s": 60.535449792, "t_s": 60.535456917000005}
+{"attempt": "initial", "direction": "B-A", "duration_s": 0.342, "kind": "waveform_delivered", "pacing_late_s": 0.010232208000005016, "samples": 16416, "t_s": 60.887697042}
+{"attempt": "initial", "direction": "A-B", "duration_s": 4.288020833333333, "kind": "waveform_start", "samples": 205825, "scheduled_delivery_s": 65.18831279133333, "start_s": 60.900291958000004, "t_s": 60.900303083000004}
+{"kind": "command_rx", "line": "BUFFER 102", "station": "A", "t_s": 60.900467500000005}
+{"attempt": "initial", "direction": "A-B", "duration_s": 4.288020833333333, "kind": "waveform_delivered", "pacing_late_s": 0.0005607086666685746, "samples": 205825, "t_s": 65.188883375}
+{"attempt": "initial", "direction": "B-A", "duration_s": 0.342, "kind": "waveform_start", "samples": 16416, "scheduled_delivery_s": 65.560357125, "start_s": 65.218357125, "t_s": 65.21836216700001}
+{"attempt": "initial", "direction": "B-A", "duration_s": 0.342, "kind": "waveform_delivered", "pacing_late_s": 0.01029962500000181, "samples": 16416, "t_s": 65.57067487500001}
+{"attempt": "initial", "direction": "A-B", "duration_s": 4.288020833333333, "kind": "waveform_start", "samples": 205825, "scheduled_delivery_s": 69.87240700033334, "start_s": 65.584386167, "t_s": 65.584407}
+{"kind": "command_rx", "line": "BUFFER 59", "station": "A", "t_s": 65.584611583}
+{"attempt": "initial", "direction": "A-B", "duration_s": 4.288020833333333, "kind": "waveform_delivered", "pacing_late_s": 0.004370207666667625, "samples": 205825, "t_s": 69.876793792}
+{"attempt": "initial", "direction": "B-A", "duration_s": 0.342, "kind": "waveform_start", "samples": 16416, "scheduled_delivery_s": 70.25214775, "start_s": 69.91014775000001, "t_s": 69.910156}
+{"attempt": "initial", "direction": "B-A", "duration_s": 0.342, "kind": "waveform_delivered", "pacing_late_s": 0.010244124999999826, "samples": 16416, "t_s": 70.26240383300001}
+{"attempt": "initial", "direction": "A-B", "duration_s": 4.906666666666666, "kind": "waveform_start", "samples": 235520, "scheduled_delivery_s": 75.17541695866667, "start_s": 70.26875029200001, "t_s": 70.268758875}
+{"kind": "command_rx", "line": "BUFFER 16", "station": "A", "t_s": 70.268900667}
+{"attempt": "initial", "direction": "A-B", "duration_s": 4.906666666666666, "kind": "waveform_delivered", "pacing_late_s": 0.004827166333328137, "samples": 235520, "t_s": 75.180264875}
+{"attempt": "initial", "direction": "B-A", "duration_s": 0.47, "kind": "waveform_start", "samples": 22560, "scheduled_delivery_s": 75.690505625, "start_s": 75.220505625, "t_s": 75.220511958}
+{"channel": "payload-destination", "direction": "from_modem", "hex": "5da6ef3881ca135ca5ee3780c9125ba4ed367fc8115aa3ec357ec71059a2eb347dc60f58a1ea337cc50e57a0e9327bc40d569fe8317ac30c559ee73079c20b549de62f78c10a539ce52e77c009529be42d76bf08519ae32c75be075099e22b74bd064f98e12a73bc054e97e02972bb044d96df2871ba034c95de2770b9024b94dd266fb8014a93dc256eb74435a9ad31ff", "kind": "application_bytes", "t_s": 75.220635083}
+{"channel": "payload-destination", "direction": "to_modem", "hex": "0000015c", "kind": "application_bytes", "t_s": 75.226010708}
+{"kind": "command_rx", "line": "BUFFER 4", "station": "B", "t_s": 75.226190958}
+{"channel": "payload-destination", "direction": "to_modem", "hex": "53594e4331306438353336346333666635353565663237353533343734306465313065646133363563336539646434396139353437383865356634306331646437343263", "kind": "application_bytes", "t_s": 75.228918625}
+{"kind": "command_rx", "line": "BUFFER 72", "station": "B", "t_s": 75.22903683300001}
+{"attempt": "initial", "direction": "B-A", "duration_s": 0.47, "kind": "waveform_delivered", "pacing_late_s": 0.01032166699999948, "samples": 22560, "t_s": 75.70084425}
+{"attempt": "initial", "direction": "B-A", "duration_s": 1.366, "kind": "waveform_start", "samples": 65568, "scheduled_delivery_s": 77.06739912500001, "start_s": 75.70139912500001, "t_s": 75.701407458}
+{"kind": "command_rx", "line": "BUFFER 0", "station": "A", "t_s": 75.71084525}
+{"attempt": "initial", "direction": "A-B", "duration_s": 0.726, "kind": "waveform_start", "samples": 34848, "scheduled_delivery_s": 76.436990542, "start_s": 75.710990542, "t_s": 75.711078708}
+{"attempt": "initial", "direction": "A-B", "duration_s": 0.726, "kind": "waveform_delivered", "pacing_late_s": 0.0006529159999928424, "samples": 34848, "t_s": 76.437662792}
+{"attempt": "initial", "direction": "B-A", "duration_s": 1.366, "kind": "waveform_delivered", "pacing_late_s": 0.003722332999998912, "samples": 65568, "t_s": 77.071141667}
+{"attempt": "initial", "direction": "B-A", "duration_s": 4.288020833333333, "kind": "waveform_start", "samples": 205825, "scheduled_delivery_s": 81.36032825033334, "start_s": 77.072307417, "t_s": 77.072319375}
+{"attempt": "initial", "direction": "A-B", "duration_s": 0.47, "kind": "waveform_start", "samples": 22560, "scheduled_delivery_s": 77.55560375, "start_s": 77.08560375, "t_s": 77.085620042}
+{"attempt": "initial", "direction": "A-B", "duration_s": 0.47, "kind": "waveform_delivered", "pacing_late_s": 0.01032558299999664, "samples": 22560, "t_s": 77.565946}
+{"attempt": "initial", "direction": "B-A", "duration_s": 4.288020833333333, "kind": "waveform_delivered", "pacing_late_s": 0.011458916666668983, "samples": 205825, "t_s": 81.371811458}
+{"attempt": "initial", "direction": "A-B", "duration_s": 0.342, "kind": "waveform_start", "samples": 16416, "scheduled_delivery_s": 81.77192825, "start_s": 81.42992825, "t_s": 81.42993375}
+{"attempt": "initial", "direction": "A-B", "duration_s": 0.342, "kind": "waveform_delivered", "pacing_late_s": 0.01024454199999525, "samples": 16416, "t_s": 81.78219025}
+{"attempt": "initial", "direction": "B-A", "duration_s": 4.906666666666666, "kind": "waveform_start", "samples": 235520, "scheduled_delivery_s": 86.69512379166667, "start_s": 81.78845712500001, "t_s": 81.788479208}
+{"kind": "command_rx", "line": "BUFFER 29", "station": "B", "t_s": 81.78870425000001}
+{"attempt": "initial", "direction": "B-A", "duration_s": 4.906666666666666, "kind": "waveform_delivered", "pacing_late_s": 0.010230250333322033, "samples": 235520, "t_s": 86.705376125}
+{"channel": "payload-source", "direction": "from_modem", "hex": "0000015c53594e4331306438353336346333666635353565663237353533343734306465313065646133363563336539646434396139353437383865356634306331646437343263", "kind": "application_bytes", "t_s": 86.761302542}
+{"attempt": "initial", "direction": "A-B", "duration_s": 0.47, "kind": "waveform_start", "samples": 22560, "scheduled_delivery_s": 87.231355167, "start_s": 86.761355167, "t_s": 86.761372208}
+{"destination_s": 66.292476375, "fault_injected": false, "hop_accept_s": 77.82911504100001, "interrupted_s": null, "kind": "transfer_finished", "label": "payload", "receiver_exit": 0, "sender_exit": 0, "started_s": 8.958189917, "t_s": 86.787315292}
+{"bundle_bytes": 190, "kind": "transfer_started", "label": "receipt", "t_s": 86.977938833}
+{"channel": "receipt-source", "direction": "to_modem", "hex": "4c574e3139646334336562376136353766663839613533623137383334316666383531353536663431366531636562313566353031323166613563386237663161663961", "kind": "application_bytes", "t_s": 87.009615792}
+{"channel": "receipt-source", "direction": "to_modem", "hex": "000000be", "kind": "application_bytes", "t_s": 87.009710625}
+{"kind": "command_rx", "line": "BUFFER 97", "station": "B", "t_s": 87.00983375}
+{"kind": "command_rx", "line": "BUFFER 101", "station": "B", "t_s": 87.009877667}
+{"attempt": "initial", "direction": "A-B", "duration_s": 0.47, "kind": "waveform_delivered", "pacing_late_s": 0.010319999999993001, "samples": 22560, "t_s": 87.241699542}
+{"kind": "command_rx", "line": "BUFFER 72", "station": "B", "t_s": 87.251316958}
+{"attempt": "initial", "direction": "B-A", "duration_s": 1.366, "kind": "waveform_start", "samples": 65568, "scheduled_delivery_s": 88.61759404200001, "start_s": 87.25159404200001, "t_s": 87.251653042}
+{"attempt": "initial", "direction": "B-A", "duration_s": 1.366, "kind": "waveform_delivered", "pacing_late_s": 0.0020269999999982247, "samples": 65568, "t_s": 88.619634792}
+{"attempt": "initial", "direction": "A-B", "duration_s": 0.47, "kind": "waveform_start", "samples": 22560, "scheduled_delivery_s": 89.1132485, "start_s": 88.6432485, "t_s": 88.64325562500001}
+{"attempt": "initial", "direction": "A-B", "duration_s": 0.47, "kind": "waveform_delivered", "pacing_late_s": 0.010305875000000242, "samples": 22560, "t_s": 89.123567458}
+{"attempt": "initial", "direction": "B-A", "duration_s": 4.288020833333333, "kind": "waveform_start", "samples": 205825, "scheduled_delivery_s": 93.42214912533333, "start_s": 89.134128292, "t_s": 89.134137}
+{"attempt": "initial", "direction": "B-A", "duration_s": 4.288020833333333, "kind": "waveform_delivered", "pacing_late_s": 0.005845041666674433, "samples": 205825, "t_s": 93.42801345800001}
+{"attempt": "initial", "direction": "A-B", "duration_s": 0.342, "kind": "waveform_start", "samples": 16416, "scheduled_delivery_s": 93.82426925, "start_s": 93.48226925, "t_s": 93.482274292}
+{"attempt": "initial", "direction": "A-B", "duration_s": 0.342, "kind": "waveform_delivered", "pacing_late_s": 0.010339749999999981, "samples": 16416, "t_s": 93.834626458}
+{"kind": "command_rx", "line": "BUFFER 29", "station": "B", "t_s": 93.841795667}
+{"attempt": "initial", "direction": "B-A", "duration_s": 4.906666666666666, "kind": "waveform_start", "samples": 235520, "scheduled_delivery_s": 98.74895045866667, "start_s": 93.842283792, "t_s": 93.842339917}
+{"attempt": "initial", "direction": "B-A", "duration_s": 4.906666666666666, "kind": "waveform_delivered", "pacing_late_s": 0.005980416333329686, "samples": 235520, "t_s": 98.754951167}
+{"channel": "receipt-destination", "direction": "from_modem", "hex": "4c574e3139646334336562376136353766663839613533623137383334316666383531353536663431366531636562313566353031323166613563386237663161663961000000be", "kind": "application_bytes", "t_s": 98.809926708}
+{"attempt": "initial", "direction": "A-B", "duration_s": 0.47, "kind": "waveform_start", "samples": 22560, "scheduled_delivery_s": 99.27997316700001, "start_s": 98.80997316700001, "t_s": 98.809981625}
+{"channel": "receipt-destination", "direction": "to_modem", "hex": "00000000", "kind": "application_bytes", "t_s": 98.814169375}
+{"kind": "command_rx", "line": "BUFFER 4", "station": "A", "t_s": 98.814279708}
+{"attempt": "initial", "direction": "A-B", "duration_s": 0.47, "kind": "waveform_delivered", "pacing_late_s": 0.0103179159999911, "samples": 22560, "t_s": 99.290306667}
+{"attempt": "initial", "direction": "A-B", "duration_s": 1.366, "kind": "waveform_start", "samples": 65568, "scheduled_delivery_s": 100.656906375, "start_s": 99.290906375, "t_s": 99.290914417}
+{"kind": "command_rx", "line": "BUFFER 0", "station": "B", "t_s": 99.298943208}
+{"attempt": "initial", "direction": "A-B", "duration_s": 1.366, "kind": "waveform_delivered", "pacing_late_s": 0.0105366250000003, "samples": 65568, "t_s": 100.667459875}
+{"attempt": "initial", "direction": "B-A", "duration_s": 0.47, "kind": "waveform_start", "samples": 22560, "scheduled_delivery_s": 101.1455005, "start_s": 100.6755005, "t_s": 100.675520625}
+{"attempt": "initial", "direction": "B-A", "duration_s": 0.47, "kind": "waveform_delivered", "pacing_late_s": 0.0069949580000070455, "samples": 22560, "t_s": 101.152506958}
+{"attempt": "initial", "direction": "A-B", "duration_s": 4.288020833333333, "kind": "waveform_start", "samples": 205825, "scheduled_delivery_s": 105.45264158333333, "start_s": 101.16462075, "t_s": 101.164637125}
+{"attempt": "initial", "direction": "A-B", "duration_s": 4.288020833333333, "kind": "waveform_delivered", "pacing_late_s": 0.0022535836666719433, "samples": 205825, "t_s": 105.45491525}
+{"attempt": "initial", "direction": "B-A", "duration_s": 0.47, "kind": "waveform_start", "samples": 22560, "scheduled_delivery_s": 105.97604295800001, "start_s": 105.50604295800001, "t_s": 105.506050833}
+{"channel": "receipt-source", "direction": "from_modem", "hex": "00000000", "kind": "application_bytes", "t_s": 105.506137458}
+{"channel": "receipt-source", "direction": "to_modem", "hex": "9f890704028201692f2f412f696e626f788201692f2f422f696e626f788201692f2f422f696e626f78821b000000c605a1f493011a240c8400448b9b8644860a020002448218200144f2292ce886010100025864015b2264746e3a2f2f412f696e626f782d3835303439373934393430382d31222c2238643363396634653233383136386238353839306233323736643063633834303637366138663065303533646138333030313631303335343837626365306162225d444cbb96b0ff", "kind": "application_bytes", "t_s": 105.506314708}
+{"kind": "command_rx", "line": "BUFFER 190", "station": "B", "t_s": 105.506469833}
+{"attempt": "initial", "direction": "B-A", "duration_s": 0.47, "kind": "waveform_delivered", "pacing_late_s": 0.010215083999995045, "samples": 22560, "t_s": 105.98626862500001}
+{"attempt": "initial", "direction": "B-A", "duration_s": 1.366, "kind": "waveform_start", "samples": 65568, "scheduled_delivery_s": 107.352587, "start_s": 105.986587, "t_s": 105.986591458}
+{"kind": "command_rx", "line": "BUFFER 0", "station": "A", "t_s": 105.99557129200001}
+{"attempt": "initial", "direction": "A-B", "duration_s": 0.726, "kind": "waveform_start", "samples": 34848, "scheduled_delivery_s": 106.721682458, "start_s": 105.995682458, "t_s": 105.99576545800001}
+{"attempt": "initial", "direction": "A-B", "duration_s": 0.726, "kind": "waveform_delivered", "pacing_late_s": 0.010061875000005216, "samples": 34848, "t_s": 106.731760625}
+{"attempt": "initial", "direction": "B-A", "duration_s": 1.366, "kind": "waveform_delivered", "pacing_late_s": 0.010092041999996582, "samples": 65568, "t_s": 107.36269775000001}
+{"attempt": "initial", "direction": "B-A", "duration_s": 4.288020833333333, "kind": "waveform_start", "samples": 205825, "scheduled_delivery_s": 111.65170837533334, "start_s": 107.36368754200001, "t_s": 107.363696042}
+{"attempt": "initial", "direction": "A-B", "duration_s": 0.47, "kind": "waveform_start", "samples": 22560, "scheduled_delivery_s": 107.84716204200001, "start_s": 107.37716204200001, "t_s": 107.377180917}
+{"attempt": "initial", "direction": "A-B", "duration_s": 0.47, "kind": "waveform_delivered", "pacing_late_s": 0.007038582999996379, "samples": 22560, "t_s": 107.854218583}
+{"attempt": "initial", "direction": "B-A", "duration_s": 4.288020833333333, "kind": "waveform_delivered", "pacing_late_s": 0.003070791666658579, "samples": 205825, "t_s": 111.654799}
+{"attempt": "initial", "direction": "A-B", "duration_s": 0.342, "kind": "waveform_start", "samples": 16416, "scheduled_delivery_s": 112.054555375, "start_s": 111.71255537500001, "t_s": 111.712560458}
+{"attempt": "initial", "direction": "A-B", "duration_s": 0.342, "kind": "waveform_delivered", "pacing_late_s": 0.010271791999997504, "samples": 16416, "t_s": 112.064842125}
+{"attempt": "initial", "direction": "B-A", "duration_s": 4.288020833333333, "kind": "waveform_start", "samples": 205825, "scheduled_delivery_s": 116.36444520833334, "start_s": 112.076424375, "t_s": 112.07643275000001}
+{"kind": "command_rx", "line": "BUFFER 147", "station": "B", "t_s": 112.076545708}
+{"attempt": "initial", "direction": "B-A", "duration_s": 4.288020833333333, "kind": "waveform_delivered", "pacing_late_s": 0.01086574966666376, "samples": 205825, "t_s": 116.37532729200001}
+{"attempt": "initial", "direction": "A-B", "duration_s": 0.342, "kind": "waveform_start", "samples": 16416, "scheduled_delivery_s": 116.776951792, "start_s": 116.434951792, "t_s": 116.434960792}
+{"attempt": "initial", "direction": "A-B", "duration_s": 0.342, "kind": "waveform_delivered", "pacing_late_s": 0.010199665999991225, "samples": 16416, "t_s": 116.787161625}
+{"kind": "command_rx", "line": "BUFFER 104", "station": "B", "t_s": 116.797965875}
+{"attempt": "initial", "direction": "B-A", "duration_s": 4.288020833333333, "kind": "waveform_start", "samples": 205825, "scheduled_delivery_s": 121.08635829133334, "start_s": 116.798337458, "t_s": 116.798390958}
+{"kind": "command_rx", "line": "IAMALIVE", "station": "A", "t_s": 120.103327208}
+{"kind": "command_rx", "line": "IAMALIVE", "station": "B", "t_s": 120.103636292}
+{"attempt": "initial", "direction": "B-A", "duration_s": 4.288020833333333, "kind": "waveform_delivered", "pacing_late_s": 0.008353041666666172, "samples": 205825, "t_s": 121.09473137500001}
+{"attempt": "initial", "direction": "A-B", "duration_s": 0.342, "kind": "waveform_start", "samples": 16416, "scheduled_delivery_s": 121.4911575, "start_s": 121.1491575, "t_s": 121.149162917}
+{"attempt": "initial", "direction": "A-B", "duration_s": 0.342, "kind": "waveform_delivered", "pacing_late_s": 0.010245499999996355, "samples": 16416, "t_s": 121.501417}
+{"attempt": "initial", "direction": "B-A", "duration_s": 4.288020833333333, "kind": "waveform_start", "samples": 205825, "scheduled_delivery_s": 125.80257725033334, "start_s": 121.51455641700001, "t_s": 121.51457675}
+{"kind": "command_rx", "line": "BUFFER 61", "station": "B", "t_s": 121.514778417}
+{"attempt": "initial", "direction": "B-A", "duration_s": 4.288020833333333, "kind": "waveform_delivered", "pacing_late_s": 0.002575749666661409, "samples": 205825, "t_s": 125.805177583}
+{"attempt": "initial", "direction": "A-B", "duration_s": 0.342, "kind": "waveform_start", "samples": 16416, "scheduled_delivery_s": 126.208485208, "start_s": 125.866485208, "t_s": 125.866491417}
+{"attempt": "initial", "direction": "A-B", "duration_s": 0.342, "kind": "waveform_delivered", "pacing_late_s": 0.010256792000006953, "samples": 16416, "t_s": 126.21876}
+{"attempt": "initial", "direction": "B-A", "duration_s": 4.906666666666666, "kind": "waveform_start", "samples": 235520, "scheduled_delivery_s": 131.13207124966667, "start_s": 126.225404583, "t_s": 126.225418}
+{"kind": "command_rx", "line": "BUFFER 18", "station": "B", "t_s": 126.22560212500001}
+{"attempt": "initial", "direction": "B-A", "duration_s": 4.906666666666666, "kind": "waveform_delivered", "pacing_late_s": 0.008356333333324528, "samples": 235520, "t_s": 131.14045025}
+{"attempt": "initial", "direction": "A-B", "duration_s": 0.47, "kind": "waveform_start", "samples": 22560, "scheduled_delivery_s": 131.66557133299997, "start_s": 131.19557133299998, "t_s": 131.1955765}
+{"channel": "receipt-destination", "direction": "from_modem", "hex": "9f890704028201692f2f412f696e626f788201692f2f422f696e626f788201692f2f422f696e626f78821b000000c605a1f493011a240c8400448b9b8644860a020002448218200144f2292ce886010100025864015b2264746e3a2f2f412f696e626f782d3835303439373934393430382d31222c2238643363396634653233383136386238353839306233323736643063633834303637366138663065303533646138333030313631303335343837626365306162225d444cbb96b0ff", "kind": "application_bytes", "t_s": 131.195640083}
+{"channel": "receipt-destination", "direction": "to_modem", "hex": "000000be", "kind": "application_bytes", "t_s": 131.200033042}
+{"kind": "command_rx", "line": "BUFFER 4", "station": "A", "t_s": 131.20013716699998}
+{"channel": "receipt-destination", "direction": "to_modem", "hex": "53594e4339646334336562376136353766663839613533623137383334316666383531353536663431366531636562313566353031323166613563386237663161663961", "kind": "application_bytes", "t_s": 131.20376408299998}
+{"kind": "command_rx", "line": "BUFFER 72", "station": "A", "t_s": 131.20395549999998}
+{"attempt": "initial", "direction": "A-B", "duration_s": 0.47, "kind": "waveform_delivered", "pacing_late_s": 0.01028020900000115, "samples": 22560, "t_s": 131.675867292}
+{"attempt": "initial", "direction": "A-B", "duration_s": 1.366, "kind": "waveform_start", "samples": 65568, "scheduled_delivery_s": 133.042393, "start_s": 131.676393, "t_s": 131.676399917}
+{"kind": "command_rx", "line": "BUFFER 0", "station": "B", "t_s": 131.683805458}
+{"attempt": "initial", "direction": "A-B", "duration_s": 1.366, "kind": "waveform_delivered", "pacing_late_s": 0.01063304199999493, "samples": 65568, "t_s": 133.053039458}
+{"attempt": "initial", "direction": "B-A", "duration_s": 0.47, "kind": "waveform_start", "samples": 22560, "scheduled_delivery_s": 133.531000375, "start_s": 133.061000375, "t_s": 133.061010958}
+{"attempt": "initial", "direction": "B-A", "duration_s": 0.47, "kind": "waveform_delivered", "pacing_late_s": 0.008555833000002622, "samples": 22560, "t_s": 133.539570667}
+{"attempt": "initial", "direction": "A-B", "duration_s": 4.288020833333333, "kind": "waveform_start", "samples": 205825, "scheduled_delivery_s": 137.8389007083333, "start_s": 133.550879875, "t_s": 133.550897542}
+{"attempt": "initial", "direction": "A-B", "duration_s": 4.288020833333333, "kind": "waveform_delivered", "pacing_late_s": 0.0066674166666871315, "samples": 205825, "t_s": 137.84558604199998}
+{"attempt": "initial", "direction": "B-A", "duration_s": 0.342, "kind": "waveform_start", "samples": 16416, "scheduled_delivery_s": 138.237683583, "start_s": 137.895683583, "t_s": 137.895688458}
+{"attempt": "initial", "direction": "B-A", "duration_s": 0.342, "kind": "waveform_delivered", "pacing_late_s": 0.010241499999978032, "samples": 16416, "t_s": 138.24794054199998}
+{"kind": "command_rx", "line": "BUFFER 29", "station": "A", "t_s": 138.25415687499998}
+{"attempt": "initial", "direction": "A-B", "duration_s": 4.906666666666666, "kind": "waveform_start", "samples": 235520, "scheduled_delivery_s": 143.16107683366664, "start_s": 138.25441016699997, "t_s": 138.25445758299998}
+{"attempt": "initial", "direction": "A-B", "duration_s": 4.906666666666666, "kind": "waveform_delivered", "pacing_late_s": 0.009257541333340669, "samples": 235520, "t_s": 143.170351542}
+{"attempt": "initial", "direction": "B-A", "duration_s": 0.47, "kind": "waveform_start", "samples": 22560, "scheduled_delivery_s": 143.682223917, "start_s": 143.212223917, "t_s": 143.212229917}
+{"channel": "receipt-source", "direction": "from_modem", "hex": "000000be53594e4339646334336562376136353766663839613533623137383334316666383531353536663431366531636562313566353031323166613563386237663161663961", "kind": "application_bytes", "t_s": 143.212310167}
+{"destination_s": 44.249184916999994, "fault_injected": false, "hop_accept_s": 56.266404208, "interrupted_s": null, "kind": "transfer_finished", "label": "receipt", "receiver_exit": 0, "sender_exit": 0, "started_s": 86.97793275000001, "t_s": 143.244350417}
+{"kind": "teardown_requested", "t_s": 143.387557083}
+{"kind": "command_tx", "line": "DISCONNECT", "station": "B", "t_s": 143.38763270799998}
+{"kind": "command_rx", "line": "OK", "station": "B", "t_s": 143.38793308299998}
+{"attempt": "initial", "direction": "B-A", "duration_s": 0.47, "kind": "waveform_delivered", "pacing_late_s": 0.010343790999996827, "samples": 22560, "t_s": 143.692593625}
+{"kind": "command_rx", "line": "BUFFER 0", "station": "A", "t_s": 143.70134249999998}
+{"attempt": "initial", "direction": "A-B", "duration_s": 0.726, "kind": "waveform_start", "samples": 34848, "scheduled_delivery_s": 144.42747370799998, "start_s": 143.70147370799998, "t_s": 143.701545625}
+{"attempt": "initial", "direction": "A-B", "duration_s": 0.726, "kind": "waveform_delivered", "pacing_late_s": 0.008231875000006994, "samples": 34848, "t_s": 144.43572691699998}
+{"attempt": "initial", "direction": "B-A", "duration_s": 1.366, "kind": "waveform_start", "samples": 65568, "scheduled_delivery_s": 145.808728875, "start_s": 144.442728875, "t_s": 144.44274754199998}
+{"kind": "command_rx", "line": "DISCONNECTED", "station": "B", "t_s": 144.44295649999998}
+{"attempt": "initial", "direction": "B-A", "duration_s": 1.366, "kind": "waveform_delivered", "pacing_late_s": 0.0008675419999804035, "samples": 65568, "t_s": 145.80960975}
+{"kind": "command_rx", "line": "DISCONNECTED", "station": "A", "t_s": 145.813564833}
+{"kind": "teardown_finished", "t_s": 145.81381333299998}

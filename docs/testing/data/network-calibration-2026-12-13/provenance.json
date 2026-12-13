@@ -1,0 +1,15 @@
+{
+  "implementation_with_ci_repair": "0563bcaf9391a1dbd1f1718112ee74b8169868ed",
+  "measurement_harness_commit": "7cdfc47c9bbca5367936e4acfd93d4041970de0f",
+  "measurement_workspace_baseline": "fac8c755e7b153ecaa67e255d7e05b44555b7bb3",
+  "network_sim_source_sha256": "27379d5373f145b1a12aceb58db784dae0291d389dbd9805035fb23f23785262",
+  "note": "The journal-only CI repair was made after the matrix. Timed binaries were preserved and were not rebuilt or replaced.",
+  "source_hashes": {
+    "rust/network/tests/modem.py": "a6fd6de3978a7638e38ad6a23bd8b6e3ee044b26ec0127fdcb5294812bb8509d",
+    "rust/network/tests/paced_modem.py": "94d545ad09e87e8cfccaad981d0a2a2f6c2870a801115cd5602828d174fcccf0",
+    "tools/analyze-network-calibration.py": "c975269d086d98b454c6109c12b3f3e5d2763e67cbfd433f903d497e634926c0",
+    "tools/run-network-calibration.py": "87bc92da3c3f0cfad6065803dd211fadb231791081cf2934987fec0f1a9a9049",
+    "tools/test-virtual-bw500.py": "6a298d72dc874ae4cfaa7ff0dc672353d5936d72b7c96e05264ad9e7bb4f3500"
+  },
+  "timed_binaries": "artifacts/"
+}

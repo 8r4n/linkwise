@@ -1,0 +1,20 @@
+Starting calibration-clean-caller-32
+Finished calibration-clean-caller-32 with exit 0 in 114.795 seconds
+Starting calibration-clean-responder-32
+Finished calibration-clean-responder-32 with exit 0 in 115.077 seconds
+Starting calibration-clean-caller-128
+Finished calibration-clean-caller-128 with exit 0 in 130.831 seconds
+Starting calibration-clean-responder-128
+Finished calibration-clean-responder-128 with exit 0 in 131.200 seconds
+Starting heldout-clean-caller-64
+Finished heldout-clean-caller-64 with exit 0 in 120.033 seconds
+Starting heldout-clean-responder-64
+Finished heldout-clean-responder-64 with exit 0 in 120.441 seconds
+Starting heldout-clean-caller-256
+Finished heldout-clean-caller-256 with exit 0 in 145.620 seconds
+Starting heldout-clean-responder-256
+Finished heldout-clean-responder-256 with exit 0 in 145.894 seconds
+Starting heldout-lost-sync-caller-64
+Finished heldout-lost-sync-caller-64 with exit 0 in 142.609 seconds
+Starting heldout-lost-sync-responder-64
+Finished heldout-lost-sync-responder-64 with exit 0 in 142.664 seconds

@@ -1,0 +1,105 @@
+{
+  "schema": 1,
+  "declared_at_utc": "2026-12-13T17:06:00.968900+00:00",
+  "baseline_commit": "fac8c755e7b153ecaa67e255d7e05b44555b7bb3",
+  "trials": [
+    {
+      "trial_id": "calibration-clean-caller-32",
+      "split": "train",
+      "payload_bytes": 32,
+      "sender_role": "caller",
+      "fault": "clean"
+    },
+    {
+      "trial_id": "calibration-clean-responder-32",
+      "split": "train",
+      "payload_bytes": 32,
+      "sender_role": "responder",
+      "fault": "clean"
+    },
+    {
+      "trial_id": "calibration-clean-caller-128",
+      "split": "train",
+      "payload_bytes": 128,
+      "sender_role": "caller",
+      "fault": "clean"
+    },
+    {
+      "trial_id": "calibration-clean-responder-128",
+      "split": "train",
+      "payload_bytes": 128,
+      "sender_role": "responder",
+      "fault": "clean"
+    },
+    {
+      "trial_id": "heldout-clean-caller-64",
+      "split": "heldout",
+      "payload_bytes": 64,
+      "sender_role": "caller",
+      "fault": "clean"
+    },
+    {
+      "trial_id": "heldout-clean-responder-64",
+      "split": "heldout",
+      "payload_bytes": 64,
+      "sender_role": "responder",
+      "fault": "clean"
+    },
+    {
+      "trial_id": "heldout-clean-caller-256",
+      "split": "heldout",
+      "payload_bytes": 256,
+      "sender_role": "caller",
+      "fault": "clean"
+    },
+    {
+      "trial_id": "heldout-clean-responder-256",
+      "split": "heldout",
+      "payload_bytes": 256,
+      "sender_role": "responder",
+      "fault": "clean"
+    },
+    {
+      "trial_id": "heldout-lost-sync-caller-64",
+      "split": "heldout",
+      "payload_bytes": 64,
+      "sender_role": "caller",
+      "fault": "lost_sync"
+    },
+    {
+      "trial_id": "heldout-lost-sync-responder-64",
+      "split": "heldout",
+      "payload_bytes": 64,
+      "sender_role": "responder",
+      "fault": "lost_sync"
+    }
+  ],
+  "pacing": {
+    "sample_rate_hz": 48000,
+    "delivery": "complete record withheld for at least sample_count/sample_rate elapsed wall seconds"
+  },
+  "analysis": {
+    "fit": "clean calibration trials only",
+    "heldout": "both roles, unseen payload sizes and lost durable-hop acknowledgment recovery",
+    "scenario": "canonical six",
+    "policy_seed": 17,
+    "contact_window_seconds": [
+      60,
+      120
+    ],
+    "maximum_evaluated_payload_bytes": 256,
+    "reservation_boundaries": [
+      "complete-direct-exchange-including-returned-BP-receipt",
+      "forward-hop-including-LWN1-durable-acknowledgment"
+    ]
+  },
+  "claim_scope": "Software engines over a paced loopback PCM cable; physical audio, RF channel behavior and PTT release require separate qualification",
+  "label_convention": "train and lost_sync are the command-line labels for the declared calibration and lost-SYNC cases",
+  "amendments": [
+    {
+      "at_utc": "2026-12-13T17:15:25.337851+00:00",
+      "scope": "Cost-boundary clarification during calibration, before model fitting or held-out observations",
+      "reason": "The network simulator counts destination payload acceptance; its relay hops do not individually generate the separately measured end-to-end destination receipt. Both full-exchange and forward-hop reservation results will be reported at the originally declared windows."
+    }
+  ]
+}

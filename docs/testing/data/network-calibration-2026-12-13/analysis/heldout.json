@@ -1,0 +1,142 @@
+[
+  {
+    "error_seconds": {
+      "receipt_s": -0.02562410500000567,
+      "session_overhead_s": 0.003835293500003445,
+      "setup_s": -0.007418604000001494,
+      "teardown_s": -0.0004875205000018923,
+      "transfer_s": 6.831399443333368
+    },
+    "observed_relay_hop_s": 89.768599249,
+    "observed_seconds": {
+      "receipt_s": 55.675830209,
+      "session_overhead_s": 0.33073687399999585,
+      "setup_s": 8.849509000000001,
+      "teardown_s": 1.6891583750000052,
+      "transfer_s": 78.89919499999999
+    },
+    "observed_total_s": 145.444429458,
+    "outcome": "pass",
+    "payload_bytes": 256,
+    "predicted_relay_hop_s": 96.59592786133335,
+    "predicted_seconds": {
+      "receipt_s": 55.65020610399999,
+      "session_overhead_s": 0.3345721674999993,
+      "setup_s": 8.842090396,
+      "teardown_s": 1.6886708545000033,
+      "transfer_s": 85.73059444333336
+    },
+    "predicted_total_s": 152.24613396533334,
+    "relay_hop_error_s": 6.827328612333346,
+    "sender_role": "caller",
+    "total_absolute_error_s": 6.801704507333341,
+    "total_error_s": 6.801704507333341,
+    "total_relative_error": 0.04676497087361788,
+    "trial_id": "heldout-clean-caller-256"
+  },
+  {
+    "error_seconds": {
+      "receipt_s": -0.03515881300000956,
+      "session_overhead_s": -0.018830623500008414,
+      "setup_s": -0.010781770000001245,
+      "teardown_s": 0.0022505205000129536,
+      "transfer_s": 0.0748759853333425
+    },
+    "observed_relay_hop_s": 64.16175433299999,
+    "observed_seconds": {
+      "receipt_s": 55.685364917,
+      "session_overhead_s": 0.3534027910000077,
+      "setup_s": 8.852872166000001,
+      "teardown_s": 1.6864203339999904,
+      "transfer_s": 53.269059041999995
+    },
+    "observed_total_s": 119.84711924999999,
+    "outcome": "pass",
+    "payload_bytes": 64,
+    "predicted_relay_hop_s": 64.20926844533334,
+    "predicted_seconds": {
+      "receipt_s": 55.65020610399999,
+      "session_overhead_s": 0.3345721674999993,
+      "setup_s": 8.842090396,
+      "teardown_s": 1.6886708545000033,
+      "transfer_s": 53.34393502733334
+    },
+    "predicted_total_s": 119.85947454933333,
+    "relay_hop_error_s": 0.04751411233334579,
+    "sender_role": "caller",
+    "total_absolute_error_s": 0.012355299333336234,
+    "total_error_s": 0.012355299333336234,
+    "total_relative_error": 0.0001030921678439612,
+    "trial_id": "heldout-clean-caller-64"
+  },
+  {
+    "error_seconds": {
+      "receipt_s": 0.021714521000006926,
+      "session_overhead_s": 0.0065341449999891665,
+      "setup_s": 0.0006732500000001806,
+      "teardown_s": -0.005190229000000102,
+      "transfer_s": 6.745473794333336
+    },
+    "observed_relay_hop_s": 89.44488075,
+    "observed_seconds": {
+      "receipt_s": 56.266404208,
+      "session_overhead_s": 0.33390675100000067,
+      "setup_s": 8.855605375,
+      "teardown_s": 2.4262535830000047,
+      "transfer_s": 77.82911504100001
+    },
+    "observed_total_s": 145.711284958,
+    "outcome": "pass",
+    "payload_bytes": 256,
+    "predicted_relay_hop_s": 96.19237171033335,
+    "predicted_seconds": {
+      "receipt_s": 56.288118729000004,
+      "session_overhead_s": 0.34044089599998983,
+      "setup_s": 8.856278625,
+      "teardown_s": 2.4210633540000046,
+      "transfer_s": 84.57458883533334
+    },
+    "predicted_total_s": 152.48049043933335,
+    "relay_hop_error_s": 6.7474909603333515,
+    "sender_role": "responder",
+    "total_absolute_error_s": 6.769205481333358,
+    "total_error_s": 6.769205481333358,
+    "total_relative_error": 0.04645628842875501,
+    "trial_id": "heldout-clean-responder-256"
+  },
+  {
+    "error_seconds": {
+      "receipt_s": 0.0164925199999999,
+      "session_overhead_s": -0.0006966030000086221,
+      "setup_s": -0.005452832999999657,
+      "teardown_s": -0.0012972299999987058,
+      "transfer_s": 0.018348166333332472
+    },
+    "observed_relay_hop_s": 63.98224670799999,
+    "observed_seconds": {
+      "receipt_s": 56.271626209000004,
+      "session_overhead_s": 0.34113749899999846,
+      "setup_s": 8.861731458,
+      "teardown_s": 2.4223605840000033,
+      "transfer_s": 52.357017166999995
+    },
+    "observed_total_s": 120.253872917,
+    "outcome": "pass",
+    "payload_bytes": 64,
+    "predicted_relay_hop_s": 63.993148208333324,
+    "predicted_seconds": {
+      "receipt_s": 56.288118729000004,
+      "session_overhead_s": 0.34044089599998983,
+      "setup_s": 8.856278625,
+      "teardown_s": 2.4210633540000046,
+      "transfer_s": 52.37536533333333
+    },
+    "predicted_total_s": 120.28126693733333,
+    "relay_hop_error_s": 0.010901500333332592,
+    "sender_role": "responder",
+    "total_absolute_error_s": 0.02739402033333249,
+    "total_error_s": 0.02739402033333249,
+    "total_relative_error": 0.00022780156404808702,
+    "trial_id": "heldout-clean-responder-64"
+  }
+]
