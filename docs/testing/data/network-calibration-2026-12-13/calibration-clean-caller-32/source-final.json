@@ -1,0 +1,24 @@
+[
+  {
+    "confirmed": true,
+    "destination": "B",
+    "expires": 850500671560,
+    "hash": "5e263b1e32c3a72987b2fa228a74f784aba8d6010a798e0034a75e9c4e1aa147",
+    "id": "dtn://A/inbox-850497071560-1",
+    "ingress": "b4203f13937559b0afa03bda8ffa9fbddbd513e8f0d4266a497970b949515f29",
+    "receipt": false,
+    "source": "A",
+    "state": "forwarded"
+  },
+  {
+    "confirmed": false,
+    "destination": "A",
+    "expires": 851101916382,
+    "hash": "b0265c398cf86a53528d3371e4ef5a4b30ce44d1e3b336960e3fa5e6f7837eff",
+    "id": "dtn://B/inbox-850497116382-1",
+    "ingress": "6069f2a12bd0df40bab24e5fc39bfeb1c7653f4ef0f3fe84c0ae985987b3f809",
+    "receipt": true,
+    "source": "B",
+    "state": "delivered"
+  }
+]

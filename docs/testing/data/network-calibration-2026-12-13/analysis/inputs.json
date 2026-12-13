@@ -1,0 +1,52 @@
+[
+  {
+    "path": "/private/tmp/linkwise-62-measured/calibration-clean-caller-128/result.json",
+    "sha256": "e4e421e26e8f7aa05fcc6638d835d9c9d804b7476dbe1818a96dd1932b8419b9",
+    "trial_id": "calibration-clean-caller-128"
+  },
+  {
+    "path": "/private/tmp/linkwise-62-measured/calibration-clean-caller-32/result.json",
+    "sha256": "e34ec398f4aa973d0510e74d1e7135c5df010507ee9bc214d5bfcadedf7ca01e",
+    "trial_id": "calibration-clean-caller-32"
+  },
+  {
+    "path": "/private/tmp/linkwise-62-measured/calibration-clean-responder-128/result.json",
+    "sha256": "bd22668df7cc656e7a00403da2a6b102b670e99c3bca8b9f2982a98352a8f242",
+    "trial_id": "calibration-clean-responder-128"
+  },
+  {
+    "path": "/private/tmp/linkwise-62-measured/calibration-clean-responder-32/result.json",
+    "sha256": "576c9886aed7be1b72eabac8e91c89f947f134044091e625205e8f71f1648646",
+    "trial_id": "calibration-clean-responder-32"
+  },
+  {
+    "path": "/private/tmp/linkwise-62-measured/heldout-clean-caller-256/result.json",
+    "sha256": "54daeff780cb6bb53d26d2f51b63d6949f228d4abea34cffbcdb7206aba1b21a",
+    "trial_id": "heldout-clean-caller-256"
+  },
+  {
+    "path": "/private/tmp/linkwise-62-measured/heldout-clean-caller-64/result.json",
+    "sha256": "8b3e170f3433c7bb08b23c18724ced8f3b6bb7ee28bb5c4eb6519bc8291fe1c1",
+    "trial_id": "heldout-clean-caller-64"
+  },
+  {
+    "path": "/private/tmp/linkwise-62-measured/heldout-clean-responder-256/result.json",
+    "sha256": "97a971decb1c1ce9b20748d9cadc3d9751025534e67cca6bc2584c2b8b91cb3b",
+    "trial_id": "heldout-clean-responder-256"
+  },
+  {
+    "path": "/private/tmp/linkwise-62-measured/heldout-clean-responder-64/result.json",
+    "sha256": "589f3dcac0baaeb63be408461d94d5244edb7374bfa63475c9a0f0aec84ca05a",
+    "trial_id": "heldout-clean-responder-64"
+  },
+  {
+    "path": "/private/tmp/linkwise-62-measured/heldout-lost-sync-caller-64/result.json",
+    "sha256": "851a0b72303548d4b57800839ba839e5b0c353fd4ca0fe21482feca6d26ebb9c",
+    "trial_id": "heldout-lost-sync-caller-64"
+  },
+  {
+    "path": "/private/tmp/linkwise-62-measured/heldout-lost-sync-responder-64/result.json",
+    "sha256": "ddd184d8b71c3a7bc90d89ec4b683c154e6a0539b5cb3228c4d10a56bffd0c84",
+    "trial_id": "heldout-lost-sync-responder-64"
+  }
+]

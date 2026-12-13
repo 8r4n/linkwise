@@ -1,0 +1,164 @@
+{
+  "analysis_script": "/private/tmp/linkwise-issue62/tools/analyze-network-calibration.py",
+  "analysis_script_sha256": "c975269d086d98b454c6109c12b3f3e5d2763e67cbfd433f903d497e634926c0",
+  "artifact_hashes": {
+    "harness_sha256": "94d545ad09e87e8cfccaad981d0a2a2f6c2870a801115cd5602828d174fcccf0",
+    "helper_sha256": "6a298d72dc874ae4cfaa7ff0dc672353d5936d72b7c96e05264ad9e7bb4f3500",
+    "modem_sha256": "d39edd899fe5023df9cf5077d539eee4efae93221b078ea888e2cd78e7fcafb7",
+    "network_sha256": "2b27dc79d9e4dc34c3628b298165f5feaf13b18239dda2d0d2fa8bfe46454906",
+    "profile_sha256": "7fe1eed44ca50f20cb7f64e1e70b9e21d8fe9c348a920609b9888bfdde82bb48"
+  },
+  "fit_scope": "Four clean calibration records only. No held-out file or result was opened.",
+  "frozen_at_utc": "2026-12-13T17:20:34.744587+00:00",
+  "input_trials": [
+    {
+      "path": "/private/tmp/linkwise-62-measured/calibration-clean-caller-32/result.json",
+      "sha256": "e34ec398f4aa973d0510e74d1e7135c5df010507ee9bc214d5bfcadedf7ca01e",
+      "trial_id": "calibration-clean-caller-32"
+    },
+    {
+      "path": "/private/tmp/linkwise-62-measured/calibration-clean-caller-128/result.json",
+      "sha256": "e4e421e26e8f7aa05fcc6638d835d9c9d804b7476dbe1818a96dd1932b8419b9",
+      "trial_id": "calibration-clean-caller-128"
+    },
+    {
+      "path": "/private/tmp/linkwise-62-measured/calibration-clean-responder-32/result.json",
+      "sha256": "576c9886aed7be1b72eabac8e91c89f947f134044091e625205e8f71f1648646",
+      "trial_id": "calibration-clean-responder-32"
+    },
+    {
+      "path": "/private/tmp/linkwise-62-measured/calibration-clean-responder-128/result.json",
+      "sha256": "bd22668df7cc656e7a00403da2a6b102b670e99c3bca8b9f2982a98352a8f242",
+      "trial_id": "calibration-clean-responder-128"
+    }
+  ],
+  "models": {
+    "caller": {
+      "fixed_seconds": {
+        "receipt_s": 55.65020610399999,
+        "session_overhead_s": 0.3345721674999993,
+        "setup_s": 8.842090396,
+        "teardown_s": 1.6886708545000033
+      },
+      "negative_slope_constrained_to_zero": false,
+      "training_ids": [
+        "calibration-clean-caller-32",
+        "calibration-clean-caller-128"
+      ],
+      "training_payload_bytes": [
+        32,
+        128
+      ],
+      "transfer_intercept_s": 42.54838188866667,
+      "transfer_seconds_per_payload_byte": 0.16868051779166673
+    },
+    "responder": {
+      "fixed_seconds": {
+        "receipt_s": 56.288118729000004,
+        "session_overhead_s": 0.34044089599998983,
+        "setup_s": 8.856278625,
+        "teardown_s": 2.4210633540000046
+      },
+      "negative_slope_constrained_to_zero": false,
+      "training_ids": [
+        "calibration-clean-responder-32",
+        "calibration-clean-responder-128"
+      ],
+      "training_payload_bytes": [
+        32,
+        128
+      ],
+      "transfer_intercept_s": 41.64229083266666,
+      "transfer_seconds_per_payload_byte": 0.1677042890729167
+    }
+  },
+  "predictions_before_heldout": {
+    "caller": {
+      "256": {
+        "components_s": {
+          "receipt_s": 55.65020610399999,
+          "session_overhead_s": 0.3345721674999993,
+          "setup_s": 8.842090396,
+          "teardown_s": 1.6886708545000033,
+          "transfer_s": 85.73059444333336
+        },
+        "relay_hop_s": 96.59592786133335,
+        "roundtrip_s": 152.24613396533334
+      },
+      "64": {
+        "components_s": {
+          "receipt_s": 55.65020610399999,
+          "session_overhead_s": 0.3345721674999993,
+          "setup_s": 8.842090396,
+          "teardown_s": 1.6886708545000033,
+          "transfer_s": 53.34393502733334
+        },
+        "relay_hop_s": 64.20926844533334,
+        "roundtrip_s": 119.85947454933333
+      }
+    },
+    "responder": {
+      "256": {
+        "components_s": {
+          "receipt_s": 56.288118729000004,
+          "session_overhead_s": 0.34044089599998983,
+          "setup_s": 8.856278625,
+          "teardown_s": 2.4210633540000046,
+          "transfer_s": 84.57458883533334
+        },
+        "relay_hop_s": 96.19237171033335,
+        "roundtrip_s": 152.48049043933335
+      },
+      "64": {
+        "components_s": {
+          "receipt_s": 56.288118729000004,
+          "session_overhead_s": 0.34044089599998983,
+          "setup_s": 8.856278625,
+          "teardown_s": 2.4210633540000046,
+          "transfer_s": 52.37536533333333
+        },
+        "relay_hop_s": 63.993148208333324,
+        "roundtrip_s": 120.28126693733333
+      }
+    }
+  },
+  "prespecified_capacities": [
+    {
+      "budget": "roundtrip",
+      "capacity_by_role": {
+        "caller": 0,
+        "responder": 0
+      },
+      "capacity_payload_bytes": 0,
+      "window_s": 60
+    },
+    {
+      "budget": "roundtrip",
+      "capacity_by_role": {
+        "caller": 64,
+        "responder": 62
+      },
+      "capacity_payload_bytes": 62,
+      "window_s": 120
+    },
+    {
+      "budget": "relay_hop",
+      "capacity_by_role": {
+        "caller": 39,
+        "responder": 40
+      },
+      "capacity_payload_bytes": 39,
+      "window_s": 60
+    },
+    {
+      "budget": "relay_hop",
+      "capacity_by_role": {
+        "caller": 256,
+        "responder": 256
+      },
+      "capacity_payload_bytes": 256,
+      "window_s": 120
+    }
+  ],
+  "schema": 1
+}

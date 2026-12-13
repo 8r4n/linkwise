@@ -1,0 +1,482 @@
+{
+  "analysis_script_sha256": "c975269d086d98b454c6109c12b3f3e5d2763e67cbfd433f903d497e634926c0",
+  "contact_attempt_count": 12,
+  "failed_trial_ids": [],
+  "heldout_relay_hop_mean_absolute_error_s": 3.408308796333344,
+  "heldout_total_mean_absolute_error_s": 3.402664827083342,
+  "heldout_trial_count": 4,
+  "interrupted_attempts": [
+    {
+      "attempt": {
+        "destination_s": 41.298601958000006,
+        "fault_injected": true,
+        "hop_accept_s": null,
+        "interrupted_s": 41.276001083,
+        "label": "interrupted",
+        "receiver_exit": 0,
+        "sender_exit": -15,
+        "started_s": 8.963569167
+      },
+      "trial_id": "heldout-lost-sync-caller-64"
+    },
+    {
+      "attempt": {
+        "destination_s": 40.828006,
+        "fault_injected": true,
+        "hop_accept_s": null,
+        "interrupted_s": 40.808825625000004,
+        "label": "interrupted",
+        "receiver_exit": 0,
+        "sender_exit": -15,
+        "started_s": 8.953121417
+      },
+      "trial_id": "heldout-lost-sync-responder-64"
+    }
+  ],
+  "interrupted_sender_failure_count": 2,
+  "limitations": [
+    "Two training sizes per role fit a point model; these trials establish no confidence interval.",
+    "Held-out failures remain failures, with unavailable timing errors explicitly reported.",
+    "The model is for this paced virtual audio host route and pinned builds.",
+    "Policy capacities use the fitted point estimates and the slower role, with no prediction-error safety margin. Held-out errors remain visible and do not refit the model.",
+    "The roundtrip mapping reserves the complete two-peer transaction; relay_hop omits the separate receipt transfer and retains all observed overhead. Both are always published.",
+    "Separate multi-hop receipt routing and amortized persistent sessions remain unmodeled; physical RF costs are unmeasured.",
+    "The one-object simulator comparison retains synthetic control, interference and outage assumptions."
+  ],
+  "network_sha256": "2b27dc79d9e4dc34c3628b298165f5feaf13b18239dda2d0d2fa8bfe46454906",
+  "pacing": {
+    "max_pacing_late_s": 0.011458916666668983,
+    "overlap_pairs": 60,
+    "simultaneous_virtual_output_s": 35.87999999999994
+  },
+  "passed": 10,
+  "payload_transfer_attempt_count": 12,
+  "policy_comparison": {
+    "baseline": {
+      "contacts=False,routes=False": {
+        "admitted": 1,
+        "delivered": 0,
+        "expired": 1,
+        "offered": 1,
+        "queued": 0,
+        "rejected": 0,
+        "weighted_score": 0.0
+      },
+      "contacts=False,routes=True": {
+        "admitted": 1,
+        "delivered": 1,
+        "expired": 0,
+        "offered": 1,
+        "queued": 0,
+        "rejected": 0,
+        "weighted_score": 1.0
+      },
+      "contacts=True,routes=False": {
+        "admitted": 1,
+        "delivered": 0,
+        "expired": 1,
+        "offered": 1,
+        "queued": 0,
+        "rejected": 0,
+        "weighted_score": 0.0
+      },
+      "contacts=True,routes=True": {
+        "admitted": 1,
+        "delivered": 1,
+        "expired": 0,
+        "offered": 1,
+        "queued": 0,
+        "rejected": 0,
+        "weighted_score": 1.0
+      }
+    },
+    "baseline_scenario_sha256": "9e0176054468a744ea5528f5cb3d3aab684ade6e178edf3e76c294cecbfe1432",
+    "calibrated": [
+      {
+        "budget": "roundtrip",
+        "capacity_by_sender_role": {
+          "caller": 0,
+          "responder": 0
+        },
+        "capacity_payload_bytes": 0,
+        "contact_window_s": 60,
+        "policies": {
+          "contacts=False,routes=False": {
+            "admitted": 1,
+            "delivered": 0,
+            "expired": 1,
+            "offered": 1,
+            "queued": 0,
+            "rejected": 0,
+            "weighted_score": 0.0
+          },
+          "contacts=False,routes=True": {
+            "admitted": 1,
+            "delivered": 0,
+            "expired": 1,
+            "offered": 1,
+            "queued": 0,
+            "rejected": 0,
+            "weighted_score": 0.0
+          },
+          "contacts=True,routes=False": {
+            "admitted": 1,
+            "delivered": 0,
+            "expired": 1,
+            "offered": 1,
+            "queued": 0,
+            "rejected": 0,
+            "weighted_score": 0.0
+          },
+          "contacts=True,routes=True": {
+            "admitted": 1,
+            "delivered": 0,
+            "expired": 1,
+            "offered": 1,
+            "queued": 0,
+            "rejected": 0,
+            "weighted_score": 0.0
+          }
+        },
+        "scenario_sha256": "87682bb64a95cd4941e59e26598bad27841c3d3a7c4e4613f00044d64ebef609",
+        "score_changes_from_baseline": {
+          "contacts=False,routes=False": 0.0,
+          "contacts=False,routes=True": -1.0,
+          "contacts=True,routes=False": 0.0,
+          "contacts=True,routes=True": -1.0
+        },
+        "seconds_per_slot": 60,
+        "source_confirmation_reserved": true,
+        "workload_distinguishes_policies": false
+      },
+      {
+        "budget": "roundtrip",
+        "capacity_by_sender_role": {
+          "caller": 64,
+          "responder": 62
+        },
+        "capacity_payload_bytes": 62,
+        "contact_window_s": 120,
+        "policies": {
+          "contacts=False,routes=False": {
+            "admitted": 1,
+            "delivered": 0,
+            "expired": 1,
+            "offered": 1,
+            "queued": 0,
+            "rejected": 0,
+            "weighted_score": 0.0
+          },
+          "contacts=False,routes=True": {
+            "admitted": 1,
+            "delivered": 0,
+            "expired": 1,
+            "offered": 1,
+            "queued": 0,
+            "rejected": 0,
+            "weighted_score": 0.0
+          },
+          "contacts=True,routes=False": {
+            "admitted": 1,
+            "delivered": 0,
+            "expired": 1,
+            "offered": 1,
+            "queued": 0,
+            "rejected": 0,
+            "weighted_score": 0.0
+          },
+          "contacts=True,routes=True": {
+            "admitted": 1,
+            "delivered": 0,
+            "expired": 1,
+            "offered": 1,
+            "queued": 0,
+            "rejected": 0,
+            "weighted_score": 0.0
+          }
+        },
+        "scenario_sha256": "05bfad0dbfe29ac8d50380956f493e9a92c4f4cf31efa8cc7b9dcdba11800a14",
+        "score_changes_from_baseline": {
+          "contacts=False,routes=False": 0.0,
+          "contacts=False,routes=True": -1.0,
+          "contacts=True,routes=False": 0.0,
+          "contacts=True,routes=True": -1.0
+        },
+        "seconds_per_slot": 120,
+        "source_confirmation_reserved": true,
+        "workload_distinguishes_policies": false
+      },
+      {
+        "budget": "relay_hop",
+        "capacity_by_sender_role": {
+          "caller": 39,
+          "responder": 40
+        },
+        "capacity_payload_bytes": 39,
+        "contact_window_s": 60,
+        "policies": {
+          "contacts=False,routes=False": {
+            "admitted": 1,
+            "delivered": 0,
+            "expired": 1,
+            "offered": 1,
+            "queued": 0,
+            "rejected": 0,
+            "weighted_score": 0.0
+          },
+          "contacts=False,routes=True": {
+            "admitted": 1,
+            "delivered": 0,
+            "expired": 1,
+            "offered": 1,
+            "queued": 0,
+            "rejected": 0,
+            "weighted_score": 0.0
+          },
+          "contacts=True,routes=False": {
+            "admitted": 1,
+            "delivered": 0,
+            "expired": 1,
+            "offered": 1,
+            "queued": 0,
+            "rejected": 0,
+            "weighted_score": 0.0
+          },
+          "contacts=True,routes=True": {
+            "admitted": 1,
+            "delivered": 0,
+            "expired": 1,
+            "offered": 1,
+            "queued": 0,
+            "rejected": 0,
+            "weighted_score": 0.0
+          }
+        },
+        "scenario_sha256": "78dae252313dff91eac525e555383fce8280ffc38aedff4c6b3d70ea1f3902ac",
+        "score_changes_from_baseline": {
+          "contacts=False,routes=False": 0.0,
+          "contacts=False,routes=True": -1.0,
+          "contacts=True,routes=False": 0.0,
+          "contacts=True,routes=True": -1.0
+        },
+        "seconds_per_slot": 60,
+        "source_confirmation_reserved": false,
+        "workload_distinguishes_policies": false
+      },
+      {
+        "budget": "relay_hop",
+        "capacity_by_sender_role": {
+          "caller": 256,
+          "responder": 256
+        },
+        "capacity_payload_bytes": 256,
+        "contact_window_s": 120,
+        "policies": {
+          "contacts=False,routes=False": {
+            "admitted": 1,
+            "delivered": 0,
+            "expired": 1,
+            "offered": 1,
+            "queued": 0,
+            "rejected": 0,
+            "weighted_score": 0.0
+          },
+          "contacts=False,routes=True": {
+            "admitted": 1,
+            "delivered": 1,
+            "expired": 0,
+            "offered": 1,
+            "queued": 0,
+            "rejected": 0,
+            "weighted_score": 1.0
+          },
+          "contacts=True,routes=False": {
+            "admitted": 1,
+            "delivered": 0,
+            "expired": 1,
+            "offered": 1,
+            "queued": 0,
+            "rejected": 0,
+            "weighted_score": 0.0
+          },
+          "contacts=True,routes=True": {
+            "admitted": 1,
+            "delivered": 1,
+            "expired": 0,
+            "offered": 1,
+            "queued": 0,
+            "rejected": 0,
+            "weighted_score": 1.0
+          }
+        },
+        "scenario_sha256": "811dcd71b7a66b6d6a5509affaa628f126f79339b6fa1640f20c1fb70b5ffab3",
+        "score_changes_from_baseline": {
+          "contacts=False,routes=False": 0.0,
+          "contacts=False,routes=True": 0.0,
+          "contacts=True,routes=False": 0.0,
+          "contacts=True,routes=True": 0.0
+        },
+        "seconds_per_slot": 120,
+        "source_confirmation_reserved": false,
+        "workload_distinguishes_policies": true
+      }
+    ],
+    "interpretation": "A deterministic one-object example tests feasibility and waiting. It estimates no field policy advantage or statistical uncertainty.",
+    "scenario": "six",
+    "seed": 17,
+    "time_mapping": "A slot is one contact window. Integer schedules and deadlines remain fixed; their duration in seconds scales with the selected window."
+  },
+  "receipt_transfer_attempt_count": 10,
+  "recovery_trial_count": 2,
+  "recovery_trials": [
+    {
+      "attempts": 2,
+      "bundle_bytes": 155,
+      "bundle_id": "dtn://A/inbox-850498095302-1",
+      "contact_attempts": 2,
+      "contact_total_s": 142.429476458,
+      "destination_commit_s": 13.609884625000007,
+      "exact_payload": true,
+      "exact_receipt": true,
+      "fault": "lost_sync",
+      "harness_sha256": "94d545ad09e87e8cfccaad981d0a2a2f6c2870a801115cd5602828d174fcccf0",
+      "helper_sha256": "6a298d72dc874ae4cfaa7ff0dc672353d5936d72b7c96e05264ad9e7bb4f3500",
+      "hop_accept_s": 25.612197332999997,
+      "interrupted_attempt": {
+        "destination_s": 41.298601958000006,
+        "fault_injected": true,
+        "hop_accept_s": null,
+        "interrupted_s": 41.276001083,
+        "label": "interrupted",
+        "receiver_exit": 0,
+        "sender_exit": -15,
+        "started_s": 8.963569167
+      },
+      "max_pacing_late_s": 0.011427166333334071,
+      "metadata": {
+        "cpu_count": 10,
+        "machine": "arm64",
+        "observation_poll_s": 0.01,
+        "platform": "macOS-27.2.1-arm64-arm-64bit",
+        "python": "3.9.6"
+      },
+      "modem_sha256": "d39edd899fe5023df9cf5077d539eee4efae93221b078ea888e2cd78e7fcafb7",
+      "network_sha256": "2b27dc79d9e4dc34c3628b298165f5feaf13b18239dda2d0d2fa8bfe46454906",
+      "outcome": "pass",
+      "paced": true,
+      "payload_bytes": 64,
+      "payload_sha256": "e9c106929af948af02fbf3e843cdb4113c176153e88104914e17972278fdddbe",
+      "profile_sha256": "7fe1eed44ca50f20cb7f64e1e70b9e21d8fe9c348a920609b9888bfdde82bb48",
+      "receipt_bundle_bytes": 190,
+      "receipt_from_payload_start_s": 131.845283916,
+      "receipt_hop_accept_s": 55.633343542000006,
+      "receipt_id": "dtn://B/inbox-850498145498-1",
+      "receipt_s": 55.633343542000006,
+      "receipt_sha256": "b6ca51189926510b9db401162de7337ef8b57e2dbab4c16f7507104aab6af7f1",
+      "reconnect_setup_s": 8.8315865,
+      "recovery_s": 8.835045999999998,
+      "sample_rate_hz": 48000,
+      "schema": 1,
+      "sender_role": "caller",
+      "session_overhead_s": 50.635855792,
+      "setup_s": 8.860636125000001,
+      "simultaneous_virtual_output_s": 3.587999999999994,
+      "source_confirmation_s": 44.118299334,
+      "source_receipt_ingress_sha256": "b6ca51189926510b9db401162de7337ef8b57e2dbab4c16f7507104aab6af7f1",
+      "source_revision": "fac8c755e7b153ecaa67e255d7e05b44555b7bb3",
+      "split": "heldout",
+      "teardown_s": 1.6874436660000072,
+      "transfer_s": 25.612197332999997,
+      "trial_id": "heldout-lost-sync-caller-64",
+      "wall_s": 142.53946687500002,
+      "waveform_events": "events.jsonl",
+      "waveform_files": {
+        "initial-A-B.pcm-records": "3e5e2df2b4c0a6230784534e2afb270b5f62597518927cb19d678a517092b173",
+        "initial-B-A.pcm-records": "91b4868ad3acf979e627ebd9b44efc6f7e2280fecdd77ebc16c0b08e77a8742c",
+        "recovery-A-B.pcm-records": "e9abe5f4100db133d3dd6fc23aac7689218aad64f460d807f1be39892dcc86a6",
+        "recovery-B-A.pcm-records": "6d4b78932b85c068532bb504b99f61b9b6a5388cada5dfdf1d51328925f1627b"
+      },
+      "waveform_records": 79,
+      "waveform_sample_seconds": 143.26966666666664
+    },
+    {
+      "attempts": 2,
+      "bundle_bytes": 155,
+      "bundle_id": "dtn://A/inbox-850498237915-1",
+      "contact_attempts": 2,
+      "contact_total_s": 142.475296541,
+      "destination_commit_s": 13.192059,
+      "exact_payload": true,
+      "exact_receipt": true,
+      "fault": "lost_sync",
+      "harness_sha256": "94d545ad09e87e8cfccaad981d0a2a2f6c2870a801115cd5602828d174fcccf0",
+      "helper_sha256": "6a298d72dc874ae4cfaa7ff0dc672353d5936d72b7c96e05264ad9e7bb4f3500",
+      "hop_accept_s": 24.736315625000003,
+      "interrupted_attempt": {
+        "destination_s": 40.828006,
+        "fault_injected": true,
+        "hop_accept_s": null,
+        "interrupted_s": 40.808825625000004,
+        "label": "interrupted",
+        "receiver_exit": 0,
+        "sender_exit": -15,
+        "started_s": 8.953121417
+      },
+      "max_pacing_late_s": 0.01114599966666674,
+      "metadata": {
+        "cpu_count": 10,
+        "machine": "arm64",
+        "observation_poll_s": 0.01,
+        "platform": "macOS-27.2.1-arm64-arm-64bit",
+        "python": "3.9.6"
+      },
+      "modem_sha256": "d39edd899fe5023df9cf5077d539eee4efae93221b078ea888e2cd78e7fcafb7",
+      "network_sha256": "2b27dc79d9e4dc34c3628b298165f5feaf13b18239dda2d0d2fa8bfe46454906",
+      "outcome": "pass",
+      "paced": true,
+      "payload_bytes": 64,
+      "payload_sha256": "e9c106929af948af02fbf3e843cdb4113c176153e88104914e17972278fdddbe",
+      "profile_sha256": "7fe1eed44ca50f20cb7f64e1e70b9e21d8fe9c348a920609b9888bfdde82bb48",
+      "receipt_bundle_bytes": 190,
+      "receipt_from_payload_start_s": 131.16625287500003,
+      "receipt_hop_accept_s": 56.287219083,
+      "receipt_id": "dtn://B/inbox-850498287627-1",
+      "receipt_s": 56.287219083,
+      "receipt_sha256": "fb300686e317b4819137ed7f35290cd3bd086b349e745da5eb8d5ae1b3211ef0",
+      "reconnect_setup_s": 8.847798500000003,
+      "recovery_s": 8.850661250000002,
+      "sample_rate_hz": 48000,
+      "schema": 1,
+      "sender_role": "responder",
+      "session_overhead_s": 50.17832775000002,
+      "setup_s": 8.848188500000001,
+      "simultaneous_virtual_output_s": 3.587999999999994,
+      "source_confirmation_s": 44.270823166000014,
+      "source_receipt_ingress_sha256": "fb300686e317b4819137ed7f35290cd3bd086b349e745da5eb8d5ae1b3211ef0",
+      "source_revision": "fac8c755e7b153ecaa67e255d7e05b44555b7bb3",
+      "split": "heldout",
+      "teardown_s": 2.4252455829999917,
+      "transfer_s": 24.736315625000003,
+      "trial_id": "heldout-lost-sync-responder-64",
+      "wall_s": 142.59052025,
+      "waveform_events": "events.jsonl",
+      "waveform_files": {
+        "initial-A-B.pcm-records": "03ca7ac267a5213dabfcbb77355ef6f6707b7d1bcc2d5b36db4562966240ecc9",
+        "initial-B-A.pcm-records": "0ed9ae70a864c01b420ff498b494ce7c03a3bd92098cc2c027a6bc5d0c2ff65d",
+        "recovery-A-B.pcm-records": "3c9d7d0de8a24c20a1e740c046dce125dce125b89044d80c0ffd004756956e7e",
+        "recovery-B-A.pcm-records": "cf0a83f3d677d72aa1fc645d058d63c70a6fbe103f13cc37b0ed5b5e20d07f95"
+      },
+      "waveform_records": 76,
+      "waveform_sample_seconds": 140.32366666666664
+    }
+  ],
+  "schema": 1,
+  "training_trial_ids": [
+    "calibration-clean-caller-128",
+    "calibration-clean-caller-32",
+    "calibration-clean-responder-128",
+    "calibration-clean-responder-32"
+  ],
+  "trial_count": 10,
+  "trial_root": "/private/tmp/linkwise-62-measured"
+}

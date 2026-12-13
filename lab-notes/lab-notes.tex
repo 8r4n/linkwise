@@ -4816,6 +4816,87 @@ Physical inhibit and conducted commissioning remain in
 and \href{https://github.com/8r4n/linkwise/issues/59}{issue~\#59}.
 
 \clearpage
+\section{Paced BW500 contact-cost calibration, 13 December 2026}
+\label{sec:network-calibration-dec13}
+
+\textbf{Declared method.}
+For \href{https://github.com/8r4n/linkwise/issues/62}{issue~\#62},
+we began from \texttt{fac8c75} and built the modem and network programs
+with locked dependencies and release optimization. Trials use two BW500
+waveform service engines on the Apple M4 Mac. Each virtual PCM record is
+held for at least its sample count divided by 48,000 before delivery.
+The evidence records binary, profile and harness hashes, command events,
+application bytes, PCM records, pacing lateness and overlapping output.
+
+The ten declared runs cover both caller roles. Four calibration runs use
+32-byte and 128-byte payloads. Four clean held-out runs use 64-byte and
+256-byte payloads. Two further held-out runs interrupt a 64-byte transfer,
+once in each role. The runner retains every attempt and failure.
+
+\textbf{Observed stages.}
+Setup ends at the later of the two connection notifications. Forward
+transfer includes the LWN1 durable-hop acknowledgment. Receiver process
+completion provides an upper bound on its earlier payload commit. A
+separate BP destination receipt then travels back through the modem, and
+the original source record must confirm the matching payload. Teardown
+ends after both peers report disconnect.
+
+The interruption suppresses exactly the 68-byte LWN1 \texttt{SYNC} and
+wire-digest proof after destination commit. The source remains queued.
+The test replaces the modem attachment, retries the same object and
+returns its separately generated destination receipt.
+
+\textbf{Fit and policy comparison.}
+The four-run calibration fit was frozen at 17:20:34 UTC before any
+held-out result was available. It fits forward-transfer cost by payload size and uses
+calibration means for other stages. An amendment before fitting clarified
+two reservation boundaries, a complete exchange with the returned BP
+receipt and a forward relay hop with its LWN1 acknowledgment. Both use
+the declared 60-second and 120-second windows. The comparison retains
+the canonical six-node topology, 256-byte offer, seed 17 and four policies.
+The run index preserves the original plan and the amendment.
+
+\textbf{Results.}
+All ten cases completed with exact payload and receipt proofs. They used
+12 contact attempts and 12 payload attempts, including the two intentional
+sender failures, and ten returned-receipt transfers. The frozen model's
+mean absolute error across four clean held-out cases was 3.403~s for the
+complete exchange and 3.408~s for a relay hop. Maximum pacing lateness was
+11.459~ms. The log retained 60 pairs of overlapping virtual output,
+35.88~s in total. The capacity adapter evaluates payloads from 32 to
+256 bytes.
+
+\begin{center}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Fitted useful capacity & 60 s window & 120 s window \\
+\midrule
+Complete exchange & 0 bytes & 62 bytes \\
+Forward relay hop & 39 bytes & 256 bytes \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+For the 256-byte offer, both complete-exchange views and the 60-second
+hop view expired the object under all four policies. The 120-second hop
+view retained the baseline outcome, route-adaptive policies delivered
+1/1 and static routes expired 1/1. These are point-fit feasibility
+comparisons with reported holdout errors and no prediction-error margin.
+
+
+Calibration CI exposed inherited journal-lock descriptors. The repair in
+\href{https://github.com/8r4n/linkwise/issues/67}{issue~\#67} and
+\href{https://github.com/8r4n/linkwise/pull/68}{PR~\#68} passed a deterministic
+regression and 25 consecutive station-suite runs. It followed the timed
+trials, whose pinned binaries were retained.
+
+Physical RF behavior, native audio presentation, PTT release, propagation
+and energy require separate qualification. The point model and held-out
+errors describe this paced software route and host. Reproduction commands,
+the evidence index and the verified 268-file Xavier archive receipt are in the
+\href{https://github.com/8r4n/linkwise/blob/main/docs/testing/network-calibration.md}{calibration report}.
+
+\clearpage
 \section{Next work}
 
 \begin{enumerate}[leftmargin=*]
