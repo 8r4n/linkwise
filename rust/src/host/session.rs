@@ -189,6 +189,7 @@ impl SessionLedger {
             identity: Some(identity),
             active: true,
             limit,
+            next_sequence: self.current.next_sequence,
             ..Snapshot::default()
         })
     }
@@ -537,6 +538,36 @@ mod tests {
             )
             .unwrap();
         assert!(!ledger.presented(next).unwrap());
+    }
+
+    #[test]
+    fn retrying_an_older_identity_never_reuses_its_playback_token() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("session.json");
+        let a = identity();
+        let b = Identity {
+            epoch: Uuid::new_v4(),
+            ..a
+        };
+        let mut ledger = SessionLedger::open(&path).unwrap();
+        ledger.begin(a, 4).unwrap();
+        let old = ledger.begin_playback(a).unwrap();
+        ledger.released(old).unwrap();
+        ledger.finish(a).unwrap();
+        ledger.begin(b, 4).unwrap();
+        ledger.finish(b).unwrap();
+        drop(ledger);
+
+        let mut ledger = SessionLedger::open(&path).unwrap();
+        ledger.begin(a, 4).unwrap();
+        let current = ledger.begin_playback(a).unwrap();
+        assert_ne!(old, current);
+        assert!(!ledger.presented(old).unwrap());
+        assert!(!ledger.cancel(old).unwrap());
+        assert!(!ledger.released(old).unwrap());
+        assert_eq!(ledger.snapshot().playback, Some(current));
+        assert!(ledger.presented(current).unwrap());
+        assert!(ledger.released(current).unwrap());
     }
 
     #[test]

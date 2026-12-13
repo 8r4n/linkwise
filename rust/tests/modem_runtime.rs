@@ -237,6 +237,24 @@ fn host_detach_preserves_unconfirmed_bytes_until_owner_reconciles() {
     assert!(m.snapshot().bytes.balanced());
 }
 
+#[test]
+fn host_detach_precedes_a_due_retry_query() {
+    let (mut m, owner, session) = connected(Limits::default());
+    m.enqueue(ZERO, owner, session, vec![0, 255]).unwrap();
+    finish(&mut m, ZERO);
+    drain(&mut m);
+    // The next tick would normally ask the peer about its missing answer.
+    // Host EOF must revoke that authority before the due timer is processed.
+    m.detach(secs(5), owner, session).unwrap();
+    assert_eq!(m.snapshot().failure, Some(Failure::HostDetached));
+    while let Some(event) = m.pop_event() {
+        assert!(!matches!(event, Event::Transmitting(_)));
+    }
+    assert!(!m.device().is_keyed());
+    assert_eq!(m.snapshot().bytes.unresolved, 2);
+    assert!(m.snapshot().bytes.balanced());
+}
+
 #[tokio::test(start_paused = true)]
 async fn stopping_the_runner_preserves_queued_and_active_bytes() {
     use linkwise::modem::runtime::runner;

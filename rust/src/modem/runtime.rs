@@ -477,9 +477,10 @@ impl<D: ExecutionDevice> Runtime<D> {
         }
         self.session(session)?;
         self.check_owner(owner)?;
-        self.advance(now)?;
+        // Revoke the session before polling device completions or protocol
+        // timers so host loss cannot start another burst or state query.
         self.interrupt(Failure::HostDetached);
-        Ok(())
+        self.tick(now)
     }
 
     pub fn tick(&mut self, now: Duration) -> Result<(), Error> {
