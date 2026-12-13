@@ -4770,6 +4770,30 @@ with a known input. The peer-network bench can independently
 \href{https://github.com/8r4n/linkwise/issues/62}{measure contact timing with paced BW500 audio}.
 Windows qualification remains deferred.
 
+\textbf{13 December bench work --- managed modem socket pairing.}
+Each managed modem child already checked its private credential on each
+port. For \href{https://github.com/8r4n/linkwise/issues/47}{issue~\#47},
+we made the command and DATA sockets a single-use pair. The pair becomes
+available after both sockets validate the same credential and shares a
+five-second attachment deadline with virtual audio. A loopback test
+rejected a second child's credential and a retired credential. It recovered
+the early command and binary DATA bytes exactly. In a radio-free macOS trial
+through MCP, the station cleaned up its modem children after an abort.
+A new attempt delivered the 23-byte and 26-byte attachments exactly.
+
+The separate native preview still accepts legacy command and DATA sockets
+without credentials. It now retires a waiting socket if it observes EOF
+before pairing or the early input exceeds 8~KiB. Radio-free Mac tests
+covered either socket arriving first, preserved exactly 8~KiB of early
+input, rejected 8~KiB plus one byte, and streamed 256~KiB on an
+established pair.
+
+Issue~\#47 still needs a native reservation that identifies the owner and
+session epoch through playback and release. Interrupted transfers also
+need a record of queued, acknowledged and unresolved bytes. The trials
+used loopback sockets and virtual audio. Physical transmit qualification
+remains open.
+
 \clearpage
 \section{Next work}
 

@@ -1,6 +1,7 @@
 //! Host byte-stream transports. Session execution is supplied by a modem port;
 //! this layer never manufactures CONNECTED, ACKs, or BUFFER advancement.
 
+pub mod reservation;
 pub mod tcp;
 
 use crate::api::{Command, CommandDecoder};

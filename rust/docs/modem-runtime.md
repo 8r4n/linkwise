@@ -64,6 +64,11 @@ The foreground bench listens on loopback ports 8300 (commands) and 8301
 (binary DATA). Optional port arguments override the defaults. Port 0 lets
 the OS select a free port. A single trusted local client can attach either
 socket first. Both sockets must arrive within five seconds of the first.
+While a socket waits for its mate, the listener retains up to 8 KiB of early
+input. Observed EOF or input beyond that limit retires the waiting socket.
+To confirm the pair is ready before a larger write, open both sockets, send
+`VERSION` on the command socket and wait for its reply. The paired DATA stream
+supports larger writes with backpressure.
 An additional connection cannot replace either socket while a pair is active.
 A stalled socket write has a five-second deadline. Losing either channel
 closes the other and awaits session cleanup.

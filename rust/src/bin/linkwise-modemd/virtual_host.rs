@@ -4,7 +4,7 @@ use linkwise::modem::multirate;
 mod rates;
 
 use std::{
-    io::{self, Read, Write},
+    io::{self, Write},
     net::SocketAddr,
     path::Path,
     time::Duration,
@@ -15,7 +15,8 @@ use linkwise::{
     api::Command,
     host::{
         Channel, ModemPort, Reply,
-        tcp::{Listener, serve_pair},
+        reservation::{Capability, HostReservation, ReservedPair},
+        tcp::Listener,
     },
     modem::{
         audio_handshake::{Action, AudioHandshake},
@@ -30,7 +31,6 @@ use linkwise::{
         wide_level4,
     },
 };
-use sha2::{Digest, Sha256};
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     net::{TcpListener, TcpStream},
@@ -50,8 +50,6 @@ const MAX_RATE_PAYLOAD: usize = 16 * 1024;
 const MAX_RECEIVE: usize = 4096;
 const HOST_BATCH_WINDOW: Duration = Duration::from_millis(100);
 const FIRST_RESPONDER_POLL_WAIT: Duration = Duration::from_millis(1600);
-const CAPABILITY_SIZE: usize = 65;
-const PREFIX_TIMEOUT: Duration = Duration::from_secs(1);
 
 enum Request {
     Command(Command, oneshot::Sender<Reply>),
@@ -65,7 +63,7 @@ enum HostAction {
 
 enum HostAttachment<'a> {
     Legacy(&'a mut Listener),
-    Managed { control: TcpStream, data: TcpStream },
+    Managed(ReservedPair),
 }
 
 #[derive(PartialEq, Eq)]
@@ -2006,18 +2004,7 @@ pub async fn serve(args: &[String], wide: bool) -> Result<(), Box<dyn std::error
 }
 
 pub(super) async fn serve_managed(call: &str, profile: &Path) -> io::Result<()> {
-    let capability = {
-        let mut prefix = [0; CAPABILITY_SIZE];
-        io::stdin().lock().read_exact(&mut prefix)?;
-        let (newline, digits) = prefix.split_last().expect("fixed-size capability");
-        if *newline != b'\n' || !digits.iter().all(u8::is_ascii_hexdigit) {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidInput,
-                "managed modem capability must be 64 hexadecimal digits and a newline",
-            ));
-        }
-        Sha256::digest(prefix).into()
-    };
+    let capability = Capability::read_from(io::stdin().lock())?;
     let local = normalize_callsign(call)?;
     let profile = super::setup::read_text(profile, 128 * 1024).map_err(io::Error::other)?;
     let waveform = Box::new(Waveform::from_json(&profile).map_err(io::Error::other)?);
@@ -2027,42 +2014,34 @@ pub(super) async fn serve_managed(call: &str, profile: &Path) -> io::Result<()> 
         rates: None,
     };
     let loopback = SocketAddr::from(([127, 0, 0, 1], 0));
-    let (control, data, audio) = tokio::try_join!(
-        TcpListener::bind(loopback),
-        TcpListener::bind(loopback),
+    let (host, audio) = tokio::try_join!(
+        HostReservation::bind(&capability),
         TcpListener::bind(loopback)
     )?;
+    let (control_port, data_port) = host.ports()?;
     {
         let mut ready = io::stdout().lock();
         writeln!(
             ready,
             "{}",
             serde_json::json!({
-                "control_port": control.local_addr()?.port(),
-                "data_port": data.local_addr()?.port(),
+                "control_port": control_port,
+                "data_port": data_port,
                 "audio_port": audio.local_addr()?.port(),
             })
         )?;
         ready.flush()?;
     }
 
-    let (command, bytes, cable) = timeout(IO_TIMEOUT, async {
-        tokio::try_join!(
-            accept_managed(&control, &capability),
-            accept_managed(&data, &capability),
-            accept_managed(&audio, &capability)
-        )
-    })
-    .await
-    .map_err(|_| io::Error::new(io::ErrorKind::TimedOut, "managed modem attachment expired"))??;
-    drop((control, data, audio));
+    let deadline = Instant::now() + IO_TIMEOUT;
+    let (pair, cable) = tokio::try_join!(
+        host.accept(deadline),
+        capability.accept_socket(audio, deadline)
+    )?;
 
     let (_stop, mut stopped) = tokio::sync::watch::channel(false);
     serve_audio(
-        HostAttachment::Managed {
-            control: command,
-            data: bytes,
-        },
+        HostAttachment::Managed(pair),
         &local,
         &mode,
         Audio::Virtual(Cable::new(cable)),
@@ -2070,27 +2049,6 @@ pub(super) async fn serve_managed(call: &str, profile: &Path) -> io::Result<()> 
         &mut stopped,
     )
     .await
-}
-
-async fn accept_managed(listener: &TcpListener, capability: &[u8; 32]) -> io::Result<TcpStream> {
-    loop {
-        let (mut stream, _) = listener.accept().await?;
-        let mut prefix = [0; CAPABILITY_SIZE];
-        if !matches!(
-            timeout(PREFIX_TIMEOUT, stream.read_exact(&mut prefix)).await,
-            Ok(Ok(_))
-        ) {
-            continue;
-        }
-        let digest = Sha256::digest(prefix);
-        let difference = digest
-            .iter()
-            .zip(capability)
-            .fold(0, |bits, (actual, expected)| bits | (actual ^ expected));
-        if difference == 0 {
-            return Ok(stream);
-        }
-    }
 }
 
 #[cfg(all(windows, feature = "audio-device"))]
@@ -2193,9 +2151,9 @@ async fn serve_audio(
 ) -> io::Result<()> {
     let admission = match (&attachment, &audio) {
         (HostAttachment::Legacy(_), _) => Admission::Legacy,
-        (HostAttachment::Managed { .. }, Audio::Virtual(_)) => Admission::Available,
+        (HostAttachment::Managed(_), Audio::Virtual(_)) => Admission::Available,
         #[cfg(feature = "audio-device")]
-        (HostAttachment::Managed { .. }, Audio::Native(_)) => {
+        (HostAttachment::Managed(_), Audio::Native(_)) => {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
                 "managed modem requires a virtual waveform cable",
@@ -2268,7 +2226,7 @@ async fn serve_audio(
         result = async {
             match attachment {
                 HostAttachment::Legacy(listener) => listener.serve_one(&port, control_rx, data_rx).await,
-                HostAttachment::Managed { control, data } => serve_pair(control, data, &port, control_rx, data_rx).await,
+                HostAttachment::Managed(pair) => pair.serve(&port, control_rx, data_rx).await,
             }
         } => result,
         result = run(engine, &mut audio, host, aborts) => result,
@@ -2456,37 +2414,6 @@ pub async fn bridge(args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
 mod tests {
     use super::*;
     use tokio::{net::TcpSocket, sync::watch};
-
-    #[tokio::test]
-    async fn managed_attachment_discards_wrong_capability_and_preserves_wire_bytes() {
-        timeout(Duration::from_secs(3), async {
-            let listener = TcpListener::bind(SocketAddr::from(([127, 0, 0, 1], 0)))
-                .await
-                .unwrap();
-            let address = listener.local_addr().unwrap();
-            let mut prefix = [b'a'; CAPABILITY_SIZE];
-            prefix[CAPABILITY_SIZE - 1] = b'\n';
-            let capability = Sha256::digest(prefix).into();
-            let server = async {
-                let mut stream = accept_managed(&listener, &capability).await.unwrap();
-                let mut command = [0; 8];
-                stream.read_exact(&mut command).await.unwrap();
-                assert_eq!(&command, b"VERSION\r");
-            };
-            let client = async {
-                let mut wrong = TcpStream::connect(address).await.unwrap();
-                wrong.write_all(&[b'f'; CAPABILITY_SIZE]).await.unwrap();
-                assert_eq!(wrong.read(&mut [0]).await.unwrap(), 0);
-                let mut accepted = TcpStream::connect(address).await.unwrap();
-                let mut wire = prefix.to_vec();
-                wire.extend_from_slice(b"VERSION\r");
-                accepted.write_all(&wire).await.unwrap();
-            };
-            tokio::join!(server, client);
-        })
-        .await
-        .unwrap();
-    }
 
     #[tokio::test]
     async fn abort_cancels_a_blocked_waveform_write() {

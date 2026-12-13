@@ -372,8 +372,11 @@ profile returned by `python3 tools/fetch-modem-profile.py`.
 
 The managed backend requires a distinct BW500-compatible peer callsign in the
 inventory. It starts two one-shot modem processes on ephemeral loopback ports.
-The station associates all command, DATA, and virtual audio sockets before
-starting the P2P exchange. A completed result includes both fixture attachment
+Each child receives a fresh private capability on stdin. Its command and DATA
+sockets form one reservation. Both sockets and the virtual audio socket must
+present that child's capability within the same five-second attachment window.
+The station starts the P2P exchange after all three attach.
+A completed result includes both fixture attachment
 hashes and the waveform profile hash. The receipt and release fields describe
 the loopback session and simulated station. CMS and recipient status remain
 unknown. `link_get_status` reports attachment, peer connection, and cleanup
