@@ -4732,6 +4732,45 @@ package. The remaining work is tracked in issues for
 and the \href{https://github.com/8r4n/linkwise/issues/43}{public catalog}.
 
 \clearpage
+\section{Qualification sequence review, 13 December 2026}
+
+We compared the \href{https://github.com/8r4n/linkwise/blob/ff76e596c5cab650fb02e3daf740d4c739f9e1c7/docs/whitepaper/station-qualification.tex}{station qualification roadmap},
+the \href{https://github.com/8r4n/linkwise/blob/ff76e596c5cab650fb02e3daf740d4c739f9e1c7/docs/architecture/adaptive-network-implementation-plan.md}{adaptive network plan},
+and the outstanding modem work listed in the next section. The review
+identified four tasks and clarified the proposed order for one Rocky
+ARM64 station and one authorized BW500 gateway exchange.
+
+\textbf{Station bench.}
+Start \href{https://github.com/8r4n/linkwise/issues/47}{native session ownership}
+and \href{https://github.com/8r4n/linkwise/issues/48}{receive-only IC-7200 characterization}
+in parallel. Use both results for the
+\href{https://github.com/8r4n/linkwise/issues/49}{transmit-inhibited fault tests}.
+Then complete \href{https://github.com/8r4n/linkwise/issues/59}{conducted commissioning}
+on a non-radiating bench. Set timing limits in advance and measure actual
+RF output and push-to-talk release independently during normal completion
+and faults.
+
+\textbf{First gateway exchange.}
+Use the same frozen station build and waveform for the
+\href{https://github.com/8r4n/linkwise/issues/50}{signed Rocky package}
+and \href{https://github.com/8r4n/linkwise/issues/51}{BW500 reference tests}.
+Agree on \href{https://github.com/8r4n/linkwise/issues/56}{retention rules}
+before collecting live inputs for the
+\href{https://github.com/8r4n/linkwise/issues/53}{RMS inventory and propagation forecasts}.
+After the applicable checks pass, schedule the
+\href{https://github.com/8r4n/linkwise/issues/58}{authorized exchange}
+with an agreed gateway and window. Record CMS acceptance and recipient
+retrieval separately.
+
+\textbf{Parallel work.}
+Arrange access to a \href{https://github.com/8r4n/linkwise/issues/52}{registered high-speed VARA peer}
+early. Test the \href{https://github.com/8r4n/linkwise/issues/60}{short-gap receiver}
+against adjacent bursts and check \href{https://github.com/8r4n/linkwise/issues/61}{native macOS audio capture}
+with a known input. The peer-network bench can independently
+\href{https://github.com/8r4n/linkwise/issues/62}{measure contact timing with paced BW500 audio}.
+Windows qualification remains deferred.
+
+\clearpage
 \section{Next work}
 
 \begin{enumerate}[leftmargin=*]

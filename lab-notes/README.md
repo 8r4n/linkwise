@@ -22,3 +22,6 @@ source and recordings. It documents the live high-speed test that still
 requires a registered commercial peer.
 The December 11–13 entry records the Windows package review, ARM64 WinGet
 trials, unattended SmartScreen failure, and the archived x64 test environment.
+The December 13 roadmap review traces the proposed Rocky BW500 gateway trial
+from receive-only checks through conducted commissioning and links the
+parallel modem and network tasks.
