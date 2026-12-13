@@ -31,6 +31,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
+$script:benchCommandTimedOut = $false
 
 function Write-WinGetTimeoutEvidence([string]$Label, [int]$ProcessId, [DateTime]$StartedUtc) {
     # A headless UAC or reputation prompt may leave the client waiting before
@@ -51,7 +52,24 @@ function Write-WinGetTimeoutEvidence([string]$Label, [int]$ProcessId, [DateTime]
         $tree.Contains($_.ProcessId) -or ($current -and $_.SessionId -eq $current.SessionId -and
             $_.Name -in 'consent.exe','smartscreen.exe')
     })
-    $interesting | ConvertTo-Json -AsArray | Set-Content -LiteralPath (Join-Path $EvidenceDirectory "$Label-processes.json")
+    # Titles can contain paths or personal data. Record only known generic
+    # security-dialog titles; for other titles retain only their presence.
+    $knownTitles = @('Windows protected your PC', 'Windows Defender SmartScreen',
+        'Microsoft Defender SmartScreen', 'User Account Control', 'Open File - Security Warning')
+    $records = @(foreach ($item in $interesting) {
+        $title = ''
+        try {
+            $process = Get-Process -Id $item.ProcessId -ErrorAction Stop
+            $title = [string]$process.MainWindowTitle
+        } catch { }
+        [pscustomobject]@{
+            Name = $item.Name; ProcessId = $item.ProcessId
+            ParentProcessId = $item.ParentProcessId; SessionId = $item.SessionId
+            HasWindowTitle = [bool]$title
+            RecognizedWindowTitle = if ($title -in $knownTitles) { $title } else { $null }
+        }
+    })
+    $records | ConvertTo-Json -AsArray | Set-Content -LiteralPath (Join-Path $EvidenceDirectory "$Label-processes.json")
     $diag = Join-Path $env:LOCALAPPDATA 'Packages\Microsoft.DesktopAppInstaller_8wekyb3d8bbwe\LocalState\DiagOutputDir'
     if (Test-Path -LiteralPath $diag) {
         $index = 0
@@ -63,7 +81,7 @@ function Write-WinGetTimeoutEvidence([string]$Label, [int]$ProcessId, [DateTime]
                 $stage = switch -Regex ($line) {
                     'Installer hash verified|Successfully verified installer hash' { 'verified hash'; break }
                     'Installer args:' { 'prepared Setup'; break }
-                    'Starting:.*with arguments' { 'launched Setup'; break }
+                    'Starting:.*with arguments' { 'requested Setup launch'; break }
                     'Installer (completed|exit code)' { 'Setup returned'; break }
                     'SmartScreen' { 'SmartScreen diagnostic'; break }
                     'failed|error|exception' { 'error diagnostic'; break }
@@ -101,6 +119,7 @@ function Invoke-BenchCommand([string]$Label, [string]$Executable, [string[]]$Arg
         $out = $process.StandardOutput.ReadToEndAsync()
         $err = $process.StandardError.ReadToEndAsync()
         if (-not $process.WaitForExit(300000)) {
+            $script:benchCommandTimedOut = $true
             try {
                 if ($IsWindows -and $Executable -like '*winget.exe') {
                     Write-WinGetTimeoutEvidence $Label $process.Id $started
@@ -244,6 +263,8 @@ function Get-FixtureRecord {
 function Assert-FixturesUnchanged($Before) {
     $now = Get-FixtureRecord
     if (($Before | ConvertTo-Json -Compress) -cne ($now | ConvertTo-Json -Compress)) {
+        [ordered]@{ before = $Before; after = $now } | ConvertTo-Json -Depth 9 |
+            Set-Content -LiteralPath (Join-Path $EvidenceDirectory "$activeCase-fixture-mismatch.json") -Encoding utf8
         throw 'Station directory permissions, file contents or file permissions changed'
     }
     return $now
@@ -457,6 +478,16 @@ try {
             $report.cases[$case].error = $_.Exception.Message
             $report.status = 'failed'
             Write-Warning "$case failed: $($_.Exception.Message)"
+            if ($script:benchCommandTimedOut) {
+                # Terminating WinGet does not prove that a security prompt or
+                # its installer process is gone. Do not contaminate later cases.
+                foreach ($next in $cases) {
+                    if ($report.cases[$next].status -eq 'not-run') {
+                        $report.cases[$next].status = 'blocked by timed-out command'
+                    }
+                }
+                break
+            }
             # Continue independent cases only if the host is still clean.
             # Never remove a station or reset a policy to force another trial.
             try {

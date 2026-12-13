@@ -101,6 +101,9 @@ end;
 
 function SecureConfigDirectory(): Boolean;
 begin
+  { Avoid rewriting an already secured directory: Windows can propagate even
+    equivalent DACLs to station files. Match only known owner, group and DACL
+    combinations; all other trusted directories receive the restrictive ACL. }
   Result := RunPowerShell(
     '$ErrorActionPreference = ''Stop''; try { ' +
     '$p = Join-Path $env:ProgramData ''Linkwise''; ' +
@@ -111,7 +114,14 @@ begin
     '($d.Attributes -band [IO.FileAttributes]::ReparsePoint)) { exit 1 }; ' +
     '$old = Get-Acl -LiteralPath $p; ' +
     'if ($old.GetOwner([System.Security.Principal.SecurityIdentifier]).Value -notin ' +
-    '@(''S-1-5-18'', ''S-1-5-32-544'')) { exit 1 }; Set-Acl -LiteralPath $p -AclObject $acl ' +
+    '@(''S-1-5-18'', ''S-1-5-32-544'')) { exit 1 }; ' +
+    '$parts = [System.Security.AccessControl.AccessControlSections]::Owner -bor ' +
+    '[System.Security.AccessControl.AccessControlSections]::Group -bor ' +
+    '[System.Security.AccessControl.AccessControlSections]::Access; ' +
+    '$current = $old.GetSecurityDescriptorSddlForm($parts); ' +
+    '$known = @(''O:BAG:BAD:P(A;OICI;FA;;;SY)(A;OICI;0x1200a9;;;LS)(A;OICI;FA;;;BA)'', ' +
+    '''O:BAG:BAD:PAI(A;OICI;FA;;;SY)(A;;0x1200a9;;;LS)(A;OICIIO;GXGR;;;LS)(A;OICI;FA;;;BA)''); ' +
+    'if ($current -cnotin $known) { Set-Acl -LiteralPath $p -AclObject $acl } ' +
     '} else { [IO.Directory]::CreateDirectory($p, $acl) | Out-Null } ' +
     '} catch { exit 1 }');
 end;
