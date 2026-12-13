@@ -67,6 +67,12 @@ struct RankingRequest {
 }
 
 #[derive(Deserialize, JsonSchema)]
+struct RankingHandle {
+    /// Retained ranking to independently recompute from its frozen inputs.
+    ranking_id: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
 struct PrepareCandidate {
     ranking_id: String,
     channel_id: String,
@@ -496,6 +502,24 @@ impl RadioMcp {
                         request.offset.unwrap_or(0),
                         request.limit.unwrap_or(25),
                     )
+                    .await
+            }
+            .await,
+        )
+    }
+
+    #[tool(
+        annotations(read_only_hint = true),
+        description = "Independently recompute a retained ranking from its frozen inputs and verify its recorded decision, ordering and exclusions. Historical replay does not authorize a session."
+    )]
+    async fn link_replay_ranking(
+        &self,
+        Parameters(request): Parameters<RankingHandle>,
+    ) -> Json<ApiResult<Value>> {
+        station_result(
+            async {
+                self.station()?
+                    .replay_ranking(parse_id(&request.ranking_id)?)
                     .await
             }
             .await,

@@ -1,0 +1,38 @@
+{
+  "binary_sha256": "9d098d33970081ff28837f591a49ad406b03ac8bd4bb8b719ffa5915368fefab",
+  "revision": "63176c6983217150934a6d49a795739747a398f5",
+  "runs": [
+    {
+      "binary_sha256": "9d098d33970081ff28837f591a49ad406b03ac8bd4bb8b719ffa5915368fefab",
+      "completed_case_rows": 0,
+      "diagnostic": "scripted attempt did not settle at its virtual deadline; release driver advanced to requested deadline without allowing Tokio millisecond timer-delivery rounding",
+      "ended_utc": "2026-12-13T18:50:09.692766+00:00",
+      "exit_code": 1,
+      "output": "/private/tmp/linkwise-54-development-frozen",
+      "retained_binary_path": "/private/tmp/linkwise-54-failed-development-binary-9d098d33970081ff28837f591a49ad406b03ac8bd4bb8b719ffa5915368fefab",
+      "revision": "63176c6983217150934a6d49a795739747a398f5",
+      "split": "development",
+      "started_utc": "2026-12-13T18:50:09.431896+00:00"
+    },
+    {
+      "binary_sha256": "3caa622fb51668e56fdf82e8e592148aeefa4ed3f0725d8ed3f046a0d3c3ec6c",
+      "completed_case_rows": 48,
+      "ended_utc": "2026-12-13T18:55:14.307351+00:00",
+      "exit_code": 0,
+      "output": "/private/tmp/linkwise-54-development-frozen-r2",
+      "revision": "4abe0917c8de4657aa99a87afbfbedb20218713e",
+      "split": "development",
+      "started_utc": "2026-12-13T18:55:09.261688+00:00"
+    },
+    {
+      "binary_sha256": "3caa622fb51668e56fdf82e8e592148aeefa4ed3f0725d8ed3f046a0d3c3ec6c",
+      "completed_case_rows": 384,
+      "ended_utc": "2026-12-13T18:56:38.746693+00:00",
+      "exit_code": 0,
+      "output": "/private/tmp/linkwise-54-heldout-frozen-r2",
+      "revision": "4abe0917c8de4657aa99a87afbfbedb20218713e",
+      "split": "heldout",
+      "started_utc": "2026-12-13T18:55:58.017106+00:00"
+    }
+  ]
+}

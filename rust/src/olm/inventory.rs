@@ -13,7 +13,7 @@ const MAX_INPUT: u64 = 2 * 1024 * 1024;
 const MAX_CHANNELS: usize = 4096;
 const FORECAST_MODEL: &str = "VOACAP";
 
-#[derive(Deserialize, Serialize)]
+#[derive(Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Config {
     pub version: u8,
@@ -28,14 +28,14 @@ pub(super) struct Config {
     pub shadow: Option<ShadowConfig>,
 }
 
-#[derive(Deserialize, Serialize)]
+#[derive(Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct DialRange {
     min_hz: u64,
     max_hz: u64,
 }
 
-#[derive(Deserialize, Serialize)]
+#[derive(Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct ShadowConfig {
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -49,7 +49,7 @@ pub(super) struct ShadowConfig {
     pub switch_cost_bp: u16,
 }
 
-#[derive(Deserialize, Serialize)]
+#[derive(Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct VirtualBenchConfig {
     pub modem_path: PathBuf,
@@ -345,20 +345,40 @@ impl Forecast {
     }
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-struct ForecastFile {
+pub(super) struct ForecastFile {
     version: u8,
     forecasts: Vec<Forecast>,
 }
 
-pub(super) fn forecasts(path: &Path, now: DateTime<Utc>) -> Result<BTreeMap<String, Forecast>> {
-    let file: ForecastFile = read_json(path)?;
+impl ForecastFile {
+    pub(super) fn scoped(&self, visible: &BTreeSet<String>) -> Self {
+        Self {
+            version: self.version,
+            forecasts: self
+                .forecasts
+                .iter()
+                .filter(|row| visible.contains(&row.channel_id))
+                .cloned()
+                .collect(),
+        }
+    }
+}
+
+pub(super) fn forecast_file(path: &Path) -> Result<ForecastFile> {
+    read_json(path)
+}
+
+pub(super) fn forecasts(
+    file: &ForecastFile,
+    now: DateTime<Utc>,
+) -> Result<BTreeMap<String, Forecast>> {
     if file.version != 1 || file.forecasts.len() > MAX_CHANNELS {
         return Err(Error::Invalid("invalid forecast file version or size"));
     }
     let mut active = BTreeMap::<String, Forecast>::new();
-    for forecast in file.forecasts {
+    for forecast in file.forecasts.iter().cloned() {
         if !forecast.validate(now) {
             return Err(Error::Invalid("invalid forecast"));
         }

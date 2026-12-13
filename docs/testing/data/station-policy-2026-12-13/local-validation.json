@@ -1,0 +1,40 @@
+{
+  "code_revision": "4abe0917c8de4657aa99a87afbfbedb20218713e",
+  "feature": "station-evaluation",
+  "checks": [
+    {
+      "command": "cargo test --locked --manifest-path rust/Cargo.toml --features station-evaluation --lib olm::",
+      "passed": true,
+      "tests": 1
+    },
+    {
+      "command": "cargo test --locked --manifest-path rust/Cargo.toml --features station-evaluation --test olm_station --test olm_replay --test station_policy_evaluation",
+      "passed": true,
+      "replay_tests": 6,
+      "station_tests": 11,
+      "evaluator_tests": 2,
+      "profile_gated_ignored": 1
+    },
+    {
+      "command": "cargo test --release --locked --manifest-path rust/Cargo.toml --features station-evaluation --test station_policy_evaluation",
+      "passed": true,
+      "tests": 2
+    },
+    {
+      "command": "cargo test --locked --manifest-path rust/Cargo.toml --features station-evaluation --test olm_station managed_virtual_bw500 -- --ignored",
+      "passed": true,
+      "tests": 1
+    },
+    {
+      "command": "rustfmt --check --edition 2024 --config skip_children=true CHANGED_RUST_FILES",
+      "passed": true,
+      "files": 9
+    },
+    {
+      "command": "cargo clippy --locked --manifest-path rust/Cargo.toml --features station-evaluation --all-targets -- -D warnings -A clippy::chunks_exact_to_as_chunks -A clippy::collapsible_if -A clippy::manual_is_multiple_of -A clippy::unnecessary_literal_unwrap -A clippy::cloned_ref_to_slice_refs",
+      "passed": true,
+      "baseline_followup": "https://github.com/8r4n/linkwise/issues/70"
+    }
+  ],
+  "note": "Focused tests, optimized fractional-clock regression, managed virtual BW500 regression and independent evidence validation. Clippy allowances apply to pre-existing lint classes in unchanged files. Hosted CI is tracked separately on the PR."
+}

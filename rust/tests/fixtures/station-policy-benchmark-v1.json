@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "experiment_id": "station-policy-heldout-v1",
+  "description": "Synthetic station-tool evaluation. Original families, policies, seed splits, budgets and metrics were declared before development. A fixed 1 ms timer observation tick was added after a retained zero-case failed development launch and before held-out evaluation. No RF or CMS/recipient claim.",
+  "generator_version": "station-world-v1",
+  "baseline_policy": "production-rank-v1",
+  "comparison_policy": "freshest-eligible-v1",
+  "policy_definitions": {
+    "production-rank-v1": "Use the production station ranker's select decision. Wait and no-route remain authoritative.",
+    "freshest-eligible-v1": "Among station-ranked eligible entries choose the newest reported_at, then channel_id ascending. Wait and no-route remain authoritative. Does not use forecast values; no latent outcome access."
+  },
+  "evaluation_time": "2026-12-13T00:00:00Z",
+  "development_seeds": [1, 2, 3, 4],
+  "heldout_seeds": [1001, 1002, 1003, 1004, 1005, 1006, 1007, 1008, 1009, 1010, 1011, 1012, 1013, 1014, 1015, 1016, 1017, 1018, 1019, 1020, 1021, 1022, 1023, 1024, 1025, 1026, 1027, 1028, 1029, 1030, 1031, 1032],
+  "families": [
+    {"id": "accurate_prior", "description": "All entries eligible. Synthetic planning prior agrees with persistent per-channel connection/transfer distributions. Freshest report is the lowest-prior channel."},
+    {"id": "misleading_prior", "description": "Same visible priors/report ages. Persistent channel outcome probabilities reverse the prior advantage. Neither policy sees the reversal."},
+    {"id": "stale_then_fresh", "description": "Initial inventory/report age exceeds policy limits. Half the seeds receive a fresh snapshot at virtual second 10, while the remainder stay stale until the deadline."},
+    {"id": "input_and_eligibility", "description": "Seed modulo four selects unavailable inventory, partial inventory becoming complete but unsupported at second 10, partial then unavailable then eligible at seconds 5 and 10, or complete inventory with stale channel reports. These cover wait and no-route without pretending attempts occurred."},
+    {"id": "cooldown_failures", "description": "Highest-prior channel connects but fails transfer, second cannot connect, third transfers. Twenty-second production cooldown excludes recent failed channels. Durations permit three attempts before the deadline."},
+    {"id": "deadline_pressure", "description": "Highest-prior channel times out at the 20-second session bound. Second channel completes transfer after the 30-second mission deadline when attempted afterward. Freshest channel may finish within the deadline. Timeout telemetry remains unknown."}
+  ],
+  "channels": ["ALPHA/VARA-HF/PUBLIC/7100000/7101500/500", "BETA/VARA-HF/PUBLIC/7200000/7201500/500", "GAMMA/VARA-HF/PUBLIC/7300000/7301500/500"],
+  "attempt_budget": 3,
+  "deadline_ms": 30000,
+  "wait_step_ms": 5000,
+  "observation_tick_ms": 1,
+  "session_limit_seconds": 20,
+  "cooldown_seconds": 20,
+  "switch_cost_bp": 200,
+  "inventory_max_age_seconds": 120,
+  "report_max_age_seconds": 120,
+  "forecast_reliability_bp": [9000, 6500, 4000],
+  "world_sampling": "Persistent per-scenario/channel outcomes use splitmix64(seed xor family-domain xor channel-domain), then distinct connection/transfer/duration salts. World creation precedes either policy. No policy RNG or attempt-order input. Observation updates are functions of absolute virtual elapsed time only.",
+  "queue": "One synthetic local object is offered and admitted at virtual time zero per case. Stop on its first confirmed local client transfer or budget/deadline exhaustion. It counts as deadline-delivered only when the transfer completed by the deadline; otherwise expired. CMS and recipient delivery stay unknown.",
+  "primary_metric": "difference in admitted-object deadline-delivery rate, production-rank-v1 minus freshest-eligible-v1",
+  "uncertainty": {
+    "method": "paired percentile bootstrap across seed clusters, retaining all six families for every sampled seed",
+    "replicates": 10000,
+    "confidence_percent": 95,
+    "resampling_seed": 20261213,
+    "scope": "Resampling uncertainty over these synthetic seed clusters only. No physical, field or fitted population confidence claim."
+  },
+  "separation": "Policy selectors receive a typed station ranking observation only. Evaluator-only generator state, seed, future observations and per-channel outcomes are not fields of that observation. The scripted backend contains current persistent outcomes but is never provided to either selector. The evaluator advances one extra millisecond after each scripted completion bound to observe Tokio timer delivery independently of timer rounding; both policies incur the same fixed observation tick."
+}

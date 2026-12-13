@@ -77,6 +77,7 @@ time and may not rely on a previously read resource snapshot.
 | `winlink_get_gateway_channels` | Gateway identity | All channels for one station with protocol/frequency/source/freshness |
 | `winlink_get_queue_summary` | Optional direction/time window | Aggregate pending queue counts/bytes; capability error if unsupported |
 | `link_rank_gateways` | Objective, allowed band/modes, optional candidate IDs | Immutable ranking snapshot ID; ranked candidate links and ranking-entry IDs, score components, analysis/input provenance, freshness, uncertainty, and exclusions |
+| `link_replay_ranking` | Retained `ranking_id` | Read-only independent recomputation from versioned frozen inputs; integrity, decision, order and exclusion comparison; explicit unavailable evidence for legacy rankings |
 | `link_get_history` | Time range, gateway/channel, result filters | Distinct session and transfer events; message content excluded |
 | `link_get_metrics` | Time window and optional filters | Attempted/connected/failed sessions and client-confirmed transfer outcomes with numerator, denominator, and coverage |
 | `propagation_get_status` | Optional provider IDs | Provider health, freshness, coverage, and latest successful collection time |

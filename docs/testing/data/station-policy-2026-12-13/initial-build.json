@@ -1,0 +1,28 @@
+{
+  "binary_bytes": 4453744,
+  "binary_path": "/private/tmp/linkwise-54-bench-target/release/station-policy-bench",
+  "binary_sha256": "9d098d33970081ff28837f591a49ad406b03ac8bd4bb8b719ffa5915368fefab",
+  "build_command": "CARGO_TARGET_DIR=/private/tmp/linkwise-54-bench-target cargo build --release --locked --manifest-path rust/Cargo.toml --features station-evaluation --bin station-policy-bench",
+  "build_completed_utc": "2026-12-13T18:50:09.424029+00:00",
+  "build_recorded_utc": "2026-12-13T18:49:38.123869+00:00",
+  "cargo": "cargo 1.100.1 (3acc79c0c 2026-11-05)",
+  "cargo_build_target": null,
+  "compiler": "rustc 1.100.1 (20ddd0171 2026-11-25)\nbinary: rustc\ncommit-hash: 20ddd01716a87c0fcf06ae4752d85a4abc15bcdf\ncommit-date: 2026-11-25\nhost: aarch64-apple-darwin\nrelease: 1.100.1\nLLVM version: 23.1.5",
+  "cpu": "Apple M4",
+  "machine": "arm64",
+  "platform": "macOS-27.2.1-arm64-arm-64bit",
+  "revision": "63176c6983217150934a6d49a795739747a398f5",
+  "rustflags": null,
+  "source_sha256": {
+    "rust/Cargo.lock": "645fbfad68957eb547d284326d746e7d2dd5f2a421f2c651ae7ec5ffcc676573",
+    "rust/Cargo.toml": "cfef912d3ac93eb7443b9eeae572bb00971f76fad4f8d334b284023cfad04ca1",
+    "rust/src/bin/station-policy-bench.rs": "42c861d56541878b20b93c35a99267a4309d2f954468b1a9be2d2047d4a712c8",
+    "rust/src/olm.rs": "edd1f9b644112ab6b4891740dd8272bdc08082d698b288f253e1e2b44c220f99",
+    "rust/src/olm/evaluation.rs": "b10e5916f789efd08f5196933b69313af5f0d42dd79538587f23879c2bec6b29",
+    "rust/src/olm/inventory.rs": "7f9bcbff8dc9066395c17ca1e9cd06b49426c6f1d53e198ced21825ff91f5b0e",
+    "rust/src/olm/replay.rs": "4e364398ce7124d0c8184af0093e06ef565e4c6f0030ad7779d6c9bc008a40e4",
+    "rust/tests/fixtures/station-policy-benchmark-v1.json": "8ac3556172d5bac468f5943557045e68b31314143d300bc17499f454e721a3f0"
+  },
+  "target_dir": "/private/tmp/linkwise-54-bench-target",
+  "tree": "5ad0df31a2cdcf0a050fcd38e2dfb4e3b04d1665"
+}

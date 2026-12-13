@@ -1,14 +1,17 @@
 //! Local Winlink inventory and non-transmitting station coordination.
 
+#[cfg(feature = "station-evaluation")]
+pub mod evaluation;
 mod inventory;
 mod journal;
+mod replay;
 mod virtual_bench;
 
 use crate::radio::{
     ControlValue, PttAction, PttRequest, RadioControlPort, RadioError, SimulatedRadio,
 };
 use chrono::{DateTime, TimeDelta, Utc};
-use inventory::{Config, Snapshot, exclusions, fingerprint, forecasts, read_json};
+use inventory::{Config, Snapshot, exclusions, fingerprint, read_json};
 use journal::{Journal, Record};
 use serde::{Deserialize, Serialize};
 use std::{
@@ -26,6 +29,7 @@ use tokio::{
 use uuid::Uuid;
 
 pub use inventory::{Channel, Forecast, InventorySummary};
+pub use replay::{RankingInputs, RankingReplay, ReplayStatus};
 pub use virtual_bench::{AttachmentProof, VirtualPhase, VirtualProof};
 use virtual_bench::{CLEANUP_GRACE, VirtualBench, VirtualProgress};
 
@@ -70,6 +74,8 @@ struct Ranking {
     decision: Decision,
     forecast_warning: Option<String>,
     entries: Vec<Candidate>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    replay: Option<Box<replay::ReplayEnvelope>>,
 }
 
 #[derive(Clone, Deserialize, Serialize)]
@@ -80,7 +86,7 @@ pub enum Decision {
     NoRoute,
 }
 
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 pub struct RankingPage {
     ranking_id: Uuid,
     profile_id: String,
@@ -275,6 +281,7 @@ struct State {
     inventory: Option<Snapshot>,
     refresh_error: Option<String>,
     rankings: BTreeMap<Uuid, u64>,
+    replay_rankings: BTreeMap<Uuid, u64>,
     attempts: BTreeMap<Uuid, Attempt>,
     starts: BTreeMap<Uuid, (Uuid, Uuid)>,
     prepared: Option<Prepared>,
@@ -295,6 +302,28 @@ pub struct Olm {
     shadow: Option<Shadow>,
     local: Mutex<Local>,
     shutdown: Mutex<()>,
+    clock: Clock,
+}
+
+enum Clock {
+    System,
+    #[cfg(feature = "station-evaluation")]
+    Evaluation {
+        wall: DateTime<Utc>,
+        started: Instant,
+    },
+}
+
+impl Clock {
+    fn now(&self) -> DateTime<Utc> {
+        match self {
+            Self::System => Utc::now(),
+            #[cfg(feature = "station-evaluation")]
+            Self::Evaluation { wall, started } => {
+                *wall + TimeDelta::from_std(started.elapsed()).expect("bounded evaluation clock")
+            }
+        }
+    }
 }
 
 struct Shadow {
@@ -343,7 +372,44 @@ impl Completion {
 
 impl Olm {
     pub fn open(path: &Path, simulated: Option<Arc<SimulatedRadio>>) -> Result<Arc<Self>> {
+        Self::open_with_clock(path, simulated, Clock::System)
+    }
+
+    /// Evaluator-only wall clock anchored to Tokio virtual time. No real devices are permitted.
+    #[cfg(feature = "station-evaluation")]
+    pub fn open_for_evaluation(
+        path: &Path,
+        simulated: Arc<SimulatedRadio>,
+        start_at: DateTime<Utc>,
+    ) -> Result<Arc<Self>> {
+        Self::open_with_clock(
+            path,
+            Some(simulated),
+            Clock::Evaluation {
+                wall: start_at,
+                started: Instant::now(),
+            },
+        )
+    }
+
+    fn open_with_clock(
+        path: &Path,
+        simulated: Option<Arc<SimulatedRadio>>,
+        clock: Clock,
+    ) -> Result<Arc<Self>> {
         let config = Config::load(path)?;
+        #[cfg(feature = "station-evaluation")]
+        if matches!(&clock, Clock::Evaluation { .. })
+            && !config
+                .shadow
+                .as_ref()
+                .is_some_and(|s| s.scenario_path.is_some() && s.virtual_bw500.is_none())
+        {
+            return Err(Error::Denied(
+                "evaluation requires the scripted simulated backend",
+            ));
+        }
+
         let profile_id = fingerprint(&config)?;
         let shadow = config
             .shadow
@@ -378,6 +444,9 @@ impl Olm {
             .transpose()?;
         let mut state = State::default();
         let mut journal = Journal::open(&config.journal_dir, |sequence, record: Record<Event>| {
+            if let Event::Ranking(ranking) = &record.event {
+                state.replay_rankings.insert(ranking.id, sequence);
+            }
             if record.profile_id != profile_id {
                 return Ok(());
             }
@@ -410,7 +479,7 @@ impl Olm {
             }
             Ok(())
         })?;
-        let now = Utc::now();
+        let now = clock.now();
         for attempt in state
             .attempts
             .values_mut()
@@ -435,6 +504,7 @@ impl Olm {
                 workers: Vec::new(),
             }),
             shutdown: Mutex::new(()),
+            clock,
         }))
     }
 
@@ -457,8 +527,8 @@ impl Olm {
 
     pub async fn refresh(&self) -> Result<InventorySummary> {
         let mut local = self.local.lock().await;
-        self.refresh_locked(&mut local, Utc::now())?;
-        Ok(self.summary(&local.state, Utc::now()))
+        self.refresh_locked(&mut local, self.clock.now())?;
+        Ok(self.summary(&local.state, self.clock.now()))
     }
 
     fn refresh_locked(&self, local: &mut Local, now: DateTime<Utc>) -> Result<()> {
@@ -541,7 +611,7 @@ impl Olm {
     }
 
     pub async fn inventory(&self) -> InventorySummary {
-        self.summary(&self.local.lock().await.state, Utc::now())
+        self.summary(&self.local.lock().await.state, self.clock.now())
     }
 
     pub async fn gateway_channels(
@@ -568,7 +638,7 @@ impl Olm {
             .flat_map(Snapshot::channels)
             .filter(|channel| channel.gateway == gateway);
         Ok(GatewayChannels {
-            inventory: self.summary(&local.state, Utc::now()),
+            inventory: self.summary(&local.state, self.clock.now()),
             total: matching.clone().count(),
             offset,
             channels: matching
@@ -640,14 +710,18 @@ impl Olm {
         if let Some(id) = ranking_id {
             return Ok(self.page(&self.load_ranking(&local, id)?, offset, limit));
         }
-        let now = Utc::now();
+        let now = self.clock.now();
         self.refresh_locked(&mut local, now)?;
-        let ranking = self.build_ranking(&local.state, now);
+        let ranking = self.build_ranking(&local.state, now)?;
         let result = self.page(&ranking, offset, limit);
         let sequence = local
             .journal
             .append(&self.profile_id, now, Event::Ranking(ranking))?;
         local.state.rankings.insert(result.ranking_id, sequence);
+        local
+            .state
+            .replay_rankings
+            .insert(result.ranking_id, sequence);
         Ok(result)
     }
 
@@ -667,9 +741,13 @@ impl Olm {
     }
 
     fn page(&self, r: &Ranking, offset: usize, limit: usize) -> RankingPage {
+        Self::page_for_profile(r, &self.profile_id, offset, limit)
+    }
+
+    fn page_for_profile(r: &Ranking, profile_id: &str, offset: usize, limit: usize) -> RankingPage {
         RankingPage {
             ranking_id: r.id,
-            profile_id: self.profile_id.clone(),
+            profile_id: profile_id.into(),
             evaluated_at: r.evaluated_at,
             snapshot_id: r.snapshot_id.clone(),
             method: r.method.clone(),
@@ -687,120 +765,11 @@ impl Olm {
         }
     }
 
-    fn build_ranking(&self, state: &State, now: DateTime<Utc>) -> Ranking {
-        let mut ranking = Ranking {
-            id: Uuid::new_v4(),
-            evaluated_at: now,
-            snapshot_id: state.inventory.as_ref().map(|s| s.id.clone()),
-            method: RANKER.into(),
-            decision: Decision::Wait {
-                reason: "inventory_unavailable".into(),
-            },
-            forecast_warning: None,
-            entries: Vec::new(),
-        };
-        let Some(snapshot) = &state.inventory else {
-            return ranking;
-        };
-        let (mut forecasts, forecast_warning) = match &self.config.forecast_path {
-            Some(path) => match forecasts(path, now) {
-                Ok(forecasts) => (forecasts, None),
-                Err(error) => (BTreeMap::new(), Some(error.to_string())),
-            },
-            None => (BTreeMap::new(), Some("forecast_source_unconfigured".into())),
-        };
-        ranking.forecast_warning = forecast_warning;
-        let (mut cooled, mut last_success) = (BTreeSet::new(), None);
-        if let Some(shadow) = &self.config.shadow {
-            for attempt in state.attempts.values() {
-                let Some(ended) = attempt.ended_at else {
-                    continue;
-                };
-                if attempt.outcome == Outcome::Completed {
-                    if last_success.is_none_or(|last: &Attempt| last.ended_at < attempt.ended_at) {
-                        last_success = Some(attempt);
-                    }
-                } else if cooling(ended, now, shadow.cooldown_seconds) {
-                    cooled.insert(&attempt.channel_id);
-                }
-            }
-        }
-        for channel in snapshot.channels() {
-            let id = channel.id();
-            let mut reasons = exclusions(
-                channel,
-                snapshot,
-                &self.config,
-                now,
-                state.refresh_error.is_some(),
-            );
-            if !self.supports_channel(channel) {
-                reasons.push("managed_bw500_peer_unsupported");
-            }
-            if cooled.contains(&id) {
-                reasons.push("previous_attempt_in_cooldown");
-            }
-            let forecast = forecasts.remove(&id);
-            let penalty = self
-                .config
-                .shadow
-                .as_ref()
-                .filter(|_| {
-                    forecast.is_some() && last_success.is_some_and(|last| last.channel_id != id)
-                })
-                .map_or(0, |shadow| shadow.switch_cost_bp);
-            ranking.entries.push(Candidate {
-                channel_id: id,
-                channel: channel.clone(),
-                rank: None,
-                exclusions: reasons.into_iter().map(str::to_owned).collect(),
-                utility_bp: forecast
-                    .as_ref()
-                    .map(|f| i32::from(f.reliability_bp) - i32::from(penalty)),
-                forecast,
-                switching_penalty_bp: penalty,
-            });
-        }
-        ranking.entries.sort_by(|a, b| {
-            b.exclusions
-                .is_empty()
-                .cmp(&a.exclusions.is_empty())
-                .then(b.utility_bp.cmp(&a.utility_bp))
-                .then(b.channel.reported_at.cmp(&a.channel.reported_at))
-                .then(a.channel_id.cmp(&b.channel_id))
-        });
-        for (index, entry) in ranking
-            .entries
-            .iter_mut()
-            .take_while(|entry| entry.exclusions.is_empty())
-            .enumerate()
-        {
-            entry.rank = Some(index + 1);
-        }
-        ranking.decision = if let Some(first) = ranking.entries.first().filter(|e| e.rank.is_some())
-        {
-            Decision::Select {
-                channel_id: first.channel_id.clone(),
-            }
-        } else if snapshot.stale(&self.config, now)
-            || !snapshot.complete()
-            || state.refresh_error.is_some()
-        {
-            Decision::Wait {
-                reason: "inventory_stale_or_partial".into(),
-            }
-        } else if ranking
-            .entries
-            .iter()
-            .any(|entry| entry.exclusions == ["previous_attempt_in_cooldown"])
-        {
-            Decision::Wait {
-                reason: "channel_cooldown".into(),
-            }
-        } else {
-            Decision::NoRoute
-        };
-        ranking
+    fn build_ranking(&self, state: &State, now: DateTime<Utc>) -> Result<Ranking> {
+        let inputs = replay::capture(self, state, now)?;
+        let mut ranking = replay::evaluate(&inputs, Uuid::new_v4())?;
+        ranking.replay = Some(Box::new(replay::ReplayEnvelope::new(inputs)?));
+        Ok(ranking)
     }
 
     pub async fn prepare(&self, ranking_id: Uuid, channel_id: &str) -> Result<Preparation> {
@@ -817,7 +786,7 @@ impl Olm {
             .as_ref()
             .expect("configured shadow profile");
         let mut local = self.local.lock().await;
-        let now = Utc::now();
+        let now = self.clock.now();
         if local.state.closing {
             return Err(Error::Denied("station service is closing"));
         }
@@ -893,7 +862,7 @@ impl Olm {
             prepared_id: id,
             channel_id: channel_id.into(),
             state_revision: readback.state_revision,
-            expires_at: Utc::now() + TimeDelta::seconds(cfg.prepare_seconds.into()),
+            expires_at: self.clock.now() + TimeDelta::seconds(cfg.prepare_seconds.into()),
         };
         local.journal.append(
             &self.profile_id,
@@ -1009,7 +978,7 @@ impl Olm {
 
     pub async fn authorize(&self, prepared_id: Uuid) -> Result<Authorization> {
         let mut local = self.local.lock().await;
-        let now = Utc::now();
+        let now = self.clock.now();
         self.refresh_locked(&mut local, now)?;
         let prepared = self.verify_prepared(&local.state, now, prepared_id).await?;
         if let Some((grant, deadline)) = &prepared.grant {
@@ -1066,7 +1035,7 @@ impl Olm {
                 .cloned()
                 .ok_or(Error::Invalid("missing attempt for accepted authorization"));
         }
-        let now = Utc::now();
+        let now = self.clock.now();
         self.refresh_locked(&mut local, now)?;
         let prepared = self.verify_prepared(&local.state, now, prepared_id).await?;
         if !prepared.grant.as_ref().is_some_and(|(grant, deadline)| {
@@ -1272,7 +1241,7 @@ impl Olm {
         {
             return Ok(attempt);
         }
-        attempt.ended_at = Some(Utc::now());
+        attempt.ended_at = Some(self.clock.now());
         attempt.release_confirmed = Some(released);
         attempt.modem_connected = completion.modem_connected;
         attempt.client_transfer = completion.client_transfer;
@@ -1398,7 +1367,7 @@ impl Olm {
     }
 
     pub async fn metrics(&self, from: DateTime<Utc>) -> Metrics {
-        let now = Utc::now();
+        let now = self.clock.now();
         let mut m = Metrics {
             from,
             to: now,
