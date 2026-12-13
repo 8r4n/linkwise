@@ -1,0 +1,160 @@
+{
+  "schema_version": 1,
+  "profile": {
+    "profile_id": "ic7200-physical-audio-prototype-v1",
+    "estimator": "ic7200-audio-energy-v1",
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "channel": 0,
+    "silence_floor_dbfs": -100,
+    "clear_below_dbfs": -50,
+    "busy_above_dbfs": -30,
+    "min_duration_ms": 1000,
+    "max_age_ms": 5000,
+    "duration_tolerance_ms": 250,
+    "clear_assessment_supported": false,
+    "clear_support_basis": null,
+    "expected_context": {
+      "receiver_id": "IC-7200",
+      "route_id": "hw:CARD=CODEC,DEV=0",
+      "frequency_hz": 15000000,
+      "mode": "USB",
+      "passband_hz": 2400,
+      "gain_profile": "not-verified-at-capture"
+    }
+  },
+  "captures": [
+    {
+      "capture_id": "receive-preflight-receive-01",
+      "evidence_kind": "physical_receive",
+      "wav": "receive-preflight-receive-01.wav",
+      "sha256": "309551c9b0f928f4c401a7773b9c6c34c15e42875f26508d73ebcb456e46bed4",
+      "capture": {
+        "started_at_utc": "2026-12-13T23:10:11.590124+00:00",
+        "ended_at_utc": "2026-12-13T23:10:15.693787+00:00",
+        "continuous": true,
+        "receive_path_verified": true,
+        "gain_verified": null,
+        "squelch_open": null,
+        "muted": false,
+        "source_status": "connected",
+        "context_status": "not_recorded_at_capture",
+        "context": null
+      },
+      "recorder_evidence": {
+        "exit_code": 0,
+        "completed": true,
+        "recorder_reported_gap": false,
+        "stderr": ""
+      },
+      "label": {
+        "value": "busy",
+        "independent_of_estimator": true,
+        "method": "independent_receive_review",
+        "basis": "Station operator independently listened to this exact SHA-256 WAV before detector output: Recognizable radio activity. Later described possible NIST timing signal; station identity unconfirmed. Label applies only to this four-second clip; no RF-clear ground truth."
+      }
+    },
+    {
+      "capture_id": "receive-preflight-receive-02",
+      "evidence_kind": "physical_receive",
+      "wav": "receive-preflight-receive-02.wav",
+      "sha256": null,
+      "capture": {
+        "started_at_utc": "2026-12-13T23:10:15.706171+00:00",
+        "ended_at_utc": "2026-12-13T23:10:15.779970+00:00",
+        "continuous": false,
+        "receive_path_verified": null,
+        "gain_verified": null,
+        "squelch_open": null,
+        "muted": null,
+        "source_status": "unavailable",
+        "context_status": "not_recorded_at_capture",
+        "context": null
+      },
+      "recorder_evidence": {
+        "exit_code": 1,
+        "completed": false,
+        "recorder_reported_gap": false,
+        "stderr": "arecord: main:852: audio open error: Device or resource busy\n"
+      }
+    },
+    {
+      "capture_id": "receive-spaced-receive-01",
+      "evidence_kind": "physical_receive",
+      "wav": "receive-spaced-receive-01.wav",
+      "sha256": "20b48a8a15b422499e2f036bd8c2928a2759d4f4798b6b43552e61a04d4d4826",
+      "capture": {
+        "started_at_utc": "2026-12-13T23:14:50.382486+00:00",
+        "ended_at_utc": "2026-12-13T23:14:54.433774+00:00",
+        "continuous": true,
+        "receive_path_verified": null,
+        "gain_verified": null,
+        "squelch_open": null,
+        "muted": null,
+        "source_status": "connected",
+        "context_status": "not_recorded_at_capture",
+        "context": null
+      },
+      "recorder_evidence": {
+        "exit_code": 0,
+        "completed": true,
+        "recorder_reported_gap": false,
+        "stderr": ""
+      }
+    },
+    {
+      "capture_id": "receive-spaced-receive-02",
+      "evidence_kind": "physical_receive",
+      "wav": "receive-spaced-receive-02.wav",
+      "sha256": "32d03b7ba7b55da0c6e72d76ed65a58b1c40e8f4b7ad499b9676a7cbefe69f52",
+      "capture": {
+        "started_at_utc": "2026-12-13T23:14:54.693599+00:00",
+        "ended_at_utc": "2026-12-13T23:14:58.733364+00:00",
+        "continuous": true,
+        "receive_path_verified": null,
+        "gain_verified": null,
+        "squelch_open": null,
+        "muted": null,
+        "source_status": "connected",
+        "context_status": "not_recorded_at_capture",
+        "context": null
+      },
+      "recorder_evidence": {
+        "exit_code": 0,
+        "completed": true,
+        "recorder_reported_gap": false,
+        "stderr": ""
+      }
+    },
+    {
+      "capture_id": "receive-spaced-receive-03",
+      "evidence_kind": "physical_receive",
+      "wav": "receive-spaced-receive-03.wav",
+      "sha256": "39780ef9fb72c4527090c778fe749a241e15c0bd3087f6712388951a426ced66",
+      "capture": {
+        "started_at_utc": "2026-12-13T23:14:58.990839+00:00",
+        "ended_at_utc": "2026-12-13T23:15:03.029821+00:00",
+        "continuous": true,
+        "receive_path_verified": null,
+        "gain_verified": null,
+        "squelch_open": null,
+        "muted": null,
+        "source_status": "connected",
+        "context_status": "not_recorded_at_capture",
+        "context": null
+      },
+      "recorder_evidence": {
+        "exit_code": 0,
+        "completed": true,
+        "recorder_reported_gap": false,
+        "stderr": ""
+      }
+    }
+  ],
+  "selection_record": {
+    "thresholds": "Inherited frozen prototype -100/-50/-30 dBFS thresholds; not tuned to these recordings.",
+    "expected_context": "Target context from later 23:25 CAT characterization, explicitly NOT retroactively attributed to these captures.",
+    "physical_clear_support": false,
+    "raw_audio_distribution": "Private operator evidence; copy authorized WAVs matching hashes beside manifest to reproduce."
+  }
+}

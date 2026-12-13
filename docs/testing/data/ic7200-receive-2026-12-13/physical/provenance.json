@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "source_receipts": [
+    {
+      "name": "receive-preflight/capture-index.json",
+      "sha256": "95cd908fdacbbc107fe63d561bb0fb2f9481b4bcf8165ab6898bb752ae138930"
+    },
+    {
+      "name": "receive-spaced/capture-index.json",
+      "sha256": "180f3b632f773ae6a4a135660243f39c346513b2eec3234e9d7d8c3efe5de487"
+    },
+    {
+      "name": "independent-labels.json",
+      "sha256": "77d4834873081bfd144af8e9d0afb9efcfedd57e0d406d4fc96f6cc6bde1439a"
+    }
+  ],
+  "public_raw_audio_included": false,
+  "radio_identity_note": "Possible NIST timing broadcast, operator impression only; no WWV/WWVH identification.",
+  "qualification_boundary": "Input recording and software-inhibited CAT route only; no independent physical TX interlock."
+}

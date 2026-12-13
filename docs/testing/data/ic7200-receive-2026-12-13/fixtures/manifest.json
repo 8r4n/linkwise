@@ -1,0 +1,914 @@
+{
+  "captures": [
+    {
+      "capture": {
+        "context": {
+          "frequency_hz": 7100000,
+          "gain_profile": "SYNTHETIC-fixed-integer-stimuli-v1",
+          "mode": "USB",
+          "passband_hz": 2400,
+          "receiver_id": "SYNTHETIC-receiver",
+          "route_id": "SYNTHETIC-pcm-input"
+        },
+        "context_status": "verified",
+        "continuous": true,
+        "ended_at_utc": "2026-12-13T22:59:59Z",
+        "gain_verified": true,
+        "muted": false,
+        "receive_path_verified": true,
+        "source_status": "connected",
+        "squelch_open": true,
+        "started_at_utc": "2026-12-13T22:59:58Z"
+      },
+      "capture_id": "strong-tone",
+      "evidence_kind": "synthetic_fixture",
+      "fixture_expected": {
+        "reason": null,
+        "state": "busy"
+      },
+      "label": {
+        "basis": "SYNTHETIC oracle: an injected 1 kHz periodic triangle tone is present",
+        "independent_of_estimator": true,
+        "method": "controlled_fixture_oracle",
+        "value": "busy"
+      },
+      "sha256": "4593d1ef77e06ad85a2d47c124ebc1a56c7c74bb9119eb4e32a4cb207ab96911",
+      "wav": "inputs/strong-tone.wav"
+    },
+    {
+      "capture": {
+        "context": {
+          "frequency_hz": 7100000,
+          "gain_profile": "SYNTHETIC-fixed-integer-stimuli-v1",
+          "mode": "USB",
+          "passband_hz": 2400,
+          "receiver_id": "SYNTHETIC-receiver",
+          "route_id": "SYNTHETIC-pcm-input"
+        },
+        "context_status": "verified",
+        "continuous": true,
+        "ended_at_utc": "2026-12-13T22:59:59Z",
+        "gain_verified": true,
+        "muted": false,
+        "receive_path_verified": true,
+        "source_status": "connected",
+        "squelch_open": true,
+        "started_at_utc": "2026-12-13T22:59:58Z"
+      },
+      "capture_id": "noise-only",
+      "evidence_kind": "synthetic_fixture",
+      "fixture_expected": {
+        "reason": null,
+        "state": "clear"
+      },
+      "label": {
+        "basis": "SYNTHETIC oracle: seeded low-level background noise; no injected activity",
+        "independent_of_estimator": true,
+        "method": "controlled_fixture_oracle",
+        "value": "clear"
+      },
+      "sha256": "e1fdaa03b20b5ed9ad5283e5510cbb965e1dff72f23e4d0306de92b3d1aa65c2",
+      "wav": "inputs/noise-only.wav"
+    },
+    {
+      "capture": {
+        "context": {
+          "frequency_hz": 7100000,
+          "gain_profile": "SYNTHETIC-fixed-integer-stimuli-v1",
+          "mode": "USB",
+          "passband_hz": 2400,
+          "receiver_id": "SYNTHETIC-receiver",
+          "route_id": "SYNTHETIC-pcm-input"
+        },
+        "context_status": "verified",
+        "continuous": true,
+        "ended_at_utc": "2026-12-13T22:59:59Z",
+        "gain_verified": true,
+        "muted": false,
+        "receive_path_verified": true,
+        "source_status": "connected",
+        "squelch_open": true,
+        "started_at_utc": "2026-12-13T22:59:58Z"
+      },
+      "capture_id": "weak-tone-false-clear",
+      "evidence_kind": "synthetic_fixture",
+      "fixture_expected": {
+        "reason": null,
+        "state": "clear"
+      },
+      "label": {
+        "basis": "SYNTHETIC oracle: an injected weak 1 kHz tone is present, regardless of its RMS",
+        "independent_of_estimator": true,
+        "method": "controlled_fixture_oracle",
+        "value": "busy"
+      },
+      "sha256": "b2e90ab11e4a19fa33aac01a2966b50a6b2646dd659a62682b9aab2a7b34fdce",
+      "wav": "inputs/weak-tone.wav"
+    },
+    {
+      "capture": {
+        "context": {
+          "frequency_hz": 7100000,
+          "gain_profile": "SYNTHETIC-fixed-integer-stimuli-v1",
+          "mode": "USB",
+          "passband_hz": 2400,
+          "receiver_id": "SYNTHETIC-receiver",
+          "route_id": "SYNTHETIC-pcm-input"
+        },
+        "context_status": "verified",
+        "continuous": true,
+        "ended_at_utc": "2026-12-13T22:59:59Z",
+        "gain_verified": true,
+        "muted": false,
+        "receive_path_verified": true,
+        "source_status": "connected",
+        "squelch_open": true,
+        "started_at_utc": "2026-12-13T22:59:58Z"
+      },
+      "capture_id": "uncertain-tone",
+      "evidence_kind": "synthetic_fixture",
+      "fixture_expected": {
+        "reason": "energy_uncertainty_band",
+        "state": "unknown"
+      },
+      "label": {
+        "basis": "SYNTHETIC oracle: a 1 kHz tone is present; estimator may abstain",
+        "independent_of_estimator": true,
+        "method": "controlled_fixture_oracle",
+        "value": "busy"
+      },
+      "sha256": "ddaba19a45e01f7fe2463ba2a7c9be3cb7be5ad9860e4ae72677ce5985d2fad4",
+      "wav": "inputs/uncertain-tone.wav"
+    },
+    {
+      "capture": {
+        "context": {
+          "frequency_hz": 7100000,
+          "gain_profile": "SYNTHETIC-fixed-integer-stimuli-v1",
+          "mode": "USB",
+          "passband_hz": 2400,
+          "receiver_id": "SYNTHETIC-receiver",
+          "route_id": "SYNTHETIC-pcm-input"
+        },
+        "context_status": "verified",
+        "continuous": true,
+        "ended_at_utc": "2026-12-13T22:59:55Z",
+        "gain_verified": true,
+        "muted": false,
+        "receive_path_verified": true,
+        "source_status": "connected",
+        "squelch_open": true,
+        "started_at_utc": "2026-12-13T22:59:54Z"
+      },
+      "capture_id": "freshness-boundary",
+      "evidence_kind": "synthetic_fixture",
+      "fixture_expected": {
+        "reason": null,
+        "state": "clear"
+      },
+      "label": {
+        "basis": "SYNTHETIC known-stimulus/invalid-observation oracle: freshness-boundary",
+        "independent_of_estimator": true,
+        "method": "controlled_fixture_oracle",
+        "value": "clear"
+      },
+      "sha256": "e1fdaa03b20b5ed9ad5283e5510cbb965e1dff72f23e4d0306de92b3d1aa65c2",
+      "wav": "inputs/noise-only.wav"
+    },
+    {
+      "capture": {
+        "context": {
+          "frequency_hz": 7100000,
+          "gain_profile": "SYNTHETIC-fixed-integer-stimuli-v1",
+          "mode": "USB",
+          "passband_hz": 2400,
+          "receiver_id": "SYNTHETIC-receiver",
+          "route_id": "SYNTHETIC-pcm-input"
+        },
+        "context_status": "verified",
+        "continuous": true,
+        "ended_at_utc": "2026-12-13T22:59:54.999000Z",
+        "gain_verified": true,
+        "muted": false,
+        "receive_path_verified": true,
+        "source_status": "connected",
+        "squelch_open": true,
+        "started_at_utc": "2026-12-13T22:59:53.999000Z"
+      },
+      "capture_id": "stale-by-one-ms",
+      "evidence_kind": "synthetic_fixture",
+      "fixture_expected": {
+        "reason": "observation_stale",
+        "state": "unknown"
+      },
+      "label": {
+        "basis": "SYNTHETIC known-stimulus/invalid-observation oracle: stale-by-one-ms",
+        "independent_of_estimator": true,
+        "method": "controlled_fixture_oracle",
+        "value": "unknown"
+      },
+      "sha256": "e1fdaa03b20b5ed9ad5283e5510cbb965e1dff72f23e4d0306de92b3d1aa65c2",
+      "wav": "inputs/noise-only.wav"
+    },
+    {
+      "capture": {
+        "context": {
+          "frequency_hz": 7100000,
+          "gain_profile": "SYNTHETIC-fixed-integer-stimuli-v1",
+          "mode": "USB",
+          "passband_hz": 2400,
+          "receiver_id": "SYNTHETIC-receiver",
+          "route_id": "SYNTHETIC-pcm-input"
+        },
+        "context_status": "verified",
+        "continuous": true,
+        "ended_at_utc": "2026-12-13T23:00:00.001000Z",
+        "gain_verified": true,
+        "muted": false,
+        "receive_path_verified": true,
+        "source_status": "connected",
+        "squelch_open": true,
+        "started_at_utc": "2026-12-13T22:59:59.001000Z"
+      },
+      "capture_id": "future-observation",
+      "evidence_kind": "synthetic_fixture",
+      "fixture_expected": {
+        "reason": "observation_in_future",
+        "state": "unknown"
+      },
+      "label": {
+        "basis": "SYNTHETIC known-stimulus/invalid-observation oracle: future-observation",
+        "independent_of_estimator": true,
+        "method": "controlled_fixture_oracle",
+        "value": "unknown"
+      },
+      "sha256": "e1fdaa03b20b5ed9ad5283e5510cbb965e1dff72f23e4d0306de92b3d1aa65c2",
+      "wav": "inputs/noise-only.wav"
+    },
+    {
+      "capture": {
+        "context": {
+          "frequency_hz": 7100000,
+          "gain_profile": "SYNTHETIC-fixed-integer-stimuli-v1",
+          "mode": "USB",
+          "passband_hz": 2400,
+          "receiver_id": "SYNTHETIC-receiver",
+          "route_id": "SYNTHETIC-pcm-input"
+        },
+        "context_status": "verified",
+        "continuous": true,
+        "ended_at_utc": "2026-12-13T22:59:59Z",
+        "gain_verified": true,
+        "muted": false,
+        "receive_path_verified": true,
+        "source_status": "disconnected",
+        "squelch_open": true,
+        "started_at_utc": "2026-12-13T22:59:58Z"
+      },
+      "capture_id": "disconnected",
+      "evidence_kind": "synthetic_fixture",
+      "fixture_expected": {
+        "reason": "source_disconnected_or_unavailable",
+        "state": "unknown"
+      },
+      "label": {
+        "basis": "SYNTHETIC known-stimulus/invalid-observation oracle: disconnected",
+        "independent_of_estimator": true,
+        "method": "controlled_fixture_oracle",
+        "value": "unknown"
+      },
+      "sha256": "e1fdaa03b20b5ed9ad5283e5510cbb965e1dff72f23e4d0306de92b3d1aa65c2",
+      "wav": "inputs/noise-only.wav"
+    },
+    {
+      "capture": {
+        "context": {
+          "frequency_hz": 7100000,
+          "gain_profile": "SYNTHETIC-fixed-integer-stimuli-v1",
+          "mode": "USB",
+          "passband_hz": 2400,
+          "receiver_id": "SYNTHETIC-receiver",
+          "route_id": "SYNTHETIC-pcm-input"
+        },
+        "context_status": "unsupported",
+        "continuous": true,
+        "ended_at_utc": "2026-12-13T22:59:59Z",
+        "gain_verified": true,
+        "muted": false,
+        "receive_path_verified": true,
+        "source_status": "connected",
+        "squelch_open": true,
+        "started_at_utc": "2026-12-13T22:59:58Z"
+      },
+      "capture_id": "unsupported-context",
+      "evidence_kind": "synthetic_fixture",
+      "fixture_expected": {
+        "reason": "context_unsupported_stale_or_missing",
+        "state": "unknown"
+      },
+      "label": {
+        "basis": "SYNTHETIC known-stimulus/invalid-observation oracle: unsupported-context",
+        "independent_of_estimator": true,
+        "method": "controlled_fixture_oracle",
+        "value": "unknown"
+      },
+      "sha256": "e1fdaa03b20b5ed9ad5283e5510cbb965e1dff72f23e4d0306de92b3d1aa65c2",
+      "wav": "inputs/noise-only.wav"
+    },
+    {
+      "capture": {
+        "context": {
+          "frequency_hz": 7100000,
+          "gain_profile": "SYNTHETIC-fixed-integer-stimuli-v1",
+          "mode": "USB",
+          "passband_hz": 2400,
+          "receiver_id": "SYNTHETIC-receiver",
+          "route_id": "SYNTHETIC-pcm-input"
+        },
+        "context_status": "stale",
+        "continuous": true,
+        "ended_at_utc": "2026-12-13T22:59:59Z",
+        "gain_verified": true,
+        "muted": false,
+        "receive_path_verified": true,
+        "source_status": "connected",
+        "squelch_open": true,
+        "started_at_utc": "2026-12-13T22:59:58Z"
+      },
+      "capture_id": "stale-context",
+      "evidence_kind": "synthetic_fixture",
+      "fixture_expected": {
+        "reason": "context_unsupported_stale_or_missing",
+        "state": "unknown"
+      },
+      "label": {
+        "basis": "SYNTHETIC known-stimulus/invalid-observation oracle: stale-context",
+        "independent_of_estimator": true,
+        "method": "controlled_fixture_oracle",
+        "value": "unknown"
+      },
+      "sha256": "e1fdaa03b20b5ed9ad5283e5510cbb965e1dff72f23e4d0306de92b3d1aa65c2",
+      "wav": "inputs/noise-only.wav"
+    },
+    {
+      "capture": {
+        "context": {
+          "frequency_hz": 7100000,
+          "gain_profile": "SYNTHETIC-fixed-integer-stimuli-v1",
+          "mode": "USB",
+          "passband_hz": 2400,
+          "receiver_id": "SYNTHETIC-receiver",
+          "route_id": "SYNTHETIC-pcm-input"
+        },
+        "context_status": null,
+        "continuous": true,
+        "ended_at_utc": "2026-12-13T22:59:59Z",
+        "gain_verified": true,
+        "muted": false,
+        "receive_path_verified": true,
+        "source_status": "connected",
+        "squelch_open": true,
+        "started_at_utc": "2026-12-13T22:59:58Z"
+      },
+      "capture_id": "missing-context",
+      "evidence_kind": "synthetic_fixture",
+      "fixture_expected": {
+        "reason": "context_unsupported_stale_or_missing",
+        "state": "unknown"
+      },
+      "label": {
+        "basis": "SYNTHETIC known-stimulus/invalid-observation oracle: missing-context",
+        "independent_of_estimator": true,
+        "method": "controlled_fixture_oracle",
+        "value": "unknown"
+      },
+      "sha256": "e1fdaa03b20b5ed9ad5283e5510cbb965e1dff72f23e4d0306de92b3d1aa65c2",
+      "wav": "inputs/noise-only.wav"
+    },
+    {
+      "capture": {
+        "context": {
+          "frequency_hz": 7100000,
+          "gain_profile": "SYNTHETIC-fixed-integer-stimuli-v1",
+          "mode": "USB",
+          "passband_hz": 2400,
+          "receiver_id": "SYNTHETIC-receiver",
+          "route_id": "SYNTHETIC-pcm-input"
+        },
+        "context_status": "verified",
+        "continuous": true,
+        "ended_at_utc": "2026-12-13T22:59:59Z",
+        "gain_verified": false,
+        "muted": false,
+        "receive_path_verified": true,
+        "source_status": "connected",
+        "squelch_open": true,
+        "started_at_utc": "2026-12-13T22:59:58Z"
+      },
+      "capture_id": "gain-unverified",
+      "evidence_kind": "synthetic_fixture",
+      "fixture_expected": {
+        "reason": "gain_verified_not_verified",
+        "state": "unknown"
+      },
+      "label": {
+        "basis": "SYNTHETIC known-stimulus/invalid-observation oracle: gain-unverified",
+        "independent_of_estimator": true,
+        "method": "controlled_fixture_oracle",
+        "value": "unknown"
+      },
+      "sha256": "e1fdaa03b20b5ed9ad5283e5510cbb965e1dff72f23e4d0306de92b3d1aa65c2",
+      "wav": "inputs/noise-only.wav"
+    },
+    {
+      "capture": {
+        "context": {
+          "frequency_hz": 7100000,
+          "gain_profile": "SYNTHETIC-fixed-integer-stimuli-v1",
+          "mode": "USB",
+          "passband_hz": 2400,
+          "receiver_id": "SYNTHETIC-receiver",
+          "route_id": "SYNTHETIC-pcm-input"
+        },
+        "context_status": "verified",
+        "continuous": true,
+        "ended_at_utc": "2026-12-13T22:59:59Z",
+        "gain_verified": true,
+        "muted": false,
+        "receive_path_verified": false,
+        "source_status": "connected",
+        "squelch_open": true,
+        "started_at_utc": "2026-12-13T22:59:58Z"
+      },
+      "capture_id": "path-unverified",
+      "evidence_kind": "synthetic_fixture",
+      "fixture_expected": {
+        "reason": "receive_path_verified_not_verified",
+        "state": "unknown"
+      },
+      "label": {
+        "basis": "SYNTHETIC known-stimulus/invalid-observation oracle: path-unverified",
+        "independent_of_estimator": true,
+        "method": "controlled_fixture_oracle",
+        "value": "unknown"
+      },
+      "sha256": "e1fdaa03b20b5ed9ad5283e5510cbb965e1dff72f23e4d0306de92b3d1aa65c2",
+      "wav": "inputs/noise-only.wav"
+    },
+    {
+      "capture": {
+        "context": {
+          "frequency_hz": 7100000,
+          "gain_profile": "SYNTHETIC-fixed-integer-stimuli-v1",
+          "mode": "USB",
+          "passband_hz": 2400,
+          "receiver_id": "SYNTHETIC-receiver",
+          "route_id": "SYNTHETIC-pcm-input"
+        },
+        "context_status": "verified",
+        "continuous": true,
+        "ended_at_utc": "2026-12-13T22:59:59Z",
+        "gain_verified": true,
+        "muted": false,
+        "receive_path_verified": true,
+        "source_status": "connected",
+        "squelch_open": false,
+        "started_at_utc": "2026-12-13T22:59:58Z"
+      },
+      "capture_id": "squelch-closed",
+      "evidence_kind": "synthetic_fixture",
+      "fixture_expected": {
+        "reason": "squelch_open_not_verified",
+        "state": "unknown"
+      },
+      "label": {
+        "basis": "SYNTHETIC known-stimulus/invalid-observation oracle: squelch-closed",
+        "independent_of_estimator": true,
+        "method": "controlled_fixture_oracle",
+        "value": "unknown"
+      },
+      "sha256": "e1fdaa03b20b5ed9ad5283e5510cbb965e1dff72f23e4d0306de92b3d1aa65c2",
+      "wav": "inputs/noise-only.wav"
+    },
+    {
+      "capture": {
+        "context": {
+          "frequency_hz": 7100000,
+          "gain_profile": "SYNTHETIC-fixed-integer-stimuli-v1",
+          "mode": "USB",
+          "passband_hz": 2400,
+          "receiver_id": "SYNTHETIC-receiver",
+          "route_id": "SYNTHETIC-pcm-input"
+        },
+        "context_status": "verified",
+        "continuous": true,
+        "ended_at_utc": "2026-12-13T22:59:59Z",
+        "gain_verified": true,
+        "muted": true,
+        "receive_path_verified": true,
+        "source_status": "connected",
+        "squelch_open": true,
+        "started_at_utc": "2026-12-13T22:59:58Z"
+      },
+      "capture_id": "input-muted",
+      "evidence_kind": "synthetic_fixture",
+      "fixture_expected": {
+        "reason": "input_muted_or_unknown",
+        "state": "unknown"
+      },
+      "label": {
+        "basis": "SYNTHETIC known-stimulus/invalid-observation oracle: input-muted",
+        "independent_of_estimator": true,
+        "method": "controlled_fixture_oracle",
+        "value": "unknown"
+      },
+      "sha256": "e1fdaa03b20b5ed9ad5283e5510cbb965e1dff72f23e4d0306de92b3d1aa65c2",
+      "wav": "inputs/noise-only.wav"
+    },
+    {
+      "capture": {
+        "context": {
+          "frequency_hz": 7100000,
+          "gain_profile": "SYNTHETIC-fixed-integer-stimuli-v1",
+          "mode": "USB",
+          "passband_hz": 2400,
+          "receiver_id": "SYNTHETIC-receiver",
+          "route_id": "SYNTHETIC-pcm-input"
+        },
+        "context_status": "verified",
+        "continuous": false,
+        "ended_at_utc": "2026-12-13T22:59:59Z",
+        "gain_verified": true,
+        "muted": false,
+        "receive_path_verified": true,
+        "source_status": "connected",
+        "squelch_open": true,
+        "started_at_utc": "2026-12-13T22:59:58Z"
+      },
+      "capture_id": "input-gap",
+      "evidence_kind": "synthetic_fixture",
+      "fixture_expected": {
+        "reason": "continuous_not_verified",
+        "state": "unknown"
+      },
+      "label": {
+        "basis": "SYNTHETIC known-stimulus/invalid-observation oracle: input-gap",
+        "independent_of_estimator": true,
+        "method": "controlled_fixture_oracle",
+        "value": "unknown"
+      },
+      "sha256": "e1fdaa03b20b5ed9ad5283e5510cbb965e1dff72f23e4d0306de92b3d1aa65c2",
+      "wav": "inputs/noise-only.wav"
+    },
+    {
+      "capture": {
+        "context": {
+          "frequency_hz": 7100000,
+          "gain_profile": "SYNTHETIC-fixed-integer-stimuli-v1",
+          "mode": "USB",
+          "passband_hz": 2400,
+          "receiver_id": "SYNTHETIC-receiver",
+          "route_id": "WRONG-SYNTHETIC-route"
+        },
+        "context_status": "verified",
+        "continuous": true,
+        "ended_at_utc": "2026-12-13T22:59:59Z",
+        "gain_verified": true,
+        "muted": false,
+        "receive_path_verified": true,
+        "source_status": "connected",
+        "squelch_open": true,
+        "started_at_utc": "2026-12-13T22:59:58Z"
+      },
+      "capture_id": "wrong-route",
+      "evidence_kind": "synthetic_fixture",
+      "fixture_expected": {
+        "reason": "context_mismatch",
+        "state": "unknown"
+      },
+      "label": {
+        "basis": "SYNTHETIC known-stimulus/invalid-observation oracle: wrong-route",
+        "independent_of_estimator": true,
+        "method": "controlled_fixture_oracle",
+        "value": "unknown"
+      },
+      "sha256": "e1fdaa03b20b5ed9ad5283e5510cbb965e1dff72f23e4d0306de92b3d1aa65c2",
+      "wav": "inputs/noise-only.wav"
+    },
+    {
+      "capture": {
+        "context": {
+          "frequency_hz": 7200000,
+          "gain_profile": "SYNTHETIC-fixed-integer-stimuli-v1",
+          "mode": "USB",
+          "passband_hz": 2400,
+          "receiver_id": "SYNTHETIC-receiver",
+          "route_id": "SYNTHETIC-pcm-input"
+        },
+        "context_status": "verified",
+        "continuous": true,
+        "ended_at_utc": "2026-12-13T22:59:59Z",
+        "gain_verified": true,
+        "muted": false,
+        "receive_path_verified": true,
+        "source_status": "connected",
+        "squelch_open": true,
+        "started_at_utc": "2026-12-13T22:59:58Z"
+      },
+      "capture_id": "wrong-frequency",
+      "evidence_kind": "synthetic_fixture",
+      "fixture_expected": {
+        "reason": "context_mismatch",
+        "state": "unknown"
+      },
+      "label": {
+        "basis": "SYNTHETIC known-stimulus/invalid-observation oracle: wrong-frequency",
+        "independent_of_estimator": true,
+        "method": "controlled_fixture_oracle",
+        "value": "unknown"
+      },
+      "sha256": "e1fdaa03b20b5ed9ad5283e5510cbb965e1dff72f23e4d0306de92b3d1aa65c2",
+      "wav": "inputs/noise-only.wav"
+    },
+    {
+      "capture": {
+        "context": {
+          "frequency_hz": 7100000,
+          "gain_profile": "SYNTHETIC-fixed-integer-stimuli-v1",
+          "mode": "USB",
+          "passband_hz": 2400,
+          "receiver_id": "SYNTHETIC-receiver",
+          "route_id": "SYNTHETIC-pcm-input"
+        },
+        "context_status": "verified",
+        "continuous": true,
+        "ended_at_utc": "2026-12-13T22:59:59Z",
+        "gain_verified": true,
+        "muted": false,
+        "receive_path_verified": true,
+        "source_status": "connected",
+        "squelch_open": true,
+        "started_at_utc": "2026-12-13T22:59:57Z"
+      },
+      "capture_id": "duration-gap",
+      "evidence_kind": "synthetic_fixture",
+      "fixture_expected": {
+        "reason": "capture_duration_mismatch",
+        "state": "unknown"
+      },
+      "label": {
+        "basis": "SYNTHETIC known-stimulus/invalid-observation oracle: duration-gap",
+        "independent_of_estimator": true,
+        "method": "controlled_fixture_oracle",
+        "value": "unknown"
+      },
+      "sha256": "e1fdaa03b20b5ed9ad5283e5510cbb965e1dff72f23e4d0306de92b3d1aa65c2",
+      "wav": "inputs/noise-only.wav"
+    },
+    {
+      "capture": {
+        "context": {
+          "frequency_hz": 7100000,
+          "gain_profile": "SYNTHETIC-fixed-integer-stimuli-v1",
+          "mode": "USB",
+          "passband_hz": 2400,
+          "receiver_id": "SYNTHETIC-receiver",
+          "route_id": "SYNTHETIC-pcm-input"
+        },
+        "context_status": "verified",
+        "continuous": true,
+        "ended_at_utc": "2026-12-13T22:59:59Z",
+        "gain_verified": true,
+        "muted": false,
+        "receive_path_verified": true,
+        "source_status": "connected",
+        "squelch_open": true,
+        "started_at_utc": "2026-12-13T22:59:58Z"
+      },
+      "capture_id": "clipped-input",
+      "evidence_kind": "synthetic_fixture",
+      "fixture_expected": {
+        "reason": "wav_clipped",
+        "state": "unknown"
+      },
+      "label": {
+        "basis": "SYNTHETIC oracle: known tone plus clipping; invalid observation must abstain",
+        "independent_of_estimator": true,
+        "method": "controlled_fixture_oracle",
+        "value": "busy"
+      },
+      "sha256": "3efe7665b45520a0bf7f64cef03bdf9d15a8fa0209cbc4d503dc5d33b60de2e2",
+      "wav": "inputs/clipped.wav"
+    },
+    {
+      "capture": {
+        "context": {
+          "frequency_hz": 7100000,
+          "gain_profile": "SYNTHETIC-fixed-integer-stimuli-v1",
+          "mode": "USB",
+          "passband_hz": 2400,
+          "receiver_id": "SYNTHETIC-receiver",
+          "route_id": "SYNTHETIC-pcm-input"
+        },
+        "context_status": "verified",
+        "continuous": true,
+        "ended_at_utc": "2026-12-13T22:59:59Z",
+        "gain_verified": true,
+        "muted": false,
+        "receive_path_verified": true,
+        "source_status": "connected",
+        "squelch_open": true,
+        "started_at_utc": "2026-12-13T22:59:58Z"
+      },
+      "capture_id": "silent-input",
+      "evidence_kind": "synthetic_fixture",
+      "fixture_expected": {
+        "reason": "wav_silent_or_flatline",
+        "state": "unknown"
+      },
+      "label": {
+        "basis": "SYNTHETIC known-stimulus/invalid-observation oracle: silent-input",
+        "independent_of_estimator": true,
+        "method": "controlled_fixture_oracle",
+        "value": "unknown"
+      },
+      "sha256": "0a8f76d89c709043814cb74f331a4578d17ff61256303bd0019a263d053f86e8",
+      "wav": "inputs/silent.wav"
+    },
+    {
+      "capture": {
+        "context": {
+          "frequency_hz": 7100000,
+          "gain_profile": "SYNTHETIC-fixed-integer-stimuli-v1",
+          "mode": "USB",
+          "passband_hz": 2400,
+          "receiver_id": "SYNTHETIC-receiver",
+          "route_id": "SYNTHETIC-pcm-input"
+        },
+        "context_status": "verified",
+        "continuous": true,
+        "ended_at_utc": "2026-12-13T22:59:59Z",
+        "gain_verified": true,
+        "muted": false,
+        "receive_path_verified": true,
+        "source_status": "connected",
+        "squelch_open": true,
+        "started_at_utc": "2026-12-13T22:59:58Z"
+      },
+      "capture_id": "empty-input",
+      "evidence_kind": "synthetic_fixture",
+      "fixture_expected": {
+        "reason": "wav_empty_or_too_short",
+        "state": "unknown"
+      },
+      "label": {
+        "basis": "SYNTHETIC known-stimulus/invalid-observation oracle: empty-input",
+        "independent_of_estimator": true,
+        "method": "controlled_fixture_oracle",
+        "value": "unknown"
+      },
+      "sha256": "531cd597b25052b4845ef2f3887dec2183240802a93b6e044960de8ba017caa0",
+      "wav": "inputs/empty.wav"
+    },
+    {
+      "capture": {
+        "context": {
+          "frequency_hz": 7100000,
+          "gain_profile": "SYNTHETIC-fixed-integer-stimuli-v1",
+          "mode": "USB",
+          "passband_hz": 2400,
+          "receiver_id": "SYNTHETIC-receiver",
+          "route_id": "SYNTHETIC-pcm-input"
+        },
+        "context_status": "verified",
+        "continuous": true,
+        "ended_at_utc": "2026-12-13T22:59:59Z",
+        "gain_verified": true,
+        "muted": false,
+        "receive_path_verified": true,
+        "source_status": "connected",
+        "squelch_open": true,
+        "started_at_utc": "2026-12-13T22:59:58Z"
+      },
+      "capture_id": "missing-input",
+      "evidence_kind": "synthetic_fixture",
+      "fixture_expected": {
+        "reason": "wav_missing",
+        "state": "unknown"
+      },
+      "label": {
+        "basis": "SYNTHETIC known-stimulus/invalid-observation oracle: missing-input",
+        "independent_of_estimator": true,
+        "method": "controlled_fixture_oracle",
+        "value": "unknown"
+      },
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "wav": "inputs/deliberately-missing.wav"
+    },
+    {
+      "capture": {
+        "context": {
+          "frequency_hz": 7100000,
+          "gain_profile": "SYNTHETIC-fixed-integer-stimuli-v1",
+          "mode": "USB",
+          "passband_hz": 2400,
+          "receiver_id": "SYNTHETIC-receiver",
+          "route_id": "SYNTHETIC-pcm-input"
+        },
+        "context_status": "verified",
+        "continuous": true,
+        "ended_at_utc": "2026-12-13T22:59:59Z",
+        "gain_verified": true,
+        "muted": false,
+        "receive_path_verified": true,
+        "source_status": "connected",
+        "squelch_open": true,
+        "started_at_utc": "2026-12-13T22:59:58Z"
+      },
+      "capture_id": "wrong-hash",
+      "evidence_kind": "synthetic_fixture",
+      "fixture_expected": {
+        "reason": "wav_hash_mismatch",
+        "state": "unknown"
+      },
+      "label": {
+        "basis": "SYNTHETIC known-stimulus/invalid-observation oracle: wrong-hash",
+        "independent_of_estimator": true,
+        "method": "controlled_fixture_oracle",
+        "value": "unknown"
+      },
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "wav": "inputs/noise-only.wav"
+    },
+    {
+      "capture": {
+        "context": {
+          "frequency_hz": 7100000,
+          "gain_profile": "SYNTHETIC-fixed-integer-stimuli-v1",
+          "mode": "USB",
+          "passband_hz": 2400,
+          "receiver_id": "SYNTHETIC-receiver",
+          "route_id": "SYNTHETIC-pcm-input"
+        },
+        "context_status": "verified",
+        "continuous": true,
+        "ended_at_utc": "2026-12-13T22:59:59Z",
+        "gain_verified": true,
+        "muted": false,
+        "receive_path_verified": true,
+        "source_status": "connected",
+        "squelch_open": true,
+        "started_at_utc": "2026-12-13T22:59:58Z"
+      },
+      "capture_id": "truncated-input",
+      "evidence_kind": "synthetic_fixture",
+      "fixture_expected": {
+        "reason": "wav_truncated",
+        "state": "unknown"
+      },
+      "label": {
+        "basis": "SYNTHETIC known-stimulus/invalid-observation oracle: truncated-input",
+        "independent_of_estimator": true,
+        "method": "controlled_fixture_oracle",
+        "value": "unknown"
+      },
+      "sha256": "0881aa12e464cd0f483f97bbc7c42044edb0c3c7bdbe5c99db2ab08e4c2aae38",
+      "wav": "inputs/truncated.wav"
+    }
+  ],
+  "fixture_provenance": {
+    "baseline_revision": "f72f39f2c6b1967efadaed74935472d019b4b66e",
+    "evaluation_time_utc": "2026-12-13T23:00:00Z",
+    "evaluator_sha256": "e1b9491818d581ab0bbcab6d71164091c9ffa5f36798b5ca8824fef127f346d4",
+    "generator": "tools/ic7200-qualification/make-fixtures.py",
+    "generator_sha256": "0967355e8124f7fedc247a342c3904ce3d3337fe1b0ec027faafecf25321651c",
+    "noise_generator": "LCG32: (1664525*x+1013904223) mod 2^32; ((x>>24)&127)-64",
+    "noise_seed": 18624,
+    "scope": "SYNTHETIC ONLY; no devices or physical receive evidence",
+    "tone_generator": "48-sample integer triangle; 1kHz at48kHz; steps500/50/3"
+  },
+  "profile": {
+    "busy_above_dbfs": -30,
+    "channel": 0,
+    "channels": 1,
+    "clear_assessment_supported": true,
+    "clear_below_dbfs": -50,
+    "clear_support_basis": "SYNTHETIC ONLY: generated known-stimulus oracle in make-fixtures.py; no physical/RF clear qualification",
+    "duration_tolerance_ms": 250,
+    "estimator": "ic7200-audio-energy-v1",
+    "expected_context": {
+      "frequency_hz": 7100000,
+      "gain_profile": "SYNTHETIC-fixed-integer-stimuli-v1",
+      "mode": "USB",
+      "passband_hz": 2400,
+      "receiver_id": "SYNTHETIC-receiver",
+      "route_id": "SYNTHETIC-pcm-input"
+    },
+    "max_age_ms": 5000,
+    "min_duration_ms": 1000,
+    "profile_id": "SYNTHETIC-ic7200-contract-v1",
+    "sample_rate_hz": 48000,
+    "silence_floor_dbfs": -100
+  },
+  "schema_version": 1
+}
