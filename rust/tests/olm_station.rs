@@ -451,6 +451,10 @@ async fn release_unconfirmed_inhibits_station_until_simulated_restart() {
         Outcome::ReleaseUnconfirmed
     );
     olm.shutdown().await.unwrap();
+    olm.shutdown().await.unwrap();
+    // A published terminal attempt must also leave no worker retaining the
+    // station manager and its exclusive journal lock after shutdown returns.
+    assert_eq!(Arc::strong_count(&olm), 1);
     drop(olm);
 
     let restarted = fixture.open();

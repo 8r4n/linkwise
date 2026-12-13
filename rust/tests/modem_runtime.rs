@@ -187,6 +187,123 @@ fn abort_is_idempotent_and_late_callbacks_cannot_acknowledge() {
 }
 
 #[test]
+fn host_detach_preserves_unconfirmed_bytes_until_owner_reconciles() {
+    let (mut m, owner, session) = connected(Limits::default());
+    m.enqueue(ZERO, owner, session, vec![0, 255, 13]).unwrap();
+    m.enqueue(ZERO, owner, session, vec![10, 0]).unwrap();
+    let (transmission, _) = m.device_mut().take_transmission().unwrap();
+    let before = m.snapshot();
+    assert_eq!(
+        m.detach(ZERO, Uuid::new_v4(), session),
+        Err(Error::WrongOwner)
+    );
+    assert_eq!(
+        m.detach(ZERO, owner, Uuid::new_v4()),
+        Err(Error::WrongSession)
+    );
+    assert_eq!(m.snapshot(), before);
+
+    m.detach(ZERO, owner, session).unwrap();
+    m.detach(ZERO, owner, session).unwrap();
+    assert_eq!(m.snapshot().failure, Some(Failure::HostDetached));
+    assert_eq!(m.snapshot().bytes.unresolved, 5);
+    assert_eq!(m.snapshot().bytes.pending, 0);
+    assert_eq!(m.snapshot().bytes.outstanding, 0);
+    assert_eq!(m.snapshot().bytes.discarded, 0);
+    assert!(m.snapshot().bytes.balanced());
+    assert!(m.snapshot().release_pending);
+    assert!(m.device().release_requested());
+    assert_eq!(
+        m.retained_blocks(owner, session)
+            .unwrap()
+            .collect::<Vec<_>>(),
+        vec![&[0, 255, 13][..], &[10, 0][..]]
+    );
+
+    m.device_event(ZERO, DeviceEvent::Presented(transmission))
+        .unwrap();
+    m.answer(ZERO, transmission, Answer::Delivered).unwrap();
+    assert_eq!(m.snapshot().bytes.acknowledged, 0);
+    let released = m.device_mut().confirm_release().unwrap();
+    m.device_event(ZERO, released).unwrap();
+    drain(&mut m);
+    assert_eq!(
+        m.begin(ZERO, admission(owner, "W9SSJ", Some("W1AW"))),
+        Err(Error::Busy)
+    );
+    m.abort(ZERO, owner, session).unwrap();
+    assert_eq!(m.snapshot().bytes.unresolved, 0);
+    assert_eq!(m.snapshot().bytes.discarded, 5);
+    assert!(m.snapshot().bytes.balanced());
+}
+
+#[tokio::test(start_paused = true)]
+async fn stopping_the_runner_preserves_queued_and_active_bytes() {
+    use linkwise::modem::runtime::runner;
+    use std::num::NonZeroUsize;
+
+    let (caller, caller_task) = runner::spawn(
+        Limits::default(),
+        SimulatedDevice::default(),
+        NonZeroUsize::new(8).unwrap(),
+    )
+    .unwrap();
+    let (responder, responder_task) = runner::spawn(
+        Limits::default(),
+        SimulatedDevice::default(),
+        NonZeroUsize::new(8).unwrap(),
+    )
+    .unwrap();
+    let owner = Uuid::new_v4();
+    let a = caller
+        .begin(admission(owner, "W9SSJ", Some("W1AW")))
+        .await
+        .unwrap()
+        .unwrap();
+    let b = responder
+        .begin(admission(Uuid::new_v4(), "W1AW", None))
+        .await
+        .unwrap()
+        .unwrap();
+    for caller_turn in [true, false, true, false, true] {
+        let (from, to, session) = if caller_turn {
+            (&caller, &responder, b)
+        } else {
+            (&responder, &caller, a)
+        };
+        let (_, Transmission::Establishment(burst)) = from
+            .complete_simulated_transmission()
+            .await
+            .unwrap()
+            .unwrap()
+            .unwrap()
+        else {
+            panic!("expected handshake");
+        };
+        to.receive_handshake(session, burst).await.unwrap().unwrap();
+    }
+    caller.enqueue(owner, a, &[0, 255]).await.unwrap().unwrap();
+    caller.enqueue(owner, a, &[13]).await.unwrap().unwrap();
+    drop((caller, responder));
+    let stopped = caller_task.await.unwrap();
+    responder_task.await.unwrap();
+    assert_eq!(stopped.snapshot().failure, Some(Failure::RunnerStopped));
+    assert_eq!(stopped.snapshot().bytes.unresolved, 3);
+    assert_eq!(stopped.snapshot().bytes.pending, 0);
+    assert_eq!(stopped.snapshot().bytes.discarded, 0);
+    assert!(stopped.snapshot().bytes.balanced());
+    assert!(!stopped.snapshot().release_pending);
+    assert!(!stopped.device().is_keyed());
+    assert_eq!(
+        stopped
+            .retained_blocks(owner, a)
+            .unwrap()
+            .collect::<Vec<_>>(),
+        vec![&[0, 255][..], &[13][..]]
+    );
+}
+
+#[test]
 fn watchdog_releases_without_session_progress_and_keeps_unresolved_bytes() {
     let (mut m, owner, session) = connected(Limits::default());
     m.enqueue(ZERO, owner, session, vec![1, 2]).unwrap();

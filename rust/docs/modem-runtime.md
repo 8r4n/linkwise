@@ -182,6 +182,72 @@ multi-frame DATA and guarded recovery runs at both bandwidths, with
 intermittent retry failures on repeat. Add `--wide` to the socket regression
 command to exercise both wide modes between Linkwise peers.
 
+## Run one managed native session
+
+Build `linkwise-modemd` with `audio-device`, then run
+`linkwise-modemd --serve-managed-station station.json` from a supervisor that
+owns its stdin and stdout pipes. Use the same station configuration as
+`--serve-station`, including a native `bandwidth` and named input/output devices.
+The journal path identifies one station and must reside in a directory writable
+only by its service account. The process holds an exclusive journal lock until
+its attachment and audio work have stopped. A separate service-account lock
+reserves the named input and output devices before readiness, including when
+another process uses a different station configuration or journal.
+
+Write one JSON line to the private stdin pipe and keep that pipe open:
+
+```json
+{"owner":"OWNER_UUID","epoch":"NEW_EPOCH_UUID","capability":"64_RANDOM_HEX_DIGITS","journal":"/private/station/session.json","max_duration_ms":60000}
+```
+
+Use a fresh epoch and a cryptographically random capability for every child.
+The capability travels through the private pipe and socket prefixes. Readiness
+on stdout reports `owner`, `epoch`, `control_port`, `data_port`, and
+`physical_release_qualified: false`. Both ephemeral ports bind to IPv4 loopback.
+Connect each socket and write the same capability plus LF before protocol bytes.
+The command and DATA proofs share one five-second attachment deadline, bounded
+by `max_duration_ms`. Once both prove possession, the process opens native audio
+and serves that single attachment. Closing either socket or the supervisor pipe,
+reaching the budget, or receiving a stop signal cancels the attachment.
+
+The final stdout line contains `session_receipt`. Its journal records accepted,
+queued, acknowledged, discarded and unresolved byte counts with the owner and
+epoch. It contains no payload. Unexpected disconnects and recovery after a
+process restart keep uncertain bytes unresolved. A new admission is refused
+until those bytes are reconciled. The application must use its own end-to-end
+evidence to decide whether they were acknowledged or discarded:
+
+```sh
+linkwise-modemd --reconcile-session /private/station/session.json \
+  OWNER_UUID EPOCH_UUID ACKNOWLEDGED_BYTES DISCARDED_BYTES
+```
+
+Both counts must refer to the recorded owner and epoch and fit within the
+unresolved count. This command updates the receipt atomically and prints it.
+Use zero for an outcome without new evidence. Reconciliation never resends
+payload. Native audio presentation remains an estimate. Actual radio release
+and timing require the separate conducted commissioning gate.
+
+Run the reusable client probe from the repository root:
+
+```sh
+python3 tools/test-managed-station.py rust/target/debug/linkwise-modemd station.json
+python3 tools/test-managed-station.py rust/target/debug/linkwise-modemd --expect-audio-error
+python3 tools/test-managed-station.py rust/target/debug/linkwise-modemd --cancel-before-attach
+```
+
+The first command authenticates both sockets, checks `VERSION`, and closes the
+supervisor pipe. It requires the configured audio input to provide samples.
+The second creates a configuration with unique nonexistent audio devices and
+verifies that authenticated admission ends with a balanced, inactive receipt
+when audio fails to open. It needs no audio hardware or waveform profile.
+The third closes the supervisor pipe before attaching any socket and verifies
+that the reservation terminates without opening audio. Every probe also checks
+that another process with a different receipt path cannot claim the same native
+devices. They use temporary receipt files and emit the verified receipt on
+stdout. They send no modem connection request. The script's `--help` lists
+prerequisites, cleanup behavior and qualification limits.
+
 ## Native output primitive
 
 With the `audio-device` feature, `linkwise audio-outputs` lists output

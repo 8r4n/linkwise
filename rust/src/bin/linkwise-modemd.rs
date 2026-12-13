@@ -1,11 +1,17 @@
 //! Foreground modem diagnostics, simulations, and loopback host harness.
 #[path = "linkwise-modemd/bench_host.rs"]
 mod bench_host;
+#[cfg(feature = "audio-device")]
+#[path = "linkwise-modemd/native_session.rs"]
+mod native_session;
 #[path = "linkwise-modemd/setup.rs"]
 mod setup;
 #[cfg(feature = "audio-device")]
 #[path = "linkwise-modemd/station.rs"]
 mod station;
+#[cfg(feature = "audio-device")]
+#[path = "linkwise-modemd/station_lease.rs"]
+mod station_lease;
 #[path = "linkwise-modemd/virtual_host.rs"]
 mod virtual_host;
 #[cfg(all(windows, feature = "audio-device"))]
@@ -24,7 +30,7 @@ use uuid::Uuid;
 
 type Modem = Handle<SimulatedDevice>;
 
-const USAGE: &str = "Usage: linkwise-modemd --help | --version | --audio-devices | --check-config FILE | --check-station FILE | --serve-station FILE | --simulate | --simulate-audio PROFILE | --serve-bench CALL [CONTROL_PORT DATA_PORT] | --serve-virtual-bw500 CALL PROFILE [--through-level MAX TONE_PROFILE | --rx-through-7 TONE_PROFILE] [CONTROL_PORT DATA_PORT AUDIO_PORT] | --serve-virtual-wide CALL BANDWIDTH [--through-level MAX TONE_PROFILE] [CONTROL_PORT DATA_PORT AUDIO_PORT] | --serve-managed-virtual-bw500 CALL PROFILE | --virtual-audio-device AUDIO_PORT INPUT_DEVICE OUTPUT_DEVICE";
+const USAGE: &str = "Usage: linkwise-modemd --help | --version | --audio-devices | --check-config FILE | --check-station FILE | --serve-station FILE | --serve-managed-station FILE | --reconcile-session JOURNAL OWNER EPOCH ACKNOWLEDGED DISCARDED | --simulate | --simulate-audio PROFILE | --serve-bench CALL [CONTROL_PORT DATA_PORT] | --serve-virtual-bw500 CALL PROFILE [--through-level MAX TONE_PROFILE | --rx-through-7 TONE_PROFILE] [CONTROL_PORT DATA_PORT AUDIO_PORT] | --serve-virtual-wide CALL BANDWIDTH [--through-level MAX TONE_PROFILE] [CONTROL_PORT DATA_PORT AUDIO_PORT] | --serve-managed-virtual-bw500 CALL PROFILE | --virtual-audio-device AUDIO_PORT INPUT_DEVICE OUTPUT_DEVICE";
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() {
@@ -39,8 +45,33 @@ async fn main() {
     let args: Vec<_> = std::env::args().skip(1).collect();
     if args == ["--help"] || args == ["-h"] {
         println!(
-            "{USAGE}\n\n--audio-devices lists native input and output names.\n--check-config validates the station settings and any configured profile.\n--check-station checks audio input, output format, and local port availability.\n--serve-station runs the configured native modem or receive diagnostics.\n--simulate and --simulate-audio run local modem simulations.\n--serve-bench serves a simulated echo peer over local TCP.\n--serve-virtual-bw500 and --serve-virtual-wide use a loopback waveform cable.\n--through-level enables bidirectional negotiated DATA on the virtual cable (4–13 at 500 Hz, 4–14 at 2300/2750 Hz). --rx-through-7 selects the BW500 ceiling of 7.\n--serve-managed-virtual-bw500 accepts one capability-bound loopback association.\n--virtual-audio-device attaches isolated audio devices to that cable (audio-device build)."
+            "{USAGE}\n\n--audio-devices lists native input and output names.\n--check-config validates the station settings and any configured profile.\n--check-station checks audio input, output format, and local port availability.\n--serve-station runs the configured native modem or receive diagnostics.\n--serve-managed-station admits one supervisor-owned native session from a private stdin JSON line.\n--reconcile-session records acknowledged or discarded bytes for a previous native session.\n--simulate and --simulate-audio run local modem simulations.\n--serve-bench serves a simulated echo peer over local TCP.\n--serve-virtual-bw500 and --serve-virtual-wide use a loopback waveform cable.\n--through-level enables bidirectional negotiated DATA on the virtual cable (4–13 at 500 Hz, 4–14 at 2300/2750 Hz). --rx-through-7 selects the BW500 ceiling of 7.\n--serve-managed-virtual-bw500 accepts one capability-bound loopback association.\n--virtual-audio-device attaches isolated audio devices to that cable (audio-device build)."
         );
+        return;
+    }
+    if let [mode, path] = args.as_slice()
+        && mode == "--serve-managed-station"
+    {
+        #[cfg(feature = "audio-device")]
+        let result = native_session::serve(std::path::Path::new(path)).await;
+        #[cfg(not(feature = "audio-device"))]
+        let result: Result<(), &str> = {
+            let _ = path;
+            Err("Use a Linkwise build with the audio-device feature")
+        };
+        if let Err(error) = result {
+            eprintln!("Managed native session failed: {error}");
+            std::process::exit(1);
+        }
+        return;
+    }
+    if let [mode, journal, owner, epoch, acknowledged, discarded] = args.as_slice()
+        && mode == "--reconcile-session"
+    {
+        if let Err(error) = reconcile_session(journal, owner, epoch, acknowledged, discarded) {
+            eprintln!("Session reconciliation failed: {error}");
+            std::process::exit(1);
+        }
         return;
     }
     if let [mode, path] = args.as_slice()
@@ -138,6 +169,24 @@ async fn main() {
         eprintln!("Simulation failed: {error}");
         std::process::exit(1);
     }
+}
+
+fn reconcile_session(
+    path: &str,
+    owner: &str,
+    epoch: &str,
+    acknowledged: &str,
+    discarded: &str,
+) -> Result<(), Box<dyn std::error::Error>> {
+    use linkwise::host::session::{Identity, SessionLedger};
+    let identity = Identity {
+        owner: owner.parse()?,
+        epoch: epoch.parse()?,
+    };
+    let mut ledger = SessionLedger::open(std::path::Path::new(path))?;
+    ledger.reconcile(identity, acknowledged.parse()?, discarded.parse()?)?;
+    println!("{}", serde_json::to_string(&ledger.snapshot())?);
+    Ok(())
 }
 
 async fn drain(modem: &Modem) -> Result<(), String> {
@@ -295,6 +344,14 @@ impl SimulatedPair {
     }
 
     async fn close(self) -> Result<(), String> {
+        self.close_with(true).await
+    }
+
+    async fn detach(self) -> Result<(), String> {
+        self.close_with(false).await
+    }
+
+    async fn close_with(self, discard: bool) -> Result<(), String> {
         let Self {
             caller,
             responder,
@@ -304,8 +361,17 @@ impl SimulatedPair {
             caller_task,
             responder_task,
         } = self;
-        let a = caller.abort(owner, caller_session).await;
-        let b = responder.abort(owner, responder_session).await;
+        let (a, b) = if discard {
+            (
+                caller.abort(owner, caller_session).await,
+                responder.abort(owner, responder_session).await,
+            )
+        } else {
+            (
+                caller.detach(owner, caller_session).await,
+                responder.detach(owner, responder_session).await,
+            )
+        };
         drop((caller, responder));
         let (caller, responder) = tokio::join!(caller_task, responder_task);
         for runtime in [caller, responder] {

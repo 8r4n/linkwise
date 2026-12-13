@@ -2,6 +2,7 @@
 //! this layer never manufactures CONNECTED, ACKs, or BUFFER advancement.
 
 pub mod reservation;
+pub mod session;
 pub mod tcp;
 
 use crate::api::{Command, CommandDecoder};

@@ -39,6 +39,7 @@ pub enum Failure {
     CaptureDiscontinuity,
     EventOverflow,
     UnpresentedRelease,
+    HostDetached,
     RunnerStopped,
 }
 
@@ -441,7 +442,7 @@ impl<D: ExecutionDevice> Runtime<D> {
         Ok(())
     }
 
-    /// Explicit discard and release, also used on host channel loss. It remains
+    /// Explicit discard and release after the owner reconciles retained bytes. It remains
     /// available when event queues are full; repeated cleanup is idempotent.
     pub fn abort(&mut self, now: Duration, owner: Uuid, session: Uuid) -> Result<(), Error> {
         if now < self.now {
@@ -465,6 +466,20 @@ impl<D: ExecutionDevice> Runtime<D> {
         self.snapshot.state = State::Aborted;
         self.emit(Event::State(State::Aborted));
         self.tick(now)
+    }
+
+    /// Loss of a host channel ends this session without claiming that accepted
+    /// bytes were delivered or explicitly discarded. The owner can inspect the
+    /// retained blocks and reconcile them with `abort` before another session.
+    pub fn detach(&mut self, now: Duration, owner: Uuid, session: Uuid) -> Result<(), Error> {
+        if now < self.now {
+            return Err(Error::StaleTime);
+        }
+        self.session(session)?;
+        self.check_owner(owner)?;
+        self.advance(now)?;
+        self.interrupt(Failure::HostDetached);
+        Ok(())
     }
 
     pub fn tick(&mut self, now: Duration) -> Result<(), Error> {
@@ -698,6 +713,14 @@ impl<D: ExecutionDevice> Runtime<D> {
         if self.events.len() < self.limits.max_events {
             self.events.push_back(Event::Fault(failure));
         }
+    }
+
+    fn interrupt(&mut self, failure: Failure) {
+        self.fault(failure);
+        // Queued bytes also belong to the interrupted owner. A later session
+        // cannot silently adopt them, even if transmission had not begun.
+        self.snapshot.bytes.unresolved += self.snapshot.bytes.pending;
+        self.snapshot.bytes.pending = 0;
     }
 
     fn emit(&mut self, event: Event) {
