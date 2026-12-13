@@ -153,8 +153,11 @@ function Get-CheckedService([string]$State) {
         if ($service -and $service.State -eq $State) { break }
         Start-Sleep -Milliseconds 300
     } while ([DateTime]::UtcNow -lt $deadline)
-    if (-not $service -or $service.State -ne $State -or $service.StartMode -ne 'Manual' -or
-        $service.StartName -ne 'NT AUTHORITY\LocalService') { throw "Unexpected service state for $State" }
+    if (-not $service) { throw "LinkwiseModem service is absent; expected $State." }
+    if ($service.State -ne $State -or $service.StartMode -ne 'Manual' -or
+        $service.StartName -ne 'NT AUTHORITY\LocalService') {
+        throw "Expected $State/Manual/NT AUTHORITY\LocalService; observed $($service.State)/$($service.StartMode)/$($service.StartName)."
+    }
     if ($State -eq 'Running' -and (Get-Process -Id $service.ProcessId).SessionId -ne 0) {
         throw 'The service is running outside Session 0'
     }
