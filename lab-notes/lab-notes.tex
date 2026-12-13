@@ -5072,9 +5072,11 @@ possible NIST timing signal was suggested, but source identity is
 unconfirmed and supplies no transmitter or propagation ground truth.
 The three later clips have no independent labels. Later CAT observations
 cannot retroactively establish the earlier captures' tuned context or gain.
-The physical assessment therefore remains conservatively unknown where
-gain, contemporaneous context or independent labeling is missing, with
-channel-clear withheld. Quiet audio does not establish an RF-clear channel.
+All five physical predictions were unknown because the capture validity
+and contemporaneous receiver-context requirements were not met; every
+result withheld channel-clear. The one independent busy label and four
+missing labels are reported separately: labels do not drive predictions.
+Quiet audio does not establish an RF-clear channel.
 
 \textbf{Synthetic limits and real backend loss.}
 The separately retained, reproducible fixture corpus has 25 attempted
@@ -5110,6 +5112,66 @@ the distinct scopes of
 \href{https://github.com/8r4n/linkwise/issues/59}{issue~\#59}.
 After collection, the temporary backend was stopped; no corresponding
 serial/audio descriptor or port 4532 listener remained open.
+
+\clearpage
+\thispagestyle{fancy}
+\subsection{Validation and retained evidence}
+
+\textbf{Implementation findings.}
+The first observer pilot rejected hardware responses because Python 3.8
+could not parse the server's nanosecond RFC3339 timestamps. The corrected
+parser truncates fractional precision downward to microseconds and preserves
+the original response text. The failed pilot remains unchanged in the
+private evidence.
+
+The observer distinguishes an unavailable control catalog from unsupported
+radio telemetry. A final backend or transport failure invalidates earlier
+usable state. The exact PTT-disabled \texttt{RPRT -11} remains unknown PTT
+without invalidating successful frequency/mode reads or inventing a released
+PTT value. Capture validation checks bounded PCM payloads and headers,
+retains timeout diagnostics, stops on incomplete attempts and refuses
+existing outputs. New reports include script hashes; earlier receipts
+retain their bytes and explicitly lack historical tool hashes.
+
+\textbf{Physical and replay results.}
+The physical evaluation retained all five attempts: zero busy, zero clear
+and five unknown predictions, with five captures rejected by validity or
+context gates. Only one exact WAV has an independent busy label; four
+attempts have no accepted independent label. The separate replay of that
+labeled clip at one second of age still abstained because contemporaneous
+gain, squelch and CAT context were missing. Its audible activity is not
+retroactive proof of those settings, and zero clear decisions in this
+small set do not estimate a physical false-clear rate.
+
+A controlled clock replay of a recorded hardware response accepted the
+inclusive 5,000~ms response-age limit and rejected 5,001~ms, 60,000~ms and
+a timestamp 2,001~ms into the future. Rejected cases retained no usable
+values, and every case withheld channel-clear. This tests the timestamp
+gate, not a physical radio freeze or independently measured field age.
+After the guarded backend restart, a final three-read run returned fresh
+partial snapshots at 15,000,000~Hz, USB and 2,400~Hz, with PTT still unknown.
+
+\textbf{Verification, publication and hand-off.}
+All 48 offline tests passed on the Mac with Python 3.9.6 and natively on
+Xavier with Python 3.8.10. The retained synthetic corpus reproduced exactly
+on both hosts. The
+\href{https://github.com/8r4n/linkwise/actions/runs/49180211382}{Python 3.8/3.12 qualification workflow}
+and \href{https://github.com/8r4n/linkwise/actions/runs/49180211245}{website build and checks}
+passed for the reviewed candidate. These software checks add no physical
+RF-clear or transmit evidence.
+
+\href{https://github.com/8r4n/linkwise/pull/74}{PR~\#74} merged the report,
+utilities, sanitized evidence and rebuilt lab notes on 13 December 2026 as
+\pathtext{e6f62edadfcc42c82c17dd2908654ca041799945}.
+The merged tree matched the reviewed and tested tree. Raw off-air audio
+and deployment identifiers remain private. A copy of the evidence was
+retained on Xavier's home SSD, and the four original WAV hashes were
+verified after transfer. This archive is distinct from the reusable public
+synthetic corpus and sanitized reports.
+
+Issue~\#48 remains open for its hardware-inhibit clause; issues~\#49 and
+\#73 retain the separate qualifications described above. Preparing this
+entry involved no further radio operation or physical interlock test.
 
 \clearpage
 \section{Next work}
