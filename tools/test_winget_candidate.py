@@ -29,7 +29,7 @@ class CandidateTrialTests(unittest.TestCase):
             digest = hashlib.sha256(path.read_bytes()).hexdigest()
             path.with_suffix(".exe.sha256").write_text(f"{digest}  {path.name}\r\n", encoding="ascii")
 
-    def run_trials(self, suite, fail=None):
+    def run_trials(self, suite, fail=None, cleanup=False):
         evidence = self.root / suite
         commands = []
         def invoke(command, *, check):
@@ -41,6 +41,8 @@ class CandidateTrialTests(unittest.TestCase):
 
         argv = ["candidate", "--suite", suite, "--asset-dir", str(self.assets), "--arch", "x64",
                 "--previous-installer", str(self.old), "--evidence-dir", str(evidence)]
+        if cleanup:
+            argv.append("--cleanup-empty-test-station-directory")
         with patch.object(sys, "argv", argv), patch.object(driver.subprocess, "run", side_effect=invoke):
             if fail:
                 with self.assertRaises(SystemExit) as context:
@@ -70,6 +72,12 @@ class CandidateTrialTests(unittest.TestCase):
         _, results = self.run_trials("all", "direct-setup")
         self.assertEqual(list(results), ["direct-setup", "winget-default", "winget-silent"])
         self.assertEqual(results["direct-setup"]["exitCode"], 1)
+
+    def test_cleanup_requires_explicit_opt_in_and_is_forwarded_to_all_trials(self):
+        commands, _ = self.run_trials("all")
+        self.assertTrue(all("-CleanupEmptyTestStationDirectory" not in argv for _, argv in commands))
+        commands, _ = self.run_trials("winget", cleanup=True)
+        self.assertTrue(all("-CleanupEmptyTestStationDirectory" in argv for _, argv in commands))
 
     def test_isolated_winget_modes_propagate_failures(self):
         for suite, mode in (("winget-default", "DefaultProgress"), ("winget-silent", "Silent")):

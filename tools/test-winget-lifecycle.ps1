@@ -23,7 +23,8 @@ param(
     [ValidateSet('All','Silent','DefaultProgress')][string] $RunMode = 'All',
     [string] $DirectInstaller,
     [switch] $Catalog,
-    [switch] $RequireSigned
+    [switch] $RequireSigned,
+    [switch] $CleanupEmptyTestStationDirectory
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -341,6 +342,7 @@ foreach ($case in $cases) { $report.cases[$case] = [ordered]@{ status = 'not-run
 $restoreLocalManifestSetting = $false
 $activeCase = $null
 $setupSigner = $null
+$stationDirectoryInitiallyExisted = Test-Path -LiteralPath $stationDirectory
 try {
     Assert-CleanInstallLocations
     if (Test-Path -LiteralPath $stationDirectory) {
@@ -447,6 +449,19 @@ try {
             Assert-CleanInstallLocations
             $entry.fixturesAfterUninstall = Assert-FixturesUnchanged $entry.fixturesBefore
             Remove-Item -LiteralPath $stationFile, $profileFile
+            if ($CleanupEmptyTestStationDirectory -or -not $stationDirectoryInitiallyExisted) {
+                # CI can opt in for its pre-existing smoke-test directory.
+                # Otherwise only clean up a directory created by this run.
+                # Verify the target remains trusted and empty in either case.
+                $dir = Get-Item -Force -LiteralPath $stationDirectory
+                if (-not $dir.PSIsContainer -or ($dir.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
+                    @(Get-ChildItem -Force -LiteralPath $stationDirectory).Count -or
+                    (Get-Acl -LiteralPath $stationDirectory).GetOwner([Security.Principal.SecurityIdentifier]).Value -notin
+                        @('S-1-5-18', 'S-1-5-32-544')) {
+                    throw 'Refusing to remove an untrusted or nonempty test station directory.'
+                }
+                Remove-Item -LiteralPath $stationDirectory
+            }
             $entry.status = 'passed'
         } catch {
             $report.cases[$case].status = 'failed'

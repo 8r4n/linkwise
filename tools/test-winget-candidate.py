@@ -22,6 +22,8 @@ def main():
     parser.add_argument("--previous-installer", required=True, type=Path)
     parser.add_argument("--evidence-dir", required=True, type=Path)
     parser.add_argument("--require-signed", action="store_true")
+    parser.add_argument("--cleanup-empty-test-station-directory", action="store_true",
+                        help="On a disposable host, remove the verified empty test station directory between trials")
     parser.add_argument("--suite", choices=("all", "direct", "winget", "winget-default", "winget-silent"),
                         default="all", help="Run all trials or select independent Setup or WinGet trials")
     args = parser.parse_args()
@@ -52,6 +54,8 @@ def main():
                    "-EvidenceDirectory", str(evidence / label), *extra]
         if args.require_signed:
             command.append("-RequireSigned")
+        if args.cleanup_empty_test_station_directory:
+            command.append("-CleanupEmptyTestStationDirectory")
         result = subprocess.run(command, check=False)
         results[label] = {"exitCode": result.returncode,
                           "status": "passed" if result.returncode == 0 else "failed"}

@@ -149,7 +149,7 @@ jobs:
         run: |
           $old = @(Get-ChildItem previous-artifacts -Filter 'linkwise-modem-0.1.0-windows-*.exe')
           if ($old.Count -ne 1) { throw 'Expected one older native installer' }
-          python tools/test-winget-candidate.py --suite direct --asset-dir installer-artifacts --arch $env:WINGET_ARCH --previous-installer $old[0].FullName --evidence-dir direct-evidence
+          python tools/test-winget-candidate.py --suite direct --asset-dir installer-artifacts --arch $env:WINGET_ARCH --previous-installer $old[0].FullName --evidence-dir direct-evidence --cleanup-empty-test-station-directory
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Keep the native installer lifecycle evidence
         if: always() && matrix.os == 'windows'
@@ -199,7 +199,7 @@ jobs:
           ./tools/prepare-winget-test-host.ps1
           $old = @(Get-ChildItem previous-artifacts -Filter 'linkwise-modem-0.1.0-windows-*.exe')
           if ($old.Count -ne 1) { throw 'Expected one older native installer' }
-          python tools/test-winget-candidate.py --suite "winget-$env:WINGET_MODE" --asset-dir installer-artifacts --arch $env:WINGET_ARCH --previous-installer $old[0].FullName --evidence-dir winget-evidence
+          python tools/test-winget-candidate.py --suite "winget-$env:WINGET_MODE" --asset-dir installer-artifacts --arch $env:WINGET_ARCH --previous-installer $old[0].FullName --evidence-dir winget-evidence --cleanup-empty-test-station-directory
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Save WinGet lifecycle results
         if: always()
@@ -329,7 +329,7 @@ jobs:
           $old = @(Get-ChildItem previous-artifacts -Filter '*.exe')
           if ($old.Count -ne 1) { throw 'Expected one older native installer' }
           $digest = ((Get-Content -LiteralPath ($old[0].FullName + '.sha256') -Raw) -split '\s+')[0]
-          ./tools/test-winget-lifecycle.ps1 -ManifestDirectory $directory -ExpectedArchitecture ${{ matrix.arch }} -PreviousInstaller $old[0].FullName -PreviousInstallerSha256 $digest -EvidenceDirectory public-evidence
+          ./tools/test-winget-lifecycle.ps1 -ManifestDirectory $directory -ExpectedArchitecture ${{ matrix.arch }} -PreviousInstaller $old[0].FullName -PreviousInstallerSha256 $digest -EvidenceDirectory public-evidence -CleanupEmptyTestStationDirectory
       - name: Save evidence for the public assets
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
