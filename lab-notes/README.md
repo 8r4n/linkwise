@@ -37,6 +37,10 @@ the absent independent interlock remain explicit; no RF-clear or transmit
 qualification is claimed.
 Issue #48 remains open for its physical transmit-inhibit clause; separate
 physical clear-assessment qualification is tracked in issue #73.
+The validation addendum records the initial timestamp-parser failure and
+correction, exact physical abstention and label counts, stale-response replay,
+the final three readbacks, 48 passing tests on each host, successful CI,
+PR #74's merge and the verified private evidence copy on Xavier's SSD.
 
 When Tectonic is available instead of latexmk, the equivalent lab-notes build is:
 
