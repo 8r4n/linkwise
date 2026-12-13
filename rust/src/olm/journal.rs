@@ -17,9 +17,20 @@ pub(super) struct Record<T> {
     pub event: T,
 }
 
+// Release ownership explicitly before closing the descriptor. A concurrently
+// spawned child can retain the same open file description until it executes.
+// Closing only the parent descriptor would leave its lock held in that window.
+struct JournalLock(File);
+
+impl Drop for JournalLock {
+    fn drop(&mut self) {
+        let _ = FileExt::unlock(&self.0);
+    }
+}
+
 pub(super) struct Journal {
     dir: PathBuf,
-    _lock: File,
+    _lock: JournalLock,
     sequence: u64,
     faulted: bool,
 }
@@ -43,6 +54,7 @@ impl Journal {
                 Error::Io(error)
             }
         })?;
+        let lock = JournalLock(lock);
         let mut sequence = 0;
         let mut records = Vec::new();
         for entry in fs::read_dir(dir)? {
@@ -121,5 +133,32 @@ impl Journal {
         #[cfg(unix)]
         File::open(&self.dir)?.sync_all()?;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn open(path: &Path) -> Result<Journal> {
+        Journal::open::<serde_json::Value>(path, |_, _| Ok(()))
+    }
+
+    #[test]
+    fn dropping_owner_releases_lock_despite_an_inherited_descriptor() {
+        let directory = tempfile::tempdir().unwrap();
+        let journal = open(directory.path()).unwrap();
+        // A concurrent fork can retain the same open file description until
+        // the child executes, even when close-on-exec is set. A duplicate
+        // keeps that inheritance window open deterministically in this test.
+        let inherited = journal._lock.0.try_clone().unwrap();
+        drop(journal);
+
+        let replacement = open(directory.path()).unwrap();
+        assert!(open(directory.path()).is_err());
+        drop(inherited);
+        assert!(open(directory.path()).is_err());
+        drop(replacement);
+        assert!(open(directory.path()).is_ok());
     }
 }
