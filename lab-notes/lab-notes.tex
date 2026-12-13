@@ -4771,28 +4771,25 @@ with a known input. The peer-network bench can independently
 Windows qualification remains deferred.
 
 \textbf{13 December bench work --- session ownership and recovery.}
-Each managed modem child already checked its private credential on each
+Each managed modem child already checked a private credential on each
 port. For \href{https://github.com/8r4n/linkwise/issues/47}{issue~\#47},
-we made the command and DATA sockets a single-use pair. The pair becomes
-available after both sockets validate the same credential and shares a
-five-second attachment deadline with virtual audio. A loopback test
-rejected a second child's credential and a retired credential. It recovered
-the early command and binary DATA bytes exactly. In a radio-free macOS trial
-through MCP, the station cleaned up its modem children after an abort.
-A new attempt delivered the 23-byte and 26-byte attachments exactly.
+command and DATA sockets now form one validated pair with the same
+five-second deadline as virtual audio. Loopback tests rejected other and
+retired credentials and preserved early bytes. An MCP abort trial reaped
+both children, then a new attempt delivered exact 23-byte and 26-byte
+attachments.
 
-The separate native preview still accepts legacy command and DATA sockets
-without credentials. It now retires a waiting socket if it observes EOF
-before pairing or the early input exceeds 8~KiB. Radio-free Mac tests
-covered either socket arriving first, preserved exactly 8~KiB of early
-input, rejected 8~KiB plus one byte, and streamed 256~KiB on an
-established pair.
+The native preview's legacy listener retires a waiting socket on observed
+EOF or more than 8~KiB of early input. Mac tests covered either socket
+arriving first, exactly 8~KiB of early input, rejection at 8~KiB plus one
+byte, and 256~KiB of established streaming.
 
 We extended the same reservation to the native modem. An authenticated
 command and DATA pair belongs to one owner and session epoch. Playback,
 cancellation and local output release carry that identity and a unique
-transmission token. Stale callbacks cannot complete a cancelled or newer
-operation. Exclusive leases also prevent two managers with different
+transmission token. A persisted playback sequence prevents reuse of a
+completed token by an older admission. Stale callbacks cannot complete a
+cancelled or newer operation. Exclusive leases prevent managers with different
 journals from claiming the same input or output device.
 
 Before accepting DATA, the modem durably records its byte counts in an
@@ -4802,14 +4799,18 @@ restart preserve uncertain bytes as unresolved. A later admission waits
 for the original owner's explicit reconciliation. Reconciliation records
 the outcome without resubmitting DATA.
 
-Radio-free regressions passed for command and DATA EOF, abort and
-supervisor stop during blocked playback, stale completion after restart,
-backpressure and partial acknowledgment before reset. The portable
-runtime also retains outstanding and queued bytes after transport loss.
-A native launch with an unavailable input verified admission and cleanup
-of the device lease. These results establish implementation behavior
-without a radio. Continuous-integration results are pending in
-\href{https://github.com/8r4n/linkwise/pull/64}{PR~\#64}.
+A BW500 final \texttt{OverNak} retry now preserves an already acknowledged
+prefix and sends the uncertain suffix. A synthetic control-waveform
+regression failed on the previous handler and passed with the fix.
+
+Radio-free regressions passed for both host EOFs, abort and supervisor
+stop during blocked playback, stale callbacks, backpressure and partial
+acknowledgment. Transport detach takes priority over a due retry. The
+portable runtime retains outstanding and queued bytes after loss. A
+missing-input native launch verified admission and lease cleanup.
+All 198 tests in the audio-enabled suite passed locally at
+\texttt{f30ca8c}. \href{https://github.com/8r4n/linkwise/pull/64}{PR~\#64}
+records continuous-integration results. These tests used no radio.
 Physical inhibit and conducted commissioning remain in
 \href{https://github.com/8r4n/linkwise/issues/49}{issue~\#49}
 and \href{https://github.com/8r4n/linkwise/issues/59}{issue~\#59}.
