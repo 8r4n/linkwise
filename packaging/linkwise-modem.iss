@@ -103,13 +103,16 @@ begin
     '$ErrorActionPreference = ''Stop''; try { ' +
     '$p = Join-Path $env:ProgramData ''Linkwise''; ' +
     '$acl = [System.Security.AccessControl.DirectorySecurity]::new(); ' +
-    '$acl.SetSecurityDescriptorSddlForm(''O:BAG:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;GRGX;;;LS)''); ' +
+    '$sections = [System.Security.AccessControl.AccessControlSections]::Owner -bor ' +
+    '[System.Security.AccessControl.AccessControlSections]::Group -bor ' +
+    '[System.Security.AccessControl.AccessControlSections]::Access; ' +
+    '$acl.SetSecurityDescriptorSddlForm(''O:BAG:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;GRGX;;;LS)'', $sections); ' +
     'if (Test-Path -LiteralPath $p) { ' +
     '$d = Get-Item -LiteralPath $p -Force; if (!$d.PSIsContainer -or ' +
     '($d.Attributes -band [IO.FileAttributes]::ReparsePoint)) { exit 1 }; ' +
     '$old = Get-Acl -LiteralPath $p; ' +
     'if ($old.GetOwner([System.Security.Principal.SecurityIdentifier]).Value -notin ' +
-    '@(''S-1-5-18'', ''S-1-5-32-544'')) { exit 1 }; Set-Acl -LiteralPath $p -AclObject $acl ' +
+    '@(''S-1-5-18'', ''S-1-5-32-544'')) { exit 1 }; $d.SetAccessControl($acl) ' +
     '} else { [IO.Directory]::CreateDirectory($p, $acl) | Out-Null } ' +
     '} catch { exit 1 }');
 end;
