@@ -33,6 +33,7 @@ pub struct RankingInputs {
     implementation_id: String,
     inventory: Option<Snapshot>,
     inventory_refresh_failed: bool,
+    forecast_source_document_id: Option<String>,
     forecast_document_id: Option<String>,
     forecast_document: Option<ForecastFile>,
     forecast_warning: Option<String>,
@@ -143,6 +144,18 @@ pub(super) fn capture(service: &Olm, state: &State, now: DateTime<Utc>) -> Resul
         },
         None => (None, Some("forecast_source_unconfigured".into())),
     };
+    let forecast_source_document_id = document.as_ref().map(fingerprint).transpose()?;
+    let visible_channel_ids: BTreeSet<_> = state
+        .inventory
+        .as_ref()
+        .into_iter()
+        .flat_map(Snapshot::channels)
+        .map(Channel::id)
+        .collect();
+    // Preserve validation of the entire source above, then retain only values
+    // already visible to this profile. Unrelated provider rows are hash-only
+    // provenance and never become observable through a replay response.
+    let document = document.map(|source| source.scoped(&visible_channel_ids));
     let mut relevant = BTreeMap::new();
     if let (Some(snapshot), Some(shadow)) = (&state.inventory, &service.config.shadow) {
         let channel_ids: BTreeSet<_> = snapshot.channels().iter().map(Channel::id).collect();
@@ -192,6 +205,7 @@ pub(super) fn capture(service: &Olm, state: &State, now: DateTime<Utc>) -> Resul
         implementation_id: implementation_id()?,
         inventory: state.inventory.clone(),
         inventory_refresh_failed: state.refresh_error.is_some(),
+        forecast_source_document_id,
         forecast_document_id: document.as_ref().map(fingerprint).transpose()?,
         forecast_document: document,
         forecast_warning: warning,

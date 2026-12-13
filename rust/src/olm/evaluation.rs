@@ -115,6 +115,7 @@ fn validate(manifest: &Value) -> Result<()> {
         ("attempt_budget", 3),
         ("deadline_ms", 30000),
         ("wait_step_ms", 5000),
+        ("observation_tick_ms", 1),
         ("session_limit_seconds", 20),
         ("cooldown_seconds", 20),
         ("switch_cost_bp", 200),
@@ -399,7 +400,13 @@ async fn run_case(
                 .ok_or_else(|| invalid("policy selected unknown channel"))?;
             let duration_ms = u64::from(world.channels[index].duration_ms)
                 .min(number(manifest, "session_limit_seconds")? * 1000);
-            tokio::time::advance(Duration::from_millis(duration_ms)).await;
+            // Tokio timers round deadlines to their millisecond delivery tick.
+            // Charge the same fixed observation tick to both policies so a
+            // fractional initial Instant cannot change settling or timestamps.
+            tokio::time::advance(Duration::from_millis(
+                duration_ms + number(manifest, "observation_tick_ms")?,
+            ))
+            .await;
             let mut terminal = None;
             for _ in 0..1000 {
                 tokio::task::yield_now().await;

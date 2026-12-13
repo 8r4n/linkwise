@@ -254,3 +254,68 @@ async fn evaluator_clock_advances_all_observations_and_rejects_non_scripted_prof
         Err(Error::Denied(_))
     ));
 }
+
+#[tokio::test]
+async fn replay_scopes_forecast_values_but_preserves_full_source_validation() {
+    #[derive(serde::Serialize)]
+    struct SourceDocument {
+        version: u8,
+        forecasts: Vec<linkwise::olm::Forecast>,
+    }
+    for invalid in [false, true] {
+        let fixture = Fixture::new("select");
+        let mut source: Value =
+            serde_json::from_slice(&fs::read(fixture.path("forecast.json")).unwrap()).unwrap();
+        let mut unrelated = source["forecasts"][0].clone();
+        unrelated["channel_id"] = json!("SECRET/VARA-HF/PRIVATE/7300000/7301500/500");
+        unrelated["inputs_id"] = json!("private-never-visible");
+        if invalid {
+            unrelated["model"] = json!("unsupported-private-model");
+        }
+        source["forecasts"].as_array_mut().unwrap().push(unrelated);
+        fixture.write("forecast.json", &source);
+        let document = SourceDocument {
+            version: 1,
+            forecasts: serde_json::from_value(source["forecasts"].clone()).unwrap(),
+        };
+        let source_id = format!(
+            "{:x}",
+            Sha256::digest(serde_json::to_vec(&document).unwrap())
+        );
+        let service = fixture.open();
+        let (id, page) = rank(&service).await;
+        let result = serde_json::to_value(service.replay_ranking(id).await.unwrap()).unwrap();
+        assert_eq!(result["status"], "matched");
+        assert_eq!(result["inputs"]["forecast_source_document_id"], source_id);
+        assert_ne!(result["inputs"]["forecast_document_id"], source_id);
+        assert_eq!(
+            result["inputs"]["forecast_document"]["forecasts"]
+                .as_array()
+                .unwrap()
+                .len(),
+            2
+        );
+        let public_inputs = serde_json::to_string(&result["inputs"]).unwrap();
+        assert!(
+            !public_inputs.contains("SECRET") && !public_inputs.contains("private-never-visible")
+        );
+        if invalid {
+            assert_eq!(page["forecast_warning"], "invalid forecast");
+            assert!(
+                page["entries"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .all(|entry| entry["utility_bp"].is_null())
+            );
+        } else {
+            assert!(page["forecast_warning"].is_null());
+        }
+        drop(service);
+        fs::remove_file(fixture.path("forecast.json")).unwrap();
+        let restarted = fixture.open();
+        let replay = serde_json::to_value(restarted.replay_ranking(id).await.unwrap()).unwrap();
+        assert_eq!(replay["status"], "matched");
+        assert_eq!(replay["recomputed"], page);
+    }
+}

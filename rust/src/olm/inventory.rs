@@ -352,6 +352,20 @@ pub(super) struct ForecastFile {
     forecasts: Vec<Forecast>,
 }
 
+impl ForecastFile {
+    pub(super) fn scoped(&self, visible: &BTreeSet<String>) -> Self {
+        Self {
+            version: self.version,
+            forecasts: self
+                .forecasts
+                .iter()
+                .filter(|row| visible.contains(&row.channel_id))
+                .cloned()
+                .collect(),
+        }
+    }
+}
+
 pub(super) fn forecast_file(path: &Path) -> Result<ForecastFile> {
     read_json(path)
 }

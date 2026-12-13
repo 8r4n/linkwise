@@ -1,7 +1,7 @@
 {
   "version": 1,
   "experiment_id": "station-policy-heldout-v1",
-  "description": "Synthetic station-tool evaluation. Frozen before development or held-out results. No RF or CMS/recipient claim.",
+  "description": "Synthetic station-tool evaluation. Original families, policies, seed splits, budgets and metrics were declared before development. A fixed 1 ms timer observation tick was added after a retained zero-case failed development launch and before held-out evaluation. No RF or CMS/recipient claim.",
   "generator_version": "station-world-v1",
   "baseline_policy": "production-rank-v1",
   "comparison_policy": "freshest-eligible-v1",
@@ -24,6 +24,7 @@
   "attempt_budget": 3,
   "deadline_ms": 30000,
   "wait_step_ms": 5000,
+  "observation_tick_ms": 1,
   "session_limit_seconds": 20,
   "cooldown_seconds": 20,
   "switch_cost_bp": 200,
@@ -40,5 +41,5 @@
     "resampling_seed": 20261213,
     "scope": "Resampling uncertainty over these synthetic seed clusters only. No physical, field or fitted population confidence claim."
   },
-  "separation": "Policy selectors receive a typed station ranking observation only. Evaluator-only generator state, seed, future observations and per-channel outcomes are not fields of that observation. The scripted backend contains current persistent outcomes but is never provided to either selector."
+  "separation": "Policy selectors receive a typed station ranking observation only. Evaluator-only generator state, seed, future observations and per-channel outcomes are not fields of that observation. The scripted backend contains current persistent outcomes but is never provided to either selector. The evaluator advances one extra millisecond after each scripted completion bound to observe Tokio timer delivery independently of timer rounding; both policies incur the same fixed observation tick."
 }

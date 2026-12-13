@@ -8,6 +8,9 @@ use std::fs;
 async fn paired_development_is_reproducible_and_keeps_outcome_boundaries() {
     let manifest: Value = serde_json::from_str(DEFAULT_MANIFEST).unwrap();
     let directory = tempfile::tempdir().unwrap();
+    // Exercise fractional timer origins, which exposed a release-only driver
+    // failure when the clock advanced to the deadline but not its delivery tick.
+    tokio::time::advance(std::time::Duration::from_nanos(123_456)).await;
     let first = run(
         &manifest,
         Split::Development,
@@ -15,6 +18,7 @@ async fn paired_development_is_reproducible_and_keeps_outcome_boundaries() {
     )
     .await
     .unwrap();
+    tokio::time::advance(std::time::Duration::from_nanos(777)).await;
     let second = run(
         &manifest,
         Split::Development,
