@@ -349,6 +349,27 @@ try {
             @(Get-ChildItem -LiteralPath $stationDirectory -Force).Count) {
             throw 'Refusing to use an existing station directory containing data or a redirection.'
         }
+        # Reproduce Setup's existing-directory ACL branch under the same
+        # Windows PowerShell version. Setup suppresses its exception text.
+        $aclProbe = @'
+$ErrorActionPreference = 'Stop'
+$p = Join-Path $env:ProgramData 'Linkwise'
+try {
+    $acl = [System.Security.AccessControl.DirectorySecurity]::new()
+    $acl.SetSecurityDescriptorSddlForm('O:BAG:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;GRGX;;;LS)')
+    $old = Get-Acl -LiteralPath $p
+    $owner = $old.GetOwner([System.Security.Principal.SecurityIdentifier]).Value
+    Write-Output "ownerSid=$owner"
+    if ($owner -notin @('S-1-5-18', 'S-1-5-32-544')) { throw 'Untrusted directory owner' }
+    Set-Acl -LiteralPath $p -AclObject $acl
+    Write-Output 'setAcl=success'
+} catch {
+    Write-Output "errorType=$($_.Exception.GetType().FullName)"
+    Write-Output "error=$($_.Exception.Message.Replace($p, '[station directory]'))"
+}
+'@
+        $encodedProbe = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($aclProbe))
+        $report.stationDirectoryProbe = Invoke-BenchCommand 'station-directory-probe' powershell.exe @('-NoProfile', '-NonInteractive', '-EncodedCommand', $encodedProbe)
     }
     if ($DirectInstaller) {
         $setup = Get-Item -LiteralPath $DirectInstaller
