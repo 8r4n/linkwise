@@ -65,8 +65,8 @@ returned BP receipt and a forward relay hop including LWN1 acceptance. The hop
 budget omits the end-to-end BP receipt and retains all observed other overhead.
 It evaluates each boundary at both original window sizes, uses the slower role
 and caps evaluated payload capacity at 256 bytes. The synthetic simulator still
-accounts for its existing 112-byte envelope and control allowance. Source
-confirmation, radio retuning, physical audio presentation, PTT release, energy,
+accounts for its existing 112-byte envelope and control allowance. Multi-hop
+source-confirmation timing, radio retuning, physical audio presentation, PTT release, energy,
 propagation and real interference require other measurements.
 
 All ten declared trials passed exact payload and returned-receipt checks. The logs
