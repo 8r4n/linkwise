@@ -64,6 +64,16 @@ control only if the returned catalog says that exact ID is readable. Optional
 `--extra-control` IDs have the same catalog check. An advertisement of writable
 controls under the forced read-only configuration stops the observation.
 There is no generic raw CAT input or write/PTT-request escape hatch.
+
+Add `--all-controls` to the example command for a full sweep. The observer
+appends discovered IDs after the defaults and any extra IDs, deduplicates
+them and records unreadable entries without querying them. Each readable
+ID gets one individual call while transport remains usable. Inspect
+`control_inventory` for failed reads and placeholder values even on exit
+code zero. Successful envelopes can contain zero Hz or empty split modes.
+Hamlib may select a VFO during startup or readback. Use the reviewed
+receive profile and allow extra time for the sequential calls.
+
 Missing, stale, unavailable or malformed control discovery yields
 `inventory_unknown` with the discovery reason and no control queries. Only a
 valid catalog can establish `unsupported_or_unreadable`; failure to obtain a

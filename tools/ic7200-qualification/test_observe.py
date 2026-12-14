@@ -90,6 +90,9 @@ def envelope(data=None,status='ok'):
 controls=[{'control_id':key,'readable':key!='vfo','supported':key!='vfo',
            'writable':scenario=='writable'} for key in
           ['frequency_hz','mode','vfo','rf_power_fraction','ptt']]
+if scenario=='extended':
+    controls.extend([dict(control_id='level:AF',readable=True,supported=True,writable=False),
+                     dict(control_id='rit_hz',readable=False,supported=False,writable=False)])
 for line in sys.stdin:
     request=json.loads(line)
     with open(os.environ['OBSERVE_FIXTURE_REQUESTS'],'a') as log:
@@ -138,7 +141,7 @@ for line in sys.stdin:
 
 
 class ObserverTests(unittest.TestCase):
-    def collect(self, scenario='normal', samples=2):
+    def collect(self, scenario='normal', samples=2, options=()):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         root = Path(temporary.name)
@@ -152,7 +155,7 @@ class ObserverTests(unittest.TestCase):
             '--expected-sha256',hashlib.sha256(binary.read_bytes()).hexdigest(),
             '--metadata',str(metadata),'--output',str(root/'result'),
             '--samples',str(samples),'--interval-seconds','0',
-            '--timeout-seconds','2'])
+            '--timeout-seconds','2',*options])
         requests = root/'requests.jsonl'
         with patch.dict(os.environ, {'OBSERVE_FIXTURE_SCENARIO':scenario,
                 'OBSERVE_FIXTURE_REQUESTS':str(requests),
@@ -162,6 +165,16 @@ class ObserverTests(unittest.TestCase):
                 report = observe.run(args)
         calls = [json.loads(line) for line in requests.read_text().splitlines()]
         return report, calls
+
+    def test_all_controls_includes_catalog_once_and_skips_unreadable(self):
+        report,calls=self.collect('extended', options=('--all-controls','--extra-control','mode'))
+        ids=[c['params']['arguments']['control_id'] for c in calls
+             if c.get('params',{}).get('name')=='radio_get_control']
+        self.assertCountEqual(ids,['frequency_hz','mode','rf_power_fraction','ptt','level:AF'])
+        self.assertEqual([i['control_id'] for i in report['control_inventory']],
+                         list(observe.TARGETS)+['level:AF','rit_hz'])
+        default,_=self.collect('extended')
+        self.assertEqual(len(default['control_inventory']),len(observe.TARGETS))
 
     def test_only_read_tools_and_forced_environment(self):
         report,calls=self.collect()
