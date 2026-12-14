@@ -463,6 +463,13 @@ at 500 Hz and levels 1 through 14 at either wide bandwidth. The report uses
 for narrow frames and
 .B wide_data_frames
 for wide frames. Two narrow level-13 blocks in one burst share a sample range.
+The same optional
+.B varac
+field appears in decoded WAV, PCM and audio input reports for recognized
+BW500 level-2 beacons and addressed VMail waiting notices. It contains
+station identifiers in plain text. A beacon reports its six-character
+locator. A notice reports sender and recipient only. Neither establishes
+a completed exchange.
 .TP
 .B render-wav
 Render a BW500 handshake stimulus from a JSON file to a WAV file.

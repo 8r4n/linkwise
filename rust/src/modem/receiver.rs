@@ -3,6 +3,9 @@
 //! candidates also feed the wide index modes and measured narrow level 4.
 //! Run DSP outside the audio callback.
 
+mod varac;
+pub use varac::VaracObservation;
+
 use std::{collections::VecDeque, ops::Range};
 
 use super::{

@@ -383,11 +383,11 @@ fn write_reception(
     output: &mut impl std::io::Write,
     event: linkwise::modem::receiver::Reception,
 ) -> std::io::Result<()> {
-    let frames: Vec<_> = event.frames.into_iter().map(|frame| serde_json::json!({
-            "level": frame.level, "samples": frame.samples,
-            "control": frame.frame.control,
-            "payload_hex": frame.frame.payload.iter().map(|b| format!("{b:02x}")).collect::<String>(),
-        })).collect();
+    let frames: Vec<_> = event
+        .frames
+        .into_iter()
+        .map(|frame| wav_analysis::FrameReport::from_frame(frame, 500))
+        .collect();
     let event = serde_json::json!({"burst_candidate": event.candidate,
             "truncated": event.truncated, "bw500_data_frames": frames});
     writeln!(output, "{event}")?;

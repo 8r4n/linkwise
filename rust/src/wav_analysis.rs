@@ -10,7 +10,7 @@ use std::{
 use hound::{SampleFormat, WavReader};
 use linkwise::modem::{
     bw500,
-    receiver::{Receiver, Reception},
+    receiver::{ReceivedFrame, Receiver, Reception, VaracObservation},
     waveform::BurstDetector,
 };
 use serde::Serialize;
@@ -36,6 +36,29 @@ pub(crate) struct FrameReport {
     samples: Range<u64>,
     pub(crate) payload_hex: String,
     control: u8,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    varac: Option<VaracObservation>,
+}
+
+impl FrameReport {
+    pub(crate) fn from_frame(decoded: ReceivedFrame, bandwidth: u16) -> Self {
+        Self {
+            varac: if bandwidth == 500 {
+                decoded.varac_observation()
+            } else {
+                None
+            },
+            level: decoded.level,
+            samples: decoded.samples,
+            payload_hex: decoded
+                .frame
+                .payload
+                .iter()
+                .map(|byte| format!("{byte:02x}"))
+                .collect(),
+            control: decoded.frame.control,
+        }
+    }
 }
 
 pub(crate) fn analyze(path: &Path, decode: bool) -> Result<Report, Box<dyn Error>> {
@@ -103,7 +126,7 @@ pub(crate) fn analyze_bandwidth(
         report.burst_candidates.push(burst)
     });
     detector.finish(|burst| report.burst_candidates.push(burst));
-    if let Some(mut receiver) = receiver {
+    if let (Some(mut receiver), Some(bandwidth)) = (receiver, bandwidth) {
         receiver.push(&block[..filled], |event| receptions.push(event))?;
         receiver.finish(|event| receptions.push(event));
         let truncated = receptions.iter().filter(|event| event.truncated).count();
@@ -114,20 +137,10 @@ pub(crate) fn analyze_bandwidth(
             receptions
                 .into_iter()
                 .flat_map(|event: Reception| event.frames)
-                .map(|decoded| FrameReport {
-                    level: decoded.level,
-                    samples: decoded.samples,
-                    payload_hex: decoded
-                        .frame
-                        .payload
-                        .iter()
-                        .map(|byte| format!("{byte:02x}"))
-                        .collect(),
-                    control: decoded.frame.control,
-                })
+                .map(|decoded| FrameReport::from_frame(decoded, bandwidth))
                 .collect(),
         );
-        if bandwidth == Some(500) {
+        if bandwidth == 500 {
             report.bw500_data_frames = frames;
         } else {
             report.wide_data_frames = frames;
@@ -171,5 +184,89 @@ fn receiver_for_bandwidth(bandwidth: u16) -> Result<Receiver, Box<dyn Error>> {
         Ok(receiver.with_tone_acquisition(&json)?)
     } else {
         Ok(receiver)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn varac_notice_survives_pcm_and_wav_without_creating_an_exchange() {
+        let frame = bw500::Frame {
+            payload: vec![
+                80, 57, 181, 5, 77, 64, 0, 183, 1, 8, 48, 0, 242, 156, 218, 15, 191, 20, 0, 0, 0, 0,
+            ],
+            control: 0,
+        };
+        let mut audio = vec![0.; 4800];
+        audio.extend(bw500::synthesize(bw500::Level::Two, &[frame]).unwrap());
+        audio.extend(vec![0.; 4800]);
+        let mut receiver = Receiver::new();
+        let mut frames = Vec::new();
+        let mut emit = |event: Reception| {
+            let mut bytes = Vec::new();
+            crate::write_reception(&mut bytes, event).unwrap();
+            let value: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+            frames.extend_from_slice(value["bw500_data_frames"].as_array().unwrap());
+        };
+        for chunk in audio.chunks(4096) {
+            receiver.push(chunk, &mut emit).unwrap();
+        }
+        receiver.finish(emit);
+        assert_eq!(frames.len(), 1);
+        assert_eq!(
+            frames[0]["varac"],
+            json!({
+                "kind": "vmail_waiting", "sender": "K1ABC", "recipient": "N0TEST"
+            })
+        );
+        assert_eq!(
+            frames[0]["payload_hex"],
+            "5039b5054d4000b701083000f29cda0fbf1400000000"
+        );
+        let root = tempfile::tempdir().unwrap();
+        let path = root.path().join("notice.wav");
+        let mut wav = hound::WavWriter::create(
+            &path,
+            hound::WavSpec {
+                channels: 1,
+                sample_rate: 48_000,
+                bits_per_sample: 32,
+                sample_format: SampleFormat::Float,
+            },
+        )
+        .unwrap();
+        for x in audio {
+            wav.write_sample(x).unwrap();
+        }
+        wav.finalize().unwrap();
+        let report = analyze(&path, true).unwrap();
+        assert_eq!(
+            json!(report)["bw500_data_frames"][0]["varac"],
+            frames[0]["varac"]
+        );
+    }
+
+    #[test]
+    fn other_formats_keep_the_original_fields() {
+        for bandwidth in [500, 2300, 2750] {
+            let frame = ReceivedFrame {
+                level: 2,
+                samples: 50..75,
+                frame: bw500::Frame {
+                    payload: vec![0x50, 0],
+                    control: 0,
+                },
+            };
+            assert_eq!(
+                json!(FrameReport::from_frame(frame, bandwidth)),
+                json!({
+                    "level": 2, "samples": {"start": 50, "end": 75},
+                    "payload_hex": "5000", "control": 0
+                })
+            );
+        }
     }
 }
