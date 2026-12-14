@@ -1,0 +1,27 @@
+name: Create the VarAC backend milestone
+on:
+  push:
+    branches: ['codex/varac-backend-architecture']
+    paths: ['.github/workflows/varac-milestone-once.yml']
+permissions:
+  issues: write
+jobs:
+  plan:
+    if: github.repository == '8r4n/linkwise'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Create this milestone only if absent
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: 'Full VarAC backend compatibility'
+          DESCRIPTION: 'Qualify stock VarAC using Linkwise as its HF modem. Cover direct chat, CQ, KISS broadcasts and beacons, monitor behavior, failure recovery and application services. Require independent reference evidence and unchanged Winlink, Pat, native chat and receive-only behavior. Publish supported versions and explicit limits.'
+        run: |
+          set -euo pipefail
+          api=repos/8r4n/linkwise/milestones
+          matches=$(gh api --paginate "$api?state=all&per_page=100" --jq '.[] | select(.title == env.TITLE) | .html_url')
+          if [[ -n "$matches" ]]; then
+            echo "$matches"
+          else
+            gh api --method POST "$api" -f title="$TITLE" -f description="$DESCRIPTION" --jq '.html_url'
+          fi
