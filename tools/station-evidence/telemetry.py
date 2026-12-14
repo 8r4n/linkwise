@@ -7,11 +7,12 @@ import json
 import os
 from pathlib import Path
 import re
+import stat
 import sys
-import tempfile
 from uuid import UUID
 
 NAME = "linkwise-telemetry-v1.json"
+PENDING = re.compile(r"\." + re.escape(NAME) + r"\.[0-9a-f]{64}\.pending")
 SCHEMA = "linkwise/attempt-telemetry/v1"
 MAX_RECORDS = 100_000
 MAX_RECORD_BYTES = 16 * 1024 * 1024
@@ -63,6 +64,23 @@ def files(root):
     return sorted(records)
 
 
+def check_terminal(data):
+    # OLM v1 writes interrupted attempts from the active restart record.
+    # Failed cleanup can supersede a successful local transfer.
+    outcome = data["outcome"]
+    check(outcome in OUTCOMES)
+    check(all(type(data[k]) is bool or data[k] is None for k in STAGES))
+    if outcome == "interrupted":
+        check(all(data[k] is None for k in STAGES))
+        return
+    expected_release = outcome != "release_unconfirmed"
+    check(data["release_confirmed"] is expected_release)
+    if outcome == "completed":
+        check(data["client_transfer"] is True)
+    if data["client_transfer"] is True:
+        check(data["modem_connected"] is True and outcome in ("completed", "release_unconfirmed"))
+
+
 def project(root, as_of, keep_seconds, max_rows):
     check(1 <= max_rows <= 25000 and 1 <= keep_seconds <= 366 * 86400)
     at = time_utc(as_of)
@@ -93,12 +111,13 @@ def project(root, as_of, keep_seconds, max_rows):
         identity = (started, data["simulated"])
         if kind == "started":
             check(key not in starts and data["outcome"] == "active")
+            check(data.get("ended_at") is None and all(data.get(k) is None for k in STAGES))
             starts[key] = identity
             continue
         check(starts.get(key) == identity and key not in finals)
         ended = time_utc(data["ended_at"])
-        check(started <= ended <= when and data["outcome"] in OUTCOMES)
-        check(all(type(data[k]) is bool or data[k] is None for k in STAGES))
+        check(started <= ended <= when)
+        check_terminal(data)
         # Allowlist only. No arbitrary labels, addresses, credentials, payload or diagnostics.
         row = {k: data[k] for k in STAGES}
         row.update(simulated=data["simulated"], outcome=data["outcome"],
@@ -121,31 +140,57 @@ def project(root, as_of, keep_seconds, max_rows):
                 unresolved_starts=len(starts) - len(finals), groups=groups, rows=retained)
 
 
+def pending_name(digest):
+    return f".{NAME}.{digest}.pending"
+
+
+def inspect_cache(directory, report):
+    # A dedicated single-writer directory holds one snapshot and at most
+    # one complete interrupted write. Never guess ownership of partial files.
+    check(os.name == "posix" and not directory.is_symlink())
+    info = directory.stat()
+    check(info.st_uid == os.getuid() and not info.st_mode & 0o077)
+    pending = None
+    for path in directory.iterdir():
+        if path.name != NAME:
+            check(pending is None and PENDING.fullmatch(path.name))
+        info = path.lstat()
+        check(stat.S_ISREG(info.st_mode) and info.st_nlink == 1
+              and info.st_uid == os.getuid() and stat.S_IMODE(info.st_mode) == 0o600)
+        old, digest = load(path)
+        check(isinstance(old, dict) and old.keys() == report.keys() and old["schema"] == SCHEMA
+              and time_utc(old["as_of"]) <= time_utc(report["as_of"]))
+        if path.name != NAME:
+            check(path.name == pending_name(digest))
+            pending = path
+    return pending
+
+
 def publish(directory, report):
     check(os.name == "posix" and not directory.is_symlink())
     directory.mkdir(mode=0o700, exist_ok=True)
-    info = directory.stat()
-    check(info.st_uid == os.getuid() and not info.st_mode & 0o077)
-    target = directory / NAME
-    check(not target.is_symlink())
-    if target.exists():
-        old, _ = load(target)
-        check(old["schema"] == SCHEMA and time_utc(old["as_of"]) <= time_utc(report["as_of"]))
     blob = (json.dumps(report, sort_keys=True, separators=(",", ":")) + "\n").encode()
     check(len(blob) <= MAX_RECORD_BYTES)
-    with tempfile.TemporaryDirectory(dir=directory) as tmp:
-        path = Path(tmp) / NAME
-        with path.open("xb") as out:
+    pending = inspect_cache(directory, report)
+    if pending is not None:
+        pending.unlink()
+    path = directory / pending_name(sha256(blob).hexdigest())
+    out = path.open("xb")
+    try:
+        with out:
             os.fchmod(out.fileno(), 0o600)
             out.write(blob)
             out.flush()
             os.fsync(out.fileno())
-        os.replace(path, target)
-        fd = os.open(directory, os.O_RDONLY)
-        try:
-            os.fsync(fd)
-        finally:
-            os.close(fd)
+        os.replace(path, directory / NAME)
+    except BaseException:
+        path.unlink(missing_ok=True)
+        raise
+    fd = os.open(directory, os.O_RDONLY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
 
 
 def main():
@@ -163,6 +208,7 @@ def main():
             check(args.journal.resolve() not in [args.cache.resolve(), *args.cache.resolve().parents])
         report = project(args.journal, args.as_of, args.keep_seconds, args.max_rows)
         if args.verify:
+            check(inspect_cache(args.verify, report) is None)
             check(json.dumps(load(args.verify / NAME)[0], sort_keys=True) ==
                   json.dumps(report, sort_keys=True))
         if args.cache:
