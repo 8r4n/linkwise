@@ -107,3 +107,30 @@ python3 tools/fetch-modem-profile.py
 python3 tools/test-secure-transfer.py rust/target/debug/linkwise \
   rust/target/debug/linkwise-modemd reference/vara/fixtures/level4/bw500-level4.json
 ```
+
+## Secure transfer CI pilot
+
+The [workflow](../../.github/workflows/secure-transfer.yml) builds the
+ARM64 CLI, modem and AWS-LC shared module on macOS 15. Both executables use
+`@loader_path` so the three files can move together. The producer checks
+the architecture and archives exactly those files before running the
+feature-enabled Rust suite. Each of the seven existing scenario jobs
+downloads the producer's artifact by ID from the same run, verifies the
+tar SHA-256 before extraction, checks both executables start, fetches
+the pinned profile and invokes the original test in a fresh process.
+Each scenario creates its own disposable certificates and directories.
+
+A missing receipt or an invalid download fails the scenario. Failure of
+the Rust suite after upload still permits all scenarios to report and
+fails the file check. A failed scenario leaves its siblings running.
+The artifact expires after one day. If it is gone, rerun the whole
+workflow to produce a new bundle. Never supply a bundle from another run.
+
+For local validation, from the repository root with Python 3.8+, PyYAML
+5+, Bash, tar and shasum, run `python3 tools/test-secure-ci.py` on Linux
+or macOS. Expect one passing test. It runs the actual packaging and
+verification shell fragments with temporary substitutes for the Apple
+tools and modem. Both injected failures should surface and the five
+other scenarios should run. This checks handling of failures and
+tampering locally. GitHub scheduling and the real module loader require
+a macOS pilot. See the [baseline and comparison method](../../lab-notes/2026-12-14-secure-ci.md).
