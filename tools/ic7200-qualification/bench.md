@@ -69,7 +69,9 @@ setting or a zero RF power display cannot establish coverage.
 | Panel frequency, mode, passband and VFO before and after open | |
 | USB level, RF and AF gain, AGC, squelch, filters, mute and VOX status | |
 | Independent physical inhibit, coverage diagram and verification record | |
-| Independent release monitor, emergency stop, watchdog and power domains | |
+| Manual stop | On 14 December 2026 the operator reported a successful bench supply switch test. Test date and release timing are unrecorded. |
+| Switch coverage | Identify affected devices, alternate supplies and whether independent recording survives shutdown. |
+| Independent release monitor, watchdog and power domains | |
 | Measurement instrument IDs, calibration, time resolution and clock offset | |
 | Agreed stall, stale, release and stop limits, units, uncertainty and sign-off | |
 | Independent time-aligned receive reference, label method and operating scope | |
@@ -84,14 +86,23 @@ actual observation and evidence file. Mark absent routes with the basis.
 | Audio, VOX and alternative sound devices | | | | |
 | Local controls, accessories, modem and external clients | | | | |
 
-**#48.** Under documented hardware inhibition repeat the
+**#48.** The supply switch removes receiver power. Record separate evidence
+that transmission is inhibited while reception continues. Leave this
+criterion open if the switch is the only protection available.
+
+Under documented hardware inhibition repeat the
 [read-only sweep](observe.md), outage and fresh recovery checks. Keep
 the unsupported field diagnostics. Repeat stale clock replay separately.
 Record that uncertain observations withhold clear. Preserve the inhibit
 evidence for the entire run. Hamlib may select VFO A on open. If that
 change is unacceptable do not start the backend.
 
-**#49.** Use an instrumented, independently inhibited bench and an approved
+**#49.** Carry the operator’s successful manual switch test forward.
+Measure release from switch actuation and record the state after power
+returns. Evaluate autonomous watchdog action separately. If the observer
+loses power, mark any unobserved release unknown.
+
+Use an instrumented, independently inhibited bench and an approved
 test procedure. Record observed physical release separately from software
 requests. For each case record watchdog and emergency-stop results,
 trigger time, request time, independent observation time, upper elapsed
