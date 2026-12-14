@@ -8,12 +8,19 @@ work="$HOME/Virtual Machines/Linkwise Rocky9 Evidence"
 remote=/home/lwadmin/rocky-assessment
 ssh="$here/ssh.sh"
 signing="$work/build-source/signing-bench"
-rpm=$(find "$signing" -maxdepth 1 -name '*.rpm' -print -quit)
-test -n "$rpm"
+shopt -s nullglob
+packages=("$signing"/*.rpm)
+[[ ${#packages[@]} == 1 && -f ${packages[0]} && ! -L ${packages[0]} ]] || {
+    echo 'Expected exactly one regular assessment RPM' >&2
+    exit 1
+}
+rpm=${packages[0]}
 root() {
     "$ssh" "sudo -S -p '' $*" < "$work/admin-password.txt"
 }
 if [[ ${1:-} != post-reboot ]]; then
+    # Check before the guest-wide package upgrade or any service changes.
+    "$ssh" 'bash -s -- --check-clean' < "$here/deploy-linkwise.sh"
     root 'dnf -y install tar' > "$work/guest-bootstrap.log" 2>&1
     "$ssh" "mkdir -p -m 0700 '$remote'"
     tar --no-xattrs -cf - -C "$here" lw-rocky-collect.sh lw-rocky-hardening.sh deploy-linkwise.sh scan-stig.sh apply-stig.sh \

@@ -11,7 +11,7 @@ Provides: linkwise-full-runtime = %{version}-%{release}
 %endif
 %if %{linkwise_full} || "%{?linkwise_release}" == "1.rockymail"
 Requires: openssl-fips-provider
-Requires(pre): shadow-utils
+Requires(pre): shadow-utils, /usr/bin/getent, /usr/bin/stat
 %endif
 Requires(post): policycoreutils
 Requires(postun): policycoreutils
@@ -47,8 +47,41 @@ install -Dm644 "%{_topdir}/80-linkwise-modem.preset" "%{buildroot}%{_userpresetd
 
 %if %{linkwise_full} || "%{?linkwise_release}" == "1.rockymail"
 %pre
-getent group linkwise-mail >/dev/null || groupadd -r linkwise-mail || exit 1
-getent passwd linkwise-mail >/dev/null || useradd -r -g linkwise-mail -d /var/lib/linkwise-mail -s /sbin/nologin linkwise-mail || exit 1
+# Do not replace a lost identity on upgrade or adopt an unrelated login.
+bad_identity() {
+    echo "Missing or incompatible linkwise-mail identity. Restore the service account and group before retrying." >&2
+    exit 1
+}
+mail_state=/var/lib/linkwise-mail
+[ ! -L "$mail_state" ] || bad_identity
+create_user=0
+account=$(getent passwd linkwise-mail) || {
+    [ "$?" -eq 2 ] && [ "$1" -eq 1 ] && [ ! -e "$mail_state" ] || bad_identity
+    create_user=1
+}
+group=$(getent group linkwise-mail) || {
+    [ "$?" -eq 2 ] && [ "$create_user" -eq 1 ] || bad_identity
+    groupadd -r linkwise-mail || exit 1
+    group=$(getent group linkwise-mail) || bad_identity
+}
+IFS=: read -r group_name unused group_id unused <<EOF
+$group
+EOF
+[ "$group_name" = linkwise-mail ] && [ "$group_id" -gt 0 ] || bad_identity
+if [ "$create_user" -eq 1 ]; then
+    useradd -r -g linkwise-mail -d /var/lib/linkwise-mail -s /sbin/nologin linkwise-mail || exit 1
+    account=$(getent passwd linkwise-mail) || bad_identity
+fi
+IFS=: read -r name unused user_id primary_group unused home shell <<EOF
+$account
+EOF
+[ "$name" = linkwise-mail ] && [ "$user_id" -gt 0 ] && [ "$primary_group" = "$group_id" ] || bad_identity
+[ "$home" = /var/lib/linkwise-mail ] || bad_identity
+case "$shell" in /sbin/nologin|/usr/sbin/nologin) ;; *) bad_identity ;; esac
+# Refuse to hand an existing mailbox to a different account at service start.
+if [ -e "$mail_state" ]; then
+    [ -d "$mail_state" ] && [ "$(stat -c '%%u:%%g' "$mail_state")" = "$user_id:$group_id" ] || bad_identity
+fi
 %endif
 
 %post

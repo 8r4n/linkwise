@@ -1,7 +1,9 @@
 # Linkwise server on Rocky Linux 9 ARM64
 
-Use the Rocky Linux 9 ARM64 `1.rockymail` server RPM for production. The
-recorded Rocky 9.8 ARM64 assessment used a separate receive-only package scope.
+The Rocky Linux 9 ARM64 `1.rockymail` server RPM is the production candidate.
+[Signed upgrades and recovery](https://github.com/8r4n/linkwise/issues/50)
+remain under qualification. The Rocky 9.8 ARM64 assessment used a separate
+receive-only package scope.
 The server RPM includes the installed `linkwise` station manager,
 `linkwise-modemd`, and the system OpenSSL SMTP and IMAP services.
 
@@ -53,6 +55,40 @@ sudo dnf --setopt=localpkg_gpgcheck=1 install "./$rpm"
 rpm -q linkwise-modem
 rpm -V linkwise-modem
 ```
+
+## Preserve an existing station during upgrade qualification
+
+Use a disposable clone of an installed server. Record the source revisions,
+installed and target RPM identities, post-signing hashes and approved
+repository and key fingerprints. For a server-to-server upgrade, use a
+higher package version with the `1.rockymail` release. The current packaging
+selects the server units and dependencies by that exact release string.
+The assessment helper provisions fresh guests with bench trust and sample
+audio settings. Never use it for a server upgrade.
+
+The RPM checks the `linkwise-mail` identity before installation. It creates
+a missing user only for a first install with no existing mail state. An
+upgrade requires the original non-root user and group, matching primary
+group, home `/var/lib/linkwise-mail` and a `nologin` shell. An existing mail
+state directory must belong to those IDs. If the check fails, investigate
+the saved numeric IDs and restore the original identity and ownership
+before retrying. Replacing the account can strand existing mail.
+
+For the interruption trial, retain a private, consistent snapshot before
+the upgrade. Record the interruption point, the observed transaction state
+and the recovery steps. Compare an independent recovered snapshot with the
+[offline recovery check](../../tools/rocky9-vm/README.md#offline-recovery-comparison).
+Keep guest data outside the repository.
+
+After recovery, verify the expected installed package with `rpm -V`, check
+SELinux enforcement and labels, and compare the three system units’ enabled
+and active states with the baseline. Use `ss -ltnp` to check actual listener
+addresses and owners. For the loopback trial, reject any unexpected external
+binding. Run the installed managed BW500 test and authenticated SMTP and IMAP
+checks again. Record the OpenSSL provider, versions, active policy and
+deployment-specific cryptographic coverage with the results. The signed
+clean install, upgrade, rejection of altered and untrusted artifacts and
+interrupted recovery each require their own evidence.
 
 ## Verify the installed station manager
 

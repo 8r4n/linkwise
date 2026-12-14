@@ -52,3 +52,62 @@ Rocky-specific substitutions and manual checks in the
 [disposition register](../../docs/architecture/niap-rocky-stig-findings.md).
 
 For the two-way mail deployment, see the [Rocky server guide](../../docs/install/rocky-server.md).
+
+## Clean guest safeguards
+
+Run the assessment workflow only on a new guest. Before package or service
+changes, `assess.sh` runs the deployment helper’s `--check-clean` preflight.
+It stops if the RPM query fails, Linkwise is installed, or a station,
+mail or loopback configuration path already exists. Deployment repeats the
+check before importing the bench key and refuses multiple or symlinked RPMs.
+The existing `post-reboot` collection path skips provisioning. See the
+[server upgrade instructions](../../docs/install/rocky-server.md#preserve-an-existing-station-during-upgrade-qualification)
+for the separate installed-server trial.
+
+## Offline recovery comparison
+
+Use `check-recovery.py` with Python 3.8 or later on Linux. Supply two private,
+read-only guest filesystem snapshots taken with station writes quiesced.
+The first must precede the attempted upgrade and the second must follow
+recovery. Include any separate mounts at their guest paths. Preserve
+numeric owners, group IDs and modes. The reader needs access to the files
+in both trees. Keep snapshots private because they can contain station
+records, credentials and mail. The utility neither mounts nor changes them.
+
+Run from the repository root. Substitute the two mount points and the
+absolute *guest* path of the station manager’s `LINKWISE_OLM_CONFIG`.
+
+```sh
+python3 tools/rocky9-vm/check-recovery.py /mnt/before /mnt/recovered \
+  --profile /srv/station/profile.json
+```
+
+The tool compares the local `linkwise-mail` UID, primary GID, home, shell and
+named group’s member list in `/etc/passwd` and `/etc/group`. It checks file ownership,
+mode and SHA-256 for `/etc/linkwise/station.json`, the manager profile and
+each pre-existing journal record. It resolves `journal_dir` beside the profile
+or from the guest root, compares journal directory ownership and mode, and
+allows additional contiguous version 1 records. A valid fixture has at
+least one record and numbered files beginning at `00000000000000000001.json`.
+The checker rejects paths containing `..`, symlinks in protected guest
+paths, duplicate JSON fields, sequence gaps and a missing or changed prefix.
+Only counts and short diagnostics are printed. Exit 0 indicates a matching
+comparison, 1 a failure or unreadable input and 2 invalid arguments.
+
+The comparison covers local identities and file preservation. It cannot
+prove the cause of a restart, production trust, correct event semantics,
+retrieval of mail, SELinux confinement or live listener behavior. Check
+those separately on the recovered test guest. Do not substitute the
+receive-only assessment for installed-server evidence.
+
+Run the sandbox regression tests on Linux with Python 3.8+, Bash and
+`/bin/sh`. No RPM tools, network access, root privileges or live guest are
+needed. The tests run the spec’s pre-install shell body with stub account
+tools and exercise preflight against temporary paths. They compare synthetic
+snapshots and verify accepted and rejected cases, including output privacy.
+A successful run reports `OK`. This does not exercise RPM macro expansion
+or an actual package transaction.
+
+```sh
+python3 tools/rocky9-vm/test-recovery.py -v
+```
