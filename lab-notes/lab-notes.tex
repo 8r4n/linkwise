@@ -5273,6 +5273,36 @@ replies and a reduced capability dump. Physical fault work remains in
 issue~\#49 and occupancy work in issue~\#73.
 
 \clearpage
+\section{40 metre receive scan, 14 December 2026}
+
+This short scan preceded the longer monitoring run. Its recordings and
+counts are separate from the later 91-frame sample.
+Between 03:08 and 03:13~UTC the IC-7200 sampled 13 USB dial settings
+from 7091.5 to 7118.5~kHz in 2.25~kHz steps. The 17 private mono
+48~kHz recordings totalled 219 seconds, including 75 seconds at
+7105~kHz. After a busy audio device interrupted the first pass, the
+receiver returned to its starting dial and the sweep resumed with
+one continuous capture stream. Direct CI-V queries checked receive
+state before frequency changes. The final readback confirmed receive,
+15~MHz USB and filter 2. No transmit command was sent. This exercise
+did not test an independent transmit inhibit.
+
+\textbf{Observed signal.}
+At approximately 03:09:39~UTC on 7105~kHz USB, nine of ten VARA HF
+request preamble tones matched, followed by all 31 BW500 tail tones.
+The dominant bins in successive 2048-sample windows matched one
+24-bit generator state after seven tail symbols. That state predicted
+the remaining 24 symbols. Two subsequent bursts each matched the
+32-symbol retry pattern exactly. This supports one connection attempt
+with two retries. No station identity or application was established.
+
+\textbf{Limits.}
+No response was confirmed. Linkwise recovered no CRC-valid DATA
+frames at 500, 2300 or 2750~Hz. The 500~Hz search also checked
+offsets of $\pm750$~Hz. Short visits, receiver filtering and gaps
+between recordings limit coverage. Other activity could have been missed.
+
+\clearpage
 \section{40 m VARA HF reception, 14 December 2026}
 \label{sec:julian-vara-91}
 
