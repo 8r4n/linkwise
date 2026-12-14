@@ -22,22 +22,21 @@ fn reserve_charges_both_ticks_and_respects_attempts_and_expiration() {
     let epoch = serde_json::from_value(plan["evaluation_time"].clone()).unwrap();
     let mut obs = observation(epoch);
     let queue = Queue::new(&estimates, epoch, 1800, 25000, 20000, 1);
-    let choice = |obs, n| queue.select(obs, n);
-    assert_eq!(choice(&obs, 3).as_deref(), Some(CHANNELS[1]));
-    assert_eq!(choice(&obs, 1).as_deref(), Some(CHANNELS[0]));
-    assert_eq!(choice(&obs, 0), None);
+    assert_eq!(queue.select(&obs, 3).as_deref(), Some(CHANNELS[1]));
+    assert_eq!(queue.select(&obs, 1).as_deref(), Some(CHANNELS[0]));
+    assert_eq!(queue.select(&obs, 0), None);
     // At 19,501 ms left the top rank still fits alone. At 18,002 ms
     // the second and third estimates still fit together.
     obs.evaluated_at = epoch + TimeDelta::milliseconds(5499);
-    assert_eq!(choice(&obs, 1).as_deref(), Some(CHANNELS[0]));
+    assert_eq!(queue.select(&obs, 1).as_deref(), Some(CHANNELS[0]));
     obs.evaluated_at += TimeDelta::milliseconds(1);
-    assert_eq!(choice(&obs, 1).as_deref(), Some(CHANNELS[1]));
+    assert_eq!(queue.select(&obs, 1).as_deref(), Some(CHANNELS[1]));
     obs.evaluated_at = epoch + TimeDelta::milliseconds(6998);
-    assert_eq!(choice(&obs, 2).as_deref(), Some(CHANNELS[1]));
+    assert_eq!(queue.select(&obs, 2).as_deref(), Some(CHANNELS[1]));
     obs.evaluated_at = epoch + TimeDelta::milliseconds(24999);
-    assert_eq!(choice(&obs, 2).as_deref(), Some(CHANNELS[2]));
+    assert_eq!(queue.select(&obs, 2).as_deref(), Some(CHANNELS[2]));
     obs.evaluated_at += TimeDelta::milliseconds(1);
-    assert_eq!(choice(&obs, 2), None);
+    assert_eq!(queue.select(&obs, 2), None);
 }
 
 #[test]
