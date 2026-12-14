@@ -56,7 +56,7 @@
 \title{Linkwise: Radio, Modem, and Link Management Research\\[0.4em]
 \large Lab notes and evidence ledger}
 \author{Engineering research log}
-\date{13 December 2026}
+\date{14 December 2026}
 
 \begin{document}
 \maketitle
@@ -5275,7 +5275,9 @@ issue~\#49 and occupancy work in issue~\#73.
 \clearpage
 \section{40 metre receive scan, 14 December 2026}
 
-Between 03:08 and 03:13 UTC the IC-7200 sampled 13 USB dial settings
+This short scan preceded the longer monitoring run. Its recordings and
+counts are separate from the later 91-frame sample.
+Between 03:08 and 03:13~UTC the IC-7200 sampled 13 USB dial settings
 from 7091.5 to 7118.5~kHz in 2.25~kHz steps. The 17 private mono
 48~kHz recordings totalled 219 seconds, including 75 seconds at
 7105~kHz. After a busy audio device interrupted the first pass, the
@@ -5286,7 +5288,7 @@ state before frequency changes. The final readback confirmed receive,
 did not test an independent transmit inhibit.
 
 \textbf{Observed signal.}
-At approximately 03:09:39 UTC on 7105~kHz USB, nine of ten VARA HF
+At approximately 03:09:39~UTC on 7105~kHz USB, nine of ten VARA HF
 request preamble tones matched, followed by all 31 BW500 tail tones.
 The dominant bins in successive 2048-sample windows matched one
 24-bit generator state after seven tail symbols. That state predicted
@@ -5299,6 +5301,145 @@ No response was confirmed. Linkwise recovered no CRC-valid DATA
 frames at 500, 2300 or 2750~Hz. The 500~Hz search also checked
 offsets of $\pm750$~Hz. Short visits, receiver filtering and gaps
 between recordings limit coverage. Other activity could have been missed.
+
+\clearpage
+\section{40 m VARA HF reception, 14 December 2026}
+\label{sec:julian-vara-91}
+
+\textbf{Scope.}
+The Julian, California receiver logged 91 distinct frame starts between
+05:33:29 and 12:47:41~UTC on 7.105~MHz USB. This fixed sample comprises
+the first 91 records of one monitoring run. It excludes earlier scans and
+later arrivals. The IC-7200 used filter~2 with a 2.4~kHz passband.
+Linkwise decoded all 91 frames at 500~Hz bandwidth, level~2, from
+48~kHz mono receiver audio. Listening filters affected playback only.
+
+The receiver spent two minutes on the calling frequency between visits
+to candidate Winlink channels. The first and last hours are partial.
+Counts describe successful receptions during the visits. They cannot
+establish channel occupancy or the fraction of transmitted frames recovered.
+
+\begingroup
+\renewcommand{\arraystretch}{1.25}
+\begin{center}
+\begin{tabular}{@{}lrrrrrrrrr@{}}
+\toprule
+UTC hour & 05 & 06 & 07 & 08 & 09 & 10 & 11 & 12 & Total \\
+\midrule
+Beacons & 1 & 8 & 17 & 11 & 11 & 12 & 15 & 8 & 83 \\
+VMail notices & 0 & 1 & 3 & 1 & 1 & 0 & 2 & 0 & 8 \\
+\midrule
+All frames & 1 & 9 & 20 & 12 & 12 & 12 & 17 & 8 & 91 \\
+\bottomrule
+\end{tabular}
+\end{center}
+\endgroup
+
+\textbf{Beacon geography.}
+The 83 beacons identified 17 stations across 11 US states.
+S08 in Colorado accounted for 13 beacons. S02 in Ohio and S04 in
+Kentucky each accounted for 11. Approximate great-circle distances
+from Julian to the reported grid centers ranged from 725~miles
+(S12, Idaho) to 2,157~miles (S09, North Carolina).
+
+\textbf{Review of the eight initially unclassified frames.}
+The generic broadcast reader recognizes the \texttt{0x21} envelope.
+A separate offline pass unpacked the \texttt{0x50} destination and
+source fields and recovered the seven-bit VarAC \texttt{<SMP>} tag
+in all eight frames. The tag signals mail awaiting pickup.
+The two distinct payloads repeated as follows.
+
+\begingroup
+\renewcommand{\arraystretch}{1.25}
+\begin{center}
+\begin{tabular}{@{}lllll@{}}
+\toprule
+Pair & Sender & Addressee & Count & Log records \\
+\midrule
+A & S02 & S03 & 6 & 5, 13, 26, 36, 45, 69 \\
+B & S10 & S09 & 2 & 18, 80 \\
+\bottomrule
+\end{tabular}
+\end{center}
+\endgroup
+
+\textbf{Interpretation.}
+Neither notice carried a grid. Separate beacons located S02 and S09.
+The report map used a published grid for S03 and a town reference for
+S10. Those two positions are estimates. No message body, acknowledgment
+or completed two-way exchange was recovered. Repetition alone cannot
+establish the number of waiting messages.
+
+\textbf{Evidence.}
+\pathtext{lab-notes/evidence/2026-12-14-vara-40m.csv} records the
+91 observations with local station IDs and shortened beacon grids.
+See the \href{https://hfmodem.ssj.lol/console/}{VMail notice description}
+and the \href{https://github.com/sstjohn/hfmodem/blob/main/packages/hfmodem/hfmodem/kestrel/rx/broadcast.py}{compact address decoder}.
+The raw capture and station identifiers remain private.
+
+\clearpage
+\section{20 m attended tuner tests, 14 December 2026}
+\label{sec:julian-tuner-dec14}
+
+\textbf{Outcome.}
+The repeat test completed normally at 14.115~MHz. The operator
+observed a steady green SWR lamp after both attempts, indicating a
+good match at the test frequency. Neither test measured an exact SWR.
+The monitoring frequency, 14.105~MHz USB, was 10~kHz lower and its
+SWR remains unmeasured.
+
+\textbf{Station and scope.}
+The IC-7200 used the LDG Z-100A with the IC-100 control cable and
+the CHA EMCOMM III Portable sloper. The operator confirmed that the
+antenna was connected, the amplifier bypassed, the analyzer disconnected
+and split and RIT off. The operator attended both tests and requested
+the repeat. Monitoring paused for each RF-emitting test. A local CI-V
+utility issued the two tuner requests separately from the receive-only
+MCP interface.
+
+Each attempt used a 15-second audio check centered on the test frequency
+after one second of settling. Both checks passed the local screening
+thresholds. The checks do not independently establish a clear channel.
+The operator specified a 30~W ceiling. The utility reduced the raw power
+setting from \texttt{0076} to \texttt{0025} for each automatic cycle
+and restored \texttt{0076} afterward. No calibrated wattmeter reading
+was available to verify the actual carrier power.
+
+\begingroup
+\renewcommand{\arraystretch}{1.25}
+\begin{center}
+\begin{tabular}{@{}llrrl@{}}
+\toprule
+Request (UTC) & Time limit & TX samples & Raw power & Controller result \\
+\midrule
+13:17:21 & 8~s & 57 & 0033--0057 & Timed out while tuning \\
+13:19:13 & 12~s & 11 & 0054--0057 & Tuner on, RX at 13:19:15 \\
+\bottomrule
+\end{tabular}
+\end{center}
+\endgroup
+
+\textbf{Instrument evidence.}
+The first run still reported tuning at 13:17:28.975. Timeout cleanup
+restored receive at 13:17:29.896. The repeat request was acknowledged
+at 13:19:13.085. At 13:19:15.100 the radio reported tuner on and
+transmit off, 2.015~s after acknowledgment. The table gives raw
+CI-V meter codes. All 68 in-transmit SWR samples returned
+\texttt{0000}. These values cannot establish a final SWR ratio.
+The qualitative match assessment comes from the operator's observation
+of the \href{https://www.ldgelectronics.com/z-100-a}{Z-100A} lamp.
+
+\textbf{Monitoring recovery.}
+The first test returned to 14.105~MHz at 13:17:33. After the repeat,
+the audio device reported busy at 13:19:16. A receive-only restart
+restored 14.105~MHz USB at 13:19:34 with filter~2 (2.4~kHz), tuner on
+and the original power setting. The decoder processed fresh audio
+and all four local playback routes passed their checks. No third tune
+request was issued.
+
+The station retains the two timestamped test logs privately. Their
+SHA-256 digests appear in the lab notes README. These observations
+do not qualify unattended transmission or physical interlock operation.
 
 \clearpage
 \section{Next work}
