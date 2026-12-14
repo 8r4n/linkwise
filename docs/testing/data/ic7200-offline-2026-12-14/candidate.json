@@ -1,0 +1,130 @@
+{
+  "evidence_kind": "synthetic_fixture",
+  "manifest_sha256": "ca785afd4b2ab05f34d078cca639cc2428742b518e2b8aff105cf6e107115572",
+  "detector_sha256": "aefa595312b254c1e085a1dccf7fa76c2db6957a04a2599f7955c6b182d66cfc",
+  "transmit_authorized": false,
+  "baseline": {
+    "captures": 25,
+    "prediction_counts": {
+      "busy": 1,
+      "clear": 3,
+      "unknown": 21
+    },
+    "label_counts": {
+      "busy": 4,
+      "clear": 2,
+      "unknown": 19
+    },
+    "confusion_matrix": {
+      "busy": {
+        "busy": 1,
+        "clear": 1,
+        "unknown": 2
+      },
+      "clear": {
+        "busy": 0,
+        "clear": 2,
+        "unknown": 0
+      },
+      "unknown": {
+        "busy": 0,
+        "clear": 0,
+        "unknown": 19
+      }
+    },
+    "rejected_capture_count": 20,
+    "rejected_label_count": 0,
+    "false_clear_count": 1,
+    "false_busy_count": 0,
+    "known_label_error_count": 1,
+    "abstention_count": 21,
+    "reasons": {
+      "periodic_signal": 1,
+      "energy_uncertainty_band": 1,
+      "observation_stale": 1,
+      "observation_in_future": 1,
+      "source_disconnected_or_unavailable": 1,
+      "context_unsupported_stale_or_missing": 3,
+      "gain_verified_not_verified": 1,
+      "receive_path_verified_not_verified": 1,
+      "squelch_open_not_verified": 1,
+      "input_muted_or_unknown": 1,
+      "continuous_not_verified": 1,
+      "context_mismatch": 2,
+      "capture_duration_mismatch": 1,
+      "wav_clipped": 1,
+      "wav_silent_or_flatline": 1,
+      "wav_empty_or_too_short": 1,
+      "wav_missing": 1,
+      "wav_hash_mismatch": 1,
+      "wav_truncated": 1
+    }
+  },
+  "candidate": {
+    "captures": 25,
+    "prediction_counts": {
+      "busy": 1,
+      "clear": 2,
+      "unknown": 22
+    },
+    "label_counts": {
+      "busy": 4,
+      "clear": 2,
+      "unknown": 19
+    },
+    "confusion_matrix": {
+      "busy": {
+        "busy": 1,
+        "clear": 0,
+        "unknown": 3
+      },
+      "clear": {
+        "busy": 0,
+        "clear": 2,
+        "unknown": 0
+      },
+      "unknown": {
+        "busy": 0,
+        "clear": 0,
+        "unknown": 19
+      }
+    },
+    "rejected_capture_count": 20,
+    "rejected_label_count": 0,
+    "false_clear_count": 0,
+    "false_busy_count": 0,
+    "known_label_error_count": 0,
+    "abstention_count": 22,
+    "reasons": {
+      "periodic_signal": 1,
+      "energy_uncertainty_band": 1,
+      "observation_stale": 1,
+      "observation_in_future": 1,
+      "source_disconnected_or_unavailable": 1,
+      "context_unsupported_stale_or_missing": 3,
+      "gain_verified_not_verified": 1,
+      "receive_path_verified_not_verified": 1,
+      "squelch_open_not_verified": 1,
+      "input_muted_or_unknown": 1,
+      "continuous_not_verified": 1,
+      "context_mismatch": 2,
+      "capture_duration_mismatch": 1,
+      "wav_clipped": 1,
+      "wav_silent_or_flatline": 1,
+      "wav_empty_or_too_short": 1,
+      "wav_missing": 1,
+      "wav_hash_mismatch": 1,
+      "wav_truncated": 1
+    }
+  },
+  "changes": [
+    {
+      "id": "weak-tone-false-clear",
+      "before": "clear",
+      "after": "unknown",
+      "reasons": [
+        "periodic_signal"
+      ]
+    }
+  ]
+}
