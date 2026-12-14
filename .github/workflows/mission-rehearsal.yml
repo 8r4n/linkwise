@@ -1,0 +1,26 @@
+name: Offline MCP mission rehearsal
+on:
+  pull_request:
+    paths:
+      - 'tools/mission-rehearsal/**'
+      - 'rust/src/olm.rs'
+      - 'rust/src/olm/**'
+      - 'rust/src/mcp.rs'
+      - 'rust/src/radio.rs'
+      - 'rust/src/main.rs'
+      - '.github/workflows/mission-rehearsal.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  rehearsal:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - run: cargo build --locked --manifest-path rust/Cargo.toml --bin linkwise
+      - run: python3 -B -m unittest discover -s tools/mission-rehearsal -v
+        env:
+          REHEARSAL_BINARY: rust/target/debug/linkwise
