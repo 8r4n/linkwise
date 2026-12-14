@@ -1,0 +1,318 @@
+% Complete source. Compile twice with LuaLaTeX. No external figures or shell escape.
+\providecommand{\languagename}{english}
+\documentclass[letterpaper,oneside,fontsize=11pt]{scrartcl}
+\usepackage[left=1.45in,right=2.15in,top=1.00in,bottom=1.00in,marginparwidth=1.47in,marginparsep=.25in,footskip=33pt]{geometry}
+\usepackage{fontspec}
+\setmainfont{LibertinusSerif-Regular.otf}[BoldFont=LibertinusSerif-Bold.otf,ItalicFont=LibertinusSerif-Italic.otf,BoldItalicFont=LibertinusSerif-BoldItalic.otf,Numbers=OldStyle]
+\setsansfont{FiraSans-Regular.otf}[BoldFont=FiraSans-Bold.otf,ItalicFont=FiraSans-Italic.otf,BoldItalicFont=FiraSans-BoldItalic.otf,Numbers={Lining,Monospaced}]
+\IfFontExistsTF{JetBrainsMono-Regular.ttf}{\setmonofont{JetBrainsMono-Regular.ttf}[Scale=.88]}{\setmonofont{LibertinusMono-Regular.otf}[Scale=.92]}
+\usepackage[protrusion=true,expansion=true]{microtype}
+\usepackage{booktabs,graphicx,xcolor,marginnote}
+\definecolor{ink}{HTML}{1A1A1A}
+\definecolor{redink}{HTML}{7A1C1C}
+\definecolor{slate}{HTML}{2C3E50}
+\usepackage{hyperref}
+\hypersetup{colorlinks,linkcolor=redink,urlcolor=redink,pdftitle={Linkwise | Strategic roadmap for station qualification and release},pdfauthor={Linkwise project}}
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\linespread{1.10}
+\setlength{\emergencystretch}{1.4em}
+\widowpenalty=10000 \clubpenalty=10000
+\renewcommand{\arraystretch}{1.25}
+\setkomafont{section}{\sffamily\bfseries\fontsize{21}{24}\selectfont\color{slate}}
+\setkomafont{subsection}{\sffamily\bfseries\large\color{slate}}
+\RedeclareSectionCommands[beforeskip=2\baselineskip,afterskip=.5\baselineskip]{section,subsection}
+\renewcommand{\sectionformat}{\textcolor{redink}{\thesection}\enskip}
+\renewcommand{\subsectionformat}{\textcolor{redink}{\thesubsection}\enskip}
+\newcommand{\base}{https://github.com/8r4n/linkwise}
+\newcommand{\iss}[1]{\href{\base/issues/#1}{\#\lin{#1}}}
+\newcommand{\pr}[1]{\href{\base/pull/#1}{PR~\lin{#1}}}
+\newcommand{\src}[2]{\href{\base/blob/f054bf76c2de74126c9b80acee5ffd7e06aad3b9/#1}{#2}}
+\newcommand{\lin}[1]{{\addfontfeatures{Numbers={Lining,Monospaced}}#1}}
+\newcommand{\tagline}[1]{{\sffamily\bfseries\fontsize{9}{11}\selectfont\color{redink}\addfontfeatures{LetterSpace=8}#1}}
+\newcommand{\note}[2]{\marginpar{\raggedright\sffamily\fontsize{9}{12}\selectfont\color{slate}\textbf{#1}\par\smallskip #2}}
+\newcommand{\hair}{\par\nointerlineskip{\color{slate}\hrule height .42pt}\smallskip}
+\newcommand{\pagehead}[1]{\noindent\makebox[0pt][l]{\makebox[\dimexpr\linewidth+\marginparsep+\marginparwidth\relax][l]{\tagline{LINKWISE}\hspace{1em}\tagline{/}\hspace{1em}\tagline{#1}\hfill{\color{slate}\sffamily\small 14 December 2026\quad\textbf{\thepage}}}}\par\vspace{1pt}\hair}
+\newcommand{\chapterpage}[2]{\clearpage\pagehead{#1}\section{#2}}
+\newcommand{\tbl}{\small\addfontfeatures{Numbers={Lining,Monospaced}}\setlength{\tabcolsep}{4pt}}
+\newcommand{\minihead}[1]{\par\medskip{\sffamily\bfseries\color{slate}#1}\par\nobreak}
+\newcommand{\linebar}[2]{\textcolor{#1}{\rule{#2pt}{5.8pt}}}
+\newcommand{\sources}[1]{\par\vfill\hair{\raggedright\sffamily\footnotesize\color{slate}#1\par}}
+\begin{document}
+\color{ink}\fontsize{11.75}{14}\selectfont\setlength{\parskip}{.5\baselineskip}
+\pagehead{STRATEGIC ROADMAP}
+\vspace*{.38in}
+{\sffamily\bfseries\fontsize{36}{40}\selectfont\color{slate}Linkwise\par}
+{\fontsize{23}{27}\selectfont\itshape From a working modem to\\a qualified station\par}
+\medskip
+\note{Proposed scope}{Adopt a single Rocky Linux 9 ARM64 station, the IC-7200 and a 500~Hz baseline as the first release scope. Defer broader claims until each profile passes.}
+\textbf{Prove delivery on one station.} A message should leave a durable queue, traverse an authorized gateway, reach a recipient and leave the radio in a verified safe state. Then repeat the mission through failure and recovery without duplicate mail or an unaccounted transmission.
+
+Start with the gateway software contract and the station controller in parallel. Today the modem host rejects the gateway session command. The station coordinator executes against a simulated radio. More listening will improve the receiver corpus but cannot resolve either blocker.
+
+\minihead{Three decisions govern release}
+{\tbl
+\begin{tabular}{@{}p{.26\linewidth}p{.69\linewidth}@{}}
+\toprule
+Decision & Minimum evidence \\
+\midrule
+Bench candidate & One pinned build, interoperable BW500, recoverable installation and measured station protection.\\
+Gateway pilot & One authorized success and one controlled failure. Reconcile the client, gateway, recipient and station records.\\
+Operational release & Repeatable missions under an installed policy, bounded retries, safe recovery and a published support matrix.\\
+\bottomrule
+\end{tabular}\par}
+\note{Scope of the audit}{19 existing open issues, six closed issues and four open PRs at intake. Three additional issues cover missing acceptance work.}
+The immediate milestone is a radio-free gateway test and a simulated permit lifecycle. The first field milestone is the gateway pilot. Keep the production transmitter disabled while the prerequisites remain open. This plan gives no authority to transmit.
+
+\sources{\href{\base}{Repository} \enspace·\enspace \href{\base/commit/f054bf76c2de74126c9b80acee5ffd7e06aad3b9}{Main at f054bf7} \enspace·\enspace \src{docs/architecture/requirements-and-use-cases.md}{Draft requirements} \enspace·\enspace \src{docs/architecture/station-integration-status.md}{Station status}\\
+Evidence and priorities on pp.~2--8\quad Execution and release decisions on pp.~9--12}
+
+\chapterpage{EVIDENCE}{What the audit establishes}
+\note{Reading the results}{Each count has its own unit. Frame starts, client transfers, gateway acceptances and user retrievals answer different questions.}
+The review covers the Rust station, modem, mail and network code, architecture, test procedures, packaging, CI, research datasets and lab notes through \pr{83}. We checked four pending branches separately. Results on those branches remain provisional.
+
+{\tbl
+\begin{tabular}{@{}p{.25\linewidth}p{.69\linewidth}@{}}
+\toprule
+Evidence & Independent checks for this review\\
+\midrule
+Repository & Inventoried 647 tracked files in nine evidence and fixture locations, including simulator inputs. Parsed JSON and checked selected outcomes.\\
+Full archives & Verified both archive digests, both manifests and every listed file. Station evaluation supplied 5,821 files and network calibration supplied 268.\\
+Policy & Reconciled 498 development and 3,954 held-out journal records against traces. Verified recorded source and executable bytes and the paired interval.\\
+Local station & Matched both MCP reports and traces, both 20~m logs and 17 earlier scan audio checksums. Reconciled 91 published timestamps with the private run.\\
+\bottomrule
+\end{tabular}\par}
+\minihead{Fresh tests on Linux ARM64}
+\note{What passed}{Rust 1.100.1 with station evaluation enabled. Thirteen cases still require additional recordings or profiles. These counts exclude optional feature builds.}
+The initial Rust run passed 202 tests and ignored 20. The archived waveform profile enabled six further BW500 tests and one managed virtual station test. All seven passed. The network crate passed six tests. Both queue modes confirmed the same \lin{4,352}-byte delivery through three hops with one node offline.
+
+The receive tools passed 51 tests on main and 59 on \pr{81} using a local binary with simulated inputs. The latter suite overlaps the former. Both proposed offline reports reproduced byte for byte.
+
+\sources{Checks establish internal consistency. Historical RF, stock-peer and packaging results retain their original scope. \src{docs/testing/data/station-policy-2026-12-13/README.md}{Archive method} \enspace·\enspace \src{docs/testing/network-calibration.md}{Network study} \enspace·\enspace \src{lab-notes/README.md}{Field receipts}}
+
+\chapterpage{FIELD OBSERVATIONS}{What Julian actually heard}
+\note{Receiver conditions}{IC-7200, 7.105 MHz USB, 2.4 kHz receive filter, 48 kHz mono. All 94 decodes were BW500 level 2. Visits to other channels interrupted the record.}
+The original log closes at \lin{12:47:41} UTC. The same run continued for another three beacons. Keeping those rows separate preserves the published map and its denominator.
+
+{\tbl
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrr@{}}
+\toprule
+Sample on 14 December & Beacons & Notices & Frames\\
+\midrule
+Published sample & 83 & 8 & 91\\
+Later observations & 3 & 0 & 3\\
+\midrule
+Whole run through 13:02:32 & 86 & 8 & 94\\
+\bottomrule
+\end{tabular*}\par}
+\minihead{The geographic footprint stayed the same}
+The run identified 17 beacon senders across 11 US states, roughly 725 to 2,157 miles from Julian. The last three beacons came from near Louisville, Kentucky at \lin{12:56:00}, Boise, Idaho at \lin{13:01:32} and Simla, Colorado at \lin{13:02:32} UTC. Positions are approximate grid-based references.
+
+\note{Do not pool scans}{The earlier 13-dial sweep in \pr{82} saw a request and two matching retries. No validated DATA followed. Different runs have different sampling windows.}
+Six notices involved one ordered pair and two involved another. Both payloads signalled mail awaiting pickup. Neither included coordinates. The earlier map used separately sourced positions. No body, acknowledgement or completed exchange follows from these notices.
+
+\minihead{What to change in the live receiver}
+Under \iss{85}, validate compressed addresses and the message tag before classifying a \texttt{0x50} frame. Keep unsupported traffic unknown. Test duplicates, missing turns, retunes and unrelated pairs. Store channel dwell, capture gaps and rejected inputs. A reception count alone cannot estimate sensitivity or channel occupancy.
+
+\sources{\src{lab-notes/evidence/2026-12-14-vara-40m.csv}{Original 91 records} \enspace·\enspace \src{rust/src/modem/receiver.rs}{Generic receiver} \enspace·\enspace \pr{82}\\
+The companion supplement contains records 92--94 with the original local IDs.}
+
+\chapterpage{STATION CONTROL}{Separate the three safety tests}
+\note{Closed work}{\iss{76} and \iss{78} resolved the receive interface questions. \iss{47} covered native session ownership. None established autonomous operation.}
+Two fresh starts each accounted for all 58 control IDs. The retest returned 40 typed values, rejected three commands, returned two missing split values and skipped 13 controls. The earlier CSV records a different classification. Use the retest for the pinned build.
+
+The receiver gave fresh partial results after backend recovery. The outage produced 18 unavailable polls with no stale fallback. PTT remained unknown, and Hamlib could select VFO~A on open. A response timestamp alone cannot establish the age of every radio field.
+
+\minihead{1 \quad Powered receive inhibition \enspace \iss{48}}
+The operator tested the bench supply switch and confirmed successful manual shutdown. Power removal also ends reception. Record independent inhibition covering each route while the receiver stays on. Repeat the observation and outage tests under that protection.
+
+\minihead{2 \quad Stop and recovery \enspace \iss{49}}
+\note{Tuner evidence}{At 14.115 MHz the first cycle reached the eight-second cutoff. The second finished in 2.015 seconds. Both showed steady green. All 68 raw SWR readings were zero. No numerical match or calibrated power follows.}
+On the inhibited bench, verify manual stop and automatic watchdog separately. Document power domains and whether observation survives shutdown. Measure worst release under loss, stall, crash, stale input and restart. An uncertain result must keep the station locked in receive-only mode through restart.
+
+\minihead{3 \quad Conducted commissioning \enspace \iss{59}}
+Agree numerical limits before measuring. On the approved non-radiating route, correlate actual audio presentation, PTT, output, turnaround and release against one event clock. Stop on an uncovered route or missing independent observation. The earlier direct radio tuner tests carry no credit here.
+
+\sources{\src{docs/testing/data/ic7200-receive-2026-12-14/retest.json}{MCP retest} \enspace·\enspace \src{docs/testing/ic7200-receive-qualification.md}{Receive characterization} \enspace·\enspace \src{lab-notes/lab-notes.tex}{Tuner log} \enspace·\enspace \pr{80} \enspace·\enspace \pr{81}}
+
+\chapterpage{CHANNEL DECISIONS}{Treat silence as uncertain}
+\note{Study design}{Use independent sessions as the unit of analysis. Multiple clips from one session cannot increase the number of independent trials.}
+Both physical reports reproduced from the private WAVs. The first set had five attempts, four complete recordings, one independently labelled busy case and no independent clear reference. All five decisions were unknown. Missing gain, squelch and control context prevents a retrospective performance estimate.
+
+{\tbl
+\begin{tabular}{@{}p{.33\linewidth}p{.61\linewidth}@{}}
+\toprule
+Development evidence & Consequence for the station\\
+\midrule
+Original energy rule & A weak synthetic tone was classified as clear.\\
+Candidate veto in \pr{81} & The same case became unknown. The candidate abstained on 22 of 25 examples and identified only one of four busy examples as busy.\\
+Live admission & Withhold clear on uncertainty. The development examples have already influenced the design.\\
+\bottomrule
+\end{tabular}\par}
+\minihead{Start the physical study early \enspace \iss{73}}
+Record route, settings, timestamps and fresh readbacks before and after each capture. Blind reference labels to the detector. Include quiet and weak signals, interference, clipping, gain changes, input loss and conflicting telemetry. A muted input cannot establish a clear reference.
+
+\note{Why 299?}{With zero errors in 299 independent busy sessions, the exact one-sided 95\% upper bound is about 0.997\%. A few long recordings cannot support that claim.}
+The proposed screen in \pr{81} calls for 30 independent clear sessions and at least 299 independent busy sessions, zero false clears on busy or unknown labels, no rejected labels, and at least 80\% coverage and class performance under the specified conditions. These are proposals awaiting review.
+
+Freeze the profile, thresholds and session definition before the holdout. Run this study alongside station preparation. An autonomous start requires a qualified channel decision under UC-04. Until then, continue offline tests and leave that capability disabled.
+
+\sources{\src{docs/testing/data/ic7200-receive-2026-12-13/physical/README.md}{Physical evidence} \enspace·\enspace \href{\base/blob/68e7317418fe634b1673870f494136326a8bd925/tools/ic7200-qualification/bench.md}{Proposed worksheet} \enspace·\enspace \src{docs/architecture/requirements-and-use-cases.md}{UC-04}}
+\chapterpage{MODEM}{Freeze the reference build}
+\note{Evidence hierarchy}{A recorded frame tests decoding. A mixed-peer trial also tests negotiation and timing. A successful client transfer adds application evidence. Each claim needs its own test.}
+The strongest evidence supports a narrow first release. Stock peers have exchanged exact bytes with Linkwise over virtual audio. The remaining BW500 failures concern recovery, timing and how each endpoint finishes a session.
+
+{\tbl
+\begin{tabular}{@{}p{.25\linewidth}p{.69\linewidth}@{}}
+\toprule
+Test family & What the record supports\\
+\midrule
+BW500 & Intermediate and final ACK-loss rows passed on different builds. Pat and Express stored exact 24- and 26-byte attachments. The Pat sender close still needs a live check.\\
+Wide recovery & On 70cf5ed all four mixed BW2300/2750 recovery rows passed three times each. Repeat affected rows after shared runtime changes.\\
+Upper rates & Six Kestrel sessions delivered 14,831 caller bytes each. Two decoders matched 42 stock frames in 20 combinations. The interactive stock peer requested level 4.\\
+Chat & Two mixed VarAC text round trips needed a follow-up line. Reverse initiation and teardown still limit the claim.\\
+\bottomrule
+\end{tabular}\par}
+\minihead{What counts as repeatable \enspace \iss{51}}
+Record one candidate, waveform hash, stock version, clients and calibrated audio route. Require three consecutive passes per required row, both roles where applicable, real fault injection, matching payloads, sender completion and two confirmed closes. Retain failed attempts. Three successes show repeatability under that setup.
+
+\note{Parallel work \iss{52}}{Verify BW500 level 13 and BW2300/2750 level 14 against a registered stock peer in both roles before claiming maximum rates.}
+The later stock \lin{4.9.3} reconnect tests exercise a different failure from ACK loss. Keep their evidence separate. Limit the pilot to a rate and mode supported by the selected gateway and validated on this build.
+
+\sources{\src{docs/testing/vara-interoperability.md}{Interoperability matrix} \enspace·\enspace \src{docs/testing/varac-chat.md}{Chat scope} \enspace·\enspace \src{lab-notes/lab-notes.tex}{High-speed trials} \enspace·\enspace \src{docs/media/modem/winlink-prbs9/verified-attachments.json}{PRBS9 evidence}}
+
+\chapterpage{RECEIVER RESEARCH}{Where more testing pays off}
+\note{Existing diagnostics}{The separate short-gap experiment recovered two 40 ms dropouts offline. The production comparison recovered none of six dropout cases.}
+Keep a stable receiver baseline. Large gains appeared after adding a controlled interferer. The passive comparison preserved existing detections without adding new ones. Of 45 hashes in the earlier soft-metric index, 34 matched tracked content somewhere in the checkout. Eleven inputs remain unavailable for full reproduction here.
+
+{\tbl
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrl@{}}
+\toprule
+Replay & Baseline & Candidate & Sample unit\\
+\midrule
+Level 2, injected CW & 8/60 & 60/60 & 3 payloads\\
+Level 4, injected CW & 79/270 & 270/270 & 3 sources\\
+Passive, 729.77 s & 12 & 12 & 5 recordings\\
+\bottomrule
+\end{tabular*}\par}
+A separate earlier gate produced an unmatched checksum-valid body. Equal-weight diversity also lost 16 of 20 comparisons against the stronger branch at \lin{−8}~dB. Preserve negatives and clean controls when testing any improvement.
+
+\minihead{One controlled promotion decision \enspace \iss{60}}
+Blind the comparison across interrupted single frames, adjacent genuine bursts, clean controls and noise. Score exact recoveries, false joins, misses and false detections by source. Hold out whole sites and sessions. Check the stock comparator on the same inputs before drawing sensitivity conclusions.
+
+\note{Field sampling}{The earlier survey searched 2,370 gateway-channel and receiver combinations. Its 19.7 receiver-minutes yielded one unattributed level-4 frame. This cannot calibrate gateway success.}
+If the probe changes runtime behavior, rerun the affected \iss{51} matrix before accepting it. Otherwise keep the probe experimental and proceed with the frozen receiver. Keep browser propagation demonstrations, antenna comparisons and archived globe replays in the simulation evidence category.
+
+\sources{\src{tools/soft-metric-study/README.md}{DSP study} \enspace·\enspace \src{tools/soft-metric-study/results}{Results and negatives} \enspace·\enspace \src{reference/kiwisdr-antenna-study/2026-11-18-summary.json}{Antenna survey} \enspace·\enspace \src{tools/hf-live/README.md}{HF simulator}}
+
+\chapterpage{POLICY AND NETWORK}{Optimize for arrival time}
+\note{Held-out comparison}{192 paired synthetic scenarios, six families and 32 seed clusters. Each policy faced the same worlds with a 30-second mission deadline.}
+Both policies completed 149 local transfers. The production ranker needed 93 extra attempts and finished 18 fewer on time. The paired difference was \lin{−9.38} percentage points, with a \lin{95\%} bootstrap interval of \lin{−11.98} to \lin{−6.25} points.
+
+{\tbl
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llrr@{}}
+\toprule
+Policy & On-time share of 192 & On time & Late\\
+\midrule
+Production & \linebar{redink}{87.75} &117&32\\
+Freshest eligible & \linebar{slate}{101.25} &135&14\\
+\bottomrule
+\end{tabular*}\par}
+\minihead{Target the deadline-pressure cases \enspace \iss{71}}
+Production scored \lin{0/32} under deadline pressure against \lin{19/32}. Four other families tied and one favored production by one. Preserve both baselines. Test an estimate of remaining contact time against a new holdout with unseen families and chronological sessions. Keep future knowledge confined to an evaluator-only upper bound.
+
+\minihead{Calibrate costs before scaling}
+\note{Different experiments}{The station policy bench uses scripted time. The paced modem study measures a software route with overlapping directions. Neither directly predicts a half-duplex RF contact.}
+Ten paced virtual trials returned exact payloads and receipts in 12 contact attempts. Four clean holdouts averaged \lin{3.403} seconds absolute timing error. A \lin{256}-byte full contact took \lin{145.44} to \lin{145.71} seconds. In the separate simulation, only the \lin{120}-second relay-hop budget fit that payload without reserving its return receipt.
+
+Combined adaptation delivered 78 of 100 offers at seed 17, then only 2, 1, 1 and 0 of 1,000 across four larger runs. Defer scale claims until demand, scheduling, channel costs and receipt traffic are measured together.
+
+\sources{\src{docs/testing/station-policy-evaluation.md}{Paired benchmark} \enspace·\enspace \src{docs/testing/network-calibration.md}{Timing and overlap} \enspace·\enspace \src{rust/network/README.md}{Network trials} \enspace·\enspace \iss{54} \enspace·\enspace \iss{62}}
+
+\chapterpage{FIRST MILESTONE}{Prove the gateway contract}
+\note{First software PR}{Build a failing radio-free transcript test at the shared host boundary. Check command negotiation, unsupported access, abort, partial completion and replay before changing a live configuration.}
+\textbf{Begin \iss{58} now.} The parser recognizes \texttt{WINLINK SESSION}. The shared virtual and native host accepts the idle P2P command and otherwise returns \texttt{WRONG} for the gateway request. The built-in client requests P2P and rejects a peer requiring authentication. A parser test cannot establish gateway support.
+
+\minihead{Choose the authorized route before scheduling RF}
+Winlink’s \href{https://winlink.org/content/developers}{developer notice} places new production API and new client CMS access requests on hold. Verify the existing account, supported client, permitted integration and gateway window. Prefer an already authorized client that exposes the needed outcomes. Check its actual transcript. A third-party client alone cannot fix an incompatible modem host.
+
+\note{If access is delayed}{Continue the P2P release, inventory fixtures, mock responses and conducted qualification. Keep live integration explicitly pending. Recheck the provider notice before booking.}
+For \iss{53}, qualify an authorized RMS inventory source and a pinned VOACAP runner. Preserve source and retrieval times, distinct station and channel counts, model inputs and expiry. Reject stale channels and make partial feeds visible. A file-backed forecast remains useful for offline testing.
+
+\minihead{Require five independently labelled observations}
+{\tbl
+\begin{tabular}{@{}p{.27\linewidth}p{.67\linewidth}@{}}
+\toprule
+Stage & Evidence required on one correlated attempt\\
+\midrule
+Modem & Negotiated connection and endpoint disconnects.\\
+Client & B2F completion with matching test message or digest.\\
+CMS & Explicit acceptance from a supported source.\\
+Recipient & Independent retrieval and matching content.\\
+Station & Independently timed release and safe return.\\
+\bottomrule
+\end{tabular}\par}
+Repeat with a representative abort. Leave every unobserved stage unknown and reconcile ambiguous delivery before retry.
+
+\sources{\src{rust/src/api.rs}{Command parser} \enspace·\enspace \src{rust/src/bin/linkwise-modemd/virtual_host.rs}{Host dispatch} \enspace·\enspace \src{rust/src/winlink/host_session.rs}{Host client} \enspace·\enspace \src{rust/src/winlink/session.rs}{P2P session} \enspace·\enspace \href{https://winlink.org/content/developers}{Winlink access notice}}
+
+\chapterpage{OPERATIONS}{Make recovery part of release}
+\note{Baseline}{Rocky Linux 9.9 ARM64, ALSA, systemd, enforcing SELinux and system OpenSSL. Preserve the exact package, provider, waveform, device, client and profile versions.}
+The Rocky bench package passed authenticated loopback SMTP and IMAP over TLS~1.3. Two virtual BW500 transfers preserved attachment hashes. The installed service started with ALSA loopback. The release candidate still needs production trust and recovery evidence.
+
+\minihead{Release engineering \enspace \iss{50} \enspace \iss{70}}
+Clean up the existing all-target Clippy warnings before freezing the candidate. Require clean installation, supported upgrade, rejection of an untrusted artifact and recovery after an interrupted upgrade. Verify accounts, configuration, journal, service bindings and SELinux. Repeat the modem and mail checks on the recovered package.
+
+\minihead{Data retention \enspace \iss{56}}
+\note{Storage decision}{Set a byte ceiling and expiry per evidence class. Keep a bounded raw-audio ring and incident reserve. Retain approved digests and summaries. Exclude payloads, addresses and credentials from optimization telemetry.}
+The journal reader expects contiguous records starting at one. Deleting its oldest entries could invalidate restart. Test a verified checkpoint and atomic migration first. Exercise disk exhaustion, interrupted rotation, redaction and replay when a source has expired. Keep unresolved delivery and safety state recoverable.
+
+\minihead{Durable forwarding \enspace \iss{55}}
+The current mailbox selects a message when all recipients match the direct peer. Introduce durable per-recipient state under a single owner. Test partial acceptance, acknowledgement loss, restart and bounded retries. A committed recipient must never receive a duplicate publication after recovery.
+
+\note{Separate assessment}{Rocky 9.8 receive-only review recorded 397 passes, 31 failures, 10 unchecked and 38 inapplicable. It withheld a pass. Keep these findings separate from server TLS evidence.}
+Repeat supported mail-client cases on the signed installation without a fixture helper. Record submission, peer acceptance and final delivery separately.
+
+\sources{\src{docs/architecture/station-integration-status.md}{Server baseline} \enspace·\enspace \src{rust/src/olm/journal.rs}{Journal} \enspace·\enspace \src{rust/src/winlink/mailbox.rs}{Mailbox} \enspace·\enspace \src{docs/architecture/niap-acceptance-gates.md}{Assessment} \enspace·\enspace \src{docs/architecture/rocky-thunderbird-validation.md}{Clients}}
+
+\chapterpage{DELIVERY PLAN}{Sequence the work}
+\note{Planning assumption}{These are dependency waves. They carry no calendar commitment. Secure the stock peer, authorized client and independent bench instrumentation in parallel.}
+The station and the gateway can fail independently. Start both contracts before booking a live window. Each row ends with a reviewable artifact.
+
+{\tbl
+\begin{tabular}{@{}p{.22\linewidth}p{.72\linewidth}@{}}
+\toprule
+Owner and stage & Deliverable and exit decision\\
+\midrule
+Maintainer \newline Now & Review \pr{80}, then retarget and recheck \pr{81}. Reconcile \pr{82} with the separate 91-frame entry. Keep \pr{42} on the Windows track. Pin the candidate after \iss{70}.\\
+Station team \newline Offline & Exercise the \iss{59} permit arbiter in simulation. Bind one lease, owner and attempt. Move the durable fault latch into the commissioned path. Reject reuse, cancellation races and unconfirmed restart.\\
+Client and data \newline Offline & Deliver the \iss{58} transcript fixture, \iss{53} provider fallback and \iss{56} retention tests. Start \iss{55} recovery and \iss{85} classification separately.\\
+Modem and release \newline Test hosts & Qualify \iss{51} on one build and \iss{50} on the installed artifact. Keep \iss{60} optional unless promoted. Prepare a new policy holdout for \iss{71}.\\
+Operator and witness \newline Attended & Establish \iss{48}, then \iss{49}, then conducted \iss{59}. Start \iss{73} on a verified receive setup. Record failures, timing uncertainty and independent observations.\\
+Station owner \newline Pilot & Check all applicable prerequisites and authorization. Run \iss{58} with one success and one failure. Publish the five-stage record.\\
+Release lead \newline Operations & Qualify the bounded mission under \iss{84}. Publish the supported configurations and exclusions under \iss{86}.\\
+\bottomrule
+\end{tabular}\par}
+\note{Review rule}{CI checks differ by branch and path. Record which jobs actually ran. A website build cannot validate a modem or station.}
+Reopen affected tests whenever the waveform, runtime, station wiring, software, operator policy or client changes. Preserve earlier receipts as historical evidence.
+
+\sources{\href{\base/issues}{Issue tracker} \enspace·\enspace \href{\base/pulls}{Pull requests} \enspace·\enspace \src{docs/whitepaper/station-qualification.tex}{Qualification sequence} \enspace·\enspace \src{rust/src/olm.rs}{Station implementation}}
+
+\chapterpage{RELEASE DECISION}{What counts as complete}
+\note{Requirements ledger}{40 functional requirements include 12 P0, 22 P1 and 6 P2 items. Eleven additional quality requirements cover timing, portability, data handling and validation.}
+\textbf{For the first operational station}, accept every applicable P0 and P1 requirement with linked receipts on one signed candidate. Document exclusions and justify any deferred item before naming the supported scope. Require the hardware bench even though the draft groups hardware-in-loop testing under P2.
+
+\minihead{Approve the mission before collecting results \enspace \iss{84}}
+Freeze the workload, independent sampling unit, duration, deadline, success target, confidence rule, data-age limits, release limit, dwell and retry budgets. Include stale data, no route, link loss, halt, power return and ambiguous acceptance. Retain all attempts. Reconcile every queued recipient, transfer and station event.
+
+Any prohibited action, unconfirmed release or missing attempt blocks promotion. Roll back to the last verified receive-only configuration, preserve the incident and require independent reconciliation before re-entry. A single pilot cannot demonstrate service reliability.
+
+\minihead{Extend support one verified profile at a time}
+\note{Windows evidence}{Both archived VM hashes matched. Neither machine was booted in this audit. ARM64 attended installation passed with prompts. Unattended installation timed out.}
+Use \iss{86} to track Linux, Windows and macOS on ARM64 and x86-64. Require native capture and playback, device loss, restart, ownership and application checks per supported target. Test CoreAudio with an actual input under \iss{61}. Validate Windows x64 lifecycle and unattended behavior under \iss{44} and \iss{45} before the public catalog in \iss{43}. Keep WSL first-user verification under \iss{57} separate.
+
+Maximum-rate interoperability, advanced DSP, large networks and additional clients expand the release after their own tests. Publish the support matrix with every artifact so users can distinguish a preview from a commissioned station.
+
+\sources{\src{docs/architecture/requirements-and-use-cases.md}{Requirements} \enspace·\enspace \src{rust/docs/modem-runtime.md}{Runtime} \enspace·\enspace \src{docs/install/windows-wsl.md}{WSL} \enspace·\enspace \href{\base}{Linkwise repository}\\
+Companion files \enspace·\enspace requirements.csv \enspace·\enspace evidence inventory \enspace·\enspace lab review}
+\end{document}

@@ -112,14 +112,14 @@ async fn main() {
         }
         return;
     }
-    if let [mode, path] = args.as_slice() {
-        if mode == "--simulate-audio" {
-            if let Err(error) = simulate_audio(path) {
-                eprintln!("Audio simulation failed: {error}");
-                std::process::exit(1);
-            }
-            return;
+    if let [mode, path] = args.as_slice()
+        && mode == "--simulate-audio"
+    {
+        if let Err(error) = simulate_audio(path) {
+            eprintln!("Audio simulation failed: {error}");
+            std::process::exit(1);
         }
+        return;
     }
     #[cfg(feature = "audio-device")]
     if args

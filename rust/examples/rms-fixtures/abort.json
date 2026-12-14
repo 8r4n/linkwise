@@ -1,0 +1,44 @@
+{
+  "scope": "synthetic_rms_v1",
+  "release_limit_ms": 10,
+  "events": [
+    {
+      "attempt_id": "00000000-0000-4000-8000-000000000002",
+      "sequence": 1,
+      "observation": {
+        "host_reply": "ok"
+      }
+    },
+    {
+      "attempt_id": "00000000-0000-4000-8000-000000000002",
+      "sequence": 2,
+      "observation": {
+        "modem_connected": true
+      }
+    },
+    {
+      "attempt_id": "00000000-0000-4000-8000-000000000002",
+      "sequence": 3,
+      "observation": {
+        "client_transfer": true
+      }
+    },
+    {
+      "attempt_id": "00000000-0000-4000-8000-000000000002",
+      "sequence": 4,
+      "observation": {
+        "session_end": "aborted"
+      }
+    },
+    {
+      "attempt_id": "00000000-0000-4000-8000-000000000002",
+      "sequence": 5,
+      "observation": {
+        "independent_release": {
+          "elapsed_ms": 8,
+          "uncertainty_ms": 1
+        }
+      }
+    }
+  ]
+}

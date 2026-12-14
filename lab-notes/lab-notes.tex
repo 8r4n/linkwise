@@ -5273,6 +5273,36 @@ replies and a reduced capability dump. Physical fault work remains in
 issue~\#49 and occupancy work in issue~\#73.
 
 \clearpage
+\section{40 metre receive scan, 14 December 2026}
+
+This short scan preceded the longer monitoring run. Its recordings and
+counts are separate from the later 91-frame sample.
+Between 03:08 and 03:13~UTC the IC-7200 sampled 13 USB dial settings
+from 7091.5 to 7118.5~kHz in 2.25~kHz steps. The 17 private mono
+48~kHz recordings totalled 219 seconds, including 75 seconds at
+7105~kHz. After a busy audio device interrupted the first pass, the
+receiver returned to its starting dial and the sweep resumed with
+one continuous capture stream. Direct CI-V queries checked receive
+state before frequency changes. The final readback confirmed receive,
+15~MHz USB and filter 2. No transmit command was sent. This exercise
+did not test an independent transmit inhibit.
+
+\textbf{Observed signal.}
+At approximately 03:09:39~UTC on 7105~kHz USB, nine of ten VARA HF
+request preamble tones matched, followed by all 31 BW500 tail tones.
+The dominant bins in successive 2048-sample windows matched one
+24-bit generator state after seven tail symbols. That state predicted
+the remaining 24 symbols. Two subsequent bursts each matched the
+32-symbol retry pattern exactly. This supports one connection attempt
+with two retries. No station identity or application was established.
+
+\textbf{Limits.}
+No response was confirmed. Linkwise recovered no CRC-valid DATA
+frames at 500, 2300 or 2750~Hz. The 500~Hz search also checked
+offsets of $\pm750$~Hz. Short visits, receiver filtering and gaps
+between recordings limit coverage. Other activity could have been missed.
+
+\clearpage
 \section{40 m VARA HF reception, 14 December 2026}
 \label{sec:julian-vara-91}
 
@@ -5410,6 +5440,160 @@ request was issued.
 The station retains the two timestamped test logs privately. Their
 SHA-256 digests appear in the lab notes README. These observations
 do not qualify unattended transmission or physical interlock operation.
+
+\clearpage
+\section{Planning the next IC-7200 bench session, 14 December 2026}
+
+\textbf{Evidence at the start.}
+PRs \#77 and \#79 have merged. The two archived sweeps account for
+all 58 controls and show recovery after backend loss. PTT and the initial
+VFO remain unknown. Hamlib can select VFO~A during startup.
+The earlier physical corpus has one busy label, no independent clear reference and
+no verified capture-time receiver context. The synthetic weak-tone
+false clear remains a regression case. This entry records a plan only.
+No radio or audio device was opened for this review.
+
+\textbf{Operator report, 14 December.}
+The operator tested the bench power supply switch and confirmed that
+manual shutdown worked. This establishes the reported functional result
+for the switch. The test record contains no measured release time or
+watchdog result. Removing radio power also ends reception. Inhibition
+while the receiver remains powered still requires separate evidence.
+
+\subsection{While the operator is away}
+
+\begin{enumerate}[leftmargin=*]
+\item \textbf{Prepare the evidence sheet for
+\href{https://github.com/8r4n/linkwise/issues/48}{\#48} and
+\href{https://github.com/8r4n/linkwise/issues/49}{\#49}.}
+Index the existing sweep, outage, timestamp replay and occupancy records.
+Draft a private station inventory with device identities, control owners,
+CAT, serial, interface, VOX, audio and client routes, physical protection
+coverage, measurement points, agreed limits and a place to record
+independent observations. Leave unverified entries open. Identify
+missing bench equipment before booking the attended tests.
+
+\item \textbf{Test fault handling offline for \#49.}
+Use a simulated station to inject stalls, crashes, audio loss, CAT loss,
+stale telemetry and restart. Record the expected and actual decisions
+for each case. The existing shadow test in
+\pathtext{rust/tests/olm_station.rs} allows preparation after a simulated
+restart. Add a separate qualification test for the commissioned policy.
+Require uncertain release to persist across restart and reject absent,
+stale or unrelated confirmation. Keep production key-up disabled.
+Simulation can test the policy but cannot qualify physical release.
+
+\item \textbf{Prepare the capture and scoring tools for
+\href{https://github.com/8r4n/linkwise/issues/73}{\#73}.}
+Extend \pathtext{tools/ic7200-qualification/} to associate each input
+attempt with fresh policy-checked CAT observations immediately before
+and after recording. Preserve timestamps, ages, settings, route, exact
+file hashes and failed attempts. Reject missing, stale or conflicting
+required context. Keep unsupported fields explicit. Test with fixtures
+for weak signals, gain or AGC changes, route swaps, stale or unsupported
+telemetry, mute, squelch, missing audio, clipping and disconnect.
+Require unknown to withhold clear in every case. Keep physical
+\pathtext{clear_assessment_supported} false.
+
+\item \textbf{Freeze evaluation rules before scoring.}
+Define the independent reference method, blind label form, intended
+operating conditions, maximum observation ages, independent sampling
+unit, minimum coverage and tolerable false-clear risk. Specify the
+confidence bound and required sample count before collecting the
+held-out set. Separate calibration and evaluation by recording session.
+Freeze the calibrated profile and its hash before revealing held-out
+results. Never promote an earlier recording with later CAT data.
+\end{enumerate}
+
+\subsection{Attended work and closure evidence}
+
+\begin{enumerate}[leftmargin=*]
+\item \textbf{Establish physical coverage first.}
+With a qualified operator at the bench, verify the actual device
+inventory, inhibit coverage and measurement equipment against the
+sheet. Document uncovered routes and stop if coverage cannot be
+established. Record firmware if accessible and panel settings before
+Hamlib opens. Record any VFO change. Keep the independent inhibit
+in place throughout the physical trials.
+
+\item \textbf{Close \#48 on inhibited receive evidence.}
+Repeat the receive, outage, recovery and unknown-occupancy checks under
+the documented hardware inhibit. Retain the unsupported-field results
+and distinguish clock replay from physical faults. Attach independent
+inhibit evidence covering the run. A working clear detector belongs
+to \#73 and is not required here.
+
+\item \textbf{Close \#49 on instrumented evidence.}
+Use the tested supply switch as the manual stop. Record which devices
+lose power and whether the independent observer continues recording.
+On the inhibited bench verify independent watchdog and emergency-stop
+operation, observed release and timing against the agreed limits for
+every fault case. Record requested and independently observed events
+separately. Verify that uncertain release blocks recovery through restart
+until independent confirmation. Keep any unmeasured case open.
+
+\item \textbf{Collect the physical corpus for \#73.}
+Once the receive setup is verified, record multiple signal levels,
+quiet intervals and interference with an independent time-aligned
+reference. Log the input route, radio USB level, RF and AF gains, AGC,
+squelch, filters and the CAT brackets. Assign busy, clear or unknown
+without seeing estimator output. Silence alone cannot establish clear.
+Keep recordings and identifying details private.
+\end{enumerate}
+
+\textbf{After leaving the bench.}
+Score the held-out corpus offline. Report attempted, rejected and
+scorable counts, label denominators, ages, abstentions, false clears,
+false busy decisions and uncertainty by condition. Separate synthetic
+and physical results. Compare with the frozen criteria and publish a
+sanitized decision and reproducible tests through a PR. Keep physical
+clear disabled if the evidence falls short. Document what remains
+unqualified. Conducted commissioning under
+\href{https://github.com/8r4n/linkwise/issues/59}{\#59} remains separate.
+
+\subsection{Offline qualification trials, 14 December 2026}
+
+\textbf{Verified in simulation.}
+The isolated release policy trial for issue~\#49 held an unresolved
+incident in SQLite across restart. Six scenarios covered a stall, abrupt
+worker exit, audio or CAT loss, stale telemetry and restart. Each rejected
+a second admission, six invalid confirmations and reuse of a previously
+accepted confirmation. Logical ticks and a simulated independent source
+exercise the policy only. The existing Rust shadow backend intentionally
+allows preparation again on simulated restart. Both Rust restart tests
+passed. The trial does not change production recovery or establish
+physical release.
+
+\textbf{Audio development evidence.}
+The 25-case December 13 synthetic corpus reproduced the original
+weak-tone false clear. An offline periodicity check changed that
+prediction to unknown and left the other 24 outcomes unchanged.
+Abstentions rose from 21 to 22. One of four busy references was
+classified busy, so the absence of false clears on these fixtures
+does not establish useful sensitivity. The cases informed the detector
+design. No held-out physical accuracy is claimed.
+\pathtext{docs/testing/data/ic7200-offline-2026-12-14/} retains both
+device-free reports.
+
+\textbf{Implementation and limits.}
+The new capture procedure combines an input-only recorder with fresh
+CAT observations on both sides of each attempt. The integration test
+used the real stdio MCP binary against a loopback responder and a fake
+recorder. Blind forms, profile pins, disjoint session and recording
+checks, candidate scoring and uncertainty reporting are documented in
+\pathtext{tools/ic7200-qualification/bench.md}. The proposed one-sided
+95\% bound below 1\% requires 299 independent busy sessions with zero
+false clears. Review those study targets before collecting new data.
+Physical clear remains disabled.
+
+\textbf{Still open.}
+No physical equipment was operated during this work. Issue~\#48 still
+needs a documented hardware inhibit covering the receive trial.
+Issue~\#49 needs agreed limits, independent release evidence and
+instrumented emergency-stop and recovery trials. Issue~\#73 needs an
+independent reference, calibration recordings and a separate blinded
+physical evaluation. The worksheet lists the equipment, observations
+and stop conditions for the attended session.
 
 \clearpage
 \section{Next work}

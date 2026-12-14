@@ -1,5 +1,7 @@
 # IC-7200 receive-only qualification
 
+See [the bench procedure](bench.md) for the offline fault trial, attended CAT brackets, blind scoring and private evidence sheet for issues #48, #49 and #73.
+
 `occupancy.py` evaluates bounded WAV recordings and an independently labeled
 manifest. It uses Python 3.8+ and only the standard library. It does not open a
 radio, serial port or sound device, start services, tune, play audio or key PTT.

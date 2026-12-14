@@ -418,8 +418,20 @@ To supply forecasts, set
 `forecast_path` to a version 1 object with a `forecasts` array. Each record
 has `channel_id`, `model` (`VOACAP`), `model_revision`, `inputs_id`,
 `issued_at`, `valid_from`, `valid_until`, and `reliability_bp` (0–10,000).
-The latest issue valid at evaluation time contributes to ranking. An entry
-without a forecast has unknown utility and falls back to report recency.
+A forecast is active from `valid_from` inclusive to `valid_until` exclusive.
+The latest active issue per channel contributes to ranking. Two active records
+for the same channel and issue time make the import ambiguous, even if a
+later issue also exists. An invalid or unavailable import sets
+`forecast_warning` and leaves all utilities unknown. A valid file can omit
+a channel or have no active window for it. That channel has null `forecast`
+and `utility_bp` without a file warning. Eligible unscored channels follow
+scored channels, ordered by report recency and then channel ID.
+
+Inventory and report ages include their configured maximum. Inspect
+`exclusions` for stale reports and `refresh_error` for failed collection.
+A partial initial snapshot is visible but ineligible. After a complete
+snapshot, a partial or failed refresh retains the previous records and
+source time, marks the inventory stale and prevents selection until recovery.
 
 1. Call `winlink_refresh_inventory` or read the scheduled result using
    `winlink_get_inventory_summary`. Use `winlink_get_gateway_channels` for
@@ -446,7 +458,9 @@ New rankings retain a versioned, hash-checked input bundle containing the
 evaluation time, profile configuration, inventory and forecast values, and
 relevant attempt history. Replay uses those retained values even after the
 source files or current profile change. It reports unavailable evidence for
-older rankings without a bundle. Historical replay grants no authority to
+older rankings without a bundle. If the ranking implementation fingerprint
+changes, the recorded page remains available but recomputation requires
+the original implementation. Historical replay grants no authority to
 prepare or execute an old candidate under a new profile.
 
 The separate [station policy benchmark](../../docs/testing/station-policy-evaluation.md)

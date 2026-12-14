@@ -28,3 +28,9 @@ cargo test --locked --manifest-path rust/Cargo.toml --features audio-device --bi
 On ARM64 Linux with Rust 1.100.1 and two test threads, all 11 tests
 passed three times in succession. Suite times were 1.15, 1.23 and
 1.65 seconds. Intel macOS verification remains pending.
+
+After #94 merged, the follow-up run included main at `5c44327`.
+The retry fixture uses main’s shared narrow-mode helper with the
+combined test deadline described above. All 12 modem tests passed
+in 1.25 seconds on the same Linux host, including the gateway
+rejection case. This run did not exercise a physical radio.

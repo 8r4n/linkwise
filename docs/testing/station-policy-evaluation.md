@@ -203,8 +203,12 @@ managed virtual BW500 MCP test also passed. The optimized evaluator tests cover
 fractional clock origins and reproduce canonical outcomes across fresh
 directories and UUIDs. Changed Rust files pass formatting checks.
 
-All-target Clippy passed with explicit allowances for five existing lint
-classes in unchanged files. Their removal is tracked in
-[issue #70](https://github.com/8r4n/linkwise/issues/70). The new Linux and macOS
-CI job runs replay, station and evaluator regressions with the evaluation
-feature enabled.
+The [original validation record](data/station-policy-2026-12-13/local-validation.json)
+preserves the five Clippy allowances used on the benchmark revision.
+The [follow-up for issue #70](../../lab-notes/2026-12-14-clippy.md)
+checks all targets with warnings denied. The Linux CI job enforces this
+command alongside the Linux and macOS station regression tests.
+
+```sh
+cargo clippy --locked --manifest-path rust/Cargo.toml --features station-evaluation --all-targets -- -D warnings
+```

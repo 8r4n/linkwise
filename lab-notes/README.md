@@ -77,3 +77,13 @@ digests below with the private station logs to check the evidence copy.
 | --- | --- | --- |
 | 13:17:21 | `match20/result.log` | `6a96ca02dfea95d1b96d175a742e230f35b1928943747f29c90f33bb7a2abce7` |
 | 13:19:13 | `match20b/result.log` | `f0e1ddbd4141a7bf724fc95d95090f66217cec269e7b9206c5891ea634135144` |
+
+## Strategic review, 14 December 2026
+
+The [audit and test receipts](2026-12-14-strategic-review.md) accompany the
+[project roadmap](../docs/roadmap/README.md). The original 91-frame log remains
+frozen. [Three later beacons](evidence/2026-12-14-vara-40m-supplement.csv)
+extend that run to 94 frames without changing its station or state counts.
+
+The [implementation trial](2026-12-14-integration.md) records the combined
+Rust tree, offline tests and three separate 20 m observations.

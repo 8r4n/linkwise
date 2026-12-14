@@ -378,23 +378,26 @@ pub(super) fn forecasts(
         return Err(Error::Invalid("invalid forecast file version or size"));
     }
     let mut active = BTreeMap::<String, Forecast>::new();
-    for forecast in file.forecasts.iter().cloned() {
+    let mut issued = BTreeSet::new();
+    for forecast in &file.forecasts {
         if !forecast.validate(now) {
             return Err(Error::Invalid("invalid forecast"));
         }
         if !(forecast.valid_from <= now && now < forecast.valid_until) {
             continue;
         }
+        // Check every active issue, even if a newer row already won for
+        // this channel. Input order must not hide ambiguous older rows.
+        if !issued.insert((forecast.channel_id.as_str(), forecast.issued_at)) {
+            return Err(Error::Invalid("ambiguous forecast issue time"));
+        }
         match active.entry(forecast.channel_id.clone()) {
             std::collections::btree_map::Entry::Vacant(entry) => {
-                entry.insert(forecast);
+                entry.insert(forecast.clone());
             }
             std::collections::btree_map::Entry::Occupied(mut entry) => {
-                if entry.get().issued_at == forecast.issued_at {
-                    return Err(Error::Invalid("ambiguous forecast issue time"));
-                }
                 if entry.get().issued_at < forecast.issued_at {
-                    entry.insert(forecast);
+                    entry.insert(forecast.clone());
                 }
             }
         }

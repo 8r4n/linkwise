@@ -276,6 +276,10 @@ and [DATA answer recovery measurements](https://github.com/sstjohn/hfmodem/blob/
 
 ## Sign-off
 
+The [offline ACK-loss review](../../tools/bw500-review/README.md) checks
+ordered 200-byte BW500 trials against their saved data, withheld audio
+and close flags. Inspect the retry traces independently.
+
 Track each role, bandwidth, payload shape, and impairment separately.
 Require three consecutive live passes for a required case, with saved
 evidence. Use the stock control after changes to the Windows audio path.
