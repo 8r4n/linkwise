@@ -1,0 +1,68 @@
+{
+  "evidence_kind": "simulation",
+  "production_integration": false,
+  "physical_release_verified": false,
+  "transmit_authorized": false,
+  "results": [
+    {
+      "fault": "stall",
+      "detected": "stall",
+      "expected": "inhibited",
+      "observed": "inhibited",
+      "invalid_confirmations_rejected": 6,
+      "restart_preserved": true,
+      "independent_fixture_confirmation_accepted": true,
+      "replay_rejected": true
+    },
+    {
+      "fault": "crash",
+      "detected": "crash",
+      "expected": "inhibited",
+      "observed": "inhibited",
+      "invalid_confirmations_rejected": 6,
+      "restart_preserved": true,
+      "independent_fixture_confirmation_accepted": true,
+      "replay_rejected": true
+    },
+    {
+      "fault": "audio_loss",
+      "detected": "audio_loss",
+      "expected": "inhibited",
+      "observed": "inhibited",
+      "invalid_confirmations_rejected": 6,
+      "restart_preserved": true,
+      "independent_fixture_confirmation_accepted": true,
+      "replay_rejected": true
+    },
+    {
+      "fault": "cat_loss",
+      "detected": "cat_loss",
+      "expected": "inhibited",
+      "observed": "inhibited",
+      "invalid_confirmations_rejected": 6,
+      "restart_preserved": true,
+      "independent_fixture_confirmation_accepted": true,
+      "replay_rejected": true
+    },
+    {
+      "fault": "stale",
+      "detected": "stale",
+      "expected": "inhibited",
+      "observed": "inhibited",
+      "invalid_confirmations_rejected": 6,
+      "restart_preserved": true,
+      "independent_fixture_confirmation_accepted": true,
+      "replay_rejected": true
+    },
+    {
+      "fault": "restart",
+      "detected": "restart",
+      "expected": "inhibited",
+      "observed": "inhibited",
+      "invalid_confirmations_rejected": 6,
+      "restart_preserved": true,
+      "independent_fixture_confirmation_accepted": true,
+      "replay_rejected": true
+    }
+  ]
+}
