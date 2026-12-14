@@ -5412,6 +5412,116 @@ SHA-256 digests appear in the lab notes README. These observations
 do not qualify unattended transmission or physical interlock operation.
 
 \clearpage
+\section{Planning the next IC-7200 bench session, 14 December 2026}
+
+\textbf{Evidence at the start.}
+PRs \#77 and \#79 have merged. The two archived sweeps account for
+all 58 controls and show recovery after backend loss. PTT and the initial
+VFO remain unknown. Hamlib can select VFO~A during startup.
+The earlier physical corpus has one busy label, no independent clear reference and
+no verified capture-time receiver context. The synthetic weak-tone
+false clear remains a regression case. This entry records a plan only.
+No radio or audio device was opened for this review.
+
+\textbf{Operator report, 14 December.}
+The operator tested the bench power supply switch and confirmed that
+manual shutdown worked. This establishes the reported functional result
+for the switch. The test record contains no measured release time or
+watchdog result. Removing radio power also ends reception. Inhibition
+while the receiver remains powered still requires separate evidence.
+
+\subsection{While the operator is away}
+
+\begin{enumerate}[leftmargin=*]
+\item \textbf{Prepare the evidence sheet for
+\href{https://github.com/8r4n/linkwise/issues/48}{\#48} and
+\href{https://github.com/8r4n/linkwise/issues/49}{\#49}.}
+Index the existing sweep, outage, timestamp replay and occupancy records.
+Draft a private station inventory with device identities, control owners,
+CAT, serial, interface, VOX, audio and client routes, physical protection
+coverage, measurement points, agreed limits and a place to record
+independent observations. Leave unverified entries open. Identify
+missing bench equipment before booking the attended tests.
+
+\item \textbf{Test fault handling offline for \#49.}
+Use a simulated station to inject stalls, crashes, audio loss, CAT loss,
+stale telemetry and restart. Record the expected and actual decisions
+for each case. The existing shadow test in
+\pathtext{rust/tests/olm_station.rs} allows preparation after a simulated
+restart. Add a separate qualification test for the commissioned policy.
+Require uncertain release to persist across restart and reject absent,
+stale or unrelated confirmation. Keep production key-up disabled.
+Simulation can test the policy but cannot qualify physical release.
+
+\item \textbf{Prepare the capture and scoring tools for
+\href{https://github.com/8r4n/linkwise/issues/73}{\#73}.}
+Extend \pathtext{tools/ic7200-qualification/} to associate each input
+attempt with fresh policy-checked CAT observations immediately before
+and after recording. Preserve timestamps, ages, settings, route, exact
+file hashes and failed attempts. Reject missing, stale or conflicting
+required context. Keep unsupported fields explicit. Test with fixtures
+for weak signals, gain or AGC changes, route swaps, stale or unsupported
+telemetry, mute, squelch, missing audio, clipping and disconnect.
+Require unknown to withhold clear in every case. Keep physical
+\pathtext{clear_assessment_supported} false.
+
+\item \textbf{Freeze evaluation rules before scoring.}
+Define the independent reference method, blind label form, intended
+operating conditions, maximum observation ages, independent sampling
+unit, minimum coverage and tolerable false-clear risk. Specify the
+confidence bound and required sample count before collecting the
+held-out set. Separate calibration and evaluation by recording session.
+Freeze the calibrated profile and its hash before revealing held-out
+results. Never promote an earlier recording with later CAT data.
+\end{enumerate}
+
+\subsection{Attended work and closure evidence}
+
+\begin{enumerate}[leftmargin=*]
+\item \textbf{Establish physical coverage first.}
+With a qualified operator at the bench, verify the actual device
+inventory, inhibit coverage and measurement equipment against the
+sheet. Document uncovered routes and stop if coverage cannot be
+established. Record firmware if accessible and panel settings before
+Hamlib opens. Record any VFO change. Keep the independent inhibit
+in place throughout the physical trials.
+
+\item \textbf{Close \#48 on inhibited receive evidence.}
+Repeat the receive, outage, recovery and unknown-occupancy checks under
+the documented hardware inhibit. Retain the unsupported-field results
+and distinguish clock replay from physical faults. Attach independent
+inhibit evidence covering the run. A working clear detector belongs
+to \#73 and is not required here.
+
+\item \textbf{Close \#49 on instrumented evidence.}
+Use the tested supply switch as the manual stop. Record which devices
+lose power and whether the independent observer continues recording.
+On the inhibited bench verify independent watchdog and emergency-stop
+operation, observed release and timing against the agreed limits for
+every fault case. Record requested and independently observed events
+separately. Verify that uncertain release blocks recovery through restart
+until independent confirmation. Keep any unmeasured case open.
+
+\item \textbf{Collect the physical corpus for \#73.}
+Once the receive setup is verified, record multiple signal levels,
+quiet intervals and interference with an independent time-aligned
+reference. Log the input route, radio USB level, RF and AF gains, AGC,
+squelch, filters and the CAT brackets. Assign busy, clear or unknown
+without seeing estimator output. Silence alone cannot establish clear.
+Keep recordings and identifying details private.
+\end{enumerate}
+
+\textbf{After leaving the bench.}
+Score the held-out corpus offline. Report attempted, rejected and
+scorable counts, label denominators, ages, abstentions, false clears,
+false busy decisions and uncertainty by condition. Separate synthetic
+and physical results. Compare with the frozen criteria and publish a
+sanitized decision and reproducible tests through a PR. Keep physical
+clear disabled if the evidence falls short. Document what remains
+unqualified. Conducted commissioning under
+\href{https://github.com/8r4n/linkwise/issues/59}{\#59} remains separate.
+
+\clearpage
 \section{Next work}
 
 \begin{enumerate}[leftmargin=*]
