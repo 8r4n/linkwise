@@ -173,3 +173,114 @@ control fields, and payload hex. Passive conversation reconstruction needs
 session context, DATA reassembly, and decoding of compressed text where used.
 The interactive `linkwise chat` path gets application bytes from the modem's
 connected DATA socket.
+
+### Passive VarAC observations
+
+The BW500 outputs of `receive-pcm`, `receive-audio` and `decode-wav` retain
+each CRC-checked frame’s level, sample range, control and payload hex. A
+recognized level-2 frame gains a `varac` object. The following examples
+use synthetic identities.
+
+~~~json
+{"kind":"beacon","sender":"N0TEST","locator":"DN00AA"}
+~~~
+
+~~~json
+{"kind":"vmail_waiting","sender":"K1ABC","recipient":"N0TEST"}
+~~~
+
+Keep raw JSON private. The object exposes plain-text station identifiers,
+and a beacon exposes its own reported six-character Maidenhead cell
+(5 minutes of longitude by 2.5 minutes of latitude). A locator identifies the reported
+cell. The sender’s exact position remains unknown. No location follows from a notice.
+To print only the recognized event types from a saved 48 kHz mono WAV,
+use a current Linkwise build and jq.
+
+~~~sh
+linkwise decode-wav recording.wav | jq -r '.bw500_data_frames[].varac.kind // empty'
+~~~
+
+The decoder accepts a measured subset. It checks the generic 20-character
+KISS envelope, observed prefix characters, upper-case locator and padded
+station field for beacons. The compact addressed form requires control
+zero, two addresses with zero SSIDs, a zero flag, the exact seven-bit
+`<SMP>` tag, six one bits and the measured delimiter and fill. The
+byte after that delimiter is opaque. The decoder requires 3–7 upper-case
+letters or digits including at least one of each per station. Unsupported
+or malformed input omits `varac`. Applications must treat absence as
+unknown. Changing channels or losing audio requires starting a fresh
+receiver to keep discontinuous samples separate.
+
+Count each frame start as an observation. Even reciprocal or repeated
+mail-waiting announcements cannot prove the number of messages, a DATA
+exchange, CMS acceptance or retrieval. The passive output has no complete
+session evidence. Never issue a delivery notification from these events.
+
+#### Reproduce the checks
+
+Use the pinned Rust dependencies from the repository root without radio or
+audio device access. The first two commands run synthetic parser,
+stream and WAV tests. The optional third command expects the station
+owner’s original December 14 Julian log with 94 consecutive saved frame
+objects, each containing `bw`, `dial_hz`, `samples`, `level`, `control` and
+`payload_hex`. The anonymized CSV has no raw frame bytes and cannot
+substitute for that private log. The ignored test checks positions and
+group counts against the field study and prints no station identifiers.
+
+~~~sh
+cargo test --locked --manifest-path rust/Cargo.toml --lib modem::receiver::varac
+cargo test --locked --manifest-path rust/Cargo.toml --bin linkwise wav_analysis::tests
+LINKWISE_JULIAN_FRAMES=/private/path/to/frames.jsonl \
+  cargo test --locked --manifest-path rust/Cargo.toml --test varac_field_replay -- --ignored
+~~~
+
+### Check one externally verified exchange transcript offline
+
+The [varac_exchange example](../examples/varac_exchange.rs) checks the order
+and consistency of **already verified** events for one BW500 USB attempt.
+It cannot infer events from receiver JSON. It accepts only a transcript
+provided by a trusted observer who has independently established both
+directions, the setup, DATA content, corresponding acknowledgements and
+endpoint closes. It cannot authenticate those observations. Do not use a
+positive result as an automated on-air notification or a mail receipt.
+
+Use the repository’s Rust toolchain and locked dependencies. These commands
+need no radio or audio devices. The first runs synthetic cases. The second
+reads a private JSON Lines file, with an example maximum interval of
+480,000 samples (10 seconds at 48 kHz). Choose the gap bound before
+reviewing the result.
+
+~~~sh
+cargo test --locked --manifest-path rust/Cargo.toml --example varac_exchange
+cargo run --locked --manifest-path rust/Cargo.toml --example varac_exchange -- 480000 < verified-session.jsonl
+~~~
+
+A synthetic opening record looks like this.
+
+~~~json
+{"session":{"segment":"capture1","attempt":"trial1","dial_hz":7105000,"bandwidth_hz":500,"mode":"USB","caller":"A","responder":"B"},"ordinal":1,"sample":100,"side":"caller","event":{"kind":"request"}}
+~~~
+
+Repeat the same session fields on each line. Use distinct, stable
+pseudonyms for each station. Identifiers accept 1–64 ASCII letters,
+digits, periods, dashes or underscores. Use one continuous sample clock.
+Ordinals start at one and increment by one. Sample offsets increase
+strictly. Each line has a 4,096-byte limit including the newline.
+
+| Event kind | Required evidence |
+| --- | --- |
+| `request` | Caller initiation. Repetition before establishment is allowed. |
+| `established` | Responder-side confirmation of completed setup. |
+| `data` | Include `id`, `bytes` and `sha256` in `event`. Use sequential logical block IDs from one per direction, positive byte counts and 64 hex digits for the verified block digest. |
+| `ack` | Opposite side confirmed the outstanding block. Include its `id`. Only one block may be outstanding across both directions. An identical retry before ACK counts once. |
+| `close` | Independent clean close from each side after the last block was acknowledged. |
+
+At EOF, stdout reports `unknown` for empty input, `partial` for a valid
+incomplete or one-way trace, or `complete_bidirectional_modem_exchange`
+only after acknowledged DATA in both directions and both closes.
+CMS acceptance and recipient delivery stay unknown. An explicit `gap`,
+`retune` or `abort`, unexpected event, mismatched or missing record,
+excessive interval, bad retry or parse failure returns nonzero with no
+completion result. Preserve interruptions in the input. The checker has
+no way to detect omissions hidden by renumbering. Real sessions outside
+this restricted stop-and-wait model can remain unclassified.
