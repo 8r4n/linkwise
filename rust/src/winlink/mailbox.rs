@@ -13,6 +13,9 @@ use super::{
     valid_mid,
 };
 
+#[cfg(test)]
+mod forwarding_restart;
+
 pub struct DirectoryMailbox {
     root: PathBuf,
     max_message_bytes: usize,
