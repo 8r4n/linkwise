@@ -2616,7 +2616,9 @@ mod tests {
 
     #[tokio::test]
     async fn final_over_nak_retries_only_the_unacknowledged_suffix() {
-        timeout(Duration::from_secs(5), async {
+        // Bound the entire debug-mode DSP and loopback fixture for both query
+        // phases. Each cable write still enforces the production IO_TIMEOUT.
+        timeout(Duration::from_secs(30), async {
             let grid: Vec<_> = (0..2)
                 .flat_map(|band| (0..393).map(move |column| (band * 471 + column, 0)))
                 .collect();
@@ -2696,7 +2698,7 @@ mod tests {
             }
         })
         .await
-        .unwrap();
+        .expect("final-over NAK retry fixture exceeded 30 seconds across both query phases");
     }
 
     #[test]
