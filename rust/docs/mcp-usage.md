@@ -196,11 +196,41 @@ Common non-`ok` statuses include:
 | --- | --- | --- |
 | `denied` | Local policy rejected the request, such as disabled writes, disallowed value, PTT asserted, or stale revision. | Do not retry unchanged. Refresh state/catalog or explain that policy blocks the request. |
 | `unsupported` | The backend/control does not expose the requested operation or value. | Choose a listed supported control; do not emulate it. |
-| `unavailable` | The backend could not be reached or responded before timeout. | Report the interruption; retry only after checking current state and avoiding duplicate actuation. |
+| `unavailable` | The requested readback is absent or the backend connection failed. | Report the interruption; retry only after checking current state and avoiding duplicate actuation. |
 | `readback_mismatch` | Observed value did not match the requested value. | Treat radio state as uncertain; read state and the specific control before any further action. |
 | `ptt_release_unconfirmed` | The backend accepted the release request and could not verify receive state. | Treat transmitter state as unknown and check the station independently. |
 | `audit_failure` | An action could not be recorded or its completion could not be logged. | Treat outcome as uncertain. Read state before any retry. |
 | `failed` | Protocol or other adapter error. | Include the returned error and correlation ID; refresh state before retrying a write. |
+
+## Receive-only readback
+
+Check `readable` before requesting an ID. The optional `read_reason` explains
+why a getter is absent or may depend on current conditions. `supported`
+retains the backend declaration. On IC-7200 model 3061 with Hamlib 4.7.2
+the driver lacks a parameter getter and ARO handling. MON, TONE and TSQL
+may return `command_rejected` with Hamlib status -9. Split reads require
+usable split data. Zero frequency and empty mode are unavailable.
+
+Use `error_code` and optional `hamlib_status` on error envelopes. For example,
+the PTT-disabled profile returns this subset from `radio_get_ptt_state`
+and a direct `radio_get_control` request for `ptt`.
+
+```json
+{"status":"unavailable","error_code":"readback_unavailable","hamlib_status":-11,"data":null}
+```
+
+The matching snapshot carries `ptt_asserted: null` and
+`field_error_codes.ptt_asserted = readback_unavailable`. Keep PTT unknown.
+Use `field_errors` for display. Discard interrupted snapshots and request a
+fresh read after reconnect. Never substitute a previous value for missing
+data. The response timestamp dates the snapshot, not each physical field.
+Tagged payloads retain their wire names. Catalogs now use the actual tags
+`rf_power_fraction`, `ptt_state`, `passband_hz`, `text` and `antenna_index`
+for power, PTT, passband, VFO and antenna respectively.
+
+Hamlib may select VFO A at startup even with writes disabled. See the
+[receive sweep procedure](../../tools/ic7200-qualification/observe.md)
+for verification and limitations.
 
 ## Tagged control values
 

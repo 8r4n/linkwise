@@ -762,6 +762,15 @@ fn stdio_mcp_runs_a_shadow_session_with_radio_controls_gated() {
 
     let inventory = mcp.tool("winlink_refresh_inventory", json!({}), "ok");
     assert_eq!(inventory["eligible_channels"], 2);
+    let summary = mcp.tool("winlink_get_inventory_summary", json!({}), "ok");
+    assert_eq!(summary["eligible_channels"], 2);
+    let channels = mcp.tool(
+        "winlink_get_gateway_channels",
+        json!({"gateway":"ALPHA"}),
+        "ok",
+    );
+    assert_eq!(channels["channels"].as_array().unwrap().len(), 1);
+    assert_eq!(mcp.tool("link_get_status", json!({}), "ok")["shadow"], true);
     let rank = mcp.tool("link_rank_gateways", json!({}), "ok");
     assert_eq!(rank["decision"]["channel_id"], ALPHA);
     let prepared = mcp.tool(
@@ -798,6 +807,8 @@ fn stdio_mcp_runs_a_shadow_session_with_radio_controls_gated() {
     assert_eq!(final_attempt["outcome"], "completed");
     assert_eq!(final_attempt["client_transfer"], true);
     assert!(final_attempt["cms_accepted"].is_null());
+    let history = mcp.tool("link_get_history", json!({"window_seconds": 60}), "ok");
+    assert_eq!(history[0]["attempt_id"], active["attempt_id"]);
     let metrics = mcp.tool("link_get_metrics", json!({"window_seconds": 60}), "ok");
     assert_eq!(metrics["attempted"], 1);
     assert_eq!(metrics["client_transfer_confirmed"], 1);

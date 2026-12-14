@@ -283,8 +283,8 @@ def catalog_assessment(record):
 def ptt_health_effect(record):
     """Separate absent PTT telemetry from evidence the backend became unusable.
 
-    The pinned Linkwise adapter maps Hamlib's RIG_ENAVAIL (-11) to `failed`
-    with this exact error instead of `unsupported`. It means this PTT route
+    Older adapters map Hamlib's RIG_ENAVAIL (-11) to an exact error
+    string. Prefer the structured classification. It means this PTT route
     cannot be observed, not that earlier frequency/mode reads failed. Never
     convert it into an observed false PTT value or suppress other failures.
     """
@@ -292,6 +292,13 @@ def ptt_health_effect(record):
         return "none"
     envelope = api_envelope(record.get("raw_response") or {})
     if not record.get("transport_error") and isinstance(envelope, dict):
+        if envelope.get("error_code") is not None:
+            if (envelope.get("status") == "unavailable"
+                    and envelope["error_code"] == "readback_unavailable"
+                    and envelope.get("hamlib_status") == -11 and envelope.get("data") is None):
+                return "ptt_readback_unavailable_rprt_minus_11"
+            if envelope["error_code"] != "unsupported" or envelope.get("status") != "unsupported":
+                return "invalidate_latest_state"
         if envelope.get("status") == "unsupported":
             return "ptt_readback_unsupported"
         if (envelope.get("status") == "failed" and

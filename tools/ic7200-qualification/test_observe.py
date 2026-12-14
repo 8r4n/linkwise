@@ -119,6 +119,10 @@ for line in sys.stdin:
             if scenario=='ptt_disconnect': sys.exit(0)
             api=envelope(status='unsupported')
             if scenario=='ptt_unavailable': api=envelope(status='unavailable')
+            elif scenario in ('structured','wrong_code'):
+                api=envelope(status='unavailable')
+                api.update(error_code='readback_unavailable', errors=['changed wording'],
+                           hamlib_status=-11 if scenario=='structured' else -110)
             elif scenario in ('ptt_minus_11','ptt_other_error'):
                 api=envelope(status='failed')
                 api['errors']=['invalid radio response: t: RPRT '+('-11' if scenario=='ptt_minus_11' else '-110')]
@@ -234,6 +238,7 @@ class ObserverTests(unittest.TestCase):
     def test_final_ptt_route_limit_retains_other_valid_state_without_faking_ptt(self):
         for scenario,effect in (
                 ('normal','ptt_readback_unsupported'),
+                ('structured','ptt_readback_unavailable_rprt_minus_11'),
                 ('ptt_minus_11','ptt_readback_unavailable_rprt_minus_11')):
             with self.subTest(scenario=scenario):
                 report,unused=self.collect(scenario)
@@ -248,6 +253,7 @@ class ObserverTests(unittest.TestCase):
         for scenario,reason in (
                 ('ptt_disconnect','transport_failure'),
                 ('ptt_unavailable','unavailable'),
+                ('wrong_code','unavailable'),
                 ('ptt_stale','stale_or_future_response'),
                 ('ptt_other_error','failed')):
             with self.subTest(scenario=scenario):
