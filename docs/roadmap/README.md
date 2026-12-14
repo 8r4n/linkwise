@@ -6,6 +6,8 @@
 
 The review uses [main at f054bf7](https://github.com/8r4n/linkwise/tree/f054bf76c2de74126c9b80acee5ffd7e06aad3b9), separate pending branches and private evidence held by the station owner. Proposed targets below require owner review. This plan confers no transmit authority.
 
+[Implementation and integration results](../../lab-notes/2026-12-14-integration.md) cover the nine follow-up pull requests, 258 Rust tests, 82 Python tests and four missing stock replay inputs. The original report and inventory preserve the baseline.
+
 ## Critical path
 
 ~~~mermaid

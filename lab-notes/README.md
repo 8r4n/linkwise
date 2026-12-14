@@ -84,3 +84,6 @@ The [audit and test receipts](2026-12-14-strategic-review.md) accompany the
 [project roadmap](../docs/roadmap/README.md). The original 91-frame log remains
 frozen. [Three later beacons](evidence/2026-12-14-vara-40m-supplement.csv)
 extend that run to 94 frames without changing its station or state counts.
+
+The [implementation trial](2026-12-14-integration.md) records the combined
+Rust tree, offline tests and three separate 20 m observations.
