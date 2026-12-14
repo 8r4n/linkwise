@@ -87,3 +87,10 @@ extend that run to 94 frames without changing its station or state counts.
 
 The [implementation trial](2026-12-14-integration.md) records the combined
 Rust tree, offline tests and three separate 20 m observations.
+
+## VarAC backend review, 14 December 2026
+
+The [local host tests](2026-12-14-varac-backend.md) distinguish virtual
+command replies, peer interoperability and direct client qualification.
+The [proposed architecture](../docs/architecture/application-compatibility.md)
+maps the two links to OSI responsibilities and defines the cross-client tests.
