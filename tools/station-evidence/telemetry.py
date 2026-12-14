@@ -14,6 +14,10 @@ from uuid import UUID
 NAME = "linkwise-telemetry-v1.json"
 PENDING = re.compile(r"\." + re.escape(NAME) + r"\.[0-9a-f]{64}\.pending")
 SCHEMA = "linkwise/attempt-telemetry/v1"
+SNAPSHOT_FIELDS = {"schema", "as_of", "keep_seconds", "max_rows", "expired",
+                   "capped", "unresolved_starts", "groups", "rows"}
+EVIDENCE_ERRORS = (ValueError, OSError, OverflowError, KeyError, TypeError,
+                   AttributeError, RecursionError)
 MAX_RECORDS = 100_000
 MAX_RECORD_BYTES = 16 * 1024 * 1024
 STAGES = ("modem_connected", "client_transfer", "cms_accepted",
@@ -81,8 +85,13 @@ def check_terminal(data):
         check(data["modem_connected"] is True and outcome in ("completed", "release_unconfirmed"))
 
 
-def project(root, as_of, keep_seconds, max_rows):
+def check_policy(keep_seconds, max_rows):
+    check(type(keep_seconds) is int and type(max_rows) is int)
     check(1 <= max_rows <= 25000 and 1 <= keep_seconds <= 366 * 86400)
+
+
+def project(root, as_of, keep_seconds, max_rows):
+    check_policy(keep_seconds, max_rows)
     at = time_utc(as_of)
     cutoff = at - timedelta(seconds=keep_seconds)
     paths = files(root)
@@ -126,6 +135,13 @@ def project(root, as_of, keep_seconds, max_rows):
     check(files(root) == paths)
     fresh = sorted((end, i, row) for end, i, row in finals.values() if cutoff < end <= at)
     retained = [row for _, _, row in fresh[-max_rows:]]
+    return dict(schema=SCHEMA, as_of=as_of, keep_seconds=keep_seconds, max_rows=max_rows,
+                expired=len(finals) - len(fresh), capped=len(fresh) - len(retained),
+                unresolved_starts=len(starts) - len(finals), groups=group_counts(retained),
+                rows=retained)
+
+
+def group_counts(retained):
     groups = {}
     for simulated in (True, False):
         subset = [r for r in retained if r["simulated"] == simulated]
@@ -135,22 +151,55 @@ def project(root, as_of, keep_seconds, max_rows):
             counts[field] = {"yes": known[True], "no": known[False], "unknown": known[None]}
         groups["simulation" if simulated else "non_simulated"] = {
             "total": len(subset), "stages": counts}
-    return dict(schema=SCHEMA, as_of=as_of, keep_seconds=keep_seconds, max_rows=max_rows,
-                expired=len(finals) - len(fresh), capped=len(fresh) - len(retained),
-                unresolved_starts=len(starts) - len(finals), groups=groups, rows=retained)
+    return groups
 
 
 def pending_name(digest):
     return f".{NAME}.{digest}.pending"
 
 
-def inspect_cache(directory, report):
+def same_json(left, right):
+    # Distinguish JSON true from 1, even inside nested stage counts.
+    return json.dumps(left, sort_keys=True) == json.dumps(right, sort_keys=True)
+
+
+def check_snapshot(snapshot):
+    """Validate stored structure without trusting the journal to be available."""
+    check(isinstance(snapshot, dict) and snapshot.keys() == SNAPSHOT_FIELDS
+          and snapshot["schema"] == SCHEMA)
+    check_policy(snapshot["keep_seconds"], snapshot["max_rows"])
+    written = time_utc(snapshot["as_of"])
+    earliest = written - timedelta(seconds=snapshot["keep_seconds"])
+    rows = snapshot["rows"]
+    check(isinstance(rows, list) and len(rows) <= snapshot["max_rows"])
+    for key in ("expired", "capped", "unresolved_starts"):
+        check(type(snapshot[key]) is int and snapshot[key] >= 0)
+    # Every terminal row requires one start and one final event.
+    finals = len(rows) + snapshot["expired"] + snapshot["capped"]
+    check(2 * finals + snapshot["unresolved_starts"] <= MAX_RECORDS)
+    check(not snapshot["capped"] or len(rows) == snapshot["max_rows"])
+    seen, previous = set(), earliest
+    for row in rows:
+        check(isinstance(row, dict) and
+              row.keys() == {*STAGES, "simulated", "outcome", "ended_at", "record_sha256"})
+        check(type(row["simulated"]) is bool)
+        check_terminal(row)
+        digest = row["record_sha256"]
+        check(re.fullmatch("[0-9a-f]{64}", digest) and digest not in seen)
+        seen.add(digest)
+        ended = time_utc(row["ended_at"])
+        check(earliest < ended <= written and previous <= ended)
+        previous = ended
+    check(same_json(group_counts(rows), snapshot["groups"]))
+
+
+def inspect_cache(directory, as_of):
     # A dedicated single-writer directory holds one snapshot and at most
     # one complete interrupted write. Never guess ownership of partial files.
     check(os.name == "posix" and not directory.is_symlink())
     info = directory.stat()
     check(info.st_uid == os.getuid() and not info.st_mode & 0o077)
-    pending = None
+    published = pending = None
     for path in directory.iterdir():
         if path.name != NAME:
             check(pending is None and PENDING.fullmatch(path.name))
@@ -158,20 +207,52 @@ def inspect_cache(directory, report):
         check(stat.S_ISREG(info.st_mode) and info.st_nlink == 1
               and info.st_uid == os.getuid() and stat.S_IMODE(info.st_mode) == 0o600)
         old, digest = load(path)
-        check(isinstance(old, dict) and old.keys() == report.keys() and old["schema"] == SCHEMA
-              and time_utc(old["as_of"]) <= time_utc(report["as_of"]))
-        if path.name != NAME:
+        check_snapshot(old)
+        check(time_utc(old["as_of"]) <= time_utc(as_of))
+        if path.name == NAME:
+            published = old
+        else:
             check(path.name == pending_name(digest))
             pending = path
-    return pending
+    return published, pending
+
+
+def read_published(directory, as_of):
+    published, pending = inspect_cache(directory, as_of)
+    check(published is not None and pending is None)
+    return published
+
+
+def audit_retention(root, directory, as_of, keep_seconds, max_rows):
+    """Count overdue rows even when source replay cannot establish provenance."""
+    check_policy(keep_seconds, max_rows)
+    at = time_utc(as_of)
+    old = read_published(directory, as_of)
+    # A later, looser policy cannot silently extend a stored reference's lifetime.
+    cutoff = at - timedelta(seconds=min(keep_seconds, old["keep_seconds"]))
+    rows = old["rows"]
+    expired = sum(time_utc(row["ended_at"]) <= cutoff for row in rows)
+    excess = max(0, len(rows) - expired - max_rows)
+    if (keep_seconds, max_rows) != (old["keep_seconds"], old["max_rows"]):
+        replay = "skipped_policy_change"
+    else:
+        try:
+            regenerated = project(root, old["as_of"], keep_seconds, max_rows)
+        except EVIDENCE_ERRORS:
+            replay = "unavailable_or_invalid"
+        else:
+            replay = "matched" if same_json(regenerated, old) else "mismatch"
+    return dict(schema="linkwise/telemetry-retention-audit/v1", cached_rows=len(rows),
+                expired_rows=expired, excess_rows=excess, replay=replay)
 
 
 def publish(directory, report):
     check(os.name == "posix" and not directory.is_symlink())
+    check_snapshot(report)
     directory.mkdir(mode=0o700, exist_ok=True)
     blob = (json.dumps(report, sort_keys=True, separators=(",", ":")) + "\n").encode()
     check(len(blob) <= MAX_RECORD_BYTES)
-    pending = inspect_cache(directory, report)
+    _, pending = inspect_cache(directory, report["as_of"])
     if pending is not None:
         pending.unlink()
     path = directory / pending_name(sha256(blob).hexdigest())
@@ -202,19 +283,25 @@ def main():
     mode = cli.add_mutually_exclusive_group()
     mode.add_argument("--cache", type=Path, help="refresh only the private derived snapshot")
     mode.add_argument("--verify", type=Path, help="compare an existing snapshot without writing")
+    mode.add_argument("--audit-retention", type=Path, metavar="CACHE",
+                      help="check cached row expiry and historical replay without writing")
     args = cli.parse_args()
     try:
+        if args.audit_retention:
+            audit = audit_retention(args.journal, args.audit_retention, args.as_of,
+                                    args.keep_seconds, args.max_rows)
+            print(json.dumps(audit, sort_keys=True))
+            return int(audit["expired_rows"] > 0 or audit["excess_rows"] > 0
+                       or audit["replay"] != "matched")
         if args.cache:
             check(args.journal.resolve() not in [args.cache.resolve(), *args.cache.resolve().parents])
         report = project(args.journal, args.as_of, args.keep_seconds, args.max_rows)
         if args.verify:
-            check(inspect_cache(args.verify, report) is None)
-            check(json.dumps(load(args.verify / NAME)[0], sort_keys=True) ==
-                  json.dumps(report, sort_keys=True))
+            check(same_json(read_published(args.verify, args.as_of), report))
         if args.cache:
             publish(args.cache, report)
         print(json.dumps({k: v for k, v in report.items() if k != "rows"}, sort_keys=True))
-    except (ValueError, OSError, OverflowError, KeyError, TypeError, AttributeError, RecursionError):
+    except EVIDENCE_ERRORS:
         print("Evidence unavailable or invalid. Do not use a previous snapshot as current.",
               file=sys.stderr)
         return 1

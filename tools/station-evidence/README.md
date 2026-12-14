@@ -24,11 +24,32 @@ With --cache a successful run replaces one file named linkwise-telemetry-v1.json
 
 With --verify the same source, time and policy must regenerate the stored view. Missing inputs, contradictory or malformed records, digest drift, future records and publication failures return nonzero. An unavailable source cannot establish historical delivery. After any error treat the cache as stale. A failure during directory sync can leave the newly renamed file present. Replay verifies the projection, not every unretained input.
 
+## Read-only retention audit
+
+Use `--audit-retention` to check a private snapshot between refreshes. It requires Python 3.8+, POSIX permissions and the same stopped journal or immutable copy used for the original projection. If that source has disappeared, supply its original path. A valid cache can still reveal overdue rows. Use an authorized local copy and supply the audit time in UTC.
+
+~~~sh
+python3 -B tools/station-evidence/telemetry.py "$JOURNAL" \
+  --as-of 2026-12-15T00:00:00Z --keep-seconds 86400 --max-rows 500 \
+  --audit-retention "$CACHE"
+~~~
+
+The audit counts only rows physically present in the snapshot. It reports `cached_rows`, `expired_rows` and `excess_rows`. A row expires at its end time plus the shorter of the stored and requested lifetimes. The requested row limit applies to the remaining rows so the two exclusion counts never overlap. The tool leaves both directories untouched and emits no row contents, paths or hashes.
+
+| `replay` | Historical evidence |
+| --- | --- |
+| `matched` | Projecting the journal at the original snapshot time reproduced its retained rows, digests and counts. A matched snapshot can still contain expired rows today. |
+| `mismatch` | The journal produced a different snapshot. |
+| `unavailable_or_invalid` | The journal was missing, inconsistent or unsuitable for replay. An updated journal with newer records also fails the original time check. |
+| `skipped_policy_change` | One or both requested limits changed. The audit skipped journal access and checked only the stored rows. |
+
+Exit status zero requires a match and no overdue or excess rows. Status one requires review, even if the snapshot is empty. Invalid caches, pending writes and audit times before the snapshot fail without a JSON report. A successful audit covers the saved projection only. It cannot authenticate the source, verify the time supplied, establish delivery, or enforce a deletion schedule. Use the existing refresh procedure when authorized.
+
 ## Interrupted refreshes
 
 Reserve the entire private directory for one cache. During a refresh it can contain the published snapshot and one hidden file named `.linkwise-telemetry-v1.json.<sha256>.pending`. Both can contain linkable metadata. Allow space for two snapshots of up to 16 MiB each. The writer syncs the pending file before replacing the published snapshot.
 
-If the writer stops before replacement, verification fails while a pending file exists. Run --cache again with the same or a later snapshot time. A successful refresh removes a complete, recognized pending file after checking its digest, schema, top-level fields, time and permissions. The digest detects mismatches and provides no authentication. A partial file, extra directory entry, legacy temporary directory, link, incorrect owner or unexpected permissions stops the refresh. Leave the cache offline until the owner reviews those entries under the local retention policy. The tool never recursively removes an unrecognized directory.
+If the writer stops before replacement, verification fails while a pending file exists. Run --cache again with the same or a later snapshot time. A successful refresh removes a complete, recognized pending file after checking its digest, schema, fields, row ordering, stage counts, time and permissions. The digest detects mismatches and provides no authentication. A partial file, extra directory entry, legacy temporary directory, link, incorrect owner or unexpected permissions stops the refresh. Leave the cache offline until the owner reviews those entries under the local retention policy. The tool never recursively removes an unrecognized directory.
 
 ## Policy boundaries
 
@@ -43,4 +64,4 @@ Expiry occurs on a successful refresh. There is no resident timer, deletion of s
 
 Inputs are limited to 100,000 records, 16 MiB per record and a 16 MiB output file. The input must be offline, trusted and stable. The tool does not acquire a running station lock or defend against concurrent filesystem replacement. Test only with synthetic inputs or private copies authorized for the purpose. Do not commit generated caches.
 
-See [the trial results](../../lab-notes/2026-12-14-telemetry.md) and [issue 56](https://github.com/8r4n/linkwise/issues/56).
+See [the trial results](../../lab-notes/2026-12-14-telemetry.md), [retention audit](../../lab-notes/2026-12-14-retention-audit.md) and [issue 56](https://github.com/8r4n/linkwise/issues/56).
