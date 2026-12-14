@@ -51,3 +51,29 @@ tectonic --keep-logs --keep-intermediates --outdir build lab-notes.tex
 
 After inspecting the rendered result, copy `build/lab-notes.pdf` to the published
 `lab-notes.pdf` path.
+
+## Julian field evidence, 14 December 2026
+
+The [40 m observation log](evidence/2026-12-14-vara-40m.csv) accompanies
+the 91-frame VARA HF entry. Each row is one distinct frame start from the
+same recording run. The record number matches the private report. UTC is
+approximate, derived from the recording start, sample offset and retune
+gaps. The first and last hours are partial and the receiver visited other
+channels. Do not interpret the counts as continuous coverage.
+
+Station IDs are local to this sample and assigned in order of first
+appearance, including addressees. Beacon rows give the first four grid
+characters and the nearby US state. Mileage uses the original six-character
+grid center and the Julian reference point, rounded to the nearest mile.
+Notice rows leave those fields empty because the frame carried no grid.
+Pair A and B denote distinct sender and recipient combinations. The
+offline review identified the VarAC message-parking tag in all eight
+notices. A notice does not confirm message delivery.
+
+The 20 m entry records two separate attended RF tests. Compare the SHA-256
+digests below with the private station logs to check the evidence copy.
+
+| Test at 14.115 MHz (UTC) | Private log | SHA-256 |
+| --- | --- | --- |
+| 13:17:21 | `match20/result.log` | `6a96ca02dfea95d1b96d175a742e230f35b1928943747f29c90f33bb7a2abce7` |
+| 13:19:13 | `match20b/result.log` | `f0e1ddbd4141a7bf724fc95d95090f66217cec269e7b9206c5891ea634135144` |
