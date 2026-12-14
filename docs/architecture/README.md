@@ -7,6 +7,8 @@ integration.
 
 ## Document set
 
+- [Strategic roadmap](../roadmap/README.md) — December 2026 evidence review, release sequence and requirement checks.
+
 - [System architecture](system-architecture.md) — context, stakeholders,
   viewpoints, components, deployment, data flow, decisions, and traceability.
 - [Software design](software-design.md) — layered runtime, component

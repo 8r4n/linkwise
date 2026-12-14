@@ -1,0 +1,4 @@
+record,utc,dial_hz,bandwidth_hz,level,kind,sender_id,recipient_id,beacon_grid,state,approx_miles,pair
+92,2026-12-14T12:56:00Z,7105000,500,2,beacon,S04,,EM78,KY,1767,
+93,2026-12-14T13:01:32Z,7105000,500,2,beacon,S12,,DN13,ID,725,
+94,2026-12-14T13:02:32Z,7105000,500,2,beacon,S08,,DM79,CO,812,
