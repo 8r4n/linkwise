@@ -23,6 +23,7 @@ fn main() {
         "control.rs",
         "data.rs",
         "receiver.rs",
+        "receiver/varac.rs",
         "setup.rs",
         "waveform.rs",
         "waveform/bw500.rs",

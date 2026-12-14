@@ -1,22 +1,7 @@
 //! Conservative recognition of the two VarAC forms observed on BW500.
 //! This annotates CRC-checked frames. It never creates a connected session.
 
-use super::ReceivedFrame;
-
-/// Passive observations. A waiting notice does not imply acceptance or delivery.
-#[derive(Debug, PartialEq, Eq, serde::Serialize)]
-#[serde(tag = "kind", rename_all = "snake_case")]
-pub enum VaracObservation {
-    /// The locator comes from this frame. No position is inferred for other frames.
-    Beacon {
-        sender: String,
-        locator: String,
-    },
-    VmailWaiting {
-        sender: String,
-        recipient: String,
-    },
-}
+use super::{ReceivedFrame, VaracObservation};
 
 impl ReceivedFrame {
     /// Recognize the observed BW500 level-2 beacon and addressed VMail notice.
