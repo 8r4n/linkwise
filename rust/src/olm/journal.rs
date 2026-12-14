@@ -162,3 +162,6 @@ mod tests {
         assert!(open(directory.path()).is_ok());
     }
 }
+
+#[cfg(test)]
+mod permit_trial;
