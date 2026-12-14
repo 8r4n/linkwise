@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import resource
+import secrets
 import select
 import signal
 import subprocess
@@ -46,8 +47,13 @@ class ReceiveOnly(RuntimeError):
     pass
 
 
-def check_admission(root):
-    # Presence alone denies admission, including unreadable or malformed receipts.
+def check_admission(root, pending=None):
+    # Only the original live client can continue its own pending mission.
+    if pending is not None:
+        if (root / RECEIPT).read_bytes() != pending:
+            raise ReceiveOnly("pending receipt changed during the mission")
+        return
+    # Presence alone denies fresh admission, including unreadable or malformed receipts.
     try:
         (root / RECEIPT).lstat()
     except FileNotFoundError:
@@ -55,7 +61,33 @@ def check_admission(root):
     raise ReceiveOnly("unreconciled release receipt blocks shadow admission")
 
 
-def persist_inhibit(root, starts, events):
+def sync_directory(root):
+    directory = os.open(root, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(directory)
+    finally:
+        os.close(directory)
+
+
+def sync_receipt(path, receipt):
+    payload = (json.dumps(receipt, sort_keys=True) + "\n").encode()
+    with path.open("xb") as stream:
+        stream.write(payload)
+        stream.flush()
+        os.fsync(stream.fileno())
+    return payload
+
+
+def arm_inhibit(root):
+    # Persist uncertainty before the first admission RPC can leave this process.
+    pending = sync_receipt(root / RECEIPT, dict(
+        mode="receive_only", promotion="blocked", pending_mission=secrets.token_hex(16)))
+    sync_directory(root)
+    return pending
+
+
+def persist_inhibit(root, starts, events, pending):
+    check_admission(root, pending)
     confirmed = {e["data"]["attempt_id"] for e in events if e["type"] == "attempt"
                  and e["data"]["release_confirmed"] is True}
     unresolved = [s["attempt"]["attempt_id"] for s in starts
@@ -63,16 +95,10 @@ def persist_inhibit(root, starts, events):
     if not unresolved:
         return None
     receipt = dict(mode="receive_only", promotion="blocked", unresolved_attempts=unresolved)
-    with (root / RECEIPT).open("x") as stream:
-        json.dump(receipt, stream, sort_keys=True)
-        stream.write("\n")
-        stream.flush()
-        os.fsync(stream.fileno())
-    directory = os.open(root, os.O_RDONLY | os.O_DIRECTORY)
-    try:
-        os.fsync(directory)
-    finally:
-        os.close(directory)
+    temporary = root / (RECEIPT + ".tmp")
+    sync_receipt(temporary, receipt)
+    os.replace(temporary, root / RECEIPT)
+    sync_directory(root)
     return receipt
 
 
@@ -126,6 +152,8 @@ def validate_args(schema, args):
 
 
 class Client:
+    pending = None
+
     def __init__(self, process, root, recovery, trace):
         self.process = process
         self.root = root
@@ -172,9 +200,11 @@ class Client:
 
     def call(self, name, expect="ok", **args):
         if name in ADMISSION:
-            check_admission(self.root)
+            check_admission(self.root, self.pending)
         require(name in self.allowed, "tool outside the rehearsal allowlist")
         validate_args(self.schemas[name], args)
+        if name in ADMISSION and self.pending is None:
+            self.pending = arm_inhibit(self.root)
         result = self.rpc("tools/call", dict(name=name, arguments=args))
         require(not result.get("isError"), name + " failed at transport layer")
         data = result.get("structuredContent") or json.loads(result["content"][0]["text"])
@@ -357,9 +387,14 @@ def run_case(binary, root, case):
     with station(binary, root) as client:
         profile = client.status["profile_id"]
         write(root / "schemas.json", client.schemas)
-        inhibited = exercise(client, case, rankings, starts)
+        try:
+            inhibited = exercise(client, case, rankings, starts)
+            pending = client.pending
+        finally:
+            client.pending = None
     before = journal(root, profile)
-    receipt = persist_inhibit(root, starts, before)
+    require(pending is not None, "missing pending admission receipt")
+    receipt = persist_inhibit(root, starts, before, pending)
     incomplete = sum(e["type"] == "started" for e in before) - sum(
         e["type"] == "attempt" for e in before)
     require(incomplete == int(case in ("disk_limit", "kill")), "unexpected shutdown evidence")
@@ -394,6 +429,12 @@ def run_case(binary, root, case):
     if unresolved:
         require(receipt and receipt["unresolved_attempts"] == unresolved
                 and json.loads((root / RECEIPT).read_bytes()) == receipt, "lost release inhibit")
+    else:
+        # No release was uncertain and the stopped journal, restart and metrics agree.
+        require(receipt is None, "unexpected release receipt")
+        check_admission(root, pending)
+        (root / RECEIPT).unlink()
+        sync_directory(root)
     return dict(case=case, recovered_starts=incomplete, decisions=[r["decision"] for r in rankings],
                 rankings_matched=len(rankings), attempts=closed, metrics=metrics,
                 restart_inhibited=audit.status["inhibited"], restart_client="read_only",

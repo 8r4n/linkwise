@@ -44,3 +44,9 @@ All five Python tests passed, including a complete mission with conflicting inhe
 | Rehearsal script | `c16f4da4944216bc2e5c1f63d7a0193ff37d739b1b044eb8b41cd7d9bb103156` |
 
 No radio, audio interface, external provider, modem peer, mailbox or live gateway took part. The trial used no signed release candidate and measured no physical stop latency, propagation, delivery or operational reliability. Package qualification, physical release, durable inhibition, forwarding and an independently authorized trial remain separate gates under issue 84.
+
+## Follow-up on the receive-only latch
+
+[Review 4915350272](https://github.com/8r4n/linkwise/pull/98#discussion_r4915350272) identified a gap in the original rehearsal. The driver previously wrote its receipt only after the server exited successfully. A lost start reply could leave a durable admission without a local block. The revised driver syncs a pending receipt before the first admission request and keeps it until the stopped journal and read-only restart agree. An unresolved release retains the block.
+
+The revised driver (SHA-256 `cb458dea60b4abcef0f83f127087a13168c448bcf5701dc425ee753cf274d518`) passed all eight Python tests using the same executable above. Four separate fault injections simulated loss of a start reply, a failed check during an active attempt, a failed exit check and a failed restart audit. Each case had a journaled start and rejected fresh admission. Injected sync failure prevented dispatch. An injected rename failure preserved the pending receipt. The full eleven-case mission retained its earlier totals and three unresolved receipts. These regressions cover the offline driver. The simulator and physical station behavior remain unchanged.

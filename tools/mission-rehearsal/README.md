@@ -4,7 +4,7 @@ This Linux command drives the real Linkwise MCP stdio server against fresh synth
 
 ## Run from the repository root
 
-Use Linux with Python 3.8 or later, its standard library, a local filesystem supporting advisory locks and atomic rename, and permission to set a file-size limit on a child process. The disk test requires Linux prlimit and the normal CPython setting that ignores SIGXFSZ. The example uses a default-feature Linkwise build. The same driver can inspect a station-evaluation build and rejects exposed evaluator tools. To build one offline, install the repository Rust toolchain, a native linker and the locked crate dependencies beforehand.
+Use Linux with Python 3.8 or later, its standard library, a local filesystem supporting advisory locks, file and directory fsync and atomic rename, and permission to set a file-size limit on a child process. The disk test requires Linux prlimit and the normal CPython setting that ignores SIGXFSZ. The example uses a default-feature Linkwise build. The same driver can inspect a station-evaluation build and rejects exposed evaluator tools. To build one offline, install the repository Rust toolchain, a native linker and the locked crate dependencies beforehand.
 
 ~~~sh
 cargo build --locked --offline --manifest-path rust/Cargo.toml --bin linkwise
@@ -14,7 +14,7 @@ python3 -B tools/mission-rehearsal/rehearse.py "$binary" "$run_root/evidence"
 REHEARSAL_BINARY="$binary" python3 -B -m unittest discover -s tools/mission-rehearsal -v
 ~~~
 
-The second argument must be a new directory inside a trusted existing parent. Each invocation creates a private evidence tree. It refuses to reuse existing output. The tests use temporary storage and skip the end-to-end case when REHEARSAL_BINARY is absent. The Linux CI job builds the binary and runs all cases.
+The second argument must be a new directory inside a trusted existing parent. Each invocation creates a private evidence tree. It refuses to reuse existing output. The tests use temporary storage and skip the two stdio tests when REHEARSAL_BINARY is absent. The Linux CI job builds the binary and runs all cases.
 
 ## What the rehearsal checks
 
@@ -40,9 +40,11 @@ The comparison uses only the three scripted two-route cases. After reconciliatio
 
 ## Receive-only receipts
 
-Promotion stays blocked even when every test passes. After the first server stops, the driver checks the journal for a confirmed release for every admitted attempt. Before any restart it writes and syncs a private `receive-only.json` receipt for attempts with a missing or negative release. Each fixture has an independent profile and receipt. The driver has no operation that clears a receipt.
+Promotion stays blocked even when every test passes. Each profile has a separate private `receive-only.json` receipt. Before the first preparation, authorization or start request, the driver exclusively creates a pending receipt and syncs both the file and its parent directory. A sync failure prevents dispatch. Only the original client can continue its scripted admissions while the pending bytes still match. A fresh client refuses admission on receipt presence alone, even for an empty or malformed file.
 
-Receipt presence blocks normal startup, preparation, authorization and session start, even when the file is malformed. Each affected fixture probes the start denial locally using the original grant. A separate read-only allowlist protects the recovery client. The expected report has three receipt denials after process loss, file-size pressure and release failure. A missing receipt or inconsistent final evidence fails the run. A partially written run stays blocked.
+After the first server stops, the driver checks the journal for a confirmed release for every admitted attempt. Before any restart, it atomically replaces the pending marker with a synced list of unresolved attempts if release is missing or negative. A failed replacement leaves the pending marker in place. A separate read-only allowlist protects the recovery client. Each affected fixture probes the start denial locally using the original grant. The expected report has three receipt denials after process loss, file-size pressure and release failure.
+
+The driver removes only its own pending marker after successful restart reconciliation and confirmation of every release, or proof that no attempt occurred. A lost start reply, failed assertion, unexpected shutdown or failed audit leaves that profile blocked even when the driver never learned the attempt ID. There is no command to clear an unresolved receipt. Preserve the evidence and choose a new output directory for another synthetic trial.
 
 The simulator may reset its own inhibit when creating a fresh in-memory radio. The receipt belongs to this rehearsal driver. It cannot enforce a physical release, prevent other clients from accessing a station, establish successful forwarding or verify CMS acceptance or recipient delivery. See [the lab notes](../../lab-notes/2026-12-14-mission-rehearsal.md) and [issue 84](https://github.com/8r4n/linkwise/issues/84).
 

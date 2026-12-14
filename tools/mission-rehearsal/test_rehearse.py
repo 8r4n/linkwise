@@ -36,7 +36,7 @@ class Mission(unittest.TestCase):
             client = m.Client.__new__(m.Client)
             client.root = root
             client.allowed = m.READS | m.ACTIONS
-            m.persist_inhibit(root, [dict(attempt=dict(attempt_id="missing"))], [])
+            m.persist_inhibit(root, [dict(attempt=dict(attempt_id="missing"))], [], m.arm_inhibit(root))
             for contents in (None, b"", b'{"mode":"ready"}'):
                 if contents is not None:
                     (root / m.RECEIPT).write_bytes(contents)
@@ -47,6 +47,81 @@ class Mission(unittest.TestCase):
                     with m.station("must-not-launch", root):
                         self.fail("launched a server with unresolved evidence")
             rpc.assert_not_called()
+
+    def test_pending_receipt_survives_failed_replacement(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            pending = m.arm_inhibit(root)
+            m.check_admission(root, pending)
+            with self.assertRaises(m.ReceiveOnly):
+                m.check_admission(root)
+            with patch.object(m.os, "replace", side_effect=OSError("failed write")):
+                with self.assertRaisesRegex(OSError, "failed write"):
+                    m.persist_inhibit(root, [dict(attempt=dict(attempt_id="a"))], [], pending)
+            self.assertEqual((root / m.RECEIPT).read_bytes(), pending)
+            m.check_admission(root, pending)
+            (root / m.RECEIPT).write_bytes(b"")
+            with self.assertRaises(m.ReceiveOnly):
+                m.check_admission(root, pending)
+
+    def test_receipt_sync_failure_prevents_dispatch(self):
+        with tempfile.TemporaryDirectory() as temp, patch.object(m.Client, "rpc") as rpc:
+            root = Path(temp)
+            client = m.Client.__new__(m.Client)
+            client.root = root
+            client.allowed = m.ACTIONS
+            client.schemas = {"link_prepare_candidate": {"type": "object"}}
+            with patch.object(m.os, "fsync", side_effect=OSError("sync failed")):
+                with self.assertRaisesRegex(OSError, "sync failed"):
+                    client.call("link_prepare_candidate")
+            rpc.assert_not_called()
+            with self.assertRaises(m.ReceiveOnly):
+                m.check_admission(root)
+
+    @unittest.skipUnless(os.environ.get("REHEARSAL_BINARY"), "supply trusted Linux linkwise binary")
+    def test_failure_after_durable_start_blocks_fresh_admission(self):
+        binary = Path(os.environ["REHEARSAL_BINARY"]).resolve(strict=True)
+        original = m.Client.rpc
+
+        def lose_start_reply(client, method, params):
+            response = original(client, method, params)
+            if params.get("name") == "link_start_session":
+                raise RuntimeError("lost start reply")
+            return response
+
+        def fail_after_start(client, method, params):
+            if params.get("name") == "link_abort_session":
+                raise RuntimeError("post-start check")
+            return original(client, method, params)
+
+        wait = m.subprocess.Popen.wait
+
+        def bad_exit(process, timeout=None):
+            wait(process, timeout=timeout)
+            return 1
+
+        # The first fault occurs before the driver knows the attempt ID.
+        # Later cases cover active-child cleanup, exit checks and restart audit.
+        failures = {
+            "lost start reply": patch.object(m.Client, "rpc", lose_start_reply),
+            "post-start check": patch.object(m.Client, "rpc", fail_after_start),
+            "unexpected server exit": patch.object(m.subprocess.Popen, "wait", bad_exit),
+            "audit failed": patch.object(m, "verify_attempts", side_effect=RuntimeError("audit failed")),
+        }
+        for name, fault in failures.items():
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as temp:
+                root = Path(temp) / "abort"
+                with fault, self.assertRaisesRegex(RuntimeError, name):
+                    m.run_case(binary, root, "abort")
+                events = [json.loads(p.read_bytes())["event"]["type"]
+                          for p in (root / "journal").glob("*.json")]
+                self.assertIn("started", events)
+                self.assertIn("pending_mission", json.loads((root / m.RECEIPT).read_bytes()))
+                with self.assertRaises(m.ReceiveOnly):
+                    m.check_admission(root)
+                with self.assertRaises(m.ReceiveOnly):
+                    with m.station("must-not-launch", root):
+                        self.fail("started a server after an incomplete mission")
 
     def test_reconciliation_rejects_missing_duplicate_or_invented_evidence(self):
         row = dict(attempt_id="a", ranking_id="r", channel_id="c", started_at="before",
