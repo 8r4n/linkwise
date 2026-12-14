@@ -39,10 +39,13 @@ python3 tools/test-varac-peer.py rust/target/debug/linkwise \
 3. The terminal flags a frequency-change request, a file offer, a PKI
    record and a sign-on with a different identity. It keeps the connected
    callsign and accepts subsequent text. A local file command is unavailable.
-4. The terminal disconnects. The peer calls back on the same sockets and
+4. The runner submits a 1,024-byte line plus Enter in one terminal write.
+   The peer receives the exact frame without another keystroke. A 1,025-byte
+   line stays in the draft for correction and the peer receives nothing.
+5. The terminal disconnects. The peer calls back on the same sockets and
    both applications exchange fresh text. The terminal rejects a non-ASCII
    draft. The peer disconnects and the terminal restores its settings on exit.
-5. A fresh pair completes only the six BW500 setup bursts. The runner
+6. A fresh pair completes only the six BW500 setup bursts. The runner
    withholds further waveforms and closes the cable with text pending.
    The terminal must report unconfirmed delivery and exit with an error.
    A cable-closed diagnostic is expected during this negative control.

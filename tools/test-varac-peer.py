@@ -133,6 +133,19 @@ def local_calls(terminal, peer):
     terminal.enter("/sendfile no-local-file")
     terminal.rows("Still on the same call", "Unavailable in VarAC text mode")
     peer.quiet()
+
+    # A single PTY write crosses the Unix 1,024-byte input buffer with
+    # Enter still unread. Never use a second key to flush that submission.
+    full = "".join(f"word{i:03} " for i in range(128)).rstrip() + "."
+    assert len(full) == 1024
+    peer.receive_line(terminal, full)
+    terminal.enter(full + "!")
+    terminal.rows("enter 1–1024 bytes of text", "> " + full + "!")
+    peer.quiet()
+    terminal.enter("\x15/who")
+    terminal.rows(f"Peer: {PEER} (connected)")
+    print("Full-length paste passed. The longer draft stayed local.", flush=True)
+
     terminal.enter("/disconnect")
     peer.expect("DISCONNECTED")
     terminal.rows(f"{PEER} left the chat")
@@ -160,7 +173,7 @@ def peer_calls(terminal, peer):
     peer.quiet()
     peer.command("DISCONNECT")
     peer.expect("DISCONNECTED")
-    terminal.rows(f"{PEER} disconnected")
+    terminal.rows(f"{PEER} disconnected", "idle | listen on")
     terminal.enter("\x15/who")  # Ctrl-U discards any rejected draft.
     terminal.rows(f"{PEER} disconnected", "No peer connected.")
     peer.quiet()
@@ -217,7 +230,7 @@ def main():
             threading.Thread(target=chat["relay"], args=(source, target), daemon=True).start()
         terminal.enter("/who")  # Ensure Crossterm is polling before the first resize.
         terminal.expect("No peer connected.")
-        terminal.resize(400, rows=48)  # Keep long lines intact for exact display checks.
+        terminal.resize(1100, rows=48)  # Keep long lines intact for exact display checks.
         terminal.expect("\x1b[47;1H> ")  # Wait for the resized prompt before typing.
         local_calls(terminal, peer)
         peer_calls(terminal, peer)

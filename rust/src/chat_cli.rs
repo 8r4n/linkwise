@@ -1269,14 +1269,22 @@ async fn attached(
                     chat.abort_file(control).await?;
                     redraw = true;
                 }
-                if event::poll(Duration::ZERO)? {
+                // The Unix level-triggered reader needs a positive timeout.
+                // Bound each batch so modem traffic still gets a turn during
+                // a long paste. Never batch past a submitted line or exit.
+                for _ in 0..64 {
+                    if !event::poll(Duration::from_millis(1))? {
+                        break;
+                    }
                     match event::read()? {
                         Event::Key(key) if key.kind != KeyEventKind::Release => {
+                            redraw = true;
                             let window = &mut chat.view.windows[chat.view.selected];
                             match key.code {
                                 KeyCode::Char('c') if key.modifiers.contains(KeyModifiers::CONTROL) => {
                                     chat.quitting = true;
                                     chat.close(control).await?;
+                                    break;
                                 }
                                 KeyCode::Char('u') if key.modifiers.contains(KeyModifiers::CONTROL) => {
                                     window.draft.clear();
@@ -1312,17 +1320,18 @@ async fn attached(
                                         chat.recall = None;
                                     }
                                 }
-                                KeyCode::Enter if !chat.quitting => chat.submit(local, control, &mut write, ports).await?,
+                                KeyCode::Enter if !chat.quitting => {
+                                    chat.submit(local, control, &mut write, ports).await?;
+                                    break;
+                                }
                                 _ => {}
                             }
-                            true
                         }
-                        Event::Resize(..) => true,
-                        _ => redraw,
+                        Event::Resize(..) => redraw = true,
+                        _ => {}
                     }
-                } else {
-                    redraw
                 }
+                redraw
             }
         };
         if chat.detach_when_idle() {

@@ -40,6 +40,27 @@ Clippy with station evaluation enabled also passed. The virtual
 test waits for the terminal redraw after resize because submitting the
 first command at the same time as the resize signal could lose it.
 
+## Full-length keyboard input
+
+An extra Linux pseudoterminal trial sent a 1,024-byte line and Enter in
+a single write. The terminal displayed the full draft but left Enter in
+the input queue. Changing the message content reproduced the timeout.
+Sending Enter separately after the draft appeared worked in six
+consecutive alternating calls. The failure preceded the modem write.
+
+The terminal now uses Crossterm’s level-triggered Unix reader and handles
+up to 64 input events per tick, stopping at submit or exit. With those
+changes, the synthetic peer received the exact 1,024-byte message from a
+single paste with Enter. A 1,025-byte draft stayed local. This check now
+runs in the peer regression.
+
+Faster input also exposed an error in the original reconnect bench. The
+screen still showed the previous call in scrollback, so the runner typed
+before the new call connected. The terminal correctly kept that draft.
+The test now waits for the live status line. Default chat then passed both
+roles on both host profiles with the combined daemon. The peer test also
+checks for idle status before asking who is connected.
+
 ## Open qualification
 
 The synthetic peer deliberately transmits after idle. It cannot establish

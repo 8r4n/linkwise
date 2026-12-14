@@ -158,10 +158,10 @@ def main():
         a.enter("/listen on")
         a.expect(" | listen on | ")
         b.enter(f"/connect {local}")
-        b.expect("Connected at BW500")
-        a.expect("Connected at BW500")
-        a.expect(f"{peer} joined the chat")
-        b.expect(f"{local} joined the chat")
+        # Scrollback redraws the previous call's joined messages during
+        # dialing. Wait for both current status lines before submitting.
+        b.expect(f" | connected {local} | listen on")
+        a.expect(f" | connected {peer} | listen on")
         b.enter("Text after reconnect")
         b.expect(f"<{peer:9}   > Text after reconnect")
         b.enter("/disconnect")
