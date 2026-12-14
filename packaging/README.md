@@ -3,6 +3,7 @@
 See the [native platform evidence matrix](platform-evidence.md) for the scope of the preview tests and remaining qualification work.
 
 For inclusion in Fedora and Ubuntu, see the [distribution submission plan](distribution-submission.md) and its source-package recipes.
+For Windows, follow the [WinGet release instructions](windows/winget-release.md). The [distribution plan](windows/winget-plan.md) gives the rationale and acceptance tests.
 
 Build on the target OS and architecture with Python 3.9 or newer and the
 repository's Rust toolchain. The packager compiles the locked release build

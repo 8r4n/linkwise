@@ -16,7 +16,8 @@ for setup and hybrid chat requirements.
 1. In Settings → System → About, check System type. Choose the
    `windows-arm64.exe` installer for Arm or `windows-x86_64.exe` for x64.
 2. Run Setup. It installs for the machine and requires administrator rights.
-   To update, run the newer installer. Restart the station after upgrading.
+   To update, run the newer installer. Setup restarts a previously running
+   service and leaves a stopped service stopped.
 3. Open **Linkwise Modem PowerShell** from Start and run:
 
    ```powershell

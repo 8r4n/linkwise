@@ -1,6 +1,7 @@
 """Collect license texts for the locked modem package build."""
 import json
 from pathlib import Path
+import re
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -25,6 +26,50 @@ REVIEWED = {
     "MIT", "MIT OR Apache-2.0", "MIT OR Zlib OR Apache-2.0", "MIT/Apache-2.0", "Unlicense OR MIT",
     "Zlib",
 }
+
+
+# Crate manifests describe the outer project. These files carry additional
+# terms for copied code and generated data in the Windows preview.
+WINDOWS_NOTICE_FILES = {
+    "futures-channel": "src/mpsc/queue.rs",
+    "mail-builder": "src/encoders/base64.rs",
+    "mail-parser": "src/decoders/base64.rs",
+    "schemars": "src/_private/regex_syntax.rs",
+    "tracing-core": "src/spin/LICENSE",
+    "unicode-segmentation": "src/tables.rs",
+    "unicode-width": "src/gen/tables.rs",
+}
+
+
+def windows_file_notice(crate, directory):
+    source = WINDOWS_NOTICE_FILES.get(crate)
+    if source is None:
+        return None
+    text = (directory / source).read_text(encoding="utf-8")
+    title = f"{crate}/{source}"
+    if crate in ("mail-builder", "mail-parser"):
+        if "Nick Galbreath" not in text:
+            raise ValueError(f"Review the base64 table attribution in {title}")
+        notice = (ROOT / "packaging/fedora/Nick-Galbreath-BSD-3-Clause.txt").read_text(encoding="utf-8")
+    elif crate.startswith("unicode-"):
+        version = re.search(r"pub const UNICODE_VERSION:[^=]+=[ ]*\((\d+), (\d+), (\d+)\)", text)
+        if not version:
+            raise ValueError(f"Review the Unicode data version in {title}")
+        title += " (Unicode Character Database " + ".".join(version.groups()) + ")"
+        notice = (ROOT / "packaging/fedora/Unicode-3.0.txt").read_text(encoding="utf-8")
+    elif crate == "futures-channel":
+        comment = re.match(r"/\*(.*?Dmitry Vyukov\..*?)\*/", text, re.DOTALL)
+        if not comment or "Redistributions in binary form" not in comment[1]:
+            raise ValueError(f"Review the source notice in {title}")
+        notice = re.sub(r"^ *\* ?", "", comment[1], flags=re.MULTILINE)
+    elif crate == "schemars":
+        comment = re.search(r"^// Copyright[^\n]*(?:\n//[^\n]*)*", text, re.MULTILINE)
+        if not comment or "SOFTWARE." not in comment[0]:
+            raise ValueError(f"Review the source notice in {title}")
+        notice = re.sub(r"^// ?", "", comment[0], flags=re.MULTILINE)
+    else:
+        notice = text
+    return f"Additional notice for {title}\n\n{notice.strip()}"
 
 
 def notices(cargo, target, features="audio-device"):
@@ -71,6 +116,10 @@ def notices(cargo, target, features="audio-device"):
             files.add(fallback)
         texts = "\n\n".join(path.read_text(encoding="utf-8").strip() for path in sorted(files))
         sections.append(f'{name} ({package["license"]})\n\n{texts}')
+        if target.endswith("-windows-msvc"):
+            extra = windows_file_notice(package["name"], directory)
+            if extra:
+                sections.append(extra)
     if target.endswith("-windows-msvc"):
         inno = (ROOT / "packaging/licenses/Inno-Setup-6.7.3.txt").read_text(encoding="utf-8")
         sections.append("Inno Setup 6.7.3 installer engine\n\n" + inno.strip())
