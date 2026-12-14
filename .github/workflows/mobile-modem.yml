@@ -28,6 +28,10 @@ jobs:
           persist-credentials: false
       - run: |
           cargo test --locked --manifest-path rust/Cargo.toml --lib winlink::
+      - name: Check passive VarAC classification and streaming privacy
+        run: |
+          cargo test --locked --manifest-path rust/Cargo.toml --lib modem::receiver::varac
+          cargo test --locked --manifest-path rust/Cargo.toml --example varac_stream --example varac_exchange
       - name: Verify the managed BW500 station through MCP
         run: |
           LINKWISE_BW500_PROFILE=$(python3 tools/fetch-modem-profile.py) \

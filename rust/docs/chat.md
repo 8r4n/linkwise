@@ -216,6 +216,96 @@ mail-waiting announcements cannot prove the number of messages, a DATA
 exchange, CMS acceptance or retrieval. The passive output has no complete
 session evidence. Never issue a delivery notification from these events.
 
+#### Classify arriving or retained JSON Lines
+
+The [varac_stream example](../examples/varac_stream.rs) reads one private
+receiver-checked frame per line from stdin. It never opens a device or
+network connection. It passes the frame bytes to the same
+`ReceivedFrame::varac_observation` parser as the live decoder, ignoring
+supplied classifications and other recorder annotations. The JSON has
+no wire CRC. Use the output of a trusted receiver that checked it.
+
+This synthetic input shows the required Julian record format. The sample
+range is half-open. Supply the actual dial frequency in Hz and bandwidth
+in Hz. An optional `mode` must be `USB` when supplied.
+
+~~~json
+{"bw":500,"dial_hz":7105000,"samples":{"start":0,"end":10},"level":2,"control":0,"payload_hex":"2164c27c49cc184183398548b4ea204081020f140000"}
+~~~
+
+Use the repository Rust toolchain and locked dependencies. From the
+repository root, run the synthetic tests, then read an authorized private
+log. Use `--summary` for a single shareable aggregate at end of input.
+With no option the example flushes updated counts after each input line.
+Both aggregate modes omit callsigns, grids, coordinates, dial, sample
+positions and payloads. Keep the original input private.
+
+~~~sh
+cargo test --locked --manifest-path rust/Cargo.toml --example varac_stream
+cargo run --quiet --locked --manifest-path rust/Cargo.toml --example varac_stream -- --summary < "$frames"
+~~~
+
+To follow new records in a single growing log, start at a record boundary.
+The reader does not store a copy. Repeat the invocation for each capture
+segment so that reused sample clocks cannot collide.
+
+~~~sh
+tail -n 0 -f "$frames" |
+  cargo run --quiet --locked --manifest-path rust/Cargo.toml --example varac_stream
+~~~
+
+For an arriving 48 kHz mono signed 16-bit little-endian PCM stream, the
+following pipeline requires the `linkwise` CLI, Python 3 and a known fixed USB
+dial. Set `DIAL_HZ` from that receiver’s current metadata. The command
+reads PCM on stdin. `receive-pcm` produces BW500 frames in burst groups,
+so flatten the groups before classification. Keep the intermediate
+output private. Restart both processes after a retune or audio loss.
+
+~~~sh
+linkwise receive-pcm |
+  python3 -u -c '
+import json, sys
+dial = int(sys.argv[1])
+for line in sys.stdin:
+    for frame in json.loads(line)["bw500_data_frames"]:
+        print(json.dumps(dict(frame, bw=500, dial_hz=dial, mode="USB")))
+' "$DIAL_HZ" |
+  cargo run --quiet --locked --manifest-path rust/Cargo.toml --example varac_stream
+~~~
+
+For authorized local viewing only, use `-- --private` in place of
+`-- --summary`. Recognized rows then include an `observation`. A notice
+reports its ordered sender and recipient without a location. A beacon
+reports the sender and its own six-character locator, the cell center
+in degrees (north and east positive), and the full cell size in arc
+minutes. The center is an approximation of the reported cell. There is
+no lookup or carryover of location from earlier frames. Keep this output
+off public logs and displays.
+
+Each row contributes to exactly one of the following counters.
+
+| Counter | Meaning |
+| --- | --- |
+| `oversized` | More than 8,192 bytes before LF. The reader discards the rest of that line. |
+| `malformed` | Invalid JSON or fields, missing frame bytes, zero dial, empty or reversed range, or invalid level-2 payload length or hex. |
+| `wrong_bandwidth` | Bandwidth other than 500 Hz. |
+| `unsupported` | Another level or an explicit non-USB mode. |
+| `duplicates` | Same dial, start, end, control and decoded bytes as a retained entry. |
+| `conflicting_starts` | Same dial and start but different content or end. The first entry stands. |
+| `unknown` | A 22-byte candidate that the typed parser cannot classify. |
+| `beacons`, `notices` | Recognized observations. A later start counts again even with identical bytes. |
+
+`rows` includes rejected lines. Check all counters before using the
+denominator. The process continues past bad rows, exits 1 on I/O errors
+and exits 2 on invalid options. It keeps the latest 4,096 new candidate
+starts in arrival order. After `history_evictions` increases, older
+duplicates may count again. Distinct `beacon_senders` and ordered
+`notice_pairs` each stop at 4,096. Treat these as lower bounds when
+`identity_limit_reached` is true. `dial_changes` and `overlaps_or_rewinds`
+compare consecutive new candidates. Silence between decodes cannot
+establish continuous capture. These counts provide no evidence of a
+completed exchange, number of waiting messages, CMS state or retrieval.
+
 #### Reproduce the checks
 
 Use the pinned Rust dependencies from the repository root without radio or
