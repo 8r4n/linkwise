@@ -57,6 +57,23 @@ records from the failed first development run. This check covered
 synthetic journal structure only. The recovered station manager must
 still reopen its journal and verify the resulting state.
 
+## Clock boundary follow-up
+
+The comparator now checks hours 00–23 and minutes 00–59 explicitly and
+validates the calendar date separately. This avoids accepting a journal
+time of `24:00` through ISO parser normalization. All 17 sandbox tests
+passed on Python 3.8.10, including midnight, the last nanosecond before
+midnight, leap years, invalid month lengths and offset limits. A separate
+sweep at zero seconds on 14 December 2026 UTC checked every two-digit
+hour and minute combination. The checker accepted all 1,440 valid pairs
+and rejected all 8,560 invalid pairs.
+
+On an isolated CPython 3.14.4 ARM64 runtime the previous revision
+`31a01b0` failed the malformed timestamp case. The complete baseline
+run had one failure in 16 tests. An initial partial checkout omitted the
+package spec, so that run was discarded and repeated with the spec.
+The revised checker passed all 17 tests on the same Python 3.14.4 runtime.
+
 ## Remaining qualification
 
 No installed account, package, service or VM was changed. The script tests

@@ -190,6 +190,17 @@ class OfflineRecovery(Sandbox):
                     event={"type": "released_on_restart"})
         self.assertIn("retained 2, appended 9", self.check(True))
 
+    def test_timestamp_clock_and_calendar_boundaries(self):
+        self.record(self.after, 3, at="2000-02-29T00:00:00-08:00")
+        self.record(self.after, 4, at="2024-02-29T23:59:59.999999999Z")
+        self.assertIn("retained 2, appended 2", self.check(True))
+        for at in ["2100-02-29T00:00:00Z", "2026-04-31T00:00:00Z",
+                   "2026-12-14T24:00:00.000+00:00", "2026-12-14T23:60:00Z",
+                   "2026-12-14T00:00:00+24:00"]:
+            with self.subTest(at=at):
+                self.record(self.after, 5, at=at)
+                self.check(False)
+
     def test_malformed_appended_timestamp_fails_even_with_valid_event(self):
         for at in [None, 1, "not-a-timestamp", "2026-02-29T00:00:00Z", "2026-12-14",
                    "2026-12-14T00:00:00", "2026-12-14T24:00:00Z", "2026-12-14T01:02:03+01:60"]:

@@ -2,7 +2,7 @@
 """Compare protected Linkwise state in two private, offline Rocky guest snapshots."""
 
 import argparse
-from datetime import datetime
+from datetime import date, datetime
 import hashlib
 import json
 from pathlib import Path, PurePosixPath
@@ -55,13 +55,13 @@ def versioned_json(path):
 
 
 def check_timestamp(value):
-    # Chrono writes RFC 3339, including nanoseconds. Python 3.8 cannot parse
-    # arbitrary fractional precision or Z, so validate those parts separately.
+    # Pin clock bounds explicitly. ISO parsers can normalize 24:00 to the
+    # next day, which Chrono rejects. Preserve fractional seconds and Z.
     require(isinstance(value, str) and re.fullmatch(
-        r"\d{4}-\d{2}-\d{2}[Tt ]\d{2}:\d{2}:(?:[0-5]\d|60)"
+        r"\d{4}-\d{2}-\d{2}[Tt ](?:[01]\d|2[0-3]):[0-5]\d:(?:[0-5]\d|60)"
         r"(?:\.\d+)?(?:[Zz]|[+-](?:[01]\d|2[0-3]):[0-5]\d)", value, re.ASCII),
         "invalid journal timestamp")
-    datetime.fromisoformat(value[:16])  # Calendar date, hour and minute.
+    date(int(value[:4]), int(value[5:7]), int(value[8:10]))
 
 
 def check_event(event):
