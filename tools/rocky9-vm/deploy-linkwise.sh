@@ -1,15 +1,32 @@
 #!/bin/bash
 set -euo pipefail
+# Only a fresh assessment guest may receive the sample station and bench key.
+installed=$(rpm -qa --queryformat '%{NAME}\n' linkwise-modem)
+for path in /etc/linkwise /etc/linkwise-mail /var/lib/linkwise-mail /etc/modules-load.d/linkwise-loopback.conf; do
+    if [[ -n $installed || -e $path || -L $path ]]; then
+        echo 'Refusing to provision an existing station. Use a clean assessment guest.' >&2
+        exit 1
+    fi
+done
+if [[ ${1:-} == --check-clean ]]; then
+    exit 0
+fi
 stage=${1:?stage directory}
-package=$(find "$stage" -maxdepth 1 -name '*.rpm' -print -quit)
-test -n "$package"
+shopt -s nullglob
+packages=("$stage"/*.rpm)
+[[ ${#packages[@]} == 1 && -f ${packages[0]} && ! -L ${packages[0]} ]] || {
+    echo 'Expected exactly one regular assessment RPM' >&2
+    exit 1
+}
+package=${packages[0]}
 test "$(getenforce)" = Enforcing
 test "$(cat /proc/sys/crypto/fips_enabled)" = 1
 rpmkeys --import "$stage/bench-public.asc"
 rpmkeys --checksig "$package"
 dnf -y --setopt=localpkg_gpgcheck=1 install "$package"
-install -d -m 0755 /etc/linkwise
-install -m 0644 /dev/null /etc/linkwise/station.json
+mkdir -m 0755 /etc/linkwise
+umask 022
+set -o noclobber
 if ! modprobe snd-aloop; then
     dnf -y install kernel-modules-extra
     modprobe snd-aloop
