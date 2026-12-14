@@ -87,10 +87,10 @@ or replayed; later work requires a new run. A failed or stale sample clears the
 latest usable response instead of falling back to an earlier successful state.
 Failure of the final PTT query also clears that state and records a terminal
 health error when it reports transport/backend loss, stale or invalid data, or
-an unexplained failure. Two narrowly identified PTT telemetry limitations do
-not invalidate other successfully read fields: explicit `unsupported`, and the
-pinned adapter's exact `failed` error `invalid radio response: t: RPRT -11`
-(Hamlib RIG_ENAVAIL). The report records that distinction in
+an unexplained failure. Explicit `unsupported` and `unavailable` with
+`error_code=readback_unavailable`, null data and `hamlib_status=-11` retain
+other successful fields. Older servers can still report the exact `failed`
+error `invalid radio response: t: RPRT -11` (Hamlib RIG_ENAVAIL). The report records that distinction in
 `ptt_observation.backend_health_effect`; PTT remains unknown/unusable, never
 invented as false. Other protocol errors are not treated as this exception.
 Exit status 0 means a report was created, not that the radio passed qualification;
@@ -146,3 +146,43 @@ catalog entries, stale responses, loss of a previously successful backend,
 transport disconnect, writable-advertisement rejection and loopback isolation.
 They validate this client boundary, not physical radio behavior or the
 independent inhibit/fault recovery work.
+
+## Check a full IC-7200 sweep
+
+Use Python 3.8+ with the standard library and this checkout, including the
+December 14 baseline CSV. Add `--all-controls` to the observer invocation
+above. Use a new output directory on each run, then run
+
+```sh
+python3 tools/ic7200-qualification/check_sweep.py /private/run/observations.json
+```
+
+The checker reads a trusted local observer report without contacting the
+radio. It emits a JSON outcome per ID and exits zero on an explained sweep.
+It exits nonzero on missing or extra controls, duplicate IDs, catalog drift
+between the two tools, write access, invalid tags, out-of-range values,
+unexpected failures, missing samples or incompatible PTT results. Compare
+the reported ID differences before revising the baseline. This is a
+profile-specific test for the PTT-disabled IC-7200. It accepts explicit
+split unavailability and conditional rejections of MON, TONE and TSQL.
+It checks recorded response-age assessments, not present-time freshness.
+A passing result cannot establish calibration, VFO preservation, physical
+PTT release or channel occupancy. Hamlib 4.7.2 opens model 3061 by reading
+VFO A and may select it before the first MCP call. Do not use this backend
+where preserving the initial VFO is required.
+
+For offline reproduction use a trusted build, stable Rust, a linker and
+Python as above. From the repository root run
+
+```sh
+cargo +stable build --locked --manifest-path rust/Cargo.toml --bin linkwise
+LINKWISE_TEST_BINARY="${CARGO_TARGET_DIR:-rust/target}/debug/linkwise" \
+  python3 -m unittest discover -s tools/ic7200-qualification -p 'test_*.py'
+```
+
+The integration test starts a loopback TCP fixture and the supplied stdio
+binary. It reconstructs extended replies from selected capability lines
+in `caps.txt` and the original `controls.csv`. It uses no serial device.
+The test checks the command trace and result classifications. It skips
+the binary-dependent test if the variable is unset. Replay does not model
+driver initialization, RF conditions or hardware timing.

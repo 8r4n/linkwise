@@ -1,0 +1,217 @@
+{
+  "evidence_kind": "hardware",
+  "transceiver": "IC-7200",
+  "firmware": "unknown",
+  "hamlib_version": "4.7.2",
+  "audio_path": "unused",
+  "hardware_transmit_inhibit": "No verified physical inhibit. PTT type None, writes disabled.",
+  "parent": "515113d",
+  "build": "local debug Rust 1.100.1 no optional features",
+  "source_blobs": {
+    "rust/src/radio.rs": "ebcd9260146f0cfbf25af475635a66442e37c8b2",
+    "rust/src/mcp.rs": "07a3185019d7e81348cca3088b5d556cf5a71fd7"
+  },
+  "binary_sha256": "8339d43452d9a87896c1c612af221dbfed5caf25e61c784e709e9fb2dc8194ef",
+  "rigctld_sha256": "96cbbb1de2c9a2be585f9059dee316afc58f099cede4f703332d21fd5c375832",
+  "runs": [
+    {
+      "name": "first",
+      "started_utc": "2026-12-14T02:35:04.899041+00:00",
+      "completed_utc": "2026-12-14T02:35:13.535126+00:00",
+      "private_report_sha256": "ee8e9fe5374a3e397ddfa4087d2adb71080c1a70a432da668af98b71f8a5e90a",
+      "private_trace_sha256": "8cd39d1bdda1e25f572f82537d98b6dd89aed7eb12b38e2163ebff208c6e7145",
+      "rigctld_handlers": {
+        "rigctl_dump_caps": 2,
+        "rigctl_get_freq": 7,
+        "rigctl_get_mode": 8,
+        "rigctl_get_level": 59,
+        "rigctl_get_split_freq": 1,
+        "rigctl_get_split_mode": 1,
+        "rigctl_get_func": 29,
+        "rigctl_get_info": 6,
+        "rigctl_get_ptt": 7
+      },
+      "initialization_vfo_calls": [
+        "VFOA",
+        "VFOA",
+        "currVFO"
+      ],
+      "sample_times": [
+        "2026-12-14T02:35:08.782592680+00:00",
+        "2026-12-14T02:35:09.956840277+00:00",
+        "2026-12-14T02:35:11.124583311+00:00",
+        "2026-12-14T02:35:12.296213256+00:00",
+        "2026-12-14T02:35:13.465920179+00:00"
+      ],
+      "common_state": {
+        "frequency_hz": 15000000,
+        "mode": "USB",
+        "passband_hz": 2400,
+        "rf_power_fraction": 1.0,
+        "ptt_asserted": null,
+        "state_revision": 0,
+        "radio_info": null,
+        "field_error_codes": {
+          "ptt_asserted": "readback_unavailable",
+          "radio_info": "missing_value"
+        }
+      }
+    },
+    {
+      "name": "restart",
+      "started_utc": "2026-12-14T02:35:15.491410+00:00",
+      "completed_utc": "2026-12-14T02:35:24.124993+00:00",
+      "private_report_sha256": "ee6f18fc2829df42841e048cbe14ed9238f62458aaf3d13dc7702fe5be489b87",
+      "private_trace_sha256": "1cf4bdb411ce9e4364abf0648884ea0ddf5cecec4890f7107c269f1bb3d991de",
+      "rigctld_handlers": {
+        "rigctl_get_info": 6,
+        "rigctl_get_freq": 7,
+        "rigctl_get_mode": 8,
+        "rigctl_get_ptt": 7,
+        "rigctl_get_level": 59,
+        "rigctl_dump_caps": 2,
+        "rigctl_get_split_freq": 1,
+        "rigctl_get_split_mode": 1,
+        "rigctl_get_func": 29
+      },
+      "initialization_vfo_calls": [
+        "VFOA",
+        "VFOA",
+        "currVFO"
+      ],
+      "sample_times": [
+        "2026-12-14T02:35:19.395243323+00:00",
+        "2026-12-14T02:35:20.565357600+00:00",
+        "2026-12-14T02:35:21.728868075+00:00",
+        "2026-12-14T02:35:22.889234019+00:00",
+        "2026-12-14T02:35:24.060999015+00:00"
+      ],
+      "common_state": {
+        "frequency_hz": 15000000,
+        "mode": "USB",
+        "passband_hz": 2400,
+        "rf_power_fraction": 1.0,
+        "ptt_asserted": null,
+        "state_revision": 0,
+        "radio_info": null,
+        "field_error_codes": {
+          "ptt_asserted": "readback_unavailable",
+          "radio_info": "missing_value"
+        }
+      }
+    }
+  ],
+  "same_client_recovery": [
+    {
+      "phase": "before",
+      "status": "ok",
+      "error_code": null,
+      "time": "2026-12-14T02:35:13.782316128+00:00",
+      "data": {
+        "frequency_hz": 15000000,
+        "mode": "USB",
+        "passband_hz": 2400,
+        "rf_power_fraction": 1.0,
+        "ptt_asserted": null,
+        "state_revision": 0,
+        "radio_info": null,
+        "field_error_codes": {
+          "ptt_asserted": "readback_unavailable",
+          "radio_info": "missing_value"
+        }
+      }
+    },
+    {
+      "phase": "offline",
+      "status": "unavailable",
+      "error_code": "backend_unavailable",
+      "time": "2026-12-14T02:35:14.058727615+00:00",
+      "data": null
+    },
+    {
+      "phase": "recovered",
+      "status": "ok",
+      "error_code": null,
+      "time": "2026-12-14T02:35:15.356205717+00:00",
+      "data": {
+        "frequency_hz": 15000000,
+        "mode": "USB",
+        "passband_hz": 2400,
+        "rf_power_fraction": 1.0,
+        "ptt_asserted": null,
+        "state_revision": 0,
+        "radio_info": null,
+        "field_error_codes": {
+          "ptt_asserted": "readback_unavailable",
+          "radio_info": "missing_value"
+        }
+      }
+    }
+  ],
+  "independent_panel_check": false,
+  "initial_vfo": "unknown",
+  "ptt": "unknown",
+  "platform": "Ubuntu 20.04 aarch64",
+  "profile": "start-readonly-backend.py defaults except loopback port, model 3061",
+  "observer_sha256": "7c62dcfbc3192805c729a3d99abb11278eb4655fed6bd6ce408b1c350b399458",
+  "outcomes": {
+    "frequency_hz": "returned",
+    "mode": "returned",
+    "vfo": "not_advertised",
+    "rf_power_fraction": "returned",
+    "ptt": "ptt_route_disabled",
+    "passband_hz": "returned",
+    "split_vfo": "not_advertised",
+    "antenna_selection": "not_advertised",
+    "memory_channel": "not_advertised",
+    "rit_hz": "not_advertised",
+    "xit_hz": "not_advertised",
+    "split_frequency_hz": "missing_value",
+    "split_mode": "missing_value",
+    "level:AF": "returned",
+    "level:AGC": "returned",
+    "level:ALC": "returned",
+    "level:ANTIVOX": "returned",
+    "level:ATT": "returned",
+    "level:BKINDL": "returned",
+    "level:COMP": "returned",
+    "level:CWPITCH": "returned",
+    "level:KEYSPD": "returned",
+    "level:MICGAIN": "returned",
+    "level:NB": "returned",
+    "level:NOTCHF_RAW": "returned",
+    "level:NR": "returned",
+    "level:PBT_IN": "returned",
+    "level:PBT_OUT": "returned",
+    "level:PREAMP": "returned",
+    "level:RAWSTR": "returned",
+    "level:RF": "returned",
+    "level:RFPOWER": "returned",
+    "level:RFPOWER_METER": "returned",
+    "level:RFPOWER_METER_WATTS": "returned",
+    "level:SQL": "returned",
+    "level:STRENGTH": "returned",
+    "level:SWR": "returned",
+    "level:VOXDELAY": "returned",
+    "level:VOXGAIN": "returned",
+    "function:ANF": "returned",
+    "function:ARO": "backend_getter_missing",
+    "function:COMP": "returned",
+    "function:FBKIN": "returned",
+    "function:LOCK": "returned",
+    "function:MN": "returned",
+    "function:MON": "command_rejected",
+    "function:NB": "returned",
+    "function:NR": "returned",
+    "function:SBKIN": "returned",
+    "function:TONE": "command_rejected",
+    "function:TSQL": "command_rejected",
+    "function:TUNER": "returned",
+    "function:VOX": "returned",
+    "parameter:ANN": "backend_getter_missing",
+    "parameter:APO": "backend_getter_missing",
+    "parameter:BACKLIGHT": "backend_getter_missing",
+    "parameter:BEEP": "backend_getter_missing",
+    "parameter:TIME": "backend_getter_missing"
+  }
+}

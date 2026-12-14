@@ -1,0 +1,65 @@
+Caps dump for model: 3061
+Hamlib version:	Hamlib 4.7.2 2026-06-21T13:07:37Z SHA=40f63488f 64-bit
+PTT type:	None
+Get functions: NB COMP VOX TONE TSQL SBKIN FBKIN ANF NR MON MN ARO LOCK TUNER
+Set functions: NB COMP VOX TONE TSQL SBKIN FBKIN ANF NR MON MN ARO LOCK TUNER
+Get level: PREAMP(0..20/10) ATT(0..12/0) VOXDELAY(0..20/1) AF(0.000000..1.000000/0.003922) RF(0.000000..1.000000/0.003922) SQL(0.000000..1.000000/0.003922) NR(0.000000..1.000000/0.066667) PBT_IN(0.000000..1.000000/0.003922) PBT_OUT(0.000000..1.000000/0.003922) CWPITCH(300..900/1) RFPOWER(0.050000..1.000000/0.003922) MICGAIN(0.000000..1.000000/0.003922) KEYSPD(6..48/1) COMP(0.000000..1.000000/0.010000) AGC(0..0/0) BKINDL(30..3000/1) VOXGAIN(0.000000..1.000000/0.003922) ANTIVOX(0.000000..1.000000/0.003922) RAWSTR(0..255/0) SWR(0.000000..5.000000/0.003922) ALC(0.000000..1.000000/0.008333) STRENGTH(0..60/0) RFPOWER_METER(0.000000..1.000000/0.003922) NOTCHF_RAW(0.000000..0.000000/0.000000) NB(0.000000..10.000000/1.000000) RFPOWER_METER_WATTS(0.000000..100.000000/0.003922)
+Set level: PREAMP(0..20/10) ATT(0..12/0) VOXDELAY(0..20/1) AF(0.000000..1.000000/0.003922) RF(0.000000..1.000000/0.003922) SQL(0.000000..1.000000/0.003922) NR(0.000000..1.000000/0.066667) PBT_IN(0.000000..1.000000/0.003922) PBT_OUT(0.000000..1.000000/0.003922) CWPITCH(300..900/1) RFPOWER(0.050000..1.000000/0.003922) MICGAIN(0.000000..1.000000/0.003922) KEYSPD(6..48/1) COMP(0.000000..1.000000/0.010000) AGC(0..0/0) BKINDL(30..3000/1) VOXGAIN(0.000000..1.000000/0.003922) ANTIVOX(0.000000..1.000000/0.003922) NOTCHF_RAW(0.000000..0.000000/0.000000) NB(0.000000..10.000000/1.000000)
+Get parameters: ANN(0..2/1) APO(1..1439/0) BACKLIGHT(0..1/0.004) BEEP(0..1/1) TIME(0..86399/1)
+Set parameters: ANN(0..2/1) APO(1..1439/0) BACKLIGHT(0..1/0.004) BEEP(0..1/1) TIME(0..86399/1)
+Mode list: AM CW USB LSB RTTY CWR RTTYR PKTLSB PKTUSB
+Can set Conf:	Y
+Can get Conf:	Y
+Can set Frequency:	Y
+Can get Frequency:	Y
+Can set Mode:	Y
+Can get Mode:	Y
+Can set VFO:	Y
+Can get VFO:	N
+Can set PTT:	Y
+Can get PTT:	Y
+Can get DCD:	Y
+Can set Repeater Duplex:	N
+Can get Repeater Duplex:	N
+Can set Repeater Offset:	N
+Can get Repeater Offset:	N
+Can set Split Freq:	Y
+Can get Split Freq:	Y
+Can set Split Mode:	Y
+Can get Split Mode:	Y
+Can set Split VFO:	Y
+Can get Split VFO:	N
+Can set Tuning Step:	Y
+Can get Tuning Step:	N
+Can set RIT:	N
+Can get RIT:	N
+Can set XIT:	N
+Can get XIT:	N
+Can set CTCSS:	Y
+Can get CTCSS:	Y
+Can set DCS:	N
+Can get DCS:	N
+Can set CTCSS Squelch:	Y
+Can get CTCSS Squelch:	Y
+Can set DCS Squelch:	N
+Can get DCS Squelch:	N
+Can set Power Stat:	N
+Can get Power Stat:	N
+Can get Ant:	N
+Can set Ant:	N
+Can set Transceive:	E
+Can get Transceive:	N
+Can set Func:	Y
+Can get Func:	Y
+Can set Level:	Y
+Can get Level:	Y
+Can set Param:	N
+Can get Param:	N
+Can set Bank:	N
+Can set Mem:	Y
+Can get Mem:	N
+Can set Channel:	E
+Can get Channel:	E
+Can get Info:	N
+Can get power2mW:	N
+Can get mW2power:	N

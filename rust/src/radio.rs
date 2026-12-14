@@ -97,8 +97,11 @@ pub struct ControlDescriptor {
     pub control_id: String,
     /// Whether the backend reports the control as available.
     pub supported: bool,
-    /// Whether a current value can be read.
+    /// Whether a read may be attempted. Conditional reads may still be rejected.
     pub readable: bool,
+    /// Stable explanation for an unavailable or conditional read.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub read_reason: Option<String>,
     /// Whether the installed configuration currently allows a write.
     pub writable: bool,
     /// Human-readable policy class; descriptive metadata, not enforcement itself.
@@ -136,6 +139,9 @@ pub struct RadioState {
     pub observed_at_utc: String,
     /// Linkwise-process-local CAT revision; a write attempt advances it even if the outcome is uncertain.
     pub state_revision: u64,
+    /// Stable classifications for unavailable fields.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub field_error_codes: BTreeMap<String, String>,
     /// Per-field read failures; a partial snapshot may still be useful.
     pub field_errors: BTreeMap<String, String>,
 }
@@ -170,6 +176,12 @@ pub struct ApiResult<T> {
     pub warnings: Vec<String>,
     /// Failure details; may also be populated when a side effect's outcome is uncertain.
     pub errors: Vec<String>,
+    /// Stable radio diagnostic independent of the display message.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error_code: Option<String>,
+    /// Original rigctld status when supplied.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hamlib_status: Option<i32>,
 }
 
 impl<T> ApiResult<T> {
@@ -182,6 +194,8 @@ impl<T> ApiResult<T> {
             status: "ok".into(),
             data: Some(data),
             warnings: Vec::new(),
+            error_code: None,
+            hamlib_status: None,
             errors: Vec::new(),
         }
     }
@@ -195,6 +209,8 @@ impl<T> ApiResult<T> {
             status: "failed".into(),
             data: None,
             warnings: Vec::new(),
+            error_code: None,
+            hamlib_status: None,
             errors: vec![message.into()],
         }
     }
@@ -228,7 +244,9 @@ fn parse_capability_range(dump: &str, line_prefix: &str, name: &str) -> Option<(
     let range = token.strip_prefix(&marker)?.split_once(')')?.0;
     let (bounds, _) = range.split_once('/')?;
     let (minimum, maximum) = bounds.split_once("..")?;
-    Some((minimum.parse().ok()?, maximum.parse().ok()?))
+    let (lo, hi) = (minimum.parse::<f64>().ok()?, maximum.parse::<f64>().ok()?);
+    // Hamlib uses 0..0 for missing granularity.
+    (lo.is_finite() && hi.is_finite() && lo < hi).then_some((lo, hi))
 }
 
 fn catalog_tokens(dump: &str, prefix: &str) -> Vec<String> {
@@ -271,6 +289,27 @@ pub enum RadioError {
     /// Backend response was malformed or reported a protocol error.
     #[error("invalid radio response: {0}")]
     Protocol(String),
+    #[error("invalid radio response: {command}: RPRT {status}")]
+    Hamlib { command: String, status: i32 },
+    #[error("no usable readback for {0}")]
+    MissingValue(String),
+}
+
+impl RadioError {
+    pub(crate) fn code(&self) -> &'static str {
+        match self {
+            Self::Hamlib { status: -11, .. } => "readback_unavailable",
+            Self::Hamlib { status: -9, .. } => "command_rejected",
+            Self::Hamlib { status: -1, .. } => "invalid_argument",
+            Self::Hamlib { .. } => "hamlib_error",
+            Self::MissingValue(_) => "missing_value",
+            Self::Protocol(_) => "invalid_response",
+            Self::Unavailable(_) => "backend_unavailable",
+            Self::Unsupported(_) => "unsupported",
+            Self::PolicyDenied(_) => "denied",
+            Self::ReadbackMismatch(_) => "readback_mismatch",
+        }
+    }
 }
 
 #[async_trait]
@@ -508,7 +547,10 @@ impl RigctldRadio {
     ) -> Result<Vec<String>, RadioError> {
         let RigctldReply { lines, status } = reply;
         if status != 0 {
-            return Err(RadioError::Protocol(format!("{command}: RPRT {status}")));
+            return Err(RadioError::Hamlib {
+                command: command.into(),
+                status,
+            });
         }
         match format {
             ReplyFormat::Status if lines.is_empty() => Ok(lines),
@@ -537,52 +579,63 @@ impl RigctldRadio {
 
     async fn read_state_unlocked(&self, revision: u64) -> RadioState {
         let mut errors = BTreeMap::new();
-        let info = self.scalar_unlocked("\\get_info").await.ok();
-        let frequency_hz = match self.scalar_unlocked("f").await {
-            Ok(value) => value.parse().ok().or_else(|| {
-                errors.insert("frequency_hz".into(), "invalid frequency".into());
-                None
-            }),
-            Err(error) => {
-                errors.insert("frequency_hz".into(), error.to_string());
+        let mut codes = BTreeMap::new();
+        let mut record = |field: &str, error: &RadioError| {
+            errors.insert(field.into(), error.to_string());
+            codes.insert(field.into(), error.code().into());
+        };
+        let info = match self.scalar_unlocked("\\get_info").await {
+            Ok(value) if Self::known(&value) => Some(value),
+            Ok(_) => {
+                record("radio_info", &RadioError::MissingValue("radio_info".into()));
                 None
             }
+            Err(e) => {
+                record("radio_info", &e);
+                None
+            }
+        };
+        let frequency_hz = match self.control_unlocked("frequency_hz").await {
+            Ok(ControlValue::FrequencyHz(v)) => Some(v),
+            Err(e) => {
+                record("frequency_hz", &e);
+                None
+            }
+            _ => unreachable!(),
         };
         let (mode, passband_hz) = match self.command_unlocked("m", ReplyFormat::Values(2)).await {
             Ok(values) => {
-                let mode = values.first().cloned();
-                let passband = values.get(1).and_then(|v| v.parse().ok());
-                if passband.is_none() {
-                    errors.insert("passband_hz".into(), "invalid passband".into());
+                let mode = values.first().filter(|v| Self::known(v)).cloned();
+                let width = values[1].parse::<u32>().ok().filter(|n| *n > 0);
+                if mode.is_none() {
+                    record("mode", &RadioError::MissingValue("mode".into()));
                 }
-                (mode, passband)
+                if width.is_none() {
+                    record(
+                        "passband_hz",
+                        &RadioError::MissingValue("passband_hz".into()),
+                    );
+                }
+                (mode, width)
             }
-            Err(error) => {
-                errors.insert("mode".into(), error.to_string());
-                errors.insert("passband_hz".into(), error.to_string());
+            Err(e) => {
+                record("mode", &e);
+                record("passband_hz", &e);
                 (None, None)
             }
         };
-        let ptt_asserted = match self.read_ptt_unlocked().await {
-            Ok(asserted) => Some(asserted),
-            Err(error) => {
-                errors.insert("ptt_asserted".into(), error.to_string());
+        let ptt_asserted = self
+            .read_ptt_unlocked()
+            .await
+            .map_err(|e| record("ptt_asserted", &e))
+            .ok();
+        let rf_power_fraction = match self.control_unlocked("rf_power_fraction").await {
+            Ok(ControlValue::RfPowerFraction(v)) => Some(v),
+            Err(e) => {
+                record("rf_power_fraction", &e);
                 None
             }
-        };
-        let rf_power_fraction = match self.scalar_unlocked("l RFPOWER").await {
-            Ok(value) => value
-                .parse::<f64>()
-                .ok()
-                .filter(|power| power.is_finite())
-                .or_else(|| {
-                    errors.insert("rf_power_fraction".into(), "invalid RF power".into());
-                    None
-                }),
-            Err(error) => {
-                errors.insert("rf_power_fraction".into(), error.to_string());
-                None
-            }
+            _ => unreachable!(),
         };
         RadioState {
             radio_info: info,
@@ -593,6 +646,7 @@ impl RigctldRadio {
             rf_power_fraction,
             observed_at_utc: chrono::Utc::now().to_rfc3339(),
             state_revision: revision,
+            field_error_codes: codes,
             field_errors: errors,
         }
     }
@@ -622,8 +676,11 @@ impl RigctldRadio {
     fn parse_ptt(value: &str) -> Result<bool, RadioError> {
         value
             .parse::<u8>()
-            .map(|value| value != 0)
             .map_err(|error| RadioError::Protocol(error.to_string()))
+            .and_then(|v| match v {
+                0..=3 => Ok(v != 0),
+                _ => Err(RadioError::Protocol("invalid PTT".into())),
+            })
     }
 
     async fn discovered_tokens_unlocked(&self, query: &str) -> Result<Vec<String>, RadioError> {
@@ -674,13 +731,21 @@ impl RigctldRadio {
                 _ => false,
             };
             let enum_values = if id == "mode" {
-                catalog_tokens(&dump, "Mode list:")
+                // The dump also lists modes per band and filter.
+                dump.lines()
+                    .filter_map(|line| line.strip_prefix("Mode list:"))
+                    .flat_map(str::split_whitespace)
+                    .map(str::to_owned)
+                    .collect::<std::collections::BTreeSet<_>>()
+                    .into_iter()
+                    .collect()
             } else {
                 Vec::new()
             };
             controls.push(ControlDescriptor {
                 control_id: id.into(),
                 supported: readable,
+                read_reason: None,
                 readable,
                 writable: readable && id != "ptt" && self.writes_enabled && profile_allows_write,
                 access_class: if id == "ptt" {
@@ -694,8 +759,8 @@ impl RigctldRadio {
                 value_type: match id {
                     "frequency_hz" => "frequency_hz",
                     "mode" => "mode",
-                    "rf_power_fraction" => "fraction",
-                    _ => "boolean",
+                    "rf_power_fraction" => "rf_power_fraction",
+                    _ => "ptt_state",
                 }
                 .into(),
                 minimum: if id == "rf_power_fraction" {
@@ -716,6 +781,7 @@ impl RigctldRadio {
                             Some(profile_max.min(backend_max))
                         }
                         (Some(profile_max), None) => Some(profile_max),
+                        (None, Some((_, backend_max))) => Some(backend_max),
                         _ => None,
                     }
                 } else {
@@ -762,6 +828,7 @@ impl RigctldRadio {
             controls.push(ControlDescriptor {
                 control_id: id.into(),
                 supported: readable,
+                read_reason: None,
                 readable,
                 writable: backend_settable
                     && self.writes_enabled
@@ -777,10 +844,10 @@ impl RigctldRadio {
                 .into(),
                 description: description.into(),
                 value_type: match id {
-                    "vfo" => "vfo",
-                    "passband_hz" => "frequency_hz",
+                    "vfo" => "text",
+                    "passband_hz" => "passband_hz",
                     "split_vfo" => "split_vfo",
-                    "antenna_selection" => "antenna_selection",
+                    "antenna_selection" => "antenna_index",
                     "memory_channel" => "integer",
                     "rit_hz" | "xit_hz" => "signed_hertz",
                     "split_frequency_hz" => "frequency_hz",
@@ -838,7 +905,8 @@ impl RigctldRadio {
                         numeric_range.map(|range| range.0),
                         numeric_range
                             .zip(self.max_power_fraction)
-                            .map(|(range, profile_max)| range.1.min(profile_max)),
+                            .map(|(range, profile_max)| range.1.min(profile_max))
+                            .or_else(|| numeric_range.map(|range| range.1)),
                     )
                 } else {
                     (
@@ -849,6 +917,7 @@ impl RigctldRadio {
                 controls.push(ControlDescriptor {
                     control_id,
                     supported: readable || settable,
+                    read_reason: None,
                     readable,
                     writable,
                     access_class: if writable {
@@ -883,6 +952,7 @@ impl RigctldRadio {
                 });
             }
         }
+        Self::apply_read_limits(&dump, &mut controls);
         Ok(RadioCapabilities {
             backend_dump: dump,
             controls,
@@ -890,7 +960,68 @@ impl RigctldRadio {
         })
     }
 
+    fn apply_read_limits(dump: &str, controls: &mut [ControlDescriptor]) {
+        let field = |prefix: &str| {
+            dump.lines()
+                .find_map(|line| line.strip_prefix(prefix))
+                .map(str::trim)
+        };
+        let pinned = field("Caps dump for model:") == Some("3061")
+            && field("Hamlib version:")
+                .is_some_and(|v| v.split_whitespace().nth(1) == Some("4.7.2"));
+        for c in controls {
+            let id = c.control_id.as_str();
+            let reason = match id {
+                "ptt" if field("PTT type:") == Some("None") => "ptt_route_disabled",
+                // ic7200.c lists parameter flags but has no get_parm callback.
+                "function:ARO" if pinned => "backend_getter_missing",
+                _ if pinned && id.starts_with("parameter:") => "backend_getter_missing",
+                _ if !c.readable => "not_advertised",
+                _ => {
+                    match id {
+                        "function:MON" | "function:TONE" | "function:TSQL" if pinned => {
+                            c.read_reason = Some("conditional_on_radio".into())
+                        }
+                        "split_frequency_hz" | "split_mode" => {
+                            c.read_reason = Some("requires_split_readback".into())
+                        }
+                        // This backend returns signed dB relative to S9.
+                        "level:STRENGTH" if pinned => c.minimum = None,
+                        _ => {}
+                    }
+                    continue;
+                }
+            };
+            c.readable = false;
+            c.read_reason = Some(reason.into());
+        }
+    }
+
     async fn control_unlocked(&self, control_id: &str) -> Result<ControlValue, RadioError> {
+        let value = self.raw_control_unlocked(control_id).await?;
+        let valid = match &value {
+            ControlValue::FrequencyHz(n) => *n > 0,
+            ControlValue::PassbandHz(n) => *n > 0,
+            ControlValue::Mode(m) | ControlValue::Text(m) => Self::known(m),
+            ControlValue::ModePassband { mode, passband_hz } => {
+                Self::known(mode) && *passband_hz > 0
+            }
+            ControlValue::RfPowerFraction(n) => (0.0..=1.0).contains(n),
+            ControlValue::Number(n) if control_id == "level:RFPOWER" => (0.0..=1.0).contains(n),
+            ControlValue::Number(n) => n.is_finite(),
+            _ => true,
+        };
+        if !valid {
+            return Err(RadioError::MissingValue(control_id.into()));
+        }
+        Ok(value)
+    }
+
+    fn known(s: &str) -> bool {
+        !s.trim().is_empty() && !s.trim().eq_ignore_ascii_case("none")
+    }
+
+    async fn raw_control_unlocked(&self, control_id: &str) -> Result<ControlValue, RadioError> {
         match control_id {
             "frequency_hz" => self
                 .scalar_unlocked("f")
@@ -999,8 +1130,11 @@ impl RigctldRadio {
                     self.scalar_unlocked(&format!("u {name}"))
                         .await?
                         .parse::<u8>()
-                        .map(|value| ControlValue::Boolean(value != 0))
                         .map_err(|e| RadioError::Protocol(e.to_string()))
+                        .and_then(|v| match v {
+                            0 | 1 => Ok(ControlValue::Boolean(v == 1)),
+                            _ => Err(RadioError::Protocol("invalid boolean".into())),
+                        })
                 }
             }
         }
@@ -1017,6 +1151,14 @@ impl RadioControlPort for RigctldRadio {
     async fn state(&self) -> Result<RadioState, RadioError> {
         let revision = self.command_revision.lock().await;
         let state = self.read_state_unlocked(*revision).await;
+        // Do not join measurements across a dropped connection into one fresh snapshot.
+        if state
+            .field_error_codes
+            .values()
+            .any(|code| matches!(code.as_str(), "backend_unavailable" | "invalid_response"))
+        {
+            return Err(RadioError::Unavailable("interrupted radio snapshot".into()));
+        }
         if state.frequency_hz.is_none() && state.mode.is_none() {
             return Err(RadioError::Unavailable(
                 "no radio state fields could be read".into(),
@@ -1027,6 +1169,19 @@ impl RadioControlPort for RigctldRadio {
 
     async fn control(&self, control_id: &str) -> Result<ControlValue, RadioError> {
         let _revision = self.command_revision.lock().await;
+        // A backend may supply a guessed current VFO despite lacking a getter.
+        if matches!(
+            control_id,
+            "vfo" | "split_vfo" | "antenna_selection" | "memory_channel" | "rit_hz" | "xit_hz"
+        ) && !self
+            .capabilities_unlocked()
+            .await?
+            .controls
+            .iter()
+            .any(|c| c.control_id == control_id && c.readable)
+        {
+            return Err(RadioError::Unsupported(control_id.into()));
+        }
         self.control_unlocked(control_id).await
     }
 
@@ -1359,6 +1514,7 @@ impl SimulatedRadio {
                 rf_power_fraction: Some(0.0),
                 observed_at_utc: chrono::Utc::now().to_rfc3339(),
                 state_revision: 0,
+                field_error_codes: BTreeMap::new(),
                 field_errors: BTreeMap::new(),
             })),
         }
@@ -1374,6 +1530,7 @@ impl RadioControlPort for SimulatedRadio {
                 ControlDescriptor {
                     control_id: "frequency_hz".into(),
                     supported: true,
+                    read_reason: None,
                     readable: true,
                     writable: true,
                     access_class: "simulation_only".into(),
@@ -1387,6 +1544,7 @@ impl RadioControlPort for SimulatedRadio {
                 ControlDescriptor {
                     control_id: "mode".into(),
                     supported: true,
+                    read_reason: None,
                     readable: true,
                     writable: true,
                     access_class: "simulation_only".into(),
@@ -1400,11 +1558,12 @@ impl RadioControlPort for SimulatedRadio {
                 ControlDescriptor {
                     control_id: "rf_power_fraction".into(),
                     supported: true,
+                    read_reason: None,
                     readable: true,
                     writable: true,
                     access_class: "simulation_only".into(),
                     description: "Simulated normalized RF power".into(),
-                    value_type: "fraction".into(),
+                    value_type: "rf_power_fraction".into(),
                     minimum: Some(0.0),
                     maximum: Some(1.0),
                     enum_values: Vec::new(),
@@ -1413,11 +1572,12 @@ impl RadioControlPort for SimulatedRadio {
                 ControlDescriptor {
                     control_id: "ptt".into(),
                     supported: true,
+                    read_reason: None,
                     readable: true,
                     writable: false,
                     access_class: "ptt_arbiter_only".into(),
                     description: "PTT state (always receive in simulation)".into(),
-                    value_type: "boolean".into(),
+                    value_type: "ptt_state".into(),
                     minimum: None,
                     maximum: None,
                     enum_values: vec!["false".into(), "true".into()],
@@ -1616,6 +1776,12 @@ mod tests {
             answer_mode(&mut stream, 2400).await;
             answer(
                 &mut stream,
+                "+1",
+                "dump_caps:\nCan get Split VFO: Y\nRPRT 0\n",
+            )
+            .await;
+            answer(
+                &mut stream,
                 "+s",
                 "get_split_vfo:\nSplit: 1\nTX VFO: VFOB\nRPRT 0\n",
             )
@@ -1641,7 +1807,7 @@ mod tests {
         assert!(capability_flag(&caps.backend_dump, "Can get Mode"));
         assert!(matches!(
             radio.control("ptt").await,
-            Err(RadioError::Protocol(_))
+            Err(RadioError::Hamlib { status: -4, .. })
         ));
         assert_eq!(
             radio.control("passband_hz").await.unwrap(),
@@ -1834,6 +2000,40 @@ mod tests {
             ControlValue::FrequencyHz(7_100_000)
         );
         backend.await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn no_snapshot_across_disconnect_or_inferred_vfo() {
+        let (radio, listener) = test_rig().await;
+        let backend = tokio::spawn(async move {
+            let mut first = accept(&listener).await;
+            answer(&mut first, "+1", "dump_caps:\nCan get VFO: N\nRPRT 0\n").await;
+            answer(&mut first, "+\\get_info", "get_info:\nInfo: None\nRPRT 0\n").await;
+            answer_frequency(&mut first, 7_100_000).await;
+            expect_command(&mut first, "+m").await;
+            drop(first);
+            let mut next = accept(&listener).await;
+            answer(&mut next, "+t", "get_ptt:\nRPRT -11\n").await;
+            answer(&mut next, "+l RFPOWER", "get_level:\nValue: 1\nRPRT 0\n").await;
+            answer_state(&mut next, 7_200_000, 2400).await;
+        });
+        assert!(matches!(
+            radio.control("vfo").await,
+            Err(RadioError::Unsupported(_))
+        ));
+        assert!(matches!(
+            radio.state().await,
+            Err(RadioError::Unavailable(_))
+        ));
+        assert_eq!(radio.state().await.unwrap().frequency_hz, Some(7_200_000));
+        backend.await.unwrap();
+    }
+
+    #[test]
+    fn ptt_status_validation() {
+        assert_eq!(RigctldRadio::parse_ptt("0").unwrap(), false);
+        assert_eq!(RigctldRadio::parse_ptt("1").unwrap(), true);
+        assert!(RigctldRadio::parse_ptt("255").is_err());
     }
 
     #[test]

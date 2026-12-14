@@ -183,10 +183,15 @@ fn error_result<T>(error: RadioError) -> Json<ApiResult<T>> {
         RadioError::Unsupported(_) => "unsupported",
         RadioError::Unavailable(_) => "unavailable",
         RadioError::ReadbackMismatch(_) => "readback_mismatch",
-        RadioError::Protocol(_) => "failed",
+        RadioError::Hamlib { status: -11, .. } | RadioError::MissingValue(_) => "unavailable",
+        RadioError::Protocol(_) | RadioError::Hamlib { .. } => "failed",
     };
     let mut result = ApiResult::failed(error.to_string());
     result.status = status.into();
+    result.error_code = Some(error.code().into());
+    if let RadioError::Hamlib { status, .. } = error {
+        result.hamlib_status = Some(status);
+    }
     Json(result)
 }
 
@@ -325,18 +330,7 @@ impl RadioMcp {
             .await
         {
             Ok(state) => ApiResult::ok(state),
-            Err(error) => {
-                let mut result = ApiResult::failed(error.to_string());
-                result.status = match error {
-                    RadioError::PolicyDenied(_) => "denied",
-                    RadioError::Unsupported(_) => "unsupported",
-                    RadioError::Unavailable(_) => "unavailable",
-                    RadioError::ReadbackMismatch(_) => "readback_mismatch",
-                    RadioError::Protocol(_) => "failed",
-                }
-                .into();
-                result
-            }
+            Err(error) => error_result(error).0,
         };
         let mut result = result;
         result.correlation_id = correlation_id.clone();
@@ -405,18 +399,7 @@ impl RadioMcp {
                 result
             }
             Ok(value) => ApiResult::ok(value),
-            Err(error) => {
-                let mut result = ApiResult::failed(error.to_string());
-                result.status = match error {
-                    RadioError::PolicyDenied(_) => "denied",
-                    RadioError::Unsupported(_) => "unsupported",
-                    RadioError::Unavailable(_) => "unavailable",
-                    RadioError::ReadbackMismatch(_) => "readback_mismatch",
-                    RadioError::Protocol(_) => "failed",
-                }
-                .into();
-                result
-            }
+            Err(error) => error_result(error).0,
         };
         result.correlation_id = correlation_id;
         if let Some(error) = audit_error {

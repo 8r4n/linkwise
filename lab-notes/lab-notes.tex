@@ -5226,6 +5226,53 @@ value. Whether Hamlib can preserve the starting VFO remains open.
 Independent inhibit and channel-clear qualification remain separate.
 
 \clearpage
+\subsection{Receive-only interface retest, 14 December 2026}
+
+\textbf{Implemented and verified.}
+At 02:35 UTC the Xavier ran a local debug build from the
+\href{https://github.com/8r4n/linkwise/issues/78}{issue~\#78} work,
+using Rust 1.100.1, the locked dependencies and no optional features.
+The IC-7200 used the guarded Hamlib 4.7.2 model 3061 profile.
+\pathtext{docs/testing/data/ic7200-receive-2026-12-14/retest.json}
+records the binary and source hashes, per-ID outcomes, state readings,
+private evidence hashes and Hamlib handler counts. Each of two backend
+starts produced matching catalogs and the same outcomes across all 58 IDs.
+
+\begin{itemize}[leftmargin=*]
+\item Forty individual reads returned typed values within the checked
+bounds. No independent calibration was available.
+\item MON, TONE and TSQL received explicit radio rejections
+(\texttt{RPRT -9}) in USB. Other modes remain untested.
+Two split reads reported missing values with null data.
+\item Thirteen IDs were skipped. Six lacked advertised reads.
+The pinned driver's \texttt{ic7200.c} supplies no parameter getter
+for the five listed parameters, and \texttt{icom\_get\_func} has
+no ARO case. The profile disables the PTT route.
+\end{itemize}
+
+All ten sweep samples reported 15,000,000~Hz, USB and a 2,400~Hz
+passband. Identity and PTT remained unknown. A separate persistent MCP
+client obtained a partial state before shutdown, received unavailable
+with null data during the outage and obtained a new timestamped partial
+state after restart. Both traces show only discovery and read handlers.
+The application issued no write, tune, PTT request or audio playback.
+Both backend processes closed.
+
+\textbf{Limits and open questions.}
+Hamlib's \texttt{rig\_open} in \texttt{src/rig.c} requests VFO~A
+for the initial frequency read. Both traces show VFO selection before
+open completed. The operator was away. The initial VFO, preservation
+of its selection and front-panel agreement remain unverified.
+No physical interlock, channel-clear or transmission claim follows.
+
+\textbf{Offline checks.}
+All 51 Python qualification tests, 15 Rust radio tests, one MCP tagged
+value test and two scripted station MCP tests passed locally. The latter
+exercise all seven shadow queries. The receiver replay uses reconstructed
+replies and a reduced capability dump. Physical fault work remains in
+issue~\#49 and occupancy work in issue~\#73.
+
+\clearpage
 \section{Next work}
 
 \begin{enumerate}[leftmargin=*]
