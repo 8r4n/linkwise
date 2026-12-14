@@ -51,7 +51,8 @@ jobs:
         with:
           persist-credentials: false
       - name: Check Windows socket ownership and cancellation
-        run: cargo test --locked --manifest-path rust/Cargo.toml --lib host::
+        run: |
+          cargo test --locked --manifest-path rust/Cargo.toml --lib host::
   backend:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
