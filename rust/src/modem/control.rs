@@ -314,7 +314,7 @@ fn find_single_tones(
 fn single_tone_score(tones: &[Tone], audio: &[f32]) -> (f64, f64) {
     tones
         .iter()
-        .zip(audio.chunks_exact(SYMBOL_SAMPLES))
+        .zip(audio.as_chunks::<SYMBOL_SAMPLES>().0)
         .map(|(tone, column)| {
             let norm = energy(column) * SYMBOL_SAMPLES as f64 / 2.0;
             tone.power(column) / norm.max(f64::EPSILON)
@@ -686,7 +686,7 @@ fn search_pairs(
             let mut weakest = 1.0_f64;
             for (pair, column) in tones
                 .iter()
-                .zip(audio[start..].chunks_exact(SYMBOL_SAMPLES))
+                .zip(audio[start..].as_chunks::<SYMBOL_SAMPLES>().0)
             {
                 let scale = (energy(column) * SYMBOL_SAMPLES as f64 / 2.0).max(f64::EPSILON);
                 for tone in pair {

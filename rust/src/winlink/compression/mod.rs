@@ -103,7 +103,7 @@ pub fn decode(input: &[u8], expected_bytes: usize) -> Result<Vec<u8>> {
     }
     let consumed = bits.offset.div_ceil(8);
     if consumed != compressed.len()
-        || (bits.offset % 8 != 0 && (compressed[consumed - 1] << (bits.offset % 8)) != 0)
+        || (!bits.offset.is_multiple_of(8) && (compressed[consumed - 1] << (bits.offset % 8)) != 0)
     {
         return Err(invalid("trailing data in B2 compressed payload"));
     }
@@ -300,6 +300,7 @@ mod tests {
         let wire = encode(&repeated, 256).unwrap();
         assert_eq!(decode(&wire, repeated.len()).unwrap(), repeated);
         assert_eq!(encode(&[], HEADER).unwrap(), [0; HEADER]);
+        assert!(decode(&[0; HEADER], 0).unwrap().is_empty());
     }
 
     #[test]

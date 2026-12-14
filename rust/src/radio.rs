@@ -2031,8 +2031,8 @@ mod tests {
 
     #[test]
     fn ptt_status_validation() {
-        assert_eq!(RigctldRadio::parse_ptt("0").unwrap(), false);
-        assert_eq!(RigctldRadio::parse_ptt("1").unwrap(), true);
+        assert!(!RigctldRadio::parse_ptt("0").unwrap());
+        assert!(RigctldRadio::parse_ptt("1").unwrap());
         assert!(RigctldRadio::parse_ptt("255").is_err());
     }
 

@@ -206,7 +206,9 @@ pub(super) fn translate(audio: &[f32], hz: f32, planner: &mut FftPlanner<f32>) -
 
 fn band_candidates(audio: &[f32]) -> Vec<Range<usize>> {
     let power: Vec<_> = audio
-        .chunks_exact(WINDOW)
+        .as_chunks::<WINDOW>()
+        .0
+        .iter()
         .map(|chunk| energy(chunk) / WINDOW as f64)
         .collect();
     let background = &power[3..GUARD / WINDOW - 5];
@@ -471,7 +473,7 @@ fn ack_scores(audio: &[f32], start: usize, key: &str) -> (f64, f64) {
         .map(|offset| {
             let mut total = 0.0;
             let mut weakest = 1.0_f64;
-            for (pair, column) in tones.iter().zip(audio[offset..].chunks_exact(2048)) {
+            for (pair, column) in tones.iter().zip(audio[offset..].as_chunks::<2048>().0) {
                 let scale = (energy(column) * 1024.0).max(f64::EPSILON);
                 for tone in pair {
                     let score = tone.power(column) / scale;

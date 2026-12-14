@@ -276,10 +276,13 @@ impl Chat {
             let peer = &self.view.windows[active].peer;
             let label = if self.peer_present {
                 #[cfg(feature = "secure-transfer")]
-                let protected = self.pki.as_ref().map(|pki| pki.status());
+                {
+                    self.pki.as_ref().map_or("connected", |pki| pki.status())
+                }
                 #[cfg(not(feature = "secure-transfer"))]
-                let protected: Option<&str> = None;
-                protected.unwrap_or("connected")
+                {
+                    "connected"
+                }
             } else {
                 "verification pending"
             };
@@ -1300,6 +1303,18 @@ mod tests {
         chat.notice("KN6MQS", "CONNECTED CC3CC KN6MQS 500").unwrap();
         assert!(matches!(chat.link, Link::Connected(2)));
         chat.inbound(b"5 world").unwrap();
+    }
+
+    #[test]
+    fn who_labels_an_unsigned_peer_as_connected() {
+        let mut chat = Chat::new();
+        chat.listening = true;
+        chat.notice("KN6MQS", "CONNECTED BB2BB KN6MQS 500").unwrap();
+        chat.who("KN6MQS", 0);
+        assert_eq!(
+            chat.view.windows[0].scrollback().back().unwrap(),
+            "Peer: BB2BB (connected)"
+        );
     }
 
     #[test]
