@@ -686,10 +686,10 @@ impl<D: ExecutionDevice> Runtime<D> {
     }
 
     fn pump(&mut self) {
-        if self.snapshot.state == State::Connected {
-            if let Some(action) = self.sender.start(self.now) {
-                self.arq_action(action);
-            }
+        if self.snapshot.state == State::Connected
+            && let Some(action) = self.sender.start(self.now)
+        {
+            self.arq_action(action);
         }
     }
 

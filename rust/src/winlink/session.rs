@@ -521,7 +521,7 @@ mod tests {
         worker.join().unwrap();
         assert_eq!(
             root.mailbox("caller").outgoing("W1AW", &[]).unwrap(),
-            [data.clone()]
+            std::slice::from_ref(&data)
         );
         run_pair(&mut caller, root.mailbox("listener"));
         assert!(caller.outgoing("W1AW", &[]).unwrap().is_empty());

@@ -372,7 +372,7 @@ mod tests {
                 .synthesize(&frame, &mut Lead(Random24(0x12345)))
                 .unwrap();
             let mut bins = Vec::new();
-            for symbol in audio.chunks_exact(2048).skip(2).take(126) {
+            for symbol in audio.as_chunks::<2048>().0.iter().skip(2).take(126) {
                 let mut spectrum: Vec<_> = symbol.iter().map(|&x| Complex32::new(x, 0.0)).collect();
                 fft.process(&mut spectrum);
                 let bin = (0..1024)
