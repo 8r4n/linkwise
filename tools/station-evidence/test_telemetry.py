@@ -1,0 +1,149 @@
+"""Tests use temporary synthetic journals and never open an installed station."""
+import json
+from pathlib import Path
+import os
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+from uuid import UUID
+
+from telemetry import NAME, project, publish
+
+
+def utc(second):
+    return f"2026-01-01T00:00:{second:02d}Z"
+
+
+class Telemetry(unittest.TestCase):
+    def setUp(self):
+        temp = TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name) / "journal"
+        self.root.mkdir()
+        self.cache = Path(temp.name) / "cache"
+        self.index = 0
+
+    def event(self, kind, data, second):
+        self.index += 1
+        path = self.root / f"{self.index:020d}.json"
+        row = dict(version=1, profile_id="private", at=utc(second),
+                   event=dict(type=kind, data=data))
+        path.write_text(json.dumps(row))
+        return path
+
+    def attempt(self, n=1, end=6, sim=True):
+        row = dict(attempt_id=str(UUID(int=n)), started_at=utc(1), simulated=sim,
+                   outcome="active", gateway="private station", body="private mail",
+                   credentials="private key", recipient="private address")
+        self.event("started", {"attempt": row}, 1)
+        if end is not None:
+            row.update(ended_at=utc(end), outcome="failed", modem_connected=True,
+                       client_transfer=False, recipient_delivered=None, cms_accepted=None,
+                       release_confirmed=True, diagnostic="private diagnostic")
+            return self.event("attempt", row, end)
+
+    def view(self, now=12, keep=10, limit=5):
+        return project(self.root, utc(now), keep, limit)
+
+    def test_allowlist_separation_unknown_and_failure(self):
+        self.attempt()
+        self.attempt(2, 8, False)
+        self.attempt(3, None)
+        report = self.view()
+        self.assertNotIn("private", json.dumps(report))
+        self.assertNotIn(str(UUID(int=1)), json.dumps(report))
+        self.assertEqual(report["unresolved_starts"], 1)
+        for group in report["groups"].values():
+            self.assertEqual(group["total"], 1)
+            self.assertEqual(group["stages"]["cms_accepted"]["unknown"], 1)
+            self.assertEqual(group["stages"]["client_transfer"]["no"], 1)
+            self.assertEqual(group["stages"]["modem_connected"]["yes"], 1)
+
+    def test_cutoff_is_exclusive_and_cap_keeps_newest(self):
+        self.attempt(1, 9)
+        self.attempt(2, 7)
+        self.attempt(3, 2)
+        report = self.view(limit=1)
+        self.assertEqual((report["capped"], report["expired"]), (1, 1))
+        self.assertEqual(report["rows"][0]["ended_at"], utc(9))
+        self.assertEqual(report, self.view(limit=1))
+        self.assertEqual(self.view(now=19)["rows"], [])
+
+    def test_reject_duplicate_and_missing_start(self):
+        self.attempt()
+        self.attempt()
+        with self.assertRaises(ValueError):
+            self.view()
+        (self.root / f"{1:020d}.json").unlink()
+        with self.assertRaises(ValueError):
+            self.view()
+
+    def test_reject_ambiguous_types_and_profile_change(self):
+        target = self.attempt()
+        record = json.loads(target.read_text())
+        for bad in (dict(record, profile_id="other"), dict(record, version=True)):
+            target.write_text(json.dumps(bad))
+            with self.assertRaises(ValueError):
+                self.view()
+        record["event"]["data"]["client_transfer"] = 1
+        target.write_text(json.dumps(record))
+        with self.assertRaises(ValueError):
+            self.view()
+
+    def test_future_and_invalid_policy(self):
+        self.attempt()
+        for args in [(5, 5, 1), (10, 0, 1), (10, 8, 0), (10, 8, 25001)]:
+            with self.assertRaises(ValueError):
+                self.view(*args)
+
+    @unittest.skipUnless(os.name == "posix", "POSIX snapshot")
+    def test_refresh_disk_error_expiry_and_rollback(self):
+        self.attempt()
+        raw = {p: p.read_bytes() for p in self.root.iterdir()}
+        publish(self.cache, self.view())
+        path = self.cache / NAME
+        self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+        before = path.read_bytes()
+        with patch("telemetry.os.replace", side_effect=OSError("fault")):
+            with self.assertRaises(OSError):
+                publish(self.cache, self.view(now=17))
+        self.assertEqual(path.read_bytes(), before)
+        publish(self.cache, self.view(now=17))
+        self.assertEqual(json.loads(path.read_text())["rows"], [])
+        with self.assertRaises(ValueError):
+            publish(self.cache, self.view())
+        self.assertEqual({p: p.read_bytes() for p in self.root.iterdir()}, raw)
+
+    @unittest.skipUnless(os.name == "posix", "POSIX snapshot")
+    def test_unrelated_file_or_symlink_is_never_replaced(self):
+        target = self.attempt()
+        self.cache.mkdir(mode=0o700)
+        output = self.cache / NAME
+        output.write_text("{}")
+        with self.assertRaises(KeyError):
+            publish(self.cache, self.view())
+        output.unlink()
+        output.symlink_to(target)
+        with self.assertRaises(ValueError):
+            publish(self.cache, self.view())
+
+    @unittest.skipUnless(os.name == "posix", "POSIX snapshot")
+    def test_cli_replay_fails_if_raw_unavailable_or_changed(self):
+        import subprocess
+        import sys
+        record = self.attempt()
+        argv = [sys.executable, str(Path(__file__).with_name("telemetry.py")),
+                str(self.root), "--as-of", utc(12), "--keep-seconds", "10", "--max-rows", "3"]
+
+        def run(mode):
+            return subprocess.run(argv + [mode, str(self.cache)], capture_output=True, timeout=10)
+
+        self.assertEqual(run("--cache").returncode, 0)
+        self.assertEqual(run("--verify").returncode, 0)
+        record.write_text(record.read_text() + " ")
+        self.assertNotEqual(run("--verify").returncode, 0)
+        record.unlink()
+        unavailable = run("--verify")
+        self.assertNotEqual(unavailable.returncode, 0)
+        self.assertIn(b"unavailable", unavailable.stderr)
+        self.assertNotIn(b"private", unavailable.stderr)
