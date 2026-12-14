@@ -41,6 +41,22 @@ drift and symlink substitution all failed. The output checks found no
 fixture payloads or account IDs in diagnostics. The package guide staging
 and installed-link check also passed in a temporary directory.
 
+## Journal structure review
+
+The original comparator accepted an arbitrary timestamp string and a
+null event in a contiguous append. It now checks the calendar date,
+time and zone, the event tag and the required payload fields in both
+snapshots. All 16 offline tests passed, including separate negative
+cases for invalid timestamps and invalid events. The valid append test
+covered all nine event variants, fractional seconds and a numeric offset.
+
+The same timestamp and event checks accepted all 4,458 journal records
+read directly from the archived [station policy study](../docs/testing/station-policy-evaluation.md).
+They included 3,954 held-out records, 498 development records and six
+records from the failed first development run. This check covered
+synthetic journal structure only. The recovered station manager must
+still reopen its journal and verify the resulting state.
+
 ## Remaining qualification
 
 No installed account, package, service or VM was changed. The script tests

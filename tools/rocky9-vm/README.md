@@ -89,12 +89,19 @@ each pre-existing journal record. It resolves `journal_dir` beside the profile
 or from the guest root, compares journal directory ownership and mode, and
 allows additional contiguous version 1 records. A valid fixture has at
 least one record and numbered files beginning at `00000000000000000001.json`.
+Both snapshots must contain timezone-aware RFC 3339 journal timestamps.
+The checker accepts fractional seconds, including Chrono’s nanosecond
+precision, and validates the station manager’s event tags and required
+payload fields. The `released_on_restart` event carries no payload.
 The checker rejects paths containing `..`, symlinks in protected guest
 paths, duplicate JSON fields, sequence gaps and a missing or changed prefix.
 Only counts and short diagnostics are printed. Exit 0 indicates a matching
 comparison, 1 a failure or unreadable input and 2 invalid arguments.
 
-The comparison covers local identities and file preservation. It cannot
+The comparison covers local identities, file preservation and journal
+structure. It does not deserialize every nested Rust type. Reopen the
+journal with the recovered station manager on the isolated guest to check
+full compatibility. The comparison cannot
 prove the cause of a restart, production trust, correct event semantics,
 retrieval of mail, SELinux confinement or live listener behavior. Check
 those separately on the recovered test guest. Do not substitute the

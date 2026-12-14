@@ -144,10 +144,12 @@ class OfflineRecovery(Sandbox):
         self.record(self.before, 2)
         shutil.copytree(self.before, self.after)
 
-    def record(self, root, number, event="fixture-private"):
+    def record(self, root, number, **changes):
         path = root / self.journal / f"{number:020}.json"
-        path.write_text(json.dumps({"version": 1, "profile_id": "local",
-                                    "at": "2026-12-14T00:00:00Z", "event": event}))
+        row = {"version": 1, "profile_id": "local", "at": "2026-12-14T00:00:00Z",
+               "event": {"type": "collection", "data": {"error": "fixture-private"}}}
+        row.update(changes)
+        path.write_text(json.dumps(row))
 
     def check(self, allowed, after=None):
         result = subprocess.run(
@@ -164,6 +166,49 @@ class OfflineRecovery(Sandbox):
         self.record(self.after, 3)
         self.assertIn("retained 2, appended 1", self.check(True))
 
+    def test_appended_journal_variants_and_timestamp_formats(self):
+        uid = "019eac73-1f67-40de-a100-2238547f9d37"
+        at = "2026-12-14T01:02:03.123456789Z"
+        preparation = {"id": uid, "ranking_id": uid, "channel_id": "fixture-private"}
+        attempt = {"attempt_id": uid, "ranking_id": uid, "channel_id": "test",
+                   "gateway": "test", "inventory_snapshot_id": "test", "state_revision": 1,
+                   "started_at": at, "outcome": "active", "simulated": True, "scenario_id": "test"}
+        for number, (tag, data) in enumerate([
+            ("inventory", {"id": "test", "retrieved_at": at, "data": {
+                "version": 1, "source": "test", "as_of": at, "complete": True, "channels": []}}),
+            ("collection", {"snapshot_id": "test", "error": None}),
+            ("ranking", {"id": uid, "evaluated_at": at, "method": "test",
+                         "decision": {"action": "no_route"}, "entries": []}),
+            ("preparing", preparation),
+            ("prepared", dict(preparation, state_revision=1)),
+            ("authorized", {"id": uid, "prepared_id": uid}),
+            ("started", {"prepared_id": uid, "grant_id": uid, "attempt": attempt}),
+            ("attempt", dict(attempt, ended_at=at, outcome="interrupted")),
+        ], 3):
+            self.record(self.after, number, at=at, event={"type": tag, "data": data})
+        self.record(self.after, 11, at="2026-12-14T01:02:03.1-08:00",
+                    event={"type": "released_on_restart"})
+        self.assertIn("retained 2, appended 9", self.check(True))
+
+    def test_malformed_appended_timestamp_fails_even_with_valid_event(self):
+        for at in [None, 1, "not-a-timestamp", "2026-02-29T00:00:00Z", "2026-12-14",
+                   "2026-12-14T00:00:00", "2026-12-14T24:00:00Z", "2026-12-14T01:02:03+01:60"]:
+            with self.subTest(at=at):
+                self.record(self.after, 3, at=at)
+                self.check(False)
+
+    def test_invalid_appended_event_fails_even_with_valid_timestamp(self):
+        for event in [None, False, "fixture-private", [], {}, {"type": []},
+                      {"type": "unknown", "data": {}}, {"type": "collection"},
+                      {"type": "collection", "data": None}, {"type": "collection", "data": []},
+                      {"type": "collection", "data": {"error": 1}},
+                      {"type": "released_on_restart", "data": {}},
+                      {"type": "attempt", "data": {}},
+                      {"type": "authorized", "data": {"id": "fixture-private", "prepared_id": "x"}}]:
+            with self.subTest(event=event):
+                self.record(self.after, 3, event=event)
+                self.check(False)
+
     def test_changed_identity_config_or_profile_fails(self):
         for name, old, new in [("etc/passwd", "951", "954"), ("etc/group", "952", "955"),
                                ("etc/linkwise/station.json", "FIXTURE", "DIFFERENT"),
@@ -178,7 +223,7 @@ class OfflineRecovery(Sandbox):
     def test_truncation_rewrite_gap_and_corrupt_append_fail(self):
         (self.after / self.journal / f"{2:020}.json").unlink()
         self.check(False)
-        self.record(self.after, 2, "changed")
+        self.record(self.after, 2, event={"type": "released_on_restart"})
         self.check(False)
         self.record(self.after, 2)
         self.record(self.after, 4)

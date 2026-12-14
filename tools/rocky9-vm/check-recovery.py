@@ -2,11 +2,14 @@
 """Compare protected Linkwise state in two private, offline Rocky guest snapshots."""
 
 import argparse
+from datetime import datetime
 import hashlib
 import json
 from pathlib import Path, PurePosixPath
+import re
 import stat
 import sys
+from uuid import UUID
 
 
 class Mismatch(Exception):
@@ -40,11 +43,87 @@ def versioned_json(path):
         require(len(obj) == len(items), "duplicate JSON field")
         return obj
 
+    def invalid_constant(_):
+        raise Mismatch("invalid JSON number")
+
     raw = path.read_bytes()
-    data = json.loads(raw, object_pairs_hook=unique_fields)
+    data = json.loads(raw.decode("utf-8"), object_pairs_hook=unique_fields,
+                      parse_constant=invalid_constant)
     require(isinstance(data, dict) and type(data.get("version")) is int and data["version"] == 1,
             "expected a version 1 record")
     return data, (metadata(path), hashlib.sha256(raw).digest())
+
+
+def check_timestamp(value):
+    # Chrono writes RFC 3339, including nanoseconds. Python 3.8 cannot parse
+    # arbitrary fractional precision or Z, so validate those parts separately.
+    require(isinstance(value, str) and re.fullmatch(
+        r"\d{4}-\d{2}-\d{2}[Tt ]\d{2}:\d{2}:(?:[0-5]\d|60)"
+        r"(?:\.\d+)?(?:[Zz]|[+-](?:[01]\d|2[0-3]):[0-5]\d)", value, re.ASCII),
+        "invalid journal timestamp")
+    datetime.fromisoformat(value[:16])  # Calendar date, hour and minute.
+
+
+def check_event(event):
+    # Match the adjacently tagged Event in rust/src/olm.rs. Only the unit
+    # variant can omit data. No journal operation is executed during recovery.
+    error = "invalid journal event"
+    require(isinstance(event, dict), error)
+    tag, data = event.get("type"), event.get("data")
+    if tag == "released_on_restart":
+        require(data is None, error)
+        return
+    require(isinstance(data, dict), error)
+
+    def fields(obj, **types):
+        require(isinstance(obj, dict), error)
+        for key, kind in types.items():
+            value = obj.get(key)
+            if kind is UUID:
+                require(isinstance(value, str), error)
+                UUID(value)
+            elif kind is datetime:
+                check_timestamp(value)
+            else:
+                require(type(value) is kind, error)
+                if kind is int:
+                    require(0 <= value < 2**64, error)
+
+    if tag == "collection":
+        for key in ("snapshot_id", "error"):
+            require(data.get(key) is None or isinstance(data[key], str), error)
+    elif tag == "inventory":
+        fields(data, id=str, retrieved_at=datetime, data=dict)
+        fields(data["data"], version=int, source=str, as_of=datetime, complete=bool, channels=list)
+    elif tag == "ranking":
+        fields(data, id=UUID, evaluated_at=datetime, method=str, decision=dict, entries=list)
+        decision = data["decision"]
+        action = decision.get("action")
+        if action == "select":
+            fields(decision, channel_id=str)
+        elif action == "wait":
+            fields(decision, reason=str)
+        else:
+            require(action == "no_route", error)
+    elif tag in ("preparing", "prepared"):
+        fields(data, id=UUID, ranking_id=UUID, channel_id=str)
+        if tag == "prepared":
+            fields(data, state_revision=int)
+    elif tag == "authorized":
+        fields(data, id=UUID, prepared_id=UUID)
+    elif tag in ("started", "attempt"):
+        if tag == "started":
+            fields(data, prepared_id=UUID, grant_id=UUID, attempt=dict)
+            data = data["attempt"]
+        fields(data, attempt_id=UUID, ranking_id=UUID, channel_id=str, gateway=str,
+               inventory_snapshot_id=str, state_revision=int, started_at=datetime,
+               outcome=str, simulated=bool, scenario_id=str)
+        if data.get("ended_at") is not None:
+            check_timestamp(data["ended_at"])
+        require(data["outcome"] in ("active", "completed", "failed", "timed_out", "aborted",
+                                    "interrupted", "release_unconfirmed"), error)
+    else:
+        raise Mismatch(error)
 
 
 def local_identity(root):
@@ -83,9 +162,9 @@ def snapshot(root, profile):
     for index, name in enumerate(names, 1):
         require(name == f"{index:020}.json", "unexpected or missing journal sequence")
         record, digest = versioned_json(guest_path(root, journal_path / name))
-        require(isinstance(record.get("profile_id"), str) and
-                isinstance(record.get("at"), str) and "event" in record,
-                "invalid station journal record")
+        require(isinstance(record.get("profile_id"), str), "invalid station journal record")
+        check_timestamp(record.get("at"))
+        check_event(record.get("event"))
         records.append(digest)
     return state, records
 
