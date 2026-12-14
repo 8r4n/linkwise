@@ -443,6 +443,25 @@ mod tests {
     }
 
     #[test]
+    fn gateway_challenge_is_rejected_before_p2p_sends_anything() {
+        let root = Root::new();
+        let mut caller = root.mailbox("caller");
+        let queued = envelope("TEST58", "N0CALL", "W1AW", b"fixture");
+        caller.enqueue(&queued).unwrap();
+        let input = b"[TEST-1-B2F$]\r;PQ: fixture\rW1AW>\r";
+        let mut stream = std::io::Cursor::new(input.to_vec());
+        let result = exchange(
+            &mut stream,
+            Role::Caller,
+            settings("N0CALL", "W1AW"),
+            &mut caller,
+        );
+        assert_eq!(result.unwrap_err().kind(), ErrorKind::InvalidData);
+        assert_eq!(stream.into_inner(), input);
+        assert_eq!(caller.outgoing("W1AW", &[]).unwrap(), [queued]);
+    }
+
+    #[test]
     fn both_directions_persist_exact_envelopes_and_finish_cleanly() {
         let root = Root::new();
         let mut caller = root.mailbox("caller");

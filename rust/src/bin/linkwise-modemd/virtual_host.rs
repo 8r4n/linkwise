@@ -2614,22 +2614,73 @@ mod tests {
         }
     }
 
+    fn narrow_mode() -> Mode {
+        let grid: Vec<_> = (0..2)
+            .flat_map(|band| (0..393).map(move |column| (band * 471 + column, 0)))
+            .collect();
+        let mut pulse = vec![0.0; 513];
+        pulse[256] = 1.0;
+        // Tests below never transmit the synthetic level-4 placeholder.
+        let profile = serde_json::json!({"grid": grid, "pulse": pulse}).to_string();
+        Mode::Bw500 {
+            waveform: Box::new(Waveform::from_json(&profile).unwrap()),
+            profile,
+            rates: None,
+        }
+    }
+
+    #[tokio::test]
+    async fn gateway_session_is_rejected_on_the_paired_host_without_audio() {
+        timeout(IO_TIMEOUT, async {
+            let loopback = SocketAddr::from(([127, 0, 0, 1], 0));
+            let mut host = Listener::bind(loopback, loopback, IO_TIMEOUT)
+                .await
+                .unwrap();
+            let (control, data) = host.addresses().unwrap();
+            let listener = TcpListener::bind(loopback).await.unwrap();
+            let mut peer = TcpStream::connect(listener.local_addr().unwrap())
+                .await
+                .unwrap();
+            let (bridge, _) = listener.accept().await.unwrap();
+            let (stop, mut stopped) = watch::channel(false);
+            let mode = narrow_mode();
+            let server = serve_audio(
+                HostAttachment::Legacy(&mut host),
+                "W1AW",
+                &mode,
+                Audio::virtual_cable(Cable::new(bridge)),
+                false,
+                &mut stopped,
+            );
+            let client = async {
+                let mut command = TcpStream::connect(control).await.unwrap();
+                let mut data = TcpStream::connect(data).await.unwrap();
+                command
+                    .write_all(b"MYCALL W1AW\rBW500\rCOMPRESSION OFF\rWINLINK SES")
+                    .await
+                    .unwrap();
+                command.write_all(b"SION\rWINLINK SESSION\r").await.unwrap();
+                let expected = b"OK\rOK\rOK\rWRONG\rWRONG\r";
+                let mut reply = vec![0; expected.len()];
+                command.read_exact(&mut reply).await.unwrap();
+                assert_eq!(&reply, expected);
+                stop.send_replace(true);
+                // Rejection must never generate a connection or send any bytes.
+                assert_eq!(command.read(&mut [0]).await.unwrap(), 0);
+                assert_eq!(data.read(&mut [0]).await.unwrap(), 0);
+                assert_eq!(peer.read(&mut [0]).await.unwrap(), 0);
+            };
+            let (result, ()) = tokio::join!(server, client);
+            result.unwrap();
+        })
+        .await
+        .unwrap();
+    }
+
     #[tokio::test]
     async fn final_over_nak_retries_only_the_unacknowledged_suffix() {
         timeout(Duration::from_secs(5), async {
-            let grid: Vec<_> = (0..2)
-                .flat_map(|band| (0..393).map(move |column| (band * 471 + column, 0)))
-                .collect();
-            let mut pulse = vec![0.0; 513];
-            pulse[256] = 1.0;
-            // This synthetic placeholder is never transmitted. The retry is
-            // level 3 and the control NAK uses the production tone codec.
-            let profile = serde_json::json!({"grid": grid, "pulse": pulse}).to_string();
-            let mode = Mode::Bw500 {
-                waveform: Box::new(Waveform::from_json(&profile).unwrap()),
-                profile,
-                rates: None,
-            };
+            let mode = narrow_mode();
             for phase in [Phase::FinalQueryShort, Phase::FinalQueryLong] {
                 let identity = Identity {
                     owner: uuid::Uuid::new_v4(),
