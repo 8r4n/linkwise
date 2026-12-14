@@ -1,0 +1,59 @@
+control_id,assessment,type,value_json,error
+frequency_hz,returned,frequency_hz,15000000,
+mode,returned,mode,"""USB""",
+vfo,unreadable,,,
+rf_power_fraction,returned,rf_power_fraction,1.0,
+ptt,failed,,,invalid radio response: t: RPRT -11
+passband_hz,returned,passband_hz,2400,
+split_vfo,unreadable,,,
+antenna_selection,unreadable,,,
+memory_channel,unreadable,,,
+rit_hz,unreadable,,,
+xit_hz,unreadable,,,
+split_frequency_hz,unverified,frequency_hz,0,
+split_mode,unverified,mode_passband,"{""mode"": """", ""passband_hz"": 0}",
+level:AF,returned,number,0.00392157,
+level:AGC,returned,number,2.0,
+level:ALC,returned,number,0.0,
+level:ANTIVOX,returned,number,0.501961,
+level:ATT,returned,number,0.0,
+level:BKINDL,returned,number,128.0,
+level:COMP,returned,number,0.501961,
+level:CWPITCH,returned,number,601.0,
+level:KEYSPD,returned,number,17.0,
+level:MICGAIN,returned,number,0.501961,
+level:NB,returned,number,0.0,
+level:NOTCHF_RAW,returned,number,0.639216,
+level:NR,returned,number,0.470588,
+level:PBT_IN,returned,number,0.501961,
+level:PBT_OUT,returned,number,0.501961,
+level:PREAMP,returned,number,10.0,
+level:RAWSTR,returned,number,88.0,
+level:RF,returned,number,1.0,
+level:RFPOWER,returned,number,1.0,
+level:RFPOWER_METER,returned,number,0.0,
+level:RFPOWER_METER_WATTS,returned,number,0.0,
+level:SQL,returned,number,0.0,
+level:STRENGTH,returned,number,-11.0,
+level:SWR,returned,number,1.0,
+level:VOXDELAY,returned,number,2.0,
+level:VOXGAIN,returned,number,0.501961,
+function:ANF,returned,boolean,false,
+function:ARO,failed,,,invalid radio response: u ARO: RPRT -1
+function:COMP,returned,boolean,false,
+function:FBKIN,returned,boolean,false,
+function:LOCK,returned,boolean,false,
+function:MN,returned,boolean,false,
+function:MON,failed,,,invalid radio response: u MON: RPRT -9
+function:NB,returned,boolean,false,
+function:NR,returned,boolean,false,
+function:SBKIN,returned,boolean,false,
+function:TONE,failed,,,invalid radio response: u TONE: RPRT -9
+function:TSQL,failed,,,invalid radio response: u TSQL: RPRT -9
+function:TUNER,returned,boolean,false,
+function:VOX,returned,boolean,false,
+parameter:ANN,failed,,,invalid radio response: p ANN: RPRT -11
+parameter:APO,failed,,,invalid radio response: p APO: RPRT -11
+parameter:BACKLIGHT,failed,,,invalid radio response: p BACKLIGHT: RPRT -11
+parameter:BEEP,failed,,,invalid radio response: p BEEP: RPRT -11
+parameter:TIME,failed,,,invalid radio response: p TIME: RPRT -11

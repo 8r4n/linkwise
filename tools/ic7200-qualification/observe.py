@@ -390,7 +390,10 @@ def run(args):
         if any(item["writable"] for item in catalog or []):
             raise TransportFailure("backend advertised writable controls despite forced read-only configuration")
         controls = {item["control_id"]: item for item in catalog or []}
-        for identity in tuple(dict.fromkeys(TARGETS + tuple(args.extra_control))):
+        targets = TARGETS + tuple(args.extra_control)
+        if args.all_controls:
+            targets += tuple(controls)
+        for identity in dict.fromkeys(targets):
             descriptor = controls.get(identity)
             item = {"control_id": identity, "descriptor": descriptor,
                     "hardware_freshness_independently_verified": False}
@@ -457,6 +460,8 @@ def parser():
     p.add_argument("--timeout-seconds", type=float, default=20)
     p.add_argument("--max-age-seconds", type=float, default=5)
     p.add_argument("--extra-control", action="append", default=[])
+    p.add_argument("--all-controls", action="store_true",
+                   help="Inventory every catalog entry and query each readable ID once")
     return p
 
 
