@@ -22,7 +22,8 @@ def file_pair(args, scenario):
     with ExitStack() as stack:
         directory = Path(stack.enter_context(tempfile.TemporaryDirectory()))
         audio, terminals, options = [], [], [(), ()]
-        ports = [CHAT["bench"].start_station(stack, args.modem, args.profile, call, 500)
+        ports = [CHAT["bench"].start_station(stack, args.modem, args.profile, call, 500,
+                                             host_profile=args.host_profile)
                  for call in calls]
         for port in ports:
             audio.append(stack.enter_context(socket.create_connection(("127.0.0.1", port[2]))))
@@ -94,6 +95,7 @@ def file_pair(args, scenario):
             for terminal in terminals:
                 terminal.expect("Connected at BW500")
             sender.enter(f"/sendfile {original}")
+            sender.expect("File 1 awaiting approval")
             receiver.expect("File 1 offered")
             receiver.enter("/reject 1")
             sender.expect("Peer rejected or aborted file 1")
@@ -129,6 +131,8 @@ if __name__ == "__main__":
     parser.add_argument("cli")
     parser.add_argument("modem")
     parser.add_argument("profile")
+    parser.add_argument("--host-profile", choices=("linkwise-v1", "varac-v1"),
+                        help="select the virtual modem profile at both Linkwise endpoints")
     parser.add_argument("scenarios", choices=("plain", "secure", "pin", "unexpected-peer"), nargs="+")
     args = parser.parse_args()
     for scenario in args.scenarios:

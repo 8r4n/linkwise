@@ -44,13 +44,16 @@ def corrupt_waveform(data):
     return data[:4] + struct.pack("<32f", *cycle) * periods + struct.pack(f"<{tail}f", *cycle[:tail])
 
 
-def start_station(stack, modem, profile, callsign, bandwidth):
+def start_station(stack, modem, profile, callsign, bandwidth, *, host_profile=None):
+    if host_profile and bandwidth != 500:
+        raise ValueError("host profile selection requires virtual BW500")
+    options = ["--host-profile", host_profile] if host_profile else []
     mode, setting = (
         ("--serve-virtual-bw500", profile)
         if bandwidth == 500 else ("--serve-virtual-wide", str(bandwidth))
     )
     process = subprocess.Popen(
-        [modem, mode, callsign, setting, "0", "0", "0"],
+        [modem, mode, callsign, setting, *options, "0", "0", "0"],
         stdout=subprocess.PIPE,
         text=True,
     )

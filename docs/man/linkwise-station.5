@@ -1,4 +1,4 @@
-.TH LINKWISE-STATION 5 "2026-11-15" "Linkwise" "File Formats"
+.TH LINKWISE-STATION 5 "2026-12-14" "Linkwise" "File Formats"
 .SH NAME
 linkwise\-station \- Linkwise modem station configuration
 .SH SYNOPSIS
@@ -31,6 +31,15 @@ Use the exact device names reported by
 Optional integer in Hz.
 Use 500, 2300, or 2750 for two-way native audio.
 Omit this field to run receive diagnostics.
+.TP
+.B host_profile
+Optional string.
+The default linkwise\-v1 preserves the existing station interface.
+Experimental varac\-v1 requires explicit two-way bandwidth 500 and a BW500 profile.
+A matching MYCALL is required before enabling incoming calls or connecting.
+CHAT ON arms automatic answers that can produce transmit audio.
+Receive diagnostics and wider modes reject varac\-v1.
+Remove the field and restart the station to restore the default.
 .TP
 .BR command_port ", " data_port
 Optional TCP ports.

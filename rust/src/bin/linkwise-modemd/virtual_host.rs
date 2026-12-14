@@ -16,6 +16,7 @@ use linkwise::{
     api::Command,
     host::{
         Channel, ModemPort, Reply,
+        profile::{HostProfile, SessionEvent},
         reservation::{Capability, HostReservation, ReservedPair},
         session::{Identity, PlaybackToken, SessionLedger},
         tcp::Listener,
@@ -65,6 +66,7 @@ enum HostAction {
 
 enum HostAttachment<'a> {
     Legacy(&'a mut Listener),
+    Alternate(&'a mut Listener, &'a mut Listener),
     Managed(ReservedPair),
 }
 
@@ -378,9 +380,9 @@ impl<'a> Engine<'a> {
         Ok(())
     }
 
-    fn notify(&self, message: String) -> io::Result<()> {
+    fn notify(&self, event: SessionEvent<'_>) -> io::Result<()> {
         self.notices
-            .try_send(message.into_bytes())
+            .try_send(event.encode()?)
             .map_err(io::Error::other)
     }
 
@@ -399,12 +401,11 @@ impl<'a> Engine<'a> {
             .as_ref()
             .ok_or_else(|| io::Error::other("missing session"))?;
         self.session_log("Modem session connected");
-        self.notify(format!(
-            "CONNECTED {} {} {}\r",
-            link.caller,
-            link.called,
-            self.mode.width()
-        ))
+        self.notify(SessionEvent::Connected {
+            caller: &link.caller,
+            called: &link.called,
+            bandwidth: self.mode.width(),
+        })
     }
 
     async fn disconnect(&mut self, cable: &mut Audio) -> io::Result<()> {
@@ -420,7 +421,7 @@ impl<'a> Engine<'a> {
                 .await?;
         }
         self.reset()?;
-        self.notify("DISCONNECTED\r".into())
+        self.notify(SessionEvent::Disconnected)
     }
 
     async fn fail_delivery(&mut self, cable: &mut Audio, reason: &str) -> io::Result<()> {
@@ -518,7 +519,7 @@ impl<'a> Engine<'a> {
                 }
                 Action::Failed(_) => {
                     self.reset()?;
-                    self.notify("DISCONNECTED\r".into())?;
+                    self.notify(SessionEvent::Disconnected)?;
                     break;
                 }
             }
@@ -677,7 +678,7 @@ impl<'a> Engine<'a> {
 
     fn report_buffer(&self) -> io::Result<()> {
         self.owner.queued(self.unacknowledged_bytes())?;
-        self.notify(format!("BUFFER {}\r", self.unacknowledged_bytes()))
+        self.notify(SessionEvent::Buffer(self.unacknowledged_bytes()))
     }
 
     fn plan_delivery(&mut self) -> io::Result<()> {
@@ -950,7 +951,7 @@ impl<'a> Engine<'a> {
                 .await;
         }
         self.reset()?;
-        self.notify("DISCONNECTED\r".into())
+        self.notify(SessionEvent::Disconnected)
     }
 
     async fn audio(&mut self, samples: &[f32], cable: &mut Audio) -> io::Result<()> {
@@ -1001,7 +1002,7 @@ impl<'a> Engine<'a> {
             ) || !local_caller && matches(Message::SessionDisconnectShort, &link.called)
             {
                 self.reset()?;
-                return self.notify("DISCONNECTED\r".into());
+                return self.notify(SessionEvent::Disconnected);
             }
             let (peer_release, own_release) = if local_caller {
                 (
@@ -2045,7 +2046,7 @@ async fn run(
                 let Some(reply) = abort else { return Ok(()); };
                 cable.discard_after_abort()?;
                 engine.reset()?;
-                engine.notify("DISCONNECTED\r".into())?;
+                engine.notify(SessionEvent::Disconnected)?;
                 let _ = reply.send(Reply::Ok);
             }
             running = step(&mut engine, cable, &mut host) => {
@@ -2088,6 +2089,7 @@ pub async fn serve(args: &[String], wide: bool) -> Result<(), Box<dyn std::error
         [call, profile, ports @ ..] => (call, profile, ports),
         _ => return Err("expected callsign and BW500 profile path or wide bandwidth".into()),
     };
+    let (layout, ports) = HostLayout::parse(ports, wide)?;
     let (bench, ports) = match ports {
         [flag, path, rest @ ..] if !wide && flag == "--rx-through-7" => (Some((7, path)), rest),
         [flag, max, path, rest @ ..] if flag == "--through-level" => {
@@ -2139,6 +2141,7 @@ pub async fn serve(args: &[String], wide: bool) -> Result<(), Box<dyn std::error
         call,
         mode,
         (control, data, audio),
+        layout,
         false,
         stopped,
         || Ok(()),
@@ -2146,7 +2149,21 @@ pub async fn serve(args: &[String], wide: bool) -> Result<(), Box<dyn std::error
     .await
 }
 
-pub(super) async fn serve_managed(call: &str, profile: &Path) -> io::Result<()> {
+pub(super) async fn serve_managed(
+    call: &str,
+    profile: &Path,
+    options: &[String],
+) -> io::Result<()> {
+    let host_profile = match options {
+        [] => HostProfile::default(),
+        [flag, name] if flag == "--host-profile" => name.parse()?,
+        _ => {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "expected a single managed host profile",
+            ));
+        }
+    };
     let capability = Capability::read_from(io::stdin().lock())?;
     let local = normalize_callsign(call)?;
     let profile = super::setup::read_text(profile, 128 * 1024).map_err(io::Error::other)?;
@@ -2158,7 +2175,7 @@ pub(super) async fn serve_managed(call: &str, profile: &Path) -> io::Result<()> 
     };
     let loopback = SocketAddr::from(([127, 0, 0, 1], 0));
     let (host, audio) = tokio::try_join!(
-        HostReservation::bind(&capability),
+        HostReservation::bind_profile(&capability, host_profile),
         TcpListener::bind(loopback)
     )?;
     let (control_port, data_port) = host.ports()?;
@@ -2212,6 +2229,7 @@ pub(super) async fn serve_winlink_test(
             rates: None,
         },
         ports,
+        HostLayout::Single(HostProfile::default()),
         true,
         stop,
         on_bound,
@@ -2219,17 +2237,84 @@ pub(super) async fn serve_winlink_test(
     .await
 }
 
+/// The compatibility profile is opt-in on the isolated BW500 bench. Each
+/// endpoint fixes its interpretation of commands before accepting a client.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum HostLayout {
+    Single(HostProfile),
+    WithVarac(u16, u16),
+}
+
+impl HostLayout {
+    fn parse(args: &[String], wide: bool) -> io::Result<(Self, &[String])> {
+        let (layout, remaining) = match args {
+            [flag, name, rest @ ..] if flag == "--host-profile" => {
+                (Self::Single(name.parse()?), rest)
+            }
+            [flag, control, data, rest @ ..] if flag == "--varac-ports" => {
+                let port = |s: &str| {
+                    s.parse::<u16>().ok().filter(|&p| p != 0).ok_or_else(|| {
+                        io::Error::new(io::ErrorKind::InvalidInput, "expected nonzero VarAC ports")
+                    })
+                };
+                let (control, data) = (port(control)?, port(data)?);
+                if control == data {
+                    return Err(io::Error::new(
+                        io::ErrorKind::InvalidInput,
+                        "VarAC ports must be distinct",
+                    ));
+                }
+                (Self::WithVarac(control, data), rest)
+            }
+            _ => (Self::Single(HostProfile::default()), args),
+        };
+        if remaining
+            .iter()
+            .any(|arg| matches!(arg.as_str(), "--host-profile" | "--varac-ports"))
+        {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "choose one complete host profile option before rate options",
+            ));
+        }
+        if wide && !matches!(layout, Self::Single(HostProfile::LinkwiseV1)) {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "the VarAC profile requires virtual BW500",
+            ));
+        }
+        Ok((layout, remaining))
+    }
+}
+
 async fn serve_mode(
     call: &str,
     mode: Mode,
     (control, data, audio): (u16, u16, u16),
+    layout: HostLayout,
     _service: bool,
     mut stop: tokio::sync::watch::Receiver<bool>,
     on_bound: impl FnOnce() -> io::Result<()>,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let local = normalize_callsign(call)?;
     let address = |port| SocketAddr::from(([127, 0, 0, 1], port));
-    let mut listener = Listener::bind(address(control), address(data), IO_TIMEOUT).await?;
+    let (primary, mut alternate) = match layout {
+        HostLayout::Single(profile) => (profile, None),
+        HostLayout::WithVarac(command, data) => (
+            HostProfile::LinkwiseV1,
+            Some(
+                Listener::bind_profile(
+                    address(command),
+                    address(data),
+                    IO_TIMEOUT,
+                    HostProfile::VaracV1,
+                )
+                .await?,
+            ),
+        ),
+    };
+    let mut listener =
+        Listener::bind_profile(address(control), address(data), IO_TIMEOUT, primary).await?;
     let audio = TcpListener::bind(address(audio)).await?;
     let (control, data) = listener.addresses()?;
     on_bound()?;
@@ -2248,8 +2333,12 @@ async fn serve_mode(
         if _service {
             super::windows_service::log_event("Waveform peer attached", false);
         }
+        let attachment = match alternate.as_mut() {
+            Some(second) => HostAttachment::Alternate(&mut listener, second),
+            None => HostAttachment::Legacy(&mut listener),
+        };
         let result = serve_audio(
-            HostAttachment::Legacy(&mut listener),
+            attachment,
             &local,
             &mode,
             Audio::virtual_cable(Cable::new(stream)),
@@ -2330,7 +2419,7 @@ async fn serve_owned_audio(
     owner: SessionOwner,
 ) -> io::Result<()> {
     let admission = match attachment {
-        HostAttachment::Legacy(_) => Admission::Legacy,
+        HostAttachment::Legacy(_) | HostAttachment::Alternate(..) => Admission::Legacy,
         HostAttachment::Managed(_) => Admission::Available,
     };
     audio.owner = Some(owner.clone());
@@ -2371,6 +2460,7 @@ async fn serve_owned_audio(
         result = async {
             match attachment {
                 HostAttachment::Legacy(listener) => listener.serve_one(&port, control_rx, data_rx).await,
+                HostAttachment::Alternate(a,b) => a.serve_either(b,&port,control_rx,data_rx).await,
                 HostAttachment::Managed(pair) => pair.serve(&port, control_rx, data_rx).await,
             }
         } => result,
@@ -2401,10 +2491,11 @@ pub(super) async fn serve_native(
     let mode = native_mode(station, path, bandwidth)?;
     let local = normalize_callsign(&station.callsign).map_err(|error| error.to_string())?;
     let address = |port| SocketAddr::from(([127, 0, 0, 1], port));
-    let mut listener = Listener::bind(
+    let mut listener = Listener::bind_profile(
         address(station.command_port),
         address(station.data_port),
         IO_TIMEOUT,
+        station.host_profile,
     )
     .await
     .map_err(|error| format!("Bind modem host ports: {error}"))?;
@@ -2605,6 +2696,38 @@ pub async fn bridge(args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
 mod tests {
     use super::*;
     use tokio::{net::TcpSocket, sync::watch};
+
+    #[test]
+    fn reject_ambiguous_or_incompatible_host_profile_options() {
+        let check = |options: &str, wide| {
+            let args: Vec<String> = options.split_ascii_whitespace().map(String::from).collect();
+            HostLayout::parse(&args, wide).map(|(layout, _)| layout)
+        };
+        assert_eq!(
+            check("", false).unwrap(),
+            HostLayout::Single(HostProfile::LinkwiseV1)
+        );
+        assert_eq!(
+            check("--host-profile varac-v1", false).unwrap(),
+            HostLayout::Single(HostProfile::VaracV1)
+        );
+        assert_eq!(
+            check("--varac-ports 18880 18881", false).unwrap(),
+            HostLayout::WithVarac(18880, 18881)
+        );
+        assert!(check("--host-profile varac-v1", true).is_err());
+        for input in [
+            "--host-profile",
+            "--host-profile auto",
+            "--varac-ports 0 0",
+            "--varac-ports 1 1",
+            "--varac-ports 2",
+            "--host-profile varac-v1 --varac-ports 5 6",
+            "--host-profile linkwise-v1 --host-profile varac-v1",
+        ] {
+            assert!(check(input, false).is_err(), "{input}");
+        }
+    }
 
     fn wide_mode() -> Mode {
         Mode::Wide {

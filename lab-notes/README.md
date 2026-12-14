@@ -94,3 +94,8 @@ The [local host tests](2026-12-14-varac-backend.md) distinguish virtual
 command replies, peer interoperability and direct client qualification.
 The [proposed architecture](../docs/architecture/application-compatibility.md)
 maps the two links to OSI responsibilities and defines the cross-client tests.
+
+The [first BW500 host implementation](2026-12-14-varac-host.md) records
+the versioned endpoint, private managed attachment, virtual handoff and
+binary transfer tests. It also separates one replayed reception from
+independent decoder evidence.

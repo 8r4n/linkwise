@@ -1,9 +1,9 @@
-.TH LINKWISE-MODEMD 8 "2026-12-04" "Linkwise" "System Administration"
+.TH LINKWISE-MODEMD 8 "2026-12-14" "Linkwise" "System Administration"
 .SH NAME
 linkwise\-modemd \- run and diagnose a Linkwise software modem station
 .SH SYNOPSIS
 .B linkwise\-modemd
-.RB { \-h | \-\-help | \-\-version | \-\-audio\-devices | \-\-simulate }
+.RB { \-h | \-\-help | \-\-version | \-\-host\-capabilities | \-\-audio\-devices | \-\-simulate }
 .br
 .B linkwise\-modemd
 .RB { \-\-check\-config | \-\-check\-station | \-\-serve\-station }
@@ -17,6 +17,10 @@ linkwise\-modemd \- run and diagnose a Linkwise software modem station
 .br
 .B linkwise\-modemd \-\-serve\-virtual\-bw500
 .I CALL PROFILE
+.RB [ \-\-host\-profile
+.I NAME
+.RB "| " \-\-varac\-ports
+.IR COMMAND_PORT " " DATA_PORT ]
 .RB [ \-\-through\-level
 .I MAX TONE_PROFILE
 .RB "| " \-\-rx\-through\-7
@@ -31,6 +35,8 @@ linkwise\-modemd \- run and diagnose a Linkwise software modem station
 .br
 .B linkwise\-modemd \-\-serve\-managed\-virtual\-bw500
 .I CALL PROFILE
+.RB [ \-\-host\-profile
+.IR NAME ]
 .br
 .B linkwise\-modemd \-\-virtual\-audio\-device
 .I AUDIO_PORT INPUT_DEVICE OUTPUT_DEVICE
@@ -47,6 +53,10 @@ Print usage and exit.
 .TP
 .B \-\-version
 Print the program version and exit.
+.TP
+.B \-\-host\-capabilities
+Print the compiled host profiles, widths and feature flags as JSON and exit.
+This query opens no devices and conveys no station permissions.
 .TP
 .B \-\-audio\-devices
 List the available capture and playback device names.
@@ -94,6 +104,19 @@ Supply both ports to override them.
 Serve a BW500 bench station with a TCP waveform cable.
 The default command, data, and waveform ports are 8300, 8301, and 8302.
 Supply all three ports to override them.
+.TP
+.BI "\-\-host\-profile " NAME
+For virtual BW500, select linkwise\-v1 (default) or experimental varac\-v1.
+The latter requires a matching MYCALL before CONNECT, CHAT ON or LISTEN ON.
+CHAT ON enables automatic answering and may cause audio output.
+Stock VarAC compatibility is unverified.
+.TP
+.BI "\-\-varac\-ports " "COMMAND_PORT DATA_PORT"
+Add a second command and DATA pair for varac\-v1 on the unmanaged BW500 bench.
+Use distinct nonzero loopback ports in a trusted environment.
+The first complete pair owns the session.
+Reattach the waveform peer for each handoff.
+This option and \-\-host\-profile are mutually exclusive.
 .TP
 .BI "\-\-serve\-virtual\-wide " "CALL BANDWIDTH"
 Serve a waveform cable station at 2300 or 2750 Hz.

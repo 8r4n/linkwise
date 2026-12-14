@@ -8,7 +8,7 @@ use tokio::{
     time::sleep,
 };
 
-use super::{Channel, ModemPort, control_stream, data_stream};
+use super::{Channel, ModemPort, control_stream, data_stream, profile::HostProfile};
 
 const WRITE_TIMEOUT: Duration = Duration::from_secs(5);
 const READ_BUFFER: usize = 8 * 1024;
@@ -52,9 +52,53 @@ impl HostStream {
 }
 
 pub struct Listener {
+    profile: HostProfile,
     control: TcpListener,
     data: TcpListener,
     attach_timeout: Duration,
+    cleanup_pending: bool,
+}
+
+// Host EOF and waveform cancellation can both beat the asynchronous
+// duplicate rejectors. Retire the kernel queues before either endpoint can
+// attach again, even when the caller drops the whole serve_either future.
+struct DualEndpoint<'a>(&'a mut Listener);
+
+impl Drop for DualEndpoint<'_> {
+    fn drop(&mut self) {
+        // An interrupted cleanup is retried before accepting anything else.
+        let _ = self.0.discard_queued();
+    }
+}
+
+fn discard_queue(socket: &TcpListener) -> io::Result<()> {
+    // A nonblocking accept sees the actual backlog even before Tokio has
+    // delivered a readiness notification. The duplicate shares that queue.
+    #[cfg(not(windows))]
+    let handle = std::os::fd::AsFd::as_fd(socket).try_clone_to_owned()?;
+    #[cfg(windows)]
+    let handle = std::os::windows::io::AsSocket::as_socket(socket).try_clone_to_owned()?;
+    let queue = std::net::TcpListener::from(handle);
+    queue.set_nonblocking(true)?;
+    // Bound cleanup work even if a local client continuously reconnects.
+    for _ in 0..256 {
+        match queue.accept() {
+            Ok(_) => {}
+            Err(e) if e.kind() == io::ErrorKind::WouldBlock => return Ok(()),
+            Err(e)
+                if matches!(
+                    e.kind(),
+                    io::ErrorKind::ConnectionAborted
+                        | io::ErrorKind::ConnectionReset
+                        | io::ErrorKind::Interrupted
+                ) => {}
+            Err(e) => return Err(e),
+        }
+    }
+    Err(io::Error::new(
+        io::ErrorKind::WouldBlock,
+        "host backlog still occupied",
+    ))
 }
 
 impl Listener {
@@ -67,6 +111,16 @@ impl Listener {
         data: SocketAddr,
         attach_timeout: Duration,
     ) -> io::Result<Self> {
+        Self::bind_profile(control, data, attach_timeout, HostProfile::default()).await
+    }
+
+    /// Fix the local command profile before either socket can be accepted.
+    pub async fn bind_profile(
+        control: SocketAddr,
+        data: SocketAddr,
+        attach_timeout: Duration,
+        profile: HostProfile,
+    ) -> io::Result<Self> {
         if !control.ip().is_loopback() || control.ip() != data.ip() || attach_timeout.is_zero() {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
@@ -74,14 +128,31 @@ impl Listener {
             ));
         }
         Ok(Self {
+            profile,
             control: TcpListener::bind(control).await?,
             data: TcpListener::bind(data).await?,
             attach_timeout,
+            cleanup_pending: false,
         })
     }
 
     pub fn addresses(&self) -> io::Result<(SocketAddr, SocketAddr)> {
         Ok((self.control.local_addr()?, self.data.local_addr()?))
+    }
+
+    fn discard_queued(&mut self) -> io::Result<()> {
+        self.cleanup_pending = true;
+        discard_queue(&self.control)?;
+        discard_queue(&self.data)?;
+        self.cleanup_pending = false;
+        Ok(())
+    }
+
+    fn ready(&mut self) -> io::Result<&Self> {
+        if self.cleanup_pending {
+            self.discard_queued()?;
+        }
+        Ok(self)
     }
 
     async fn accept_half(&self, prefer_control: bool) -> io::Result<(HostStream, bool)> {
@@ -142,8 +213,58 @@ impl Listener {
         notices: mpsc::Receiver<Vec<u8>>,
         received: mpsc::Receiver<Vec<u8>>,
     ) -> io::Result<()> {
-        let pair = self.accept_pair().await?;
-        serve_pair_inner(pair, port, notices, received, Some(self)).await
+        let pair = self.ready()?.accept_pair().await?;
+        serve_pair_inner(
+            pair,
+            port,
+            notices,
+            received,
+            self.profile,
+            Some(self),
+            None,
+        )
+        .await
+    }
+
+    // Expiry retires only this endpoint's orphan. Keep the other endpoint's
+    // in-progress attachment and deadline alive in its own select branch.
+    async fn await_complete_pair(&self) -> io::Result<(HostStream, HostStream)> {
+        loop {
+            match self.accept_pair().await {
+                Err(e) if e.kind() == io::ErrorKind::TimedOut => continue,
+                result => return result,
+            }
+        }
+    }
+
+    /// Let one of two trusted local endpoints attach to the same engine.
+    /// Only a *complete* pair can win. Pending halves on the other endpoint
+    /// are dropped and all competing sockets are refused for this session.
+    pub async fn serve_either(
+        &mut self,
+        other: &mut Self,
+        port: &dyn ModemPort,
+        notices: mpsc::Receiver<Vec<u8>>,
+        received: mpsc::Receiver<Vec<u8>>,
+    ) -> io::Result<()> {
+        let left = DualEndpoint(self);
+        let right = DualEndpoint(other);
+        let a = left.0.ready()?;
+        let b = right.0.ready()?;
+        let (pair, owner, inactive) = tokio::select! {
+            pair = a.await_complete_pair() => (pair?, a, b),
+            pair = b.await_complete_pair() => (pair?, b, a),
+        };
+        serve_pair_inner(
+            pair,
+            port,
+            notices,
+            received,
+            owner.profile,
+            Some(owner),
+            Some(inactive),
+        )
+        .await
     }
 }
 
@@ -156,13 +277,41 @@ pub async fn serve_pair(
     notices: mpsc::Receiver<Vec<u8>>,
     received: mpsc::Receiver<Vec<u8>>,
 ) -> io::Result<()> {
+    serve_bound_pair(
+        control,
+        data,
+        port,
+        notices,
+        received,
+        HostProfile::default(),
+    )
+    .await
+}
+
+pub(super) async fn serve_bound_pair(
+    control: TcpStream,
+    data: TcpStream,
+    port: &dyn ModemPort,
+    notices: mpsc::Receiver<Vec<u8>>,
+    received: mpsc::Receiver<Vec<u8>>,
+    profile: HostProfile,
+) -> io::Result<()> {
     if !control.peer_addr()?.ip().is_loopback() || !data.peer_addr()?.ip().is_loopback() {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
             "associated command and data peers must be loopback",
         ));
     }
-    serve_pair_inner((control.into(), data.into()), port, notices, received, None).await
+    serve_pair_inner(
+        (control.into(), data.into()),
+        port,
+        notices,
+        received,
+        profile,
+        None,
+        None,
+    )
+    .await
 }
 
 async fn serve_pair_inner(
@@ -170,18 +319,22 @@ async fn serve_pair_inner(
     port: &dyn ModemPort,
     notices: mpsc::Receiver<Vec<u8>>,
     received: mpsc::Receiver<Vec<u8>>,
+    profile: HostProfile,
     listener: Option<&Listener>,
+    inactive: Option<&Listener>,
 ) -> io::Result<()> {
     let (channel, result) = tokio::select! {
         biased;
         result = read_ahead(control, |stream| {
-            control_stream(stream, port, notices, Some(WRITE_TIMEOUT), true)
+            control_stream(stream, port, notices, Some(WRITE_TIMEOUT), true, profile)
         }) => (Channel::Control, result),
         result = read_ahead(data, |stream| {
             data_stream(stream, port, received, Some(WRITE_TIMEOUT))
         }) => (Channel::Data, result),
         result = reject_duplicates(listener.map(|l| &l.control)) => (Channel::Control, result),
         result = reject_duplicates(listener.map(|l| &l.data)) => (Channel::Data, result),
+        result = reject_duplicates(inactive.map(|l| &l.control)) => (Channel::Control, result),
+        result = reject_duplicates(inactive.map(|l| &l.data)) => (Channel::Data, result),
     };
     // Both stream futures and sockets were dropped before ownership cleanup.
     port.closed(channel).await;
@@ -258,6 +411,159 @@ mod tests {
         async fn closed(&self, channel: Channel) {
             self.closed.lock().unwrap().push(channel);
         }
+    }
+
+    async fn serve_dual_once(a: &mut Listener, b: &mut Listener) {
+        let (echo, received) = mpsc::channel(4);
+        let (_notices, rx) = mpsc::channel(1);
+        let port = Port {
+            echo,
+            closed: Mutex::default(),
+            pending_command: None,
+        };
+        a.serve_either(b, &port, rx, received).await.unwrap();
+        assert_eq!(port.closed.lock().unwrap().len(), 2);
+    }
+
+    async fn expect_closed(stream: &mut TcpStream) {
+        match stream.read(&mut [0]).await {
+            Ok(0) => {}
+            Err(e) if e.kind() == io::ErrorKind::ConnectionReset => {}
+            result => panic!("expected closed socket, got {result:?}"),
+        }
+    }
+
+    #[tokio::test]
+    async fn expiring_an_orphan_preserves_the_other_endpoints_waiting_half() {
+        timeout(Duration::from_secs(5), async {
+            let local = SocketAddr::from(([127, 0, 0, 1], 0));
+            let mut a = Listener::bind(local, local, Duration::from_millis(50))
+                .await
+                .unwrap();
+            let mut b =
+                Listener::bind_profile(local, local, Duration::from_secs(3), HostProfile::VaracV1)
+                    .await
+                    .unwrap();
+            let orphan_address = a.addresses().unwrap().1;
+            let (control, data) = b.addresses().unwrap();
+            let server = tokio::spawn(async move { serve_dual_once(&mut a, &mut b).await });
+            let mut ctl = TcpStream::connect(control).await.unwrap();
+            ctl.write_all(b"VERSION\r").await.unwrap();
+            wait_for_first_half(control).await;
+            let mut orphan = TcpStream::connect(orphan_address).await.unwrap();
+            expect_closed(&mut orphan).await;
+            let _data = TcpStream::connect(data).await.unwrap();
+            let mut version = [0; 23];
+            ctl.read_exact(&mut version).await.unwrap();
+            assert_eq!(&version, b"VERSION BENCH VARAC-V1\r");
+            drop(ctl);
+            server.await.unwrap();
+        })
+        .await
+        .unwrap();
+    }
+
+    #[tokio::test]
+    async fn queued_competitors_are_retired_on_eof_and_waveform_cancellation() {
+        timeout(Duration::from_secs(5), async {
+            let local = SocketAddr::from(([127, 0, 0, 1], 0));
+            let mut a = Listener::bind(local, local, Duration::from_secs(3))
+                .await
+                .unwrap();
+            let mut b =
+                Listener::bind_profile(local, local, Duration::from_secs(3), HostProfile::VaracV1)
+                    .await
+                    .unwrap();
+            let active = a.addresses().unwrap();
+            let alternate = b.addresses().unwrap();
+            for cancel in [true, false] {
+                let mut serving = Box::pin(serve_dual_once(&mut a, &mut b));
+                let mut ctl = TcpStream::connect(active.0).await.unwrap();
+                let mut data = TcpStream::connect(active.1).await.unwrap();
+                ctl.write_all(b"VERSION\r").await.unwrap();
+                let mut version = [0; 14];
+                tokio::select! {
+                    _ = &mut serving => panic!("owner detached early"),
+                    result = ctl.read_exact(&mut version) => result.unwrap(),
+                };
+                assert_eq!(&version, b"VERSION BENCH\r");
+
+                // Don't poll the server while the competing sockets enter
+                // the kernel queues. Their readiness races host shutdown.
+                let mut queued = Vec::new();
+                for address in [active.0, active.1, alternate.0, alternate.1] {
+                    let mut stream = TcpStream::connect(address).await.unwrap();
+                    stream.write_all(b"VERSION\r").await.unwrap();
+                    queued.push(stream);
+                }
+                if cancel {
+                    drop(serving);
+                    expect_closed(&mut ctl).await;
+                } else {
+                    drop(ctl);
+                    serving.await;
+                }
+                expect_closed(&mut data).await;
+                for mut stream in queued {
+                    expect_closed(&mut stream).await;
+                }
+            }
+        })
+        .await
+        .unwrap();
+    }
+
+    #[tokio::test]
+    async fn distinct_profile_halves_cannot_pair_or_leak_into_the_next_session() {
+        timeout(Duration::from_secs(5), async {
+            let local = SocketAddr::from(([127, 0, 0, 1], 0));
+            let mut default = Listener::bind(local, local, Duration::from_secs(3))
+                .await
+                .unwrap();
+            let mut chat =
+                Listener::bind_profile(local, local, Duration::from_secs(3), HostProfile::VaracV1)
+                    .await
+                    .unwrap();
+            let a = default.addresses().unwrap();
+            let b = chat.addresses().unwrap();
+            let server = tokio::spawn(async move {
+                for _ in 0..3 {
+                    serve_dual_once(&mut default, &mut chat).await;
+                }
+            });
+            for (active, inactive, expected) in [
+                (b, a, "VERSION BENCH VARAC-V1\r"),
+                (a, b, "VERSION BENCH\r"),
+                (b, a, "VERSION BENCH VARAC-V1\r"),
+            ] {
+                let mut wrong_data = TcpStream::connect(inactive.1).await.unwrap();
+                wrong_data
+                    .write_all(b"must never cross the session boundary")
+                    .await
+                    .unwrap();
+                wait_for_first_half(inactive.1).await;
+                let mut ctl = TcpStream::connect(active.0).await.unwrap();
+                ctl.write_all(b"VERSION\r").await.unwrap();
+                wait_for_first_half(active.0).await;
+                let mut data = TcpStream::connect(active.1).await.unwrap();
+                let mut version = vec![0; expected.len()];
+                ctl.read_exact(&mut version).await.unwrap();
+                assert_eq!(version, expected.as_bytes());
+                expect_closed(&mut wrong_data).await;
+                let mut competitor = TcpStream::connect(inactive.0).await.unwrap();
+                expect_closed(&mut competitor).await;
+                let bytes = b"\x00\xc0VERSION\r\xdb";
+                data.write_all(bytes).await.unwrap();
+                let mut output = [0u8; 11];
+                data.read_exact(&mut output).await.unwrap();
+                assert_eq!(&output[..], &bytes[..]);
+                drop(ctl);
+                assert_eq!(data.read(&mut [0]).await.unwrap(), 0);
+            }
+            server.await.unwrap();
+        })
+        .await
+        .unwrap();
     }
 
     #[tokio::test]

@@ -4,6 +4,10 @@
 
 [VarAC milestone](https://github.com/8r4n/linkwise/milestone/1) · [Release checklist](https://github.com/8r4n/linkwise/issues/124) · [Lab evidence](../../lab-notes/2026-12-14-varac-backend.md)
 
+The [initial implementation](../../rust/docs/varac-backend.md) includes
+the opt-in BW500 host and a virtual handoff test. The diagram below also
+shows services that remain planned.
+
 An operator should be able to close VarAC, open Pat or Winlink Express,
 then return to VarAC without restarting the modem. A mail client must
 never receive the previous chat’s bytes, status, settings or permission
