@@ -9,6 +9,8 @@ on:
       - 'tools/*hf-channel.py'
       - 'tools/mobile-preflight.sh'
       - 'tools/test-virtual-bw500.py'
+      - 'tools/test-varac-chat.py'
+      - 'tools/test-varac-backend.py'
       - 'tools/test-winlink-modem.py'
       - 'tools/ios-thunderbird/**'
       - 'tools/fetch-modem-profile.py'
@@ -31,7 +33,7 @@ jobs:
       - name: Check passive VarAC classification and streaming privacy
         run: |
           cargo test --locked --manifest-path rust/Cargo.toml --lib modem::receiver::varac
-          cargo test --locked --manifest-path rust/Cargo.toml --example varac_stream --example varac_exchange
+          cargo test --locked --manifest-path rust/Cargo.toml --example varac_stream --example varac_exchange --example varac_compare --example varac_kiss
       - name: Verify the managed BW500 station through MCP
         run: |
           LINKWISE_BW500_PROFILE=$(python3 tools/fetch-modem-profile.py) \
@@ -41,6 +43,40 @@ jobs:
           for target in aarch64-apple-ios aarch64-apple-ios-sim aarch64-linux-android; do
             cargo check --locked --manifest-path rust/Cargo.toml --lib --target "$target"
           done
+  windows-host:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Check Windows socket ownership and cancellation
+        run: cargo test --locked --manifest-path rust/Cargo.toml --lib host::
+  backend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Check host, codec and daemon contracts
+        run: |
+          cargo test --locked --manifest-path rust/Cargo.toml --lib api::
+          cargo test --locked --manifest-path rust/Cargo.toml --lib host::
+          cargo test --locked --manifest-path rust/Cargo.toml --bin linkwise-modemd
+      - name: Build the radio-free clients and fetch the pinned fixture
+        run: |
+          cargo build --locked --manifest-path rust/Cargo.toml --bin linkwise --bin linkwise-modemd
+          profile=$(python3 tools/fetch-modem-profile.py)
+          echo "PROFILE=$profile" >> "$GITHUB_ENV"
+      - name: Exercise default and opt-in profiles over the virtual cable
+        run: |
+          python3 tools/test-varac-backend.py rust/target/debug/linkwise-modemd "$PROFILE" --baseline-only
+          python3 tools/test-varac-backend.py rust/target/debug/linkwise-modemd "$PROFILE" --cycles 3
+      - name: Preserve native chat and waveform behavior
+        run: |
+          python3 tools/test-varac-chat.py rust/target/debug/linkwise rust/target/debug/linkwise-modemd "$PROFILE"
+          python3 tools/test-virtual-bw500.py rust/target/debug/linkwise-modemd "$PROFILE"
   hf-channel:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
