@@ -82,3 +82,82 @@ To build the linked record, run LuaLaTeX twice on the source from its
 directory with TeX Live, KOMA-Script, Libertinus, Fira Sans and the packages
 in the preamble. JetBrains Mono is preferred with a Libertinus fallback.
 The record needs no external figures or shell escape.
+
+## Combined regression run
+
+A disposable integration tree included the direct queue, VarAC stream,
+deadline study, receiver parser, policy replay, permit recovery, gateway
+examples and lint changes. The first local process exited with status
+143 partway through the tests. No cause was established. After applying
+the last queue fixes, a fresh run passed strict Clippy and 260 default
+tests. The same 17 opt-in selections as the [initial integration
+record](https://github.com/8r4n/linkwise/blob/main/lab-notes/2026-12-14-integration.md)
+also passed, including the private 94-frame replay. The total is 277
+passes. The 36 mail tests above are included in that count. Four stock
+cases still lacked inputs for keyed ACKs, noise sweeps, delivery fallback
+and wide-mode setup.
+
+To reproduce the Rust tree from the repository root in Bash, first fetch
+the listed PR commits. This recipe uses a disposable index and temporary
+checkout. Run the Clippy, default and optional selections in the linked
+record at that checkout with the same profile and fixture variables.
+
+```sh
+set -eo pipefail
+work=$(mktemp -d)
+(
+    export GIT_INDEX_FILE="$work/index"
+    git read-tree f054bf7
+    for tip in 776632d cf54b46 a7f6c6d 3fd909c 5c86780 0039991 87d5600
+    do
+        git diff --binary f054bf7 "$tip" -- rust | git apply --cached
+    done
+    git diff --binary 5c86780 b50be04 -- rust/src | git apply --cached
+    git diff --binary a7f6c6d b90b1cf -- rust | git apply --cached
+    test "$(git write-tree --prefix=rust/)" = cefefd7d55faddf3331a659408cfe3d5a34c5d51
+    git checkout-index -a --prefix="$work/source/"
+)
+cd "$work/source"
+```
+
+The combined local debug CLI had SHA-256
+`3950e0d40eb02f1c6f9bca5f4c5c8295295a708d3cfc27d0db2427e4891ff125`.
+These are local integration results. Each branch has its own CI and review.
+
+## Authenticated virtual exchange
+
+The first CA generated under the host’s OpenSSL 1.1.1f configuration
+contained two basic constraints extensions. Strict chain verification
+failed. A private request configuration now supplies each extension once
+and sets key identifiers explicitly. Verification succeeded for the
+localhost server and its TLS purpose. The system trust store was unchanged.
+
+The [standalone TLS check](../tools/ios-thunderbird/README.md#standalone-authenticated-queue-check)
+used CPython 3.14.4 and the ARM64 debug binaries with the `mail-tls`
+and `station-evaluation` features. The SHA-256 values were
+
+```text
+linkwise         f63b1438684dd1323994f48e19a5eaed1b0be6151609b72e34cdd8a91435e935
+linkwise-modemd  60bea24b438b9d3a5e53bbc1f99b0b4581e862b699edd9c123b90aedc0ffe8b7
+attachment       5af8f01f9fb8310f3815941a0629b40b45dd0b15f380640d02fc3f69073efd8b
+```
+
+Before submission, the test checked certificate and login rejection,
+sender restrictions and interrupted or oversized DATA. The negative
+cases left the outbox empty. Two SMTP disconnect diagnostics appeared
+during preflight. Both listeners continued to serve the valid clients.
+
+A Python SMTP client submitted over STARTTLS. The conditional caller
+completed one virtual BW500 session and both ends disconnected cleanly.
+An authenticated IMAP client fetched the matching 1,400-byte attachment
+over implicit TLS from the single inbox entry. Sender evidence before
+and after that independent read was identical. One attempt confirmed
+peer acceptance while the sender’s recipient retrieval field stayed null.
+
+A separate local check examined the combined client and server output
+and the three attempt records (queued, reserved, sending). It found no
+test body, subject, attachment name, first 64 binary bytes, fixture
+password or base64 PLAIN response. This is a finite marker check. It
+cannot certify all logging or telemetry sinks. The authority was
+disposable. No production credentials, Rocky RPM, iOS app, CMS access
+or radio were involved. Issue 55 remains open.

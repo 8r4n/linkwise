@@ -6,6 +6,43 @@ the attachment directly because the app's Files picker and Send integration
 are unfinished at that revision. This checks direct authenticated mail
 submission and retrieval with two Linkwise modems on clean virtual BW500.
 
+## Standalone authenticated queue check
+
+For a local regression without Xcode, use Python 3.9 or newer (without
+optimization), Bash, OpenSSL with `req -addext` and `verify -x509_strict`,
+Rust with the repository toolchain, the locked crates and the BW500
+measurement profile. Work in an isolated test environment with loopback
+available and TCP ports 12525 and 11143 free. Network access is needed
+to obtain any missing build inputs. No external account, system trust
+installation, HF worker, audio device or radio is used for the check.
+
+```sh
+cargo build --locked --manifest-path rust/Cargo.toml --features mail-tls --bins
+python3 tools/fetch-modem-profile.py
+bench_dir=$(mktemp -d)
+bash tools/ios-thunderbird/make-certificates.sh "$bench_dir/tls"
+python3 tools/ios-thunderbird/bench.py "$bench_dir/mailboxes" "$bench_dir/tls" --python-client
+```
+
+The generator creates a seven-day private test authority and a localhost
+certificate in a **new** directory. It checks the chain, purpose and
+hostname before starting the experiment. Keep the keys and mailboxes
+private and dispose of this test directory after inspecting the result.
+The clients use a process-local trust context. The Python mode performs
+the rejection checks first. It submits one synthetic 1,400-byte attachment
+over authenticated SMTP with STARTTLS, runs a conditional call through
+two virtual BW500 modems and reads the recipient copy over authenticated
+IMAP with implicit TLS. The receipt check requires exactly one inbox entry,
+matching bytes and a sender state of confirmed after one attempt. Sender
+retrieval evidence must stay unknown before and after the independent read.
+
+Expect a SHA-256 line, clean disconnects and an authenticated attachment
+match. An assertion, timeout or setup failure exits nonzero. Use
+`--preflight-only` for rejection checks alone or `--binaries DIR` for
+a separate build directory. Omit both client modes for the Swift procedure
+below. The Python test exercises local protocol behavior. It cannot
+qualify the iOS application, Rocky package, production trust or a gateway.
+
 ## Build
 
 From the Linkwise checkout:
