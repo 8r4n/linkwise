@@ -1,5 +1,8 @@
 # Linkwise test documents
 
+The [RMS gateway evidence contract](rms-gateway.md) covers the current
+host rejection, synthetic replay and independent delivery stages.
+
 See the [VarAC direct chat bench](varac-chat.md) for socket captures and
 BW500 chat qualification results.
 
