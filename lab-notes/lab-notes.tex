@@ -5213,6 +5213,18 @@ qualification tests passed on the Xavier.
 which advertised reads depend on backend configuration or operating mode
 and how to reject placeholder split responses.
 
+\textbf{Planned completion criteria, 14 December.}
+\href{https://github.com/8r4n/linkwise/issues/78}{Issue~\#78} sequences
+offline replay, catalog and parser corrections, consistent unknown PTT
+handling, VFO side-effect review, automated regression checks and a
+repeat hardware sweep. The observer currently recognizes one unavailable
+PTT case by exact error text. The proposed interface would expose a
+stable reason while preserving the raw diagnostic. Retests should account
+for all 58 original IDs, distinguish additions and removals, and show
+fresh observations after restart. No placeholder may count as a verified
+value. Whether Hamlib can preserve the starting VFO remains open.
+Independent inhibit and channel-clear qualification remain separate.
+
 \clearpage
 \section{Next work}
 
