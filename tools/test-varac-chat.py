@@ -108,10 +108,13 @@ def main():
     parser.add_argument("cli")
     parser.add_argument("modem")
     parser.add_argument("profile")
+    parser.add_argument("--host-profile", choices=("linkwise-v1", "varac-v1"),
+                        help="select the virtual modem profile at both Linkwise endpoints")
     args = parser.parse_args()
     local, peer = "KN6MQS-15", "BB2BB"
     with ExitStack() as stack:
-        ports = [bench.start_station(stack, args.modem, args.profile, call, 500)
+        ports = [bench.start_station(stack, args.modem, args.profile, call, 500,
+                                     host_profile=args.host_profile)
                  for call in (local, peer)]
         audio = [stack.enter_context(socket.create_connection(("127.0.0.1", p[2]))) for p in ports]
         for source, target in (audio, audio[::-1]):
@@ -149,6 +152,9 @@ def main():
             a.expect(expected + "\x1b[")
             a.expect("END-OF-REPLY")
         a.resize(85)
+        # Wait for the restored 24-row screen. A keystroke arriving alongside
+        # SIGWINCH can be swallowed by the terminal's resize handling.
+        a.expect("\x1b[23;1H> ")
         a.enter("/disconnect")
         a.expect(f"{peer} left the chat")
         b.expect(f"{local} disconnected")

@@ -77,6 +77,7 @@ jobs:
       - name: Preserve native chat and waveform behavior
         run: |
           python3 tools/test-varac-chat.py rust/target/debug/linkwise rust/target/debug/linkwise-modemd "$PROFILE"
+          python3 tools/test-varac-chat.py rust/target/debug/linkwise rust/target/debug/linkwise-modemd "$PROFILE" --host-profile varac-v1
           python3 tools/test-virtual-bw500.py rust/target/debug/linkwise-modemd "$PROFILE"
   hf-channel:
     runs-on: ubuntu-24.04
@@ -116,3 +117,10 @@ jobs:
             /usr/bin/python3 tools/test-winlink-modem.py \
             rust/target/debug/linkwise rust/target/debug/linkwise-modemd \
             reference/vara/fixtures/level4/bw500-level4.json --pat /pat/pat
+      - name: Hand a running virtual modem from synthetic chat to Pat and back
+        run: |
+          docker run --rm --network none --volume "$PWD:/work:ro" --workdir /work \
+            --volume "$RUNNER_TEMP/pat:/pat:ro" linkwise-hf-bench \
+            /usr/bin/python3 tools/test-winlink-modem.py \
+            rust/target/debug/linkwise rust/target/debug/linkwise-modemd \
+            reference/vara/fixtures/level4/bw500-level4.json --pat /pat/pat --varac-handoff

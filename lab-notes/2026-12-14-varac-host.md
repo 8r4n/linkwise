@@ -35,6 +35,39 @@ above used the intermediate modem with SHA-256
 The queue fixes followed. CI runs the [synthetic regression](../tools/test-varac-backend.md)
 on the submitted tree. No result here designates a release build.
 
+## Direct mail-client handoff and follow-up checks
+
+We rebuilt the daemon after the queue fixes. The executable digests were
+`2d7d924aa0c9ab861b96bfd465e9594e32601acae17ba806134f1a52ea1451e6`
+for the modem and
+`a13dbde24289ae9cac1776290e71fe63bcc09cd327fb12225cb52dd711cb002d`
+for the default Linkwise client. The six-call test passed again, along
+with the default-only case, waveform recovery, native chat, managed proofs,
+Pat and SMTP/IMAP. Four ownership tests passed 25 consecutive times each.
+
+The first attempt to put Pat between chat sessions used a relay that
+could retain a socket after the client exited. Reattachment failed. A
+relay that propagated EOF worked. The [repeatable test](../tools/test-varac-backend.md#optional-direct-pat-handoff)
+uses adjacent default ports, so Pat connects directly. With external
+networking disabled, two modem processes kept their identities throughout
+the following sequence.
+
+1. Synthetic chat connected on the experimental endpoint and released
+   its host and waveform sockets.
+2. Pat 1.0.1 and the Linkwise mail client exchanged B2F mail. Both
+   1,400-byte attachments matched their SHA-256 checks and the mailboxes
+   recorded the transfers.
+3. Fresh chat attachments exchanged data with the other station calling.
+
+The Linux CI terminal test initially timed out waiting for disconnect.
+Local reproduction showed the restored screen with an empty prompt.
+The test now waits for that prompt after the final resize before sending
+the command. The default and experimental terminals both passed on retry.
+The Windows host test also passed. A separate file-transfer attempt with
+the default CLI failed before an offer. Even plain files need the
+secure-transfer build's SHA-256 provider. The [file regression](../docs/testing/varac-chat.md#select-the-host-interface-on-both-virtual-stations)
+specifies that prerequisite and checks sender approval state explicitly.
+
 ## Passive evidence
 
 A 14-second mono 48 kHz recording from an earlier reception contained a

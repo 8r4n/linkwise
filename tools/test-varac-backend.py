@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Exercise synthetic client commands and raw DATA through two virtual BW500 modems."""
 import argparse
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
 from hashlib import sha256
 import importlib.util
 import json
@@ -45,27 +45,48 @@ def relay(source, destination):
         pass
 
 
-def reserve_pair():
-    # The alternate command and DATA ports are explicit on the daemon CLI.
-    # Keep both reservations until distinct numbers have been selected.
-    with socket.socket() as cmd, socket.socket() as data:
-        for sock in (cmd, data):
-            sock.bind(("127.0.0.1", 0))
-        return [cmd.getsockname()[1], data.getsockname()[1]]
+def start_relays(a, b):
+    workers = []
+    for source, destination in ((a, b), (b, a)):
+        worker = threading.Thread(target=relay, args=(source.audio, destination.audio), daemon=True)
+        worker.start()
+        workers.append(worker)
+    return workers
+
+
+def reserve_pair(stack, adjacent=False):
+    # Keep the alternate sockets reserved while choosing Pat's adjacent pair.
+    for _ in range(32):
+        command = stack.enter_context(socket.socket())
+        data = stack.enter_context(socket.socket())
+        command.bind(("127.0.0.1", 0))
+        base = command.getsockname()[1]
+        if adjacent and base == 65535:
+            continue
+        try:
+            data.bind(("127.0.0.1", base + 1 if adjacent else 0))
+        except OSError:
+            if not adjacent:
+                raise
+            continue
+        return [base, data.getsockname()[1]]
+    raise RuntimeError("no adjacent loopback ports for Pat")
 
 
 class Station:
-    def __init__(self, stack, modem, profile, call, varac, dual=False):
+    def __init__(self, stack, modem, profile, call, varac, dual=False, adjacent=False):
         self.call = call
         self.varac = varac
         argv = [modem, "--serve-virtual-bw500", call, profile]
-        self.alternate = reserve_pair() if dual else []
+        with ExitStack() as reservations:
+            self.alternate = reserve_pair(reservations) if dual else []
+            primary = reserve_pair(reservations, adjacent=True) if adjacent else [0, 0]
         if dual:
             argv.extend(["--varac-ports", *map(str, self.alternate)])
         elif varac:
             argv.extend(["--host-profile", "varac-v1"])
-        proc = stack.enter_context(subprocess.Popen(
-            [*argv, "0", "0", "0"], stdout=subprocess.PIPE, text=True
+        self.process = proc = stack.enter_context(subprocess.Popen(
+            [*argv, *map(str, primary), "0"], stdout=subprocess.PIPE, text=True
         ))
         stack.callback(proc.kill)
         if not select.select([proc.stdout], [], [], 15)[0]:
@@ -73,6 +94,8 @@ class Station:
         self.ports = [int(p) for p in re.findall(r"127\.0\.0\.1:(\d+)", proc.stdout.readline())]
         if len(self.ports) != 3:
             raise RuntimeError("modem did not announce its three virtual BW500 sockets")
+        if adjacent:
+            check(self.ports[:2], primary)
         self.attach(stack)
 
     def attach(self, stack):
@@ -191,6 +214,44 @@ def exchange(caller, peer):
     print(f"{caller.call} to {peer.call} passed idle reply, binary DATA and disconnect", flush=True)
 
 
+def chat_attachment(caller, peer):
+    for station in (caller, peer):
+        station.setup()
+        station.reject_competitor()
+    workers = start_relays(caller, peer)
+    exchange(caller, peer)
+    for station in (caller, peer):
+        station.cmd.shutdown(socket.SHUT_RDWR)
+        check(station.data.recv(1), b"")
+    for worker in workers:
+        worker.join(timeout=8)
+        if worker.is_alive():
+            raise TimeoutError("chat waveform was still attached")
+
+
+@contextmanager
+def pat_handoff(modem, profile, calls):
+    """Lend the running stations' default ports to a direct Pat exchange."""
+    with ExitStack() as stack:
+        a = Station(stack, modem, profile, calls[0], True, dual=True, adjacent=True)
+        b = Station(stack, modem, profile, calls[1], False)
+
+        def verify_processes():
+            for station in (a, b):
+                check(station.process.poll(), None)
+            print("Running modem PIDs", a.process.pid, b.process.pid, flush=True)
+
+        chat_attachment(a, b)
+        verify_processes()
+        yield [a.ports, b.ports]
+        verify_processes()
+        a.attach(stack)
+        b.attach(stack)
+        chat_attachment(b, a)
+        verify_processes()
+        print("Passed synthetic chat, direct Pat and reverse chat without a modem restart.")
+
+
 def check_capabilities(modem):
     report = json.loads(subprocess.check_output([modem, "--host-capabilities"], timeout=10))
     check(report["schema_version"], 1)
@@ -286,8 +347,7 @@ def main():
         interrupt(stack, a, b)
         if dual:
             interrupt(stack, b, a)
-        for source, destination in ((a, b), (b, a)):
-            threading.Thread(target=relay, args=(source.audio, destination.audio), daemon=True).start()
+        start_relays(a, b)
         for _ in range(args.cycles):
             exchange(a, b)
             exchange(b, a)

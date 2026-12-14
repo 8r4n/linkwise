@@ -6,6 +6,8 @@ on:
     paths:
       - 'rust/**'
       - 'tools/test-secure-transfer.py'
+      - 'tools/test-varac-chat.py'
+      - 'tools/test-varac-file-transfer.py'
       - 'tools/test-virtual-bw500.py'
       - 'tools/fetch-modem-profile.py'
       - '.github/workflows/secure-transfer.yml'
@@ -13,6 +15,8 @@ on:
     paths:
       - 'rust/**'
       - 'tools/test-secure-transfer.py'
+      - 'tools/test-varac-chat.py'
+      - 'tools/test-varac-file-transfer.py'
       - 'tools/test-virtual-bw500.py'
       - 'tools/fetch-modem-profile.py'
       - '.github/workflows/secure-transfer.yml'
@@ -48,3 +52,9 @@ jobs:
           cargo rustc --locked --manifest-path rust/Cargo.toml --features audio-device,secure-transfer --bin linkwise -- -C "link-arg=-Wl,-rpath,$(dirname "$module")"
           python3 tools/fetch-modem-profile.py
           python3 tools/test-secure-transfer.py rust/target/debug/linkwise rust/target/debug/linkwise-modemd reference/vara/fixtures/level4/bw500-level4.json "$SCENARIO"
+      - name: Check file consent and SHA-256 receipt through the BW500 chat profile
+        if: matrix.scenario == 'file'
+        run: |
+          python3 tools/test-varac-file-transfer.py rust/target/debug/linkwise \
+            rust/target/debug/linkwise-modemd reference/vara/fixtures/level4/bw500-level4.json \
+            --host-profile varac-v1 plain

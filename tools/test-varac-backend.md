@@ -2,8 +2,9 @@
 
 [The test](test-varac-backend.py) runs two Linkwise modem processes on one
 computer. A synthetic client opens command and DATA sockets and relays the
-virtual 48 kHz waveforms over loopback. No physical devices or third-party
-client applications are involved. Results qualify only the tested Linkwise
+virtual 48 kHz waveforms over loopback. The default tests need no physical
+devices or third-party clients. An optional handoff test adds Pat for the
+mail exchange. Results qualify only the tested Linkwise
 interfaces. See the [application compatibility proposal](../docs/architecture/application-compatibility.md)
 for the independent client and decoder checks.
 
@@ -66,10 +67,46 @@ uses two explicit secondary ports chosen from available loopback ports.
 Run in an isolated namespace if competing local processes may race for
 those ports. Endpoint selection is separate from authentication.
 
-The script never attempts to interpret chat records at the modem, open a
-KISS endpoint, exercise PTT or verify application delivery in a real client.
-Three repetitions show local reproducibility only. Pat, native terminal,
+The synthetic test never interprets chat records at the modem, opens a
+KISS endpoint or exercises PTT. Three repetitions show local reproducibility
+only. The standalone Pat test, native terminal,
 mail bridge, passive decoder and impairment tests run separately in
 [mobile modem CI](../.github/workflows/mobile-modem.yml). On Linux the
 native terminal test also requires Unix PTYs. A connected peer test with
 an approved unmodified application remains separate release evidence.
+
+## Optional direct Pat handoff
+
+Use Linux, Docker, a Go toolchain that can build Pat v1.0.1 and the Rust
+toolchain above. Build both executables for Linux on the same architecture
+as the container. Run from the repository root with Cargo's default target
+directory. The build and fixture preparation can use the network. Run the
+test in the isolated container with the checkout and Pat mounted read-only.
+
+~~~sh
+cargo build --locked --manifest-path rust/Cargo.toml --bin linkwise --bin linkwise-modemd
+python3 tools/fetch-modem-profile.py
+docker build --tag linkwise-hf-bench containers/hf-bench
+patdir=$(mktemp -d)
+GOBIN="$patdir" go install github.com/la5nta/pat@v1.0.1
+docker run --rm --network none --volume "$PWD:/work:ro" --workdir /work \
+  --volume "$patdir:/pat:ro" linkwise-hf-bench \
+  /usr/bin/python3 tools/test-winlink-modem.py \
+  rust/target/debug/linkwise rust/target/debug/linkwise-modemd \
+  reference/vara/fixtures/level4/bw500-level4.json --pat /pat/pat --varac-handoff
+~~~
+
+The [mail fixture](test-winlink-modem.py) starts with a synthetic chat
+on the VarAC profile and releases both host pairs and waveform sockets.
+Pat then connects directly to the first daemon's adjacent default ports.
+It exchanges peer-to-peer B2F mail with the Linkwise CLI on the second
+daemon. The test verifies both 1,400-byte attachments by SHA-256, checks
+mailbox confirmation and waits for waveform closure. It then reopens
+chat with fresh identity checks and the opposite caller. Success shows
+the same two running modem process IDs at all three checkpoints.
+
+The fixture uses temporary mailboxes and a disposable Pat configuration.
+No callsign account, CMS connection, RF equipment or VarAC application
+is needed. This checks real Pat delivery and synthetic chat handoff.
+It does not establish compatibility with stock VarAC. Omitting
+`--varac-handoff` preserves the standalone Pat test and its local port proxy.
