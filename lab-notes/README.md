@@ -88,6 +88,12 @@ extend that run to 94 frames without changing its station or state counts.
 The [implementation trial](2026-12-14-integration.md) records the combined
 Rust tree, offline tests and three separate 20 m observations.
 
+## Direct chat with a VarAC peer, 14 December 2026
+
+The [CLI peer-mode trial](2026-12-14-varac-peer.md) follows a Linkwise
+terminal through two caller roles, a delayed fragmented reply and loss
+of a virtual cable. It separates those tests from historical stock results.
+
 ## VarAC backend review, 14 December 2026
 
 The [local host tests](2026-12-14-varac-backend.md) distinguish virtual

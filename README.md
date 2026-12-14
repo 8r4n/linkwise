@@ -84,6 +84,9 @@ For the Rocky Linux development image on Windows, see the
 The source build includes direct BW500 terminal chat and Open B2F mail
 forwarding. The [VarAC and VARA HF BW500 guide](https://8r4n.github.io/linkwise/varac/)
 covers station setup and the results of mixed-peer amateur radio chat tests.
+For plain BW500 text with a VarAC operator, use
+[`linkwise chat --varac YOURCALL`](rust/docs/chat.md#chat-with-a-varac-operator).
+Mixed-client qualification remains in progress.
 The [chat guide](rust/docs/chat.md) covers presence notices,
 word wrapping, file offers, and the in-call `/encrypt` upgrade.
 The optional `secure-transfer` build adds gzip/SHA-256 file transfer,

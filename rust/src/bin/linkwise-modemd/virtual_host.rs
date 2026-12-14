@@ -526,6 +526,14 @@ impl<'a> Engine<'a> {
         Ok(())
     }
 
+    fn awaiting_bw500_release(&self) -> bool {
+        self.mode.bandwidth() == Hz500
+            && self.rates.is_none()
+            && self.phase == Phase::Received
+            && !self.returned_turn
+            && self.pending.is_empty()
+    }
+
     fn accept_command(
         &mut self,
         command: Command,
@@ -576,12 +584,7 @@ impl<'a> Engine<'a> {
                 }
             }
             Command::Disconnect => {
-                if self.mode.bandwidth() == Hz500
-                    && self.rates.is_none()
-                    && self.phase == Phase::Received
-                    && !self.returned_turn
-                    && self.pending.is_empty()
-                {
+                if self.awaiting_bw500_release() {
                     // The peer still holds the half-duplex turn after our final
                     // ACK. Stock can announce BUFFER 0 while keying its drained
                     // control. A disconnect transmitted then collides with it.
@@ -1544,6 +1547,13 @@ impl<'a> Engine<'a> {
                         continue;
                     };
                     cable.write(&reply).await?;
+                    if self.disconnect_pending && self.awaiting_bw500_release() {
+                        // A continuation replaced the close timer with a receive
+                        // deadline. Give the peer time to release after this new
+                        // closing ACK, even when the cable still has PCM to play.
+                        let playback = cable.transmission_remaining(reply.len());
+                        self.deadline = Some(Instant::now() + playback + FINAL_QUERY_DELAY);
+                    }
                 }
                 _ => continue,
             }
@@ -2675,6 +2685,126 @@ mod tests {
         })
         .await
         .unwrap();
+    }
+
+    #[tokio::test]
+    async fn deferred_close_survives_a_bw500_peer_continuation() {
+        let mode = narrow_mode();
+        let padded = |samples: Vec<f32>| {
+            let mut burst = vec![0.0; 4800];
+            burst.extend(samples);
+            burst.resize(burst.len() + 4800, 0.0);
+            burst
+        };
+        let request = padded(
+            Message::Bw500ResponderTurnRequest
+                .synthesize("W1AW")
+                .unwrap(),
+        );
+        let release = padded(
+            Message::Bw500ResponderTurnRelease
+                .synthesize("W9SSJ")
+                .unwrap(),
+        );
+        let text = b"5 Reply";
+        let wire = data::short(3, text, "W1AW", 4).unwrap();
+        let continuation = padded(
+            bw500::synthesize(
+                bw500::Level::Three,
+                &[bw500::Frame {
+                    payload: wire[..34].to_vec(),
+                    control: wire[34],
+                }],
+            )
+            .unwrap(),
+        );
+
+        for peer_releases in [false, true] {
+            timeout(Duration::from_secs(10), async {
+                let identity = Identity {
+                    owner: uuid::Uuid::new_v4(),
+                    epoch: uuid::Uuid::new_v4(),
+                };
+                let mut ledger = SessionLedger::memory();
+                ledger.begin(identity, MAX_PAYLOAD).unwrap();
+                let owner = SessionOwner {
+                    identity,
+                    ledger: Arc::new(Mutex::new(ledger)),
+                };
+                let (notices, mut events) = mpsc::channel(8);
+                let (received, mut data) = mpsc::channel(1);
+                let mut engine = Engine::new(
+                    owner.clone(),
+                    "W1AW",
+                    &mode,
+                    Admission::Consumed,
+                    false,
+                    notices,
+                    received,
+                )
+                .unwrap();
+                engine.session = Some(Established {
+                    caller: "W1AW".into(),
+                    called: "W9SSJ".into(),
+                    responder_first_level: 4,
+                    caller_high_speed: false,
+                });
+                let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+                let peer = TcpStream::connect(listener.local_addr().unwrap())
+                    .await
+                    .unwrap();
+                let (stream, _) = listener.accept().await.unwrap();
+                let mut audio = Audio::virtual_cable(Cable::new(stream));
+                audio.owner = Some(owner);
+                let mut peer = Cable::new(peer);
+
+                // The local operator closes just after receiving a delivery.
+                engine.phase = Phase::Received;
+                let (reply, response) = oneshot::channel();
+                assert!(
+                    engine
+                        .accept_command(Command::Disconnect, &audio, reply)
+                        .unwrap()
+                        .is_none()
+                );
+                assert!(matches!(response.await.unwrap(), Reply::Ok));
+                assert!(engine.disconnect_pending && engine.deadline.is_some());
+                let (result, grant) = tokio::join!(engine.audio(&request, &mut audio), peer.read());
+                result.unwrap();
+                assert!(
+                    control::find_turn_grant(Hz500, "W9SSJ", false, &grant.unwrap(), 0).is_some()
+                );
+                assert!(engine.phase == Phase::Receiving);
+
+                let start = Instant::now();
+                let (result, ack) =
+                    tokio::join!(engine.audio(&continuation, &mut audio), peer.read());
+                result.unwrap();
+                let ack = ack.unwrap();
+                assert!(control::find_caller_data_ack(Hz500, "W1AW", &ack, 0).is_some());
+                assert_eq!(data.try_recv().unwrap(), text);
+                assert!(events.try_recv().is_err());
+                assert!(engine.phase == Phase::Received && engine.disconnect_pending);
+                let wait = audio.transmission_remaining(ack.len()) + FINAL_QUERY_DELAY;
+                let deadline = engine.deadline.expect("continuation must rearm close");
+                assert!((start + wait..=Instant::now() + wait).contains(&deadline));
+
+                let (result, close) = if peer_releases {
+                    tokio::join!(engine.audio(&release, &mut audio), peer.read())
+                } else {
+                    tokio::join!(engine.expire(&mut audio), peer.read())
+                };
+                result.unwrap();
+                let disconnect = Message::SessionDisconnect { responder: false };
+                assert!(disconnect.find("W9SSJ", &close.unwrap(), 0).is_some());
+                assert_eq!(events.try_recv().unwrap(), b"DISCONNECTED\r");
+                assert!(events.try_recv().is_err() && data.try_recv().is_err());
+                assert!(engine.session.is_none() && engine.deadline.is_none());
+                assert!(!engine.disconnect_pending);
+            })
+            .await
+            .unwrap();
+        }
     }
 
     #[tokio::test]
