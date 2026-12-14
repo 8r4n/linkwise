@@ -5521,6 +5521,50 @@ clear disabled if the evidence falls short. Document what remains
 unqualified. Conducted commissioning under
 \href{https://github.com/8r4n/linkwise/issues/59}{\#59} remains separate.
 
+\subsection{Offline qualification trials, 14 December 2026}
+
+\textbf{Verified in simulation.}
+The isolated release policy trial for issue~\#49 held an unresolved
+incident in SQLite across restart. Six scenarios covered a stall, abrupt
+worker exit, audio or CAT loss, stale telemetry and restart. Each rejected
+a second admission, six invalid confirmations and reuse of a previously
+accepted confirmation. Logical ticks and a simulated independent source
+exercise the policy only. The existing Rust shadow backend intentionally
+allows preparation again on simulated restart. Both Rust restart tests
+passed. The trial does not change production recovery or establish
+physical release.
+
+\textbf{Audio development evidence.}
+The 25-case December 13 synthetic corpus reproduced the original
+weak-tone false clear. An offline periodicity check changed that
+prediction to unknown and left the other 24 outcomes unchanged.
+Abstentions rose from 21 to 22. One of four busy references was
+classified busy, so the absence of false clears on these fixtures
+does not establish useful sensitivity. The cases informed the detector
+design. No held-out physical accuracy is claimed.
+\pathtext{docs/testing/data/ic7200-offline-2026-12-14/} retains both
+device-free reports.
+
+\textbf{Implementation and limits.}
+The new capture procedure combines an input-only recorder with fresh
+CAT observations on both sides of each attempt. The integration test
+used the real stdio MCP binary against a loopback responder and a fake
+recorder. Blind forms, profile pins, disjoint session and recording
+checks, candidate scoring and uncertainty reporting are documented in
+\pathtext{tools/ic7200-qualification/bench.md}. The proposed one-sided
+95\% bound below 1\% requires 299 independent busy sessions with zero
+false clears. Review those study targets before collecting new data.
+Physical clear remains disabled.
+
+\textbf{Still open.}
+No physical equipment was operated during this work. Issue~\#48 still
+needs a documented hardware inhibit covering the receive trial.
+Issue~\#49 needs agreed limits, independent release evidence and
+instrumented emergency-stop and recovery trials. Issue~\#73 needs an
+independent reference, calibration recordings and a separate blinded
+physical evaluation. The worksheet lists the equipment, observations
+and stop conditions for the attended session.
+
 \clearpage
 \section{Next work}
 

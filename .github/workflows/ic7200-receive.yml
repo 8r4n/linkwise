@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - 'tools/ic7200-qualification/**'
+      - 'docs/testing/data/ic7200-offline-*/**'
       - 'rust/src/radio.rs'
       - 'rust/src/mcp.rs'
       - 'rust/tests/olm_station.rs'
@@ -32,6 +33,12 @@ jobs:
         run: python -m unittest discover -s tools/ic7200-qualification -p 'test_*.py' -v
       - name: Reproduce retained synthetic corpus
         run: python tools/ic7200-qualification/make-fixtures.py --verify docs/testing/data/ic7200-receive-2026-12-13/fixtures
+      - name: Reproduce offline fault and occupancy reports
+        run: |
+          python tools/ic7200-qualification/fault_trial.py > "$RUNNER_TEMP/faults.json"
+          python tools/ic7200-qualification/study.py --output "$RUNNER_TEMP/candidate.json" synthetic
+          diff docs/testing/data/ic7200-offline-2026-12-14/faults.json "$RUNNER_TEMP/faults.json"
+          diff docs/testing/data/ic7200-offline-2026-12-14/candidate.json "$RUNNER_TEMP/candidate.json"
       - name: Check runtime installer syntax without executing it
         run: bash -n tools/ic7200-qualification/install-runtime.sh
 
@@ -48,7 +55,8 @@ jobs:
         run: |
           cargo +stable test --locked --manifest-path rust/Cargo.toml --lib radio::tests
           cargo +stable test --locked --manifest-path rust/Cargo.toml --test olm_station stdio_mcp
+          cargo +stable test --locked --manifest-path rust/Cargo.toml --test olm_station restart
       - name: Replay IC-7200 observations over MCP without hardware
         run: |
           cargo +stable build --locked --manifest-path rust/Cargo.toml --bin linkwise
-          LINKWISE_TEST_BINARY=rust/target/debug/linkwise python3 -m unittest discover -s tools/ic7200-qualification -p test_sweep.py -v
+          LINKWISE_TEST_BINARY=rust/target/debug/linkwise python3 -m unittest discover -s tools/ic7200-qualification -p 'test_*.py' -v

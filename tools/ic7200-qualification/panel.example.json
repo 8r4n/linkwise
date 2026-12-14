@@ -1,0 +1,11 @@
+{
+  "receiver_id": "",
+  "route_id": "hw:CARD=CODEC,DEV=0",
+  "firmware": "unknown",
+  "usb_level": "",
+  "inhibit_evidence": "",
+  "inhibit_verified": false,
+  "squelch_open": false,
+  "path_verified": false,
+  "unmuted": false
+}
