@@ -9,6 +9,10 @@ use std::{fs, path::PathBuf, sync::Arc, time::Duration};
 use tempfile::TempDir;
 use uuid::Uuid;
 
+#[cfg(feature = "station-evaluation")]
+#[path = "olm_replay/inventory_fallback.rs"]
+mod inventory_fallback;
+
 const ALPHA: &str = "ALPHA/VARA-HF/PUBLIC/7100000/7101500/500";
 const BETA: &str = "BETA/VARA-HF/PUBLIC/7200000/7201500/500";
 
