@@ -6,6 +6,10 @@ These [recovery tests](../rust/src/winlink/mailbox/forwarding_restart.rs)
 exercise the existing B2F state machine and directory mailbox. They change
 no production forwarding behavior.
 
+This records the baseline in [PR 94](https://github.com/8r4n/linkwise/pull/94).
+The [subsequent implementation](2026-12-14-durable-forwarding.md) changed
+the sender’s result after a lost acknowledgement to a held ambiguous state.
+
 ## Method
 
 The tests use private temporary directories and in-memory byte streams.

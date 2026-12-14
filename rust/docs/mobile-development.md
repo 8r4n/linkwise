@@ -82,12 +82,13 @@ multipath, and time-varying Doppler require additional channel models.
 The Rust P2P session runs over a caller-supplied buffered byte stream.
 Set transport deadlines before calling it and close or disconnect the
 transport on return. Both roles support SID negotiation, five-message
-proposal batches, turn changes and FQ termination. Outbound messages
-remain queued until an explicit rejection or a valid next turn. The
+proposal batches, turn changes and FQ termination. See the
+[direct queue guide](forwarding.md) for durable attempt limits, inspection,
+conditional calls, ambiguous refusals and upgrade precautions. The
 directory mailbox publishes complete files atomically and syncs files
 and directories on Unix. Windows syncs files; directory durability
 under sudden power loss has yet to be qualified. Use a private local
-filesystem and serialize sessions per mailbox. Android requires support
+filesystem. A lease excludes other forwarding sessions per mailbox. Android requires support
 for atomic rename without replacement. Other platforms use hard links
 to publish complete files.
 The directory outbox offers messages whose To and Cc entries all match

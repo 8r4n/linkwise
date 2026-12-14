@@ -46,6 +46,8 @@ jobs:
           persist-credentials: false
       - run: docker build --tag linkwise-hf-bench containers/hf-bench
       - run: cargo build --locked --manifest-path rust/Cargo.toml --bins
+      - name: Check queue reservations across CLI restarts without a modem
+        run: python3 tools/test-winlink-modem.py rust/target/debug/linkwise --retry-only
       - run: python3 tools/fetch-modem-profile.py
       - run: |
           docker run --rm --volume "$PWD:/work:ro" --workdir /work linkwise-hf-bench \

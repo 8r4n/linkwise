@@ -1,0 +1,81 @@
+% Complete source. Compile twice with LuaLaTeX. No external figures or shell escape.
+\providecommand{\languagename}{english}
+\documentclass[letterpaper,oneside,fontsize=11pt]{scrartcl}
+\usepackage[left=1.45in,right=2.15in,top=1.00in,bottom=1.00in,marginparwidth=1.47in,marginparsep=.25in,footskip=33pt]{geometry}
+\usepackage{fontspec}
+\setmainfont{LibertinusSerif-Regular.otf}[BoldFont=LibertinusSerif-Bold.otf,ItalicFont=LibertinusSerif-Italic.otf,BoldItalicFont=LibertinusSerif-BoldItalic.otf,Numbers=OldStyle]
+\setsansfont{FiraSans-Regular.otf}[BoldFont=FiraSans-Bold.otf,ItalicFont=FiraSans-Italic.otf,BoldItalicFont=FiraSans-BoldItalic.otf,Numbers={Lining,Monospaced}]
+\IfFontExistsTF{JetBrainsMono-Regular.ttf}{\setmonofont{JetBrainsMono-Regular.ttf}[Scale=.88]}{\setmonofont{LibertinusMono-Regular.otf}[Scale=.92]}
+\usepackage[protrusion=true,expansion=true]{microtype}
+\usepackage{booktabs,graphicx,xcolor,marginnote}
+\definecolor{ink}{HTML}{1A1A1A}
+\definecolor{redink}{HTML}{7A1C1C}
+\definecolor{slate}{HTML}{2C3E50}
+\usepackage{hyperref}
+\hypersetup{colorlinks,linkcolor=redink,urlcolor=redink,pdftitle={Linkwise | Direct mail recovery on a virtual link},pdfauthor={Linkwise project}}
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\linespread{1.10}
+\setlength{\emergencystretch}{1.4em}
+\widowpenalty=10000 \clubpenalty=10000
+\renewcommand{\arraystretch}{1.25}
+\setkomafont{section}{\sffamily\bfseries\fontsize{21}{24}\selectfont\color{slate}}
+\setkomafont{subsection}{\sffamily\bfseries\large\color{slate}}
+\RedeclareSectionCommands[beforeskip=2\baselineskip,afterskip=.5\baselineskip]{section,subsection}
+\renewcommand{\sectionformat}{\textcolor{redink}{\thesection}\enskip}
+\renewcommand{\subsectionformat}{\textcolor{redink}{\thesubsection}\enskip}
+\newcommand{\base}{https://github.com/8r4n/linkwise}
+\newcommand{\iss}[1]{\href{\base/issues/#1}{\#\lin{#1}}}
+\newcommand{\lin}[1]{{\addfontfeatures{Numbers={Lining,Monospaced}}#1}}
+\newcommand{\tagline}[1]{{\sffamily\bfseries\fontsize{9}{11}\selectfont\color{redink}\addfontfeatures{LetterSpace=8}#1}}
+\newcommand{\note}[2]{\marginnote{\raggedright\sffamily\fontsize{9}{12}\selectfont\color{slate}\textbf{#1}\par\smallskip #2}}
+\newcommand{\hair}{\par\nointerlineskip{\color{slate}\hrule height .42pt}\smallskip}
+\newcommand{\pagehead}[1]{\noindent\makebox[0pt][l]{\makebox[\dimexpr\linewidth+\marginparsep+\marginparwidth\relax][l]{\tagline{LINKWISE}\hspace{1em}\tagline{/}\hspace{1em}\tagline{#1}\hfill{\color{slate}\sffamily\small 14 December 2026\quad\textbf{\thepage}}}}\par\vspace{1pt}\hair}
+\newcommand{\tbl}{\small\addfontfeatures{Numbers={Lining,Monospaced}}\setlength{\tabcolsep}{4pt}}
+\newcommand{\minihead}[1]{\par\medskip{\sffamily\bfseries\color{slate}#1}\par\nobreak}
+\newcommand{\sources}[1]{\par\vfill\hair{\raggedright\sffamily\footnotesize\color{slate}#1\par}}
+\begin{document}
+\color{ink}\fontsize{11.75}{14}\selectfont\setlength{\parskip}{.5\baselineskip}
+\pagehead{LABORATORY RECORD}
+\section{What a mail receipt proves}
+\note{Bench conditions}{Linux on ARM64\\Rust 1.100.1\\Python 3.8.10\\Virtual BW500\\No RF or gateway}
+A direct peer stored one complete message. The sender lost the next
+protocol turn and offered the same message again. The peer declined
+the duplicate. From that reply alone the sender could not tell whether
+the peer already held the message or had refused it for another reason.
+
+The queue now keeps the original in that case and stops offering it.
+The operator can reconcile the record with the peer without creating
+a second message or claiming delivery.
+
+\subsection{Evidence after reopening}
+\note{The final step}{A local Sent copy and a peer confirmation leave recipient retrieval unknown. The bridge test checked the receiving inbox independently.}
+{\tbl
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lll@{}}
+\toprule
+Last observation & Queue state & Peer acceptance \\
+\midrule
+Local submission & Queued & Unknown \\
+Connection failed & Interrupted & Unknown \\
+Initial refusal & Rejected & No \\
+Refusal after possible DATA & Held & Unknown \\
+Valid turn after DATA & Confirmed & Yes \\
+\bottomrule
+\end{tabular*}\par}
+
+\subsection{Checks on the local bench}
+All \lin{36} forwarding and mail tests passed. Two new client processes
+reached closed loopback ports. Each consumed one reservation. The third
+call skipped the connection and preserved the original bytes.
+
+\note{Retry settings}{Four attempts per ID. After the first, retry immediately, then wait 60 and 300 seconds. These are bench settings.}
+Two virtual modems exchanged a \lin{1,400}-byte attachment in each
+direction. Both SHA-256 hashes matched. Repeating the test through
+the mail bridge delivered the submitted file to an open IMAP inbox.
+Both sessions disconnected cleanly.
+
+\sources{\href{\base}{Linkwise repository}\quad\textbullet\quad
+\href{\base/issues/55}{Issue 55}\quad\textbullet\quad
+\href{\base/pull/94}{Baseline recovery tests}\par
+Scope limited to direct peers. Power loss and production delivery remain open.}
+\end{document}

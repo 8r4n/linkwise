@@ -47,7 +47,10 @@ Usage:
   linkwise mail submit --pki FILE MAILBOX RECIPIENT   Sign and encrypt MIME from stdin
   linkwise mail smtp MAILBOX CALLSIGN [PORT [--tls|--starttls CERT.pem KEY.pem]]
   linkwise mail imap MAILBOX [PORT [--tls CERT.pem KEY.pem]]
-  linkwise mail exchange|listen MAILBOX LOCAL PEER [COMMAND_PORT DATA_PORT]
+  linkwise mail status MAILBOX MESSAGE_ID  Local submission and peer evidence
+  linkwise mail schedule MAILBOX PEER       Direct-peer queue counts and next retry
+  linkwise mail exchange [--if-due] MAILBOX LOCAL PEER [COMMAND_PORT DATA_PORT]
+  linkwise mail listen MAILBOX LOCAL PEER [COMMAND_PORT DATA_PORT]
   linkwise secure send|receive CONFIG FILE  Encrypted P2P transfer (requires secure-transfer feature)
   linkwise --help
   linkwise --version

@@ -3,6 +3,7 @@
 
 import argparse
 import contextlib
+import errno
 import hashlib
 import imaplib
 import base64
@@ -16,6 +17,7 @@ import runpy
 import smtplib
 import socket
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -47,6 +49,26 @@ def stop(process):
         process.wait()
 
 
+# The Xavier test host runs Python 3.8. Keep the same socket deadline
+# and send the same UNSELECT command on both sides of the 3.9 API change.
+if sys.version_info < (3, 9):
+    class BenchIMAP(imaplib.IMAP4):
+        def __init__(self, host, port, *, timeout):
+            self._bench_timeout = timeout
+            super().__init__(host, port)
+
+        def _create_socket(self):
+            return socket.create_connection((self.host, self.port), timeout=self._bench_timeout)
+
+        def unselect(self):
+            result = self.xatom("UNSELECT")
+            if result[0] == "OK":
+                self.state = "AUTH"
+            return result
+else:
+    BenchIMAP = imaplib.IMAP4
+
+
 def mail_client(stack, cli, command, mailbox, connect, *args):
     with socket.socket() as reservation:
         reservation.bind(("127.0.0.1", 0))
@@ -63,11 +85,86 @@ def mail_client(stack, cli, command, mailbox, connect, *args):
     raise TimeoutError(f"{command} listener did not start")
 
 
+def test_retry_only(cli):
+    """Run with Python 3.8+ and a trusted local Linkwise CLI.
+
+    python3 tools/test-winlink-modem.py /path/to/linkwise --retry-only
+
+    Requires IPv4 loopback and a writable temporary directory. Checks the
+    first cooldown from the durable reservation timestamp without sleeping
+    through it. No modem, audio device, remote peer or delivery is tested.
+    """
+    if not __debug__:
+        raise RuntimeError("retry regression requires Python assertions enabled")
+    with contextlib.ExitStack() as stack:
+        root = Path(stack.enter_context(tempfile.TemporaryDirectory()))
+        mailbox = root / "mailbox"
+        local, peer, mid = "SIM001", "SIM002", "RETRY1"
+        ports = []
+        for _ in range(2):
+            endpoint = stack.enter_context(socket.socket(socket.AF_INET, socket.SOCK_STREAM))
+            if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+                endpoint.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+            endpoint.bind(("127.0.0.1", 0))
+            # Do not close reservations between subprocesses. No other service
+            # can claim these ports and the kernel refuses each connect.
+            ports.append(str(endpoint.getsockname()[1]))
+        assert ports[0] != ports[1]
+        exchange = ["exchange", "--if-due", mailbox, local, peer, *ports]
+        schedule = ["schedule", mailbox, peer]
+        status = ["status", mailbox, mid]
+        body = b"PRIVATE-RETRY-FIXTURE"
+
+        def run(command, expected=0):
+            result = subprocess.run([cli, "mail", *command], capture_output=True, timeout=10)
+            assert body not in result.stdout + result.stderr
+            assert result.returncode == expected, (command[0], result.returncode, result.stderr)
+            if expected:
+                assert not result.stdout and result.stderr
+            return result
+
+        for command in (schedule, status, exchange):
+            run(command, expected=1)
+            assert not mailbox.exists(), "inspection created a missing mailbox"
+
+        wire = (f"Mid: {mid}\r\nDate: 2026/12/14 12:00\r\nType: Private\r\n"
+                f"From: {local}\r\nTo: {peer}\r\nSubject: Backoff\r\n"
+                f"Body: {len(body)}\r\n\r\n").encode() + body + b"\r\n"
+        source = root / "fixture.b2f"
+        source.write_bytes(wire)
+        run(["queue", mailbox, source])
+        name = mid.encode().hex() + ".b2f"
+        ready = dict(ready=1, waiting=0, exhausted=0, unresolved_data=0, held=0,
+                     next_retry_utc_seconds=None)
+        assert json.loads(run(schedule).stdout) == ready
+        refused = getattr(errno, "WSAECONNREFUSED", errno.ECONNREFUSED)
+        for attempt in (1, 2):
+            failure = run(exchange, expected=1)
+            assert f"(os error {refused})".encode() in failure.stderr, failure.stderr
+            interrupted = dict(submitted=True, attempts=attempt, state="interrupted",
+                               peer_accepted=None, recipient_retrieved=None)
+            assert json.loads(run(status).stdout) == interrupted
+            if attempt == 1:
+                assert json.loads(run(schedule).stdout) == ready
+
+        journal = mailbox / "attempts" / name
+        entries = [json.loads(p.read_bytes()) for p in sorted(journal.glob("*.json"))]
+        assert [e["step"] for e in entries] == ["queued", "reserved", "reserved"]
+        waiting = dict(ready, ready=0, waiting=1, next_retry_utc_seconds=entries[-1]["utc_seconds"] + 60)
+        assert json.loads(run(schedule).stdout) == waiting
+        assert json.loads(run(exchange).stdout) == {"exchange": "not_due"}
+        assert json.loads(run(schedule).stdout) == waiting
+        assert json.loads(run(status).stdout) == interrupted
+        assert (mailbox / "outbox" / name).read_bytes() == wire
+        assert not (mailbox / "finished" / name).exists()
+        print("Two refused loopback connections charged once each. Third skipped during backoff.")
+
+
 def test_imap_only(cli):
     with contextlib.ExitStack() as stack:
         mailbox = Path(stack.enter_context(tempfile.TemporaryDirectory()))
         with contextlib.ExitStack() as first_listener:
-            reader = mail_client(first_listener, cli, "imap", mailbox, imaplib.IMAP4)
+            reader = mail_client(first_listener, cli, "imap", mailbox, BenchIMAP)
             assert reader.select("INBOX", readonly=True) == ("OK", [b"0"])
             validity = reader.response("UIDVALIDITY")[1]
             for uid, mid in enumerate(("ZZTEST", "AATEST"), 1):
@@ -95,7 +192,7 @@ def test_imap_only(cli):
             assert reader.uid("search", None, "UNSEEN") == ("OK", [b""])
             assert reader.append("Sent", r"(\Seen)", None, b"Subject: Sent\r\n\r\nTest\r\n")[0] == "OK"
         with contextlib.ExitStack() as restarted:
-            reopened = mail_client(restarted, cli, "imap", mailbox, imaplib.IMAP4)
+            reopened = mail_client(restarted, cli, "imap", mailbox, BenchIMAP)
             assert reopened.select("INBOX", readonly=True) == ("OK", [b"2"])
             assert reopened.response("UIDVALIDITY")[1] == validity
             assert reopened.response("UIDNEXT")[1] == [b"3"]
@@ -188,7 +285,7 @@ def test(args):
             threading.Thread(target=relay, args=(source, destination), daemon=True).start()
 
         if args.mail_bridge:
-            reader = mail_client(stack, args.cli, "imap", mailboxes[1], imaplib.IMAP4)
+            reader = mail_client(stack, args.cli, "imap", mailboxes[1], BenchIMAP)
             assert reader.status('"Inbox"', "(MESSAGES RECENT UIDNEXT UNSEEN)") == (
                 "OK", [b"INBOX (MESSAGES 0 RECENT 0 UIDNEXT 1 UNSEEN 0)"]
             )
@@ -245,12 +342,20 @@ def test(args):
                 (pat_mail / "out" / f"{mid}.b2f").write_bytes(wire)
             else:
                 subprocess.run([args.cli, "mail", "queue", mailboxes[index], source], check=True)
+            if not (args.pat and index == 0):
+                pending = json.loads(subprocess.check_output(
+                    [args.cli, "mail", "schedule", mailboxes[index], peer], timeout=10))
+                assert pending["ready"] == 1 and pending["waiting"] == pending["exhausted"] == 0
+                status = json.loads(subprocess.check_output(
+                    [args.cli, "mail", "status", mailboxes[index], mid], timeout=10))
+                assert status == {"submitted": True, "attempts": 0, "state": "queued",
+                                  "peer_accepted": None, "recipient_retrieved": None}
             messages.append((mid, wire, attachment))
 
         processes = []
         for index in (1, 0):
             command_line = (pat_command if args.pat and index == 0 else
-                [args.cli, "mail", "listen" if index else "exchange",
+                [args.cli, "mail", *(["listen"] if index else ["exchange", "--if-due"]),
                  mailboxes[index], CALLS[index], CALLS[1 - index],
                  *map(str, ports[index][:2])])
             process = subprocess.Popen(command_line,
@@ -264,6 +369,8 @@ def test(args):
         for process in reversed(processes):
             out, err = process.communicate(timeout=180)
             assert process.returncode == 0, (process.args, out, err)
+            if not args.pat and process is processes[-1]:
+                assert json.loads(out) == {"exchange": "completed"}
             if args.pat and process.args is pat_command:
                 assert b"Disconnected." in err, (out, err)
         for index, (mid, wire, original) in enumerate(messages):
@@ -286,6 +393,16 @@ def test(args):
             else:
                 assert (mailboxes[index] / "finished" / name).read_text() == "confirmed\n"
                 assert not (mailboxes[index] / "outbox" / name).exists()
+                status = json.loads(subprocess.check_output(
+                    [args.cli, "mail", "status", mailboxes[index], mid], timeout=10))
+                assert status == {"submitted": True, "attempts": 1, "state": "confirmed",
+                                  "peer_accepted": True, "recipient_retrieved": None}
+                # No eligible work remains. An accidental second connection
+                # to either modem would cause this invocation to fail or stall.
+                skipped = subprocess.check_output(
+                    [args.cli, "mail", "exchange", "--if-due", mailboxes[index],
+                     CALLS[index], CALLS[1-index], *map(str, ports[index][:2])], timeout=10)
+                assert json.loads(skipped) == {"exchange": "not_due"}
             print(f"{mid}: SHA-256 {checksum}")
         if args.mail_bridge:
             assert reader.noop()[0] == "OK"
@@ -329,7 +446,7 @@ def test(args):
             sent = BytesParser(policy=policy.default).parsebytes(parts[0][1])
             saved, = sent.iter_attachments()
             assert saved.get_payload(decode=True) == messages[0][2]
-            reopened = mail_client(stack, args.cli, "imap", mailboxes[1], imaplib.IMAP4)
+            reopened = mail_client(stack, args.cli, "imap", mailboxes[1], BenchIMAP)
             assert reopened.select("Sent", readonly=True) == ("OK", [b"1"])
             assert reopened.response("UIDVALIDITY")[1] == [b"1"]
             assert reopened.uid("fetch", "1", "(BODY.PEEK[])") == (status, parts)
@@ -350,8 +467,13 @@ if __name__ == "__main__":
                       help="submit via SMTP and read the attachment from a live IMAP inbox")
     mode.add_argument("--imap-only", action="store_true",
                       help="verify IMAP without opening a modem connection")
+    mode.add_argument("--retry-only", action="store_true",
+                      help="check missing mailboxes and retry limits using bound, non-listening "
+                           "loopback ports and a temporary mailbox, without a modem or profile")
     args = parser.parse_args()
-    if args.imap_only:
+    if args.retry_only:
+        test_retry_only(args.cli)
+    elif args.imap_only:
         test_imap_only(args.cli)
     elif not args.modem or not args.profile:
         parser.error("modem and profile are required for virtual BW500 testing")

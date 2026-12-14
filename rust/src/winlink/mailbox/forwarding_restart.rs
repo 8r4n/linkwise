@@ -115,7 +115,17 @@ fn lost_ack_reopens_both_mailboxes_without_republishing_or_claiming_confirmation
     assert!(reply.ends_with(b"FS -\rFF\r"));
     assert_eq!(fs::read_dir(receiver.join("inbox")).unwrap().count(), 1);
     assert_eq!(open(&receiver).incoming(id).unwrap(), envelope);
-    assert_eq!(marker(&sender, id).unwrap(), "rejected\n");
+    assert_eq!(marker(&sender, id).unwrap(), "ambiguous\n");
+    let view = open(&sender).schedule("W1AW").unwrap();
+    assert_eq!((view.held, view.unresolved_data, view.ready), (1, 1, 0));
+    let status = open(&sender).message_status(id).unwrap();
+    assert_eq!(status.attempts, Some(2));
+    assert_eq!(status.peer_accepted, None);
+    assert_eq!(status.recipient_retrieved, None);
+    assert_eq!(
+        fs::read(sender.join("outbox").join(message_filename(id).unwrap())).unwrap(),
+        envelope
+    );
     assert!(open(&sender).outgoing("W1AW", &[]).unwrap().is_empty());
     assert!(open(&sender).enqueue(&envelope).is_err());
 }
@@ -275,5 +285,318 @@ fn unsupported_mime_recipients_are_rejected_without_echoing_private_fields() {
         for private in ["N0CALL", "W1AW", "K2XYZ", "private-title", "private-body"] {
             assert!(!err.to_string().contains(private));
         }
+    }
+}
+
+#[test]
+fn delay_and_attempt_budget_survive_reopen_without_starving_new_work() {
+    let root = tempfile::tempdir().unwrap();
+    let path = root.path();
+    let mut sender = open(path);
+    sender.test_time = Some(100);
+    let wire = envelope("A", vec!["W1AW"], vec![]);
+    sender.enqueue(&wire).unwrap();
+    assert_eq!(sender.message_status("A").unwrap().state, "queued");
+    assert_eq!(sender.schedule("N0CALL").unwrap().ready, 0);
+    for (t, delay) in [
+        (100, Some(0)),
+        (100, Some(60)),
+        (160, Some(300)),
+        (460, None),
+    ] {
+        let mut sender = open(path);
+        sender.test_time = Some(t);
+        let outgoing = sender.outgoing("W1AW", &[]).unwrap();
+        assert_eq!(outgoing, std::slice::from_ref(&wire));
+        sender.before_offer(&outgoing).unwrap();
+        sender.defer("A").unwrap();
+        let mut reopened = open(path);
+        reopened.test_time = Some(t);
+        let view = reopened.schedule("W1AW").unwrap();
+        match delay {
+            Some(0) => assert_eq!(view.ready, 1),
+            Some(d) => {
+                assert_eq!(
+                    (view.waiting, view.next_retry_utc_seconds),
+                    (1, Some(t + d))
+                );
+                for before in [t - 1, t + d - 1] {
+                    reopened.test_time = Some(before);
+                    assert!(reopened.outgoing("W1AW", &[]).unwrap().is_empty());
+                    assert!(reopened.before_offer(&outgoing).is_err());
+                }
+            }
+            None => {
+                assert_eq!(view.exhausted, 1);
+                assert_eq!(reopened.message_status("A").unwrap().state, "exhausted");
+                reopened.test_time = Some(1_000_000);
+                assert!(reopened.before_offer(&outgoing).is_err());
+            }
+        }
+    }
+    let fresh = envelope("B", vec!["W1AW"], vec![]);
+    sender.enqueue(&fresh).unwrap();
+    assert_eq!(sender.outgoing("W1AW", &[]).unwrap(), [fresh]);
+    assert_eq!(sender.message_status("A").unwrap().attempts, Some(4));
+}
+
+#[test]
+fn reservation_excludes_a_second_session_before_greeting_but_allows_submission() {
+    let root = tempfile::tempdir().unwrap();
+    let mut first = open(root.path());
+    let lease = first.reserve_forwarding().unwrap();
+    let mut second = open(root.path());
+    second
+        .enqueue(&envelope("B", vec!["W1AW"], vec![]))
+        .unwrap();
+    drop(first);
+    let mut stream = Wire {
+        input: b"",
+        output: vec![],
+    };
+    let config = Settings {
+        local_call: "N0CALL",
+        peer_call: "W1AW",
+        max_message_bytes: LIMIT,
+        max_compressed_bytes: LIMIT,
+    };
+    assert!(session::exchange(&mut stream, Role::Listener, config, &mut second).is_err());
+    assert!(stream.output.is_empty());
+    assert!(second.reserve_forwarding().is_err());
+    drop(lease);
+    let _new = second.reserve_forwarding().unwrap();
+    assert_eq!(second.schedule("W1AW").unwrap().ready, 1);
+}
+
+#[test]
+fn interrupted_proposal_and_possible_data_have_distinct_evidence() {
+    for data_started in [false, true] {
+        let root = tempfile::tempdir().unwrap();
+        let mut sender = open(root.path());
+        sender
+            .enqueue(&envelope("TEST", vec!["W1AW"], vec![]))
+            .unwrap();
+        let wires = sender.outgoing("W1AW", &[]).unwrap();
+        sender.before_offer(&wires).unwrap();
+        if data_started {
+            sender.before_data("TEST").unwrap();
+        }
+        drop(sender);
+        let mut reopened = open(root.path());
+        let status = reopened.message_status("TEST").unwrap();
+        assert_eq!(
+            status.state,
+            if data_started {
+                "ambiguous"
+            } else {
+                "interrupted"
+            }
+        );
+        assert_eq!(status.peer_accepted, None);
+        assert_eq!(
+            reopened.schedule("W1AW").unwrap().unresolved_data,
+            usize::from(data_started)
+        );
+        assert_eq!(reopened.outgoing("W1AW", &[]).unwrap(), wires);
+        exchange(
+            root.path(),
+            Role::Caller,
+            b"[Peer-1-B2F$]\rW1AW>\rFS -\rFF\r",
+            Ok(()),
+        );
+        let terminal = reopened.message_status("TEST").unwrap();
+        assert_eq!(
+            terminal.peer_accepted,
+            if data_started { None } else { Some(false) }
+        );
+        assert_eq!(terminal.recipient_retrieved, None);
+    }
+}
+
+#[test]
+fn corrupt_history_or_replaced_recipient_stops_dispatch() {
+    for mode in ["malformed", "missing", "extra", "envelope", "marker"] {
+        let root = tempfile::tempdir().unwrap();
+        let mut sender = open(root.path());
+        let wire = envelope("TEST", vec!["W1AW"], vec![]);
+        sender.enqueue(&wire).unwrap();
+        sender.before_offer(&[wire]).unwrap();
+        sender.defer("TEST").unwrap();
+        let filename = message_filename("TEST").unwrap();
+        let folder = root.path().join("attempts").join(&filename);
+        match mode {
+            "malformed" => fs::write(folder.join("1.json"), b"oops").unwrap(),
+            "missing" => fs::remove_file(folder.join("1.json")).unwrap(),
+            "extra" => fs::write(folder.join("9.json"), b"{}").unwrap(),
+            "envelope" => fs::write(
+                root.path().join("outbox").join(&filename),
+                envelope("TEST", vec!["K2XYZ"], vec![]),
+            )
+            .unwrap(),
+            "marker" => {
+                fs::write(root.path().join("finished").join(&filename), b"confirmed\n").unwrap()
+            }
+            _ => unreachable!(),
+        }
+        let mut reopened = open(root.path());
+        assert!(reopened.message_status("TEST").is_err());
+        if mode != "marker" {
+            assert!(
+                reopened
+                    .outgoing(if mode == "envelope" { "K2XYZ" } else { "W1AW" }, &[])
+                    .is_err()
+            );
+        }
+    }
+}
+
+#[test]
+fn write_failure_prevents_offer_or_data_and_records_contain_no_mail() {
+    let root = tempfile::tempdir().unwrap();
+    let mut sender = open(root.path());
+    let wire = envelope("SECRET", vec!["W1AW"], vec![]);
+    sender.enqueue(&wire).unwrap();
+    let attempts = root.path().join("attempts");
+    let name = attempts.join(message_filename("SECRET").unwrap());
+    fs::write(name.join("2.json"), b"collision").unwrap();
+    assert!(sender.before_offer(std::slice::from_ref(&wire)).is_err());
+    fs::remove_file(name.join("2.json")).unwrap();
+    sender.before_offer(&[wire]).unwrap();
+    let record = fs::read_to_string(name.join("1.json")).unwrap();
+    let status = serde_json::to_string(&sender.message_status("SECRET").unwrap()).unwrap();
+    for value in ["SECRET", "W1AW", "N0CALL", "Offline recovery", "Bench"] {
+        assert!(!record.contains(value) && !status.contains(value));
+    }
+    fs::write(name.join("3.json"), b"collision").unwrap();
+    assert!(sender.before_data("SECRET").is_err());
+}
+
+#[test]
+fn legacy_refusal_does_not_prove_peer_rejection() {
+    let root = tempfile::tempdir().unwrap();
+    let sender = open(root.path());
+    fs::write(
+        root.path()
+            .join("finished")
+            .join(message_filename("OLD").unwrap()),
+        b"rejected\n",
+    )
+    .unwrap();
+    let status = sender.message_status("OLD").unwrap();
+    assert_eq!(status.attempts, None);
+    assert_eq!(status.peer_accepted, None);
+    assert_eq!(status.state, "legacy_refusal");
+}
+
+#[test]
+fn failed_connect_charges_a_reservation_and_does_not_double_charge_a_real_offer() {
+    let root = tempfile::tempdir().unwrap();
+    let mut sender = open(root.path());
+    sender.test_time = Some(10);
+    sender
+        .enqueue(&envelope("X", vec!["W1AW"], vec![]))
+        .unwrap();
+    // Process drops the mailbox before reaching the greeting twice.
+    drop(sender.reserve_due("W1AW").unwrap().unwrap());
+    let mut sender = open(root.path());
+    sender.test_time = Some(11);
+    drop(sender.reserve_due("W1AW").unwrap().unwrap());
+    let mut sender = open(root.path());
+    sender.test_time = Some(70);
+    assert_eq!(sender.message_status("X").unwrap().attempts, Some(2));
+    assert!(sender.reserve_due("W1AW").unwrap().is_none());
+    let mut sender = open(root.path());
+    sender.test_time = Some(71);
+    let mut session_box = sender.reserve_due("W1AW").unwrap().unwrap();
+    assert!(session_box.outgoing("K2XYZ", &[]).is_err());
+    let mut stream = Wire {
+        input: b"[Peer-1-B2F$]\rW1AW>\rFS +\rFF\r",
+        output: vec![],
+    };
+    session::exchange(
+        &mut stream,
+        Role::Caller,
+        Settings {
+            local_call: "N0CALL",
+            peer_call: "W1AW",
+            max_message_bytes: LIMIT,
+            max_compressed_bytes: LIMIT,
+        },
+        &mut session_box,
+    )
+    .unwrap();
+    drop(session_box);
+    let status = open(root.path()).message_status("X").unwrap();
+    assert_eq!(status.attempts, Some(3));
+    assert_eq!(status.peer_accepted, Some(true));
+}
+
+#[test]
+fn legacy_pending_mail_cannot_turn_a_lost_ack_into_rejection() {
+    let root = tempfile::tempdir().unwrap();
+    let sender = open(root.path());
+    let path = root
+        .path()
+        .join("outbox")
+        .join(message_filename("OLD").unwrap());
+    let wire = envelope("OLD", vec!["W1AW"], vec![]);
+    fs::write(&path, &wire).unwrap();
+    assert_eq!(sender.message_status("OLD").unwrap().state, "ambiguous");
+    exchange(
+        root.path(),
+        Role::Caller,
+        b"[Peer-1-B2F$]\rW1AW>\rFS -\rFF\r",
+        Ok(()),
+    );
+    assert_eq!(sender.message_status("OLD").unwrap().peer_accepted, None);
+    assert_eq!(sender.schedule("W1AW").unwrap().held, 1);
+    assert_eq!(fs::read(path).unwrap(), wire);
+}
+
+#[test]
+fn queued_identity_is_reserved_and_publication_can_resume_after_a_crash() {
+    let root = tempfile::tempdir().unwrap();
+    let missing = root.path().join("missing");
+    assert!(DirectoryMailbox::open_existing(&missing, LIMIT).is_err());
+    assert!(!missing.exists());
+    let mut sender = open(root.path());
+    let wire = envelope("AA", vec!["W1AW"], vec![]);
+    let replaced = envelope("AA", vec!["K2XYZ"], vec![]);
+    let guard = sender.lock_file("outbox.lock").unwrap();
+    assert!(open(root.path()).enqueue(&wire).is_err());
+    drop(guard);
+    super::History::read(root.path(), "AA", &wire)
+        .unwrap()
+        .submit(sender.clock())
+        .unwrap();
+    assert!(sender.enqueue(&replaced).is_err());
+    sender.enqueue(&wire).unwrap();
+    assert!(sender.enqueue(&wire).is_err());
+    sender.before_offer(std::slice::from_ref(&wire)).unwrap();
+    let guard = sender.lock_file("outbox.lock").unwrap();
+    // A different submission cannot block a terminal acknowledgment.
+    sender.finish("AA", session::Delivery::Rejected).unwrap();
+    drop(guard);
+    assert!(sender.enqueue(&wire).is_err());
+    assert_eq!(
+        sender.message_status("AA").unwrap().peer_accepted,
+        Some(false)
+    );
+}
+
+#[test]
+fn a_new_submission_without_an_attempt_is_not_legacy_evidence() {
+    let root = tempfile::tempdir().unwrap();
+    let sender = open(root.path());
+    sender
+        .enqueue(&envelope("NEW", vec!["W1AW"], vec![]))
+        .unwrap();
+    let path = root
+        .path()
+        .join("finished")
+        .join(message_filename("NEW").unwrap());
+    for marker in ["confirmed\n", "rejected\n", "ambiguous\n"] {
+        fs::write(&path, marker).unwrap();
+        assert!(sender.message_status("NEW").is_err());
     }
 }
