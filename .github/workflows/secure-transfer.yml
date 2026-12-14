@@ -22,7 +22,52 @@ permissions:
   contents: read
 
 jobs:
+  build-secure-transfer:
+    runs-on: macos-15
+    timeout-minutes: 30
+    outputs:
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+      sha256: ${{ steps.bundle.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@7a3fe6cf4cb3a834922a1244abfce67bcef6a0c5 # v6.2.0
+        with:
+          go-version: '1.27.4'
+          cache: false
+      - name: Build the ARM64 transfer tools once
+        run: |
+          test "$(uname -m)" = arm64
+          cargo build --locked --manifest-path rust/Cargo.toml --features audio-device,secure-transfer --bins
+          for bin in linkwise linkwise-modemd; do
+            cargo rustc --locked --manifest-path rust/Cargo.toml --features audio-device,secure-transfer --bin "$bin" -- -C link-arg=-Wl,-rpath,@loader_path
+          done
+      - id: bundle
+        name: Package only the two tools and their FIPS module
+        run: |
+          module=$(find "$PWD/rust/target/debug/build" -name 'libaws_lc_fips_*_crypto.dylib' -print -quit)
+          test -n "$module"
+          dir=$(mktemp -d)
+          cp -L rust/target/debug/linkwise rust/target/debug/linkwise-modemd "$module" "$dir/"
+          for binary in "$dir"/*; do lipo "$binary" -verify_arch arm64; done
+          tar -cf "$RUNNER_TEMP/secure.tar" -C "$dir" linkwise linkwise-modemd "$(basename "$module")"
+          digest=$(shasum -a 256 "$RUNNER_TEMP/secure.tar")
+          echo "sha256=${digest%% *}" >> "$GITHUB_OUTPUT"
+      - id: upload
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: secure-arm64-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/secure.tar
+          if-no-files-found: error
+          retention-days: 1
+      # A failed Rust test must leave the seven scenario results observable.
+      - name: Test the secure Rust features
+        run: cargo test --locked --manifest-path rust/Cargo.toml --features audio-device,secure-transfer
+
   macos-arm64-bench:
+    needs: build-secure-transfer
+    if: ${{ !cancelled() }}
     runs-on: macos-15
     timeout-minutes: 30
     strategy:
@@ -33,18 +78,31 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
-      - uses: actions/setup-go@7a3fe6cf4cb3a834922a1244abfce67bcef6a0c5 # v6.2.0
+      - name: Require the current build receipt
+        env:
+          ARTIFACT: ${{ needs.build-secure-transfer.outputs.artifact }}
+          SHA256: ${{ needs.build-secure-transfer.outputs.sha256 }}
+        run: |
+          test "$(uname -m)" = arm64
+          [[ $ARTIFACT =~ ^[0-9]+$ && $SHA256 =~ ^[a-f0-9]{64}$ ]]
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          go-version: '1.27.4'
-          cache: false
-      - if: matrix.scenario == 'file'
-        run: cargo test --locked --manifest-path rust/Cargo.toml --features audio-device,secure-transfer
-      - run: cargo build --locked --manifest-path rust/Cargo.toml --features audio-device,secure-transfer --bins
-      - env:
+          artifact-ids: ${{ needs.build-secure-transfer.outputs.artifact }}
+          merge-multiple: true
+          path: ${{ runner.temp }}
+      - name: Verify the bundle and run the isolated scenario
+        env:
+          SHA256: ${{ needs.build-secure-transfer.outputs.sha256 }}
           SCENARIO: ${{ matrix.scenario }}
         run: |
-          module=$(find "$PWD/rust/target/debug/build" -name "libaws_lc_fips_*_crypto.dylib" -print -quit)
-          test -n "$module"
-          cargo rustc --locked --manifest-path rust/Cargo.toml --features audio-device,secure-transfer --bin linkwise -- -C "link-arg=-Wl,-rpath,$(dirname "$module")"
+          digest=$(shasum -a 256 "$RUNNER_TEMP/secure.tar")
+          test "${digest%% *}" = "$SHA256"
+          dir=$(mktemp -d)
+          tar -xf "$RUNNER_TEMP/secure.tar" -C "$dir"
+          "$dir/linkwise" --help >/dev/null
+          "$dir/linkwise-modemd" --help >/dev/null
           python3 tools/fetch-modem-profile.py
-          python3 tools/test-secure-transfer.py rust/target/debug/linkwise rust/target/debug/linkwise-modemd reference/vara/fixtures/level4/bw500-level4.json "$SCENARIO"
+          python3 tools/test-secure-transfer.py "$dir/linkwise" "$dir/linkwise-modemd" reference/vara/fixtures/level4/bw500-level4.json "$SCENARIO"
+      - name: Preserve the file check's Rust test gate
+        if: matrix.scenario == 'file' && needs.build-secure-transfer.result != 'success'
+        run: exit 1
