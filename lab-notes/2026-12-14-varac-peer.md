@@ -61,6 +61,28 @@ The test now waits for the live status line. Default chat then passed both
 roles on both host profiles with the combined daemon. The peer test also
 checks for idle status before asking who is connected.
 
+## Checking terminal restoration
+
+The first two macOS file jobs completed the file checks, then reported
+different terminal attributes on exit. See [issue 129](https://github.com/8r4n/linkwise/issues/129).
+The original failure logs did not identify which attribute differed.
+On Linux ARM64 the file scenario passed twice, and both ends of 40
+pseudoterminals matched their initial settings after exit.
+
+One possible difference is a kernel flag. On Darwin the
+[return to canonical input](https://github.com/apple-oss-distributions/xnu/blob/main/bsd/kern/tty.c#L1313-L1345)
+can set PENDIN. A [queue-length query](https://github.com/apple-oss-distributions/xnu/blob/main/bsd/kern/tty.c#L1664-L1673)
+processes that pending state. The revised harness reports such a transition,
+queries the queue without consuming input and reads the attributes again.
+It never masks flags or writes settings back. Each descriptor is compared
+with its own baseline. Diagnostics report the descriptor and differing
+fields without printing chat text.
+
+The harness first runs the same comparison against the active raw terminal
+and requires that comparison to fail. On the Linux host this negative
+control, default chat over both profiles and the complete synthetic peer
+test passed. The Darwin hypothesis requires confirmation in macOS CI.
+
 ## Open qualification
 
 The synthetic peer deliberately transmits after idle. It cannot establish
