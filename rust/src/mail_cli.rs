@@ -78,6 +78,22 @@ pub(crate) async fn run(args: &[OsString]) -> Result<(), Failure> {
             .map(str::to_ascii_uppercase)
             .ok_or_else(|| Failure::usage("invalid callsign"))
     };
+    if let [command, root, key] = args
+        && (command == "schedule" || command == "status")
+    {
+        let mailbox =
+            DirectoryMailbox::open_existing(root, MESSAGE_LIMIT).map_err(Failure::operation)?;
+        let json = if command == "schedule" {
+            serde_json::to_string(&mailbox.schedule(&call(key)?).map_err(Failure::operation)?)
+        } else {
+            let id = key
+                .to_str()
+                .ok_or_else(|| Failure::usage("invalid message ID"))?;
+            serde_json::to_string(&mailbox.message_status(id).map_err(Failure::operation)?)
+        }
+        .map_err(Failure::operation)?;
+        return writeln!(io::stdout().lock(), "{json}").map_err(Failure::operation);
+    }
     let port = |value: &OsString| {
         value
             .to_str()
@@ -207,17 +223,20 @@ pub(crate) async fn run(args: &[OsString]) -> Result<(), Failure> {
         .await
         .map_err(Failure::operation);
     }
-    let [command, root, local, peer, ports @ ..] = args else {
-        return Err(Failure::usage(
-            "mail requires queue, import, export, smtp, imap, exchange, or listen",
-        ));
+    let (caller, only_due, fields) = match args {
+        [op, flag, fields @ ..] if op == "exchange" && flag == "--if-due" => (true, true, fields),
+        [op, fields @ ..] if op == "exchange" || op == "listen" => {
+            (op == "exchange", false, fields)
+        }
+        _ => {
+            return Err(Failure::usage(
+                "mail requires queue, import, export, status, schedule, smtp, imap, exchange, or listen",
+            ));
+        }
     };
-    if command != "exchange" && command != "listen" {
-        return Err(Failure::usage(
-            "mail requires queue, import, export, smtp, imap, exchange, or listen",
-        ));
-    }
-    let caller = command == "exchange";
+    let [root, local, peer, ports @ ..] = fields else {
+        return Err(Failure::usage("supply a mailbox, local callsign and peer"));
+    };
     let local = call(local)?;
     let peer = call(peer)?;
     let (command_port, data_port) = match ports {
@@ -228,10 +247,28 @@ pub(crate) async fn run(args: &[OsString]) -> Result<(), Failure> {
     if command_port == data_port {
         return Err(Failure::usage("modem ports must differ"));
     }
-    let mailbox = DirectoryMailbox::open(root, MESSAGE_LIMIT).map_err(Failure::operation)?;
+    let mut mailbox = if only_due {
+        DirectoryMailbox::open_existing(root, MESSAGE_LIMIT)
+    } else {
+        DirectoryMailbox::open(root, MESSAGE_LIMIT)
+    }
+    .map_err(Failure::operation)?;
+    if only_due {
+        let Some(due) = mailbox.reserve_due(&peer).map_err(Failure::operation)? else {
+            return writeln!(io::stdout().lock(), "{{\"exchange\":\"not_due\"}}")
+                .map_err(Failure::operation);
+        };
+        mailbox = due;
+    }
+    let _lease = mailbox.reserve_forwarding().map_err(Failure::operation)?;
     exchange(caller, local, peer, command_port, data_port, mailbox)
         .await
-        .map_err(Failure::operation)
+        .map_err(Failure::operation)?;
+    if only_due {
+        writeln!(io::stdout().lock(), "{{\"exchange\":\"completed\"}}")
+            .map_err(Failure::operation)?;
+    }
+    Ok(())
 }
 
 async fn exchange(

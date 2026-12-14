@@ -88,6 +88,7 @@ pub async fn exchange_attached(
             ));
         }
     }
+    let _lease = mailbox.reserve_forwarding()?;
     let mut control = Control::new(connection.control);
     let (local, peer) = (settings.local_call, settings.peer_call);
     let caller = matches!(role, Role::Caller);

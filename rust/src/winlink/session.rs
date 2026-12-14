@@ -35,6 +35,21 @@ pub enum Delivery {
 
 /// Session storage. Successful inbound writes must be durable before returning.
 pub trait Mailbox {
+    /// Directory mailboxes serialize the full exchange. In-memory implementors
+    /// may instead rely on the exclusive Rust borrow.
+    fn forwarding_lease(&self) -> Result<Option<std::sync::Arc<super::mailbox::ForwardingLease>>> {
+        Ok(None)
+    }
+    /// Persist attempt and DATA intent before the respective bytes leave.
+    fn before_offer(&mut self, _outgoing: &[Vec<u8>]) -> Result<()> {
+        Ok(())
+    }
+    fn before_data(&mut self, _id: &str) -> Result<()> {
+        Ok(())
+    }
+    fn defer(&mut self, _id: &str) -> Result<()> {
+        Ok(())
+    }
     /// Return at most five envelopes for this peer, excluding the given IDs.
     fn outgoing(&mut self, peer: &str, excluded: &[String]) -> Result<Vec<Vec<u8>>>;
     fn contains(&mut self, id: &str) -> Result<bool>;
@@ -60,6 +75,7 @@ pub fn exchange(
             return Err(invalid("invalid B2F station callsign"));
         }
     }
+    let _lease = mailbox.forwarding_lease()?;
     let mut incoming = match role {
         Role::Caller => {
             read_greeting(stream, true)?;
@@ -266,6 +282,7 @@ fn transmit(
         settings.max_message_bytes,
         settings.max_compressed_bytes,
     )?;
+    mailbox.before_offer(outgoing)?;
     send(stream, block.as_bytes())?;
     let mut answer = read_line(stream)?;
     for _ in 0..MAX_GREETING_LINES {
@@ -279,6 +296,7 @@ fn transmit(
     for ((offer, (title, compressed)), answer) in offers.iter().zip(payloads).zip(answers) {
         match answer {
             Answer::Accept { offset } => {
+                mailbox.before_data(offer.id)?;
                 transfer::write(
                     stream,
                     title,
@@ -289,7 +307,10 @@ fn transmit(
                 sent.push(offer.id.to_owned());
             }
             Answer::Reject => mailbox.finish(offer.id, Delivery::Rejected)?,
-            Answer::Defer => deferred.push(offer.id.to_owned()),
+            Answer::Defer => {
+                mailbox.defer(offer.id)?;
+                deferred.push(offer.id.to_owned());
+            }
         }
     }
     stream.flush()?;

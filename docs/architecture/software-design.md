@@ -89,13 +89,14 @@ P2P exchange, a directory mailbox, and a loopback SMTP/IMAP bridge. The
 virtual BW500 tests with two Linkwise stations and interoperability with
 Pat and Winlink Express. The current CLI runs one exchange at a time.
 
-The proposed service adds a scheduler that leases one mailbox and modem
-session per exchange, persists per-recipient attempts, and retries deferred
-or ambiguous transfers with bounded backoff. Validate and durably commit
-inbound messages before confirming receipt. Use a stable message ID to
-avoid duplicate publication after interrupted acknowledgment. Track local
-submission, peer acceptance, and final delivery evidence separately. Keep
-message bodies and authentication material out of operational logs.
+The [direct queue](../../rust/docs/forwarding.md) leases one directory
+mailbox per exchange. A conditional caller reserves its first batch before
+connecting. Each stable message ID has a bounded attempt history tied to
+the original envelope. The receiver commits inbound mail before confirming
+receipt. If a refusal follows possible DATA, the sender preserves the
+original and holds the ID for reconciliation. Local submission and peer
+acceptance remain separate from recipient retrieval. A deployed service
+still needs independent modem ownership, scheduling and authorization.
 
 Direct peers are the first routing target. Multi-hop forwarding and an
 Internet mail relay require explicit routing policy, loop prevention, and

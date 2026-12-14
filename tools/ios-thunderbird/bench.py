@@ -4,8 +4,12 @@
 import argparse
 import base64
 from contextlib import ExitStack
+from email import policy
+from email.message import EmailMessage
+from email.parser import BytesParser
 import hashlib
 import imaplib
+import json
 import os
 from pathlib import Path
 import runpy
@@ -83,6 +87,39 @@ def check_rejections(tls, mailbox):
     print("Verified authentication, sender restriction, interrupted and oversized DATA, and certificate rejection", flush=True)
 
 
+def submit_fixture(trust):
+    mail = EmailMessage()
+    mail["From"] = f"{CALLER}@winlink.org"
+    mail["To"] = f"{PEER}@winlink.org"
+    mail["Subject"] = "Synthetic queue receipt"
+    mail.set_content("Private test body")
+    mail.add_attachment(EXPECTED, maintype="application", subtype="octet-stream",
+                        filename="receipt.bin")
+    with smtplib.SMTP("localhost", SMTP_PORT, timeout=5) as sender:
+        sender.starttls(context=trust)
+        sender.login("bench", "fixture")
+        assert sender.send_message(mail) == {}
+
+
+def check_retrieval(trust, binaries, work, message):
+    mid = bytes.fromhex(message.stem).decode("ascii")
+    status = [binaries / "linkwise", "mail", "status", work / CALLER, mid]
+    evidence = {"submitted": True, "attempts": 1, "state": "confirmed",
+                "peer_accepted": True, "recipient_retrieved": None}
+    assert json.loads(subprocess.check_output(status, timeout=10)) == evidence
+    with imaplib.IMAP4_SSL("localhost", IMAP_PORT, ssl_context=trust, timeout=5) as client:
+        assert client.login("bench", "fixture")[0] == "OK"
+        assert client.select("INBOX", readonly=True) == ("OK", [b"1"])
+        result, parts = client.fetch("1", "(BODY.PEEK[])")
+        assert result == "OK"
+        mail = BytesParser(policy=policy.default).parsebytes(parts[0][1])
+        attachment, = mail.iter_attachments()
+        assert attachment.get_payload(decode=True) == EXPECTED
+    # Independent inbox inspection cannot silently become a sender receipt.
+    assert json.loads(subprocess.check_output(status, timeout=10)) == evidence
+    print("Authenticated SMTP and IMAP attachment matched. Sender retrieval evidence remains unknown.")
+
+
 def relay_hf(source, target, worker):
     try:
         while True:
@@ -97,7 +134,8 @@ def relay_hf(source, target, worker):
         print(f"HF relay ended: {error}", flush=True)
 
 
-def run(work, tls, hf_worker=None, snr=None, seed=17, preflight_only=False, binaries=None):
+def run(work, tls, hf_worker=None, snr=None, seed=17, preflight_only=False, binaries=None,
+        python_client=False):
     work.mkdir()
     binaries = binaries or REPO / "rust/target/debug"
     profile = REPO / "reference/vara/fixtures/level4/bw500-level4.json"
@@ -120,7 +158,10 @@ def run(work, tls, hf_worker=None, snr=None, seed=17, preflight_only=False, bina
 
         def spawn(*arguments):
             process = subprocess.Popen([binaries / "linkwise", "mail", *map(str, arguments)],
-                                       env=os.environ | FIXTURE_ENV)
+                                       env=os.environ | FIXTURE_ENV | {
+                                           "LINKWISE_SMTP_BIND": "127.0.0.1",
+                                           "LINKWISE_IMAP_BIND": "127.0.0.1",
+                                       })
             stack.callback(BENCH["stop"], process)
             return process
 
@@ -142,7 +183,11 @@ def run(work, tls, hf_worker=None, snr=None, seed=17, preflight_only=False, bina
             raise RuntimeError("A mail listener exited during preflight. Check for conflicting ports.")
         if preflight_only:
             return
-        print("BENCH READY", flush=True)
+        if python_client:
+            trust = ssl.create_default_context(cafile=str(tls / "ca.pem"))
+            submit_fixture(trust)
+        else:
+            print("BENCH READY", flush=True)
         for _ in range(240):
             queued = list((work / CALLER / "outbox").glob("*.b2f"))
             if queued:
@@ -153,7 +198,8 @@ def run(work, tls, hf_worker=None, snr=None, seed=17, preflight_only=False, bina
         message, = queued
         peer = spawn("listen", work / PEER, PEER, CALLER, *ports[1][:2])
         time.sleep(0.3)
-        caller = spawn("exchange", work / CALLER, CALLER, PEER, *ports[0][:2])
+        flags = ["--if-due"] if python_client else []
+        caller = spawn("exchange", *flags, work / CALLER, CALLER, PEER, *ports[0][:2])
         caller_exit, peer_exit = caller.wait(timeout=100), peer.wait(timeout=100)
         if (caller_exit, peer_exit) != (0, 0):
             raise RuntimeError(f"BW500 exchange failed: caller={caller_exit}, responder={peer_exit}")
@@ -163,7 +209,10 @@ def run(work, tls, hf_worker=None, snr=None, seed=17, preflight_only=False, bina
         assert (work / CALLER / "finished" / message.name).read_text() == "confirmed\n"
         assert not message.exists()
         print(f"BW500 SHA-256 {hashlib.sha256(EXPECTED).hexdigest()} and clean disconnect both ends", flush=True)
-        time.sleep(30)
+        if python_client:
+            check_retrieval(trust, binaries, work, message)
+        else:
+            time.sleep(30)
 
 
 if __name__ == "__main__":
@@ -174,8 +223,14 @@ if __name__ == "__main__":
     parser.add_argument("--snr", type=int, choices=(32, 22))
     parser.add_argument("--seed", type=int, default=17)
     parser.add_argument("--binaries", type=Path, help="directory containing Linkwise bench binaries")
-    parser.add_argument("--preflight-only", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--preflight-only", action="store_true")
+    mode.add_argument("--python-client", action="store_true",
+                      help="run the TLS exchange with Python clients and inspect sender evidence")
+    if not __debug__:
+        parser.error("run without Python optimization so all evidence checks execute")
     args = parser.parse_args()
     if bool(args.hf_worker) != bool(args.snr):
         parser.error("--hf-worker and --snr are used together")
-    run(args.work, args.tls, args.hf_worker, args.snr, args.seed, args.preflight_only, args.binaries)
+    run(args.work, args.tls, args.hf_worker, args.snr, args.seed, args.preflight_only, args.binaries,
+        args.python_client)
