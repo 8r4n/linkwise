@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
+import { createECDH, createHash, webcrypto } from "node:crypto";
 import { readFile, realpath } from "node:fs/promises";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -13,9 +13,50 @@ for (const [file, digest] of Object.entries(TRAINING_ARCHIVE)) {
   assert.equal(createHash("sha256").update(bytes).digest("hex"), digest, file);
 }
 
+// Each worker sends one known lesson message. The channel seed does not
+// control the encrypted bytes seen by the modem. Derive public test vectors
+// here, outside the staged app, so a delayed replay sends identical frames.
+async function lessonInputs(id, bandwidthHz) {
+  const bytes = label => createHash("sha256").update(`training-test/${id}/${bandwidthHz}/${label}`).digest();
+  const algorithm = { name: "ECDH", namedCurve: "P-256" };
+  const pairs = await Promise.all(["sender", "receiver"].map(async role => {
+    const scalar = bytes(role);
+    const ecdh = createECDH("prime256v1");
+    ecdh.setPrivateKey(scalar);
+    const point = ecdh.getPublicKey();
+    const jwk = {
+      kty: "EC", crv: "P-256", d: scalar.toString("base64url"),
+      x: point.subarray(1, 33).toString("base64url"), y: point.subarray(33).toString("base64url"),
+    };
+    return {
+      privateKey: await webcrypto.subtle.importKey("jwk", jwk, algorithm, false, ["deriveKey"]),
+      publicKey: await webcrypto.subtle.importKey("raw", point, algorithm, true, []),
+    };
+  }));
+  return { pairs, iv: bytes("iv").subarray(0, 12) };
+}
+
 const shim = `
   import { parentPort, workerData } from "node:worker_threads";
   import { readFile } from "node:fs/promises";
+  import assert from "node:assert/strict";
+  // Only this Node worker supplies keys and an IV. WebCrypto still performs
+  // the key agreement and authenticated encryption and decryption.
+  const { pairs, iv } = workerData.inputs;
+  crypto.subtle.generateKey = async (algorithm, extractable, usages) => {
+    assert.deepEqual(algorithm, { name: "ECDH", namedCurve: "P-256" });
+    assert.equal(extractable, false);
+    assert.deepEqual(usages, ["deriveKey"]);
+    assert.ok(pairs.length);
+    return pairs.shift();
+  };
+  let used = false;
+  crypto.getRandomValues = target => {
+    assert.ok(!used && target instanceof Uint8Array && target.length === iv.length);
+    used = true;
+    target.set(iv);
+    return target;
+  };
   globalThis.self = {
     addEventListener(_type, callback) { parentPort.on("message", data => callback({data})); },
     postMessage(data) { parentPort.postMessage(data); },
@@ -34,9 +75,10 @@ const shim = `
 
 async function trial(id, bandwidthHz, holdBeforeSend = 0) {
   const scenario = getTrainingScenario(id);
+  const inputs = await lessonInputs(id, bandwidthHz);
   const attempts = new Map();
   const outcome = await new Promise((fulfill, reject) => {
-    const worker = new Worker(shim, { eval: true, workerData: { root: staging.href } });
+    const worker = new Worker(shim, { eval: true, workerData: { root: staging.href, inputs } });
     let started = false;
     let terminal = null;
     const timeout = setTimeout(() => finish(reject, Error(`${id} BW${bandwidthHz} worker timed out`)), 30000);
@@ -78,7 +120,8 @@ async function trial(id, bandwidthHz, holdBeforeSend = 0) {
           assert.equal(message.value.stage, "rx");
           assert.equal(message.value.attempt.id, terminal.radioEvidence.attempts[0].attemptId);
           assert.ok(message.value.waveform_f32.length > 0);
-          finish(fulfill, terminal);
+          const firstRxHash = createHash("sha256").update(message.value.waveform_f32).digest("hex");
+          finish(fulfill, { ...terminal, firstRxHash });
         }
       } catch (error) {
         finish(reject, error);
@@ -136,6 +179,7 @@ function signature(value) {
     tuning: evidence.attempts.map(({ frameNumber, band, powerW, state }) => [frameNumber, band, powerW, state]),
   };
 }
+assert.equal(narrow.firstRxHash, replay.firstRxHash);
 assert.deepEqual(signature(narrow), signature(replay));
 for (const outcome of [narrow, wide, weak, weakWide]) {
   const evidence = outcome.radioEvidence;
