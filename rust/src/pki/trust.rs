@@ -5,6 +5,11 @@ use crate::chat_cli::pki_chat;
 use identity::CrlVersion;
 use std::{collections::BTreeSet, ffi::OsString, io::Write};
 
+#[cfg(windows)]
+mod windows;
+#[cfg(windows)]
+use windows::locked;
+
 const STATE_LIMIT: u64 = 256 * 1024;
 const RETIREMENT_LIMIT: usize = 1024;
 
@@ -246,26 +251,16 @@ fn locked(
         Ok(fd) => {
             let file = File::from(fd);
             private(&file)?;
-            let meta = file.metadata()?;
-            if !meta.is_file() || meta.nlink() != 1 || meta.len() > STATE_LIMIT {
+            if file.metadata()?.nlink() != 1 {
                 return Err(other("invalid strict chat state file"));
             }
-            let mut bytes = Vec::new();
-            file.take(STATE_LIMIT + 1).read_to_end(&mut bytes)?;
-            let record: Record = serde_json::from_slice(&bytes)?;
-            if record.state.policy.station != call || Record::encode(&record.state)? != bytes {
-                return Err(other("damaged or noncanonical strict chat state"));
-            }
-            Some(record.state)
+            Some(Record::read(file, call)?)
         }
         Err(rustix::io::Errno::NOENT) => None,
         Err(err) => return Err(err.into()),
     };
     if let Some(state) = change(saved)? {
         let bytes = Record::encode(&state)?;
-        if bytes.len() as u64 > STATE_LIMIT {
-            return Err(other("strict chat state exceeds storage limit"));
-        }
         let mut file = tempfile::NamedTempFile::new_in(dir)?;
         file.write_all(&bytes)?;
         file.as_file().sync_all()?;
@@ -276,7 +271,7 @@ fn locked(
 }
 
 // Detect torn writes and accidental edits. This checksum is not a MAC.
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Record {
@@ -284,29 +279,47 @@ struct Record {
     checksum: String,
 }
 
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 impl Record {
+    fn read(file: File, call: &str) -> io::Result<State> {
+        let meta = file.metadata()?;
+        if !meta.is_file() || meta.len() > STATE_LIMIT {
+            return Err(other("invalid strict chat state file"));
+        }
+        let mut bytes = Vec::new();
+        file.take(STATE_LIMIT + 1).read_to_end(&mut bytes)?;
+        let record: Record = serde_json::from_slice(&bytes)?;
+        if record.state.policy.station != call || Self::encode(&record.state)? != bytes {
+            return Err(other("damaged or noncanonical strict chat state"));
+        }
+        Ok(record.state)
+    }
+
     fn encode(state: &State) -> io::Result<Vec<u8>> {
         #[derive(Serialize)]
         struct Canonical<'a> {
             state: &'a State,
             checksum: String,
         }
-        Ok(serde_json::to_vec(&Canonical {
+        let bytes = serde_json::to_vec(&Canonical {
             state,
             checksum: display_fingerprint(&sha256(&serde_json::to_vec(state)?)),
-        })?)
+        })?;
+        if bytes.len() as u64 > STATE_LIMIT {
+            return Err(other("strict chat state exceeds storage limit"));
+        }
+        Ok(bytes)
     }
 }
 
-#[cfg(not(unix))]
+#[cfg(not(any(unix, windows)))]
 fn locked(
     _: &Path,
     _: &str,
     _: impl FnOnce(Option<State>) -> io::Result<Option<State>>,
 ) -> io::Result<()> {
     Err(other(
-        "persistent strict chat enrollment requires a supported Unix host",
+        "persistent strict chat enrollment requires a supported host",
     ))
 }
 

@@ -9,7 +9,6 @@ import hashlib
 import json
 import os
 from pathlib import Path
-import pty
 import runpy
 import select
 import shutil
@@ -17,6 +16,9 @@ import socket
 import subprocess
 import tempfile
 import threading
+
+if os.name == "posix":
+    import pty
 
 CALLS = ("AA1AA", "BB2BB")
 GROUP = "p256_mlkem768_mldsa65"

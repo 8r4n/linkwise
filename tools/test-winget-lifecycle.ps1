@@ -303,12 +303,26 @@ function Test-InstalledCandidate([string]$CaseName,[string]$State) {
     }
     $null = Invoke-BenchCommand "$CaseName-simulation" $modem @('--simulate')
     $null = Invoke-BenchCommand "$CaseName-cli" (Join-Path $appDirectory 'linkwise.exe') @('--help')
+    $cli = Join-Path $appDirectory 'linkwise.exe'
+    $caps = Invoke-BenchCommand "$CaseName-capabilities" $cli @('pki','capabilities') | ConvertFrom-Json
+    if ($true -ne $caps.experimental_pq_chat -or $true -ne $caps.strict_profile_requires_encryption -or
+        $caps.encryption_default -isnot [bool] -or $caps.encryption_default) {
+        throw 'Installed chat must have a provider and leave encryption off by default'
+    }
+    $manifest = Get-Content -Raw (Join-Path $appDirectory 'docs\chat-provider.json') | ConvertFrom-Json
+    $dlls = @(Get-ChildItem -LiteralPath $appDirectory -Filter 'aws_lc_fips_*_crypto.dll' -File)
+    if ($dlls.Count -ne 1 -or $dlls[0].Name -cne $manifest.provider -or
+        (Get-NativeImageMachine $dlls[0].FullName) -ne $arch -or
+        (Get-FileHash -Algorithm SHA256 $dlls[0].FullName).Hash -ne $manifest.provider_sha256 -or
+        (Get-FileHash -Algorithm SHA256 $cli).Hash -ne $manifest.cli_sha256) {
+        throw 'Installed chat provider does not match the client'
+    }
     $listArgs = if ($Catalog) { $catalogArgs } else { @('--name',$displayName,'--exact') }
     if (-not $DirectInstaller) {
         $null = Invoke-BenchCommand "$CaseName-list" $winget (@('list') + $listArgs + $common)
     }
     return [ordered]@{ registration = $arp; service = $svc
-        signatures = @(foreach ($f in 'linkwise.exe','linkwise-modemd.exe','unins000.exe') {
+        signatures = @(foreach ($f in 'linkwise.exe','linkwise-modemd.exe','unins000.exe',$manifest.provider) {
             Get-SignatureRecord (Join-Path $appDirectory $f)
         }) }
 }

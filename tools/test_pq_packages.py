@@ -25,9 +25,7 @@ class PackageTests(unittest.TestCase):
     def test_target_features_and_guide_links(self):
         for target in modem_licenses.TARGETS:
             with self.subTest(target=target):
-                expected = "audio-device"
-                if not target.endswith("-windows-msvc"):
-                    expected += ",experimental-pq-chat"
+                expected = "audio-device,experimental-pq-chat"
                 self.assertEqual(modem_licenses.package_features(target), expected)
 
         for platform in ("ubuntu", "fedora", "rocky-server", "macos", "windows"):
@@ -35,9 +33,6 @@ class PackageTests(unittest.TestCase):
                 docs = Path(tmp)
                 packager.stage_guides(docs, platform, ())
                 guide = docs / "encrypted-chat.md"
-                if platform == "windows":
-                    self.assertFalse(guide.exists())
-                    continue
                 self.assertIn("](encrypted-chat.md)", (docs / "Install.md").read_text())
                 for source in packager.CHAT_GUIDES:
                     self.assertTrue((docs / Path(source).name).is_file())

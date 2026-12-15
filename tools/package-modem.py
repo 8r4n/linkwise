@@ -47,8 +47,7 @@ def stage_guides(docs, guide, extra_guides):
     }
     if guide == "windows":
         guides[ROOT / "docs/install/winlink-quick-start.md"] = "Winlink-Quick-Start.md"
-    else:
-        guides.update({ROOT / path: Path(path).name for path in CHAT_GUIDES})
+    guides.update({ROOT / path: Path(path).name for path in CHAT_GUIDES})
     guides.update({ROOT / "rust/docs" / name: name for name in extra_guides})
 
     for source, name in guides.items():
@@ -89,7 +88,9 @@ def stage(binaries, docs, binary_dir, suffix, guide, third_party, extra_guides=(
 def check_chat(cli):
     # Resolve the staged provider without help from the build environment.
     env = {k: v for k, v in os.environ.items() if not k.startswith(("DYLD_", "LD_"))}
-    info = json.loads(run(cli, "pki", "capabilities", capture=True, env=env))
+    if cli.suffix == ".exe":
+        env["PATH"] = str(Path(os.environ["SystemRoot"]) / "System32")
+    info = json.loads(run(cli, "pki", "capabilities", cwd=cli.parent, capture=True, env=env))
     if (info.get("experimental_pq_chat") is not True
             or info.get("encryption_default") is not False
             or info.get("strict_profile_requires_encryption") is not True):
@@ -291,7 +292,55 @@ def build_pkg(work, binary_dir, version, architecture, output, identity, applica
     )
 
 
-def build_exe(work, binary_dir, version, architecture, output, compiler, thumbprint, third_party):
+def windows_provider(cli, messages, architecture):
+    """Find the exact native DLL produced and imported by this Cargo release."""
+    # The locked MSVC build emits one prefixed crypto DLL and its import library.
+    # Refuse any new provider layout until its dependencies have been reviewed.
+    lock = (ROOT / "rust/Cargo.lock").read_text(encoding="utf-8")
+    (version, source), = re.findall(
+        r'^name = "aws-lc-fips-sys"\s+version = "(\d+\.\d+\.\d+)"\s+source = "([^"]+)"',
+        lock, re.MULTILINE)
+    if source != "registry+https://github.com/rust-lang/crates.io-index":
+        raise ValueError("expected the locked crates.io provider")
+    name = "aws_lc_fips_" + version.replace(".", "_") + "_crypto"
+    candidates = []
+    clients = []
+    for line in messages.splitlines():
+        item = json.loads(line)
+        if (item["reason"] == "compiler-artifact" and item["target"]["name"] == "linkwise"
+                and item.get("executable")):
+            clients.append(Path(item["executable"]).resolve(strict=True))
+        if (item["reason"] != "build-script-executed"
+                or item["package_id"] != f"{source}#aws-lc-fips-sys@{version}"):
+            continue
+        if f"dylib={name}" not in item["linked_libs"]:
+            raise ValueError("expected a dynamic AWS-LC build")
+        for entry in item["linked_paths"]:
+            if entry.startswith("native="):
+                dll = Path(entry[7:]) / (name + ".dll")
+                if dll.is_file() and not dll.is_symlink():
+                    dll.resolve(strict=True).relative_to(Path(item["out_dir"]).resolve(strict=True))
+                    candidates.append(dll)
+    if cli.is_symlink() or clients != [cli.resolve(strict=True)] or len(candidates) != 1:
+        raise ValueError("expected one CLI and one native provider from this Cargo build")
+    provider, = candidates
+    machine = {"x64os": "8664", "arm64": "aa64"}[architecture]
+    for path in (cli, provider):
+        report = run("dumpbin.exe", "/nologo", "/headers", "/dependents", path,
+                     env=dict(os.environ, VSLANG="1033"), capture=True)
+        machines = re.findall(r"^\s*([a-f0-9]+) machine \(", report.lower(), re.MULTILINE)
+        if machines != [machine]:
+            raise ValueError(f"incorrect Windows machine for {path.name}: {machines}")
+        crypto = {line.strip().lower() for line in report.splitlines()
+                  if re.fullmatch(r"(?:lib)?(?:aws[_-]lc\S*|crypto(?:[-_.0-9]\S*)?)\.dll",
+                                  line.strip(), re.I)}
+        if crypto != ({provider.name} if path == cli else set()):
+            raise ValueError(f"unexpected provider imports for {path.name}: {crypto}")
+    return provider
+
+
+def build_exe(work, binary_dir, version, architecture, output, compiler, thumbprint, third_party,
+              provider):
     sign_options = ()
     if thumbprint:
         if not re.fullmatch(r"[0-9a-fA-F]{40}", thumbprint):
@@ -304,13 +353,26 @@ def build_exe(work, binary_dir, version, architecture, output, compiler, thumbpr
         )
     stage(work, work, binary_dir, ".exe", "windows", third_party)
     shutil.copy2(ROOT / "packaging/windows/Configure-Winlink.ps1", work)
+    module = work / provider.name
+    shutil.copyfile(provider, module)
     if thumbprint:
-        for program in PROGRAMS:
-            path = work / (program + ".exe")
+        for path in [*(work / (program + ".exe") for program in PROGRAMS), module]:
             run(*windows_signing_command(thumbprint), path)
             run("signtool", "verify", "/pa", "/tw", path)
+    cli = work / "linkwise.exe"
+    check_chat(cli)
+    # Hash the final files, including Authenticode signatures when present.
+    manifest = {
+        "version": 1, "architecture": architecture, "provider": module.name,
+        "provider_sha256": hashlib.sha256(module.read_bytes()).hexdigest(),
+        "cli_sha256": hashlib.sha256(cli.read_bytes()).hexdigest(),
+        "cargo_lock_sha256": hashlib.sha256((ROOT / "rust/Cargo.lock").read_bytes()).hexdigest(),
+    }
+    (work / "chat-provider.json").write_text(
+        json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     run(
-        compiler, f"/DAppVersion={version}", f"/DAppArchitecture={architecture}", *sign_options,
+        compiler, f"/DAppVersion={version}", f"/DAppArchitecture={architecture}",
+        f"/DProviderDLL={module.name}", *sign_options,
         f"/DStageDir={work}", f"/O{output.parent}", f"/F{output.stem}",
         ROOT / "packaging/linkwise-modem.iss",
     )
@@ -379,19 +441,22 @@ def main():
             build_env["CARGO_ENCODED_RUSTFLAGS"] = "\x1f".join(
                 flag for flag in (encoded, "-C", "target-feature=+crt-static") if flag
             )
-    else:
-        # Package the locked provider sources instead of probing a build-host
-        # installation. Linux embeds the provider, macOS loads a private dylib.
-        build_env["AWS_LC_FIPS_SYS_USE_SYSTEM"] = "0"
-        build_env["AWS_LC_FIPS_SYS_STATIC"] = "0" if system == "Darwin" else "1"
+        # The FIPS build uses Ninja even on MSVC. The ARM64 assembly
+        # requires clang-cl. Do not offer a fallback to a non-FIPS build.
+        build_env["CMAKE_GENERATOR"] = "Ninja"
+        if architecture == "arm64":
+            build_env["CC"] = build_env["CXX"] = "clang-cl"
+    build_env["AWS_LC_FIPS_SYS_USE_SYSTEM"] = "0"
+    build_env["AWS_LC_FIPS_SYS_STATIC"] = "1" if system == "Linux" else "0"
     common = ("--locked", "--release", "--target", target, "--manifest-path", cargo_manifest)
-    if system == "Darwin":
-        # Keep the daemon inside the station app independent of the CLI dylib.
+    if system in ("Darwin", "Windows"):
+        # Keep the service executable independent of the private CLI provider.
         run(args.cargo, "build", *common, "--features", "audio-device", "--bin",
             "linkwise-modemd", env=build_env)
+        linker = ("--", "-C", f"link-arg=-Wl,-rpath,{MAC_RPATH}") if system == "Darwin" else ()
         messages = run(args.cargo, "rustc", *common, "--features", features, "--bin",
-                       "linkwise", "--message-format=json-render-diagnostics", "--", "-C",
-                       f"link-arg=-Wl,-rpath,{MAC_RPATH}", capture=True, env=build_env)
+                       "linkwise", "--message-format=json-render-diagnostics", *linker,
+                       capture=True, env=build_env)
     else:
         run(args.cargo, "build", *common, "--features", features,
             *(arg for program in programs for arg in ("--bin", program)), env=build_env)
@@ -425,7 +490,9 @@ def main():
                       args.macos_installer_identity, args.macos_application_identity,
                       third_party, provider)
         else:
-            build_exe(work, binary_dir, version, windows_arch, output, args.iscc, args.windows_signing_thumbprint, third_party)
+            provider = windows_provider(binary_dir / "linkwise.exe", messages, windows_arch)
+            build_exe(work, binary_dir, version, windows_arch, output, args.iscc,
+                      args.windows_signing_thumbprint, third_party, provider)
         if args.format == "pkg" and args.macos_notary_profile:
             run("xcrun", "notarytool", "submit", output, "--keychain-profile", args.macos_notary_profile, "--wait")
             run("xcrun", "stapler", "staple", output)

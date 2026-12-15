@@ -16,7 +16,11 @@ from urllib.parse import unquote, urlsplit
 
 PACKAGE = "linkwise-modem"
 INSTALLER_ID = "io.github.8r4n.linkwise.modem"
-GUIDES = ("Install.md", "Station-setup.md", "LICENSE", "THIRD-PARTY-NOTICES.txt")
+GUIDES = (
+    "Install.md", "Station-setup.md", "LICENSE", "THIRD-PARTY-NOTICES.txt",
+    "encrypted-chat.md", "experimental-pq-chat.md", "pq-enrollment.md",
+    "pq-proof-history.md", "chat.md", "pki.md", "secure-transfer.md",
+)
 ROCKY_SERVICE_FILES = tuple(map(Path, (
     "/usr/lib/systemd/system/linkwise-modem.service",
     "/usr/lib/systemd/user/linkwise-modem.service",
@@ -49,6 +53,44 @@ def verify_checksum(package):
     digest = hashlib.sha256(package.read_bytes()).hexdigest()
     if expected != f"{digest}  {package.name}":
         raise RuntimeError(f"SHA-256 mismatch for {package}")
+
+
+def windows_chat_provider(binaries, docs):
+    """Check the installed bytes against the package built from this checkout."""
+    lock = (Path(__file__).resolve().parents[1] / "rust/Cargo.lock").read_bytes()
+    version, = re.findall(r'^name = "aws-lc-fips-sys"\s+version = "(\d+\.\d+\.\d+)"',
+                          lock.decode("utf-8"), re.MULTILINE)
+    module = binaries / ("aws_lc_fips_" + version.replace(".", "_") + "_crypto.dll")
+    if (tuple(binaries.glob("*.dll")) != (module,) or module.is_symlink()
+            or not module.is_file()):
+        raise RuntimeError("Expected only the locked private crypto DLL beside the CLI")
+    metadata = json.loads((docs / "chat-provider.json").read_text(encoding="utf-8"))
+    architecture = {"amd64": "x64os", "x86_64": "x64os",
+                    "aarch64": "arm64", "arm64": "arm64"}[platform.machine().lower()]
+    if metadata != {
+        "version": 1, "architecture": architecture, "provider": module.name,
+        "provider_sha256": hashlib.sha256(module.read_bytes()).hexdigest(),
+        "cli_sha256": hashlib.sha256((binaries / "linkwise.exe").read_bytes()).hexdigest(),
+        "cargo_lock_sha256": hashlib.sha256(lock).hexdigest(),
+    }:
+        raise RuntimeError("Installed CLI, crypto DLL or dependency lock does not match the build")
+    return module
+
+
+def smoke_windows_chat(cli):
+    fixture = os.environ.get("LINKWISE_TEST_PQ_FIXTURE")
+    if not fixture:
+        if os.environ.get("GITHUB_ACTIONS") == "true":
+            raise RuntimeError("Windows CI requires a disposable chat fixture")
+        print("No disposable fixture supplied. Skipping the Windows trust storage test.")
+        return
+    folder = Path(fixture)
+    runner_temp = Path(os.environ["RUNNER_TEMP"]).resolve(strict=True)
+    if (not folder.is_absolute() or not folder.is_dir() or folder.is_symlink()
+            or folder.resolve(strict=True).parent != runner_temp):
+        raise RuntimeError("Use a disposable chat fixture directory immediately under RUNNER_TEMP")
+    run(sys.executable, "-B", Path(__file__).with_name("test-pq-windows.py"),
+        "--cli", cli, timeout=180)
 
 
 def verify_installed_guide_links(docs):
@@ -172,13 +214,10 @@ def smoke(package, version, station, rocky_bw500_profile=None):
     modem = binaries / f"linkwise-modemd{extension}"
     guides = tuple(docs / name for name in GUIDES)
     installed_files = (cli, modem, *guides)
-    if system != "Windows":
-        installed_files += tuple(docs / name for name in (
-            "encrypted-chat.md", "experimental-pq-chat.md", "pq-enrollment.md",
-            "pq-proof-history.md", "chat.md", "pki.md", "secure-transfer.md"))
     man_pages = ()
     if system == "Windows":
-        installed_files += (binaries / "Configure-Winlink.ps1", docs / "Winlink-Quick-Start.md")
+        installed_files += (binaries / "Configure-Winlink.ps1", docs / "Winlink-Quick-Start.md",
+                            docs / "chat-provider.json")
     else:
         man_root = binaries.parent / "share/man"
         man_pages = (man_root / "man1/linkwise.1", man_root / "man8/linkwise-modemd.8", man_root / "man5/linkwise-station.5")
@@ -208,19 +247,24 @@ def smoke(package, version, station, rocky_bw500_profile=None):
             raise RuntimeError("The installed binaries or guides are missing")
         verify_installed_guide_links(docs)
         verify_installed_man_pages(man_pages)
+        cli_env = None
+        if system == "Windows":
+            installed_files += (windows_chat_provider(binaries, docs),)
+            cli_env = dict(os.environ, PATH=str(Path(os.environ["SystemRoot"]) / "System32"))
         if run(modem, "--version", capture=True).strip() != f"linkwise-modemd {version}":
             raise RuntimeError("The installed modem version does not match the package")
         if system == "Darwin":
             modules = tuple(mac_lib.glob("libaws_lc_fips_*_crypto.dylib"))
             if len(modules) != 1 or modules[0].is_symlink() or not modules[0].is_file():
                 raise RuntimeError("Expected one bundled private crypto module")
-        features = json.loads(run(cli, "pki", "capabilities", capture=True))
-        bundled = system != "Windows"
-        if (features["experimental_pq_chat"] is not bundled
+        features = json.loads(run(cli, "pki", "capabilities", env=cli_env, capture=True))
+        if (features["experimental_pq_chat"] is not True
                 or features["encryption_default"] is not False
-                or features["strict_profile_requires_encryption"] is not bundled):
+                or features["strict_profile_requires_encryption"] is not True):
             raise RuntimeError("Installed chat capabilities or defaults do not match the package")
-        if bundled:
+        if system == "Windows":
+            smoke_windows_chat(cli)
+        else:
             run(sys.executable, "-B", Path(__file__).with_name("test-pq-chat.py"),
                 "--cli", cli, "--plain-only", timeout=90)
         run(cli, "--help")
