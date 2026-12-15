@@ -93,6 +93,29 @@ changes the original build output and verifies that only the staged
 bytes are copied. It also rejects a changed stage and a pre-existing
 test directory.
 
+## ARM64 installed-client evidence
+
+The [ARM64 job at ff425d0](https://github.com/8r4n/linkwise/actions/runs/49474128234/job/152302959478)
+built and installed the standard preview. Two fresh Windows consoles
+passed the unencrypted v2 control. Both strict calling roles completed
+the encrypted handshake, signed text, receipts, offline proof checks
+and shutdown. Each direction reported 13,977 caller bytes and 10,383
+responder bytes. Revocation persisted after restart and attempted list
+rollback. The installed package smoke test passed.
+
+Three native storage tests passed, including locked replacement, exposed
+records and ownership checks. The fourth failed before it could exercise
+the protection. Windows rejected the fixture command `mklink /J alias real`.
+CI correctly withheld the package. This result establishes no positive
+junction test. The [x64 job on that revision](https://github.com/8r4n/linkwise/actions/runs/49474128234/job/152302959810)
+still used the previous DLL search.
+
+The next test uses Windows PowerShell to create a junction with absolute
+paths in a fresh temporary directory. Before testing rejection, it checks
+the junction type and verifies that both the link and its nested child
+resolve to the intended private directories. MSVC cross-checks and
+Clippy passed on both architectures. Native evidence is pending.
+
 ## Native evidence still required
 
 Run the release builds, installation and removal checks, NTFS tests and

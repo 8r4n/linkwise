@@ -201,17 +201,35 @@ fn rejects_directory_junction_at_any_depth() {
     let scratch = tempfile::tempdir().unwrap();
     let root = scratch.path();
     let target = fixture_dir(root.join("real"), false);
-    fixture_dir(target.join("sub"), false);
-    let shell = PathBuf::from(std::env::var_os("SystemRoot").unwrap()).join("System32/cmd.exe");
+    let sub = fixture_dir(target.join("sub"), false);
+    let alias = root.join("alias");
+    assert!(target.is_absolute() && alias.is_absolute());
+    // Keep paths out of the command text and independent of the shell's cwd.
+    let shell = PathBuf::from(std::env::var_os("SystemRoot").unwrap())
+        .join("System32/WindowsPowerShell/v1.0/powershell.exe");
     let status = Command::new(shell)
-        .current_dir(root)
-        .args(["/d", "/c", "mklink", "/J", "alias", "real"])
+        .env("LW_TEST_ALIAS", &alias)
+        .env("LW_TEST_TARGET", &target)
+        .args(["-NoProfile", "-NonInteractive", "-Command"])
+        .arg(
+            r#"$ErrorActionPreference = 'Stop'
+            New-Item -ItemType Junction -Path $env:LW_TEST_ALIAS -Value $env:LW_TEST_TARGET | Out-Null
+            if ((Get-Item -LiteralPath $env:LW_TEST_ALIAS).LinkType -ne 'Junction') {
+                throw 'Expected a directory junction'
+            }"#,
+        )
         .status()
         .unwrap();
-    assert!(status.success());
+    assert!(status.success(), "junction creation failed: {status}");
+    // Confirm that each alias leads to the very same usable private directory.
     let user = User::current().unwrap();
-    directories(&target.join("sub"), &user).unwrap();
-    assert!(directories(&root.join("alias"), &user).is_err());
-    assert!(directories(&root.join("alias/sub"), &user).is_err());
-    fs::remove_dir(root.join("alias")).unwrap();
+    for (direct, linked) in [(target, alias.clone()), (sub, alias.join("sub"))] {
+        directories(&direct, &user).unwrap();
+        assert_eq!(
+            fs::canonicalize(&linked).unwrap(),
+            fs::canonicalize(direct).unwrap()
+        );
+        assert!(directories(&linked, &user).is_err());
+    }
+    fs::remove_dir(alias).unwrap();
 }
