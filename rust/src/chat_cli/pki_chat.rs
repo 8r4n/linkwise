@@ -1,4 +1,4 @@
-//! Signed VarAC DATA records for two PKI-enabled Linkwise clients.
+//! Linkwise chat v2 with signed text and receipts, optionally carried over TLS.
 use std::{collections::VecDeque, io, path::Path};
 
 use base64::{Engine, engine::general_purpose::STANDARD};
@@ -12,9 +12,11 @@ use super::{
 };
 
 const TAG: &[u8] = b"~LWP1~";
+const CHAT_VERSION: u8 = 2;
 const HELLO: &str = "linkwise/chat/hello/1";
 const CHALLENGE: &str = "linkwise/chat/challenge/1";
 const PROOF: &str = "linkwise/chat/proof/1";
+const RECEIPT: &str = "linkwise/chat/receipt/2";
 const UPGRADE_READY: &str = "linkwise/chat/upgrade-ready/1";
 pub(crate) const MESSAGE: &str = "linkwise/chat/message/1";
 
@@ -30,10 +32,20 @@ enum Record {
     Challenge(Signed),
     Proof(Signed),
     Text(Signed),
+    Receipt(Signed),
     Tls(String),
     UpgradeReady(Signed),
     EnrollmentHello([u8; 32]),
     CertificateOffer(CertificateOffer),
+}
+
+// A single TLS read can contain a fragment, one or several DATA records.
+fn protected_records(decoder: &mut codec::Decoder, bytes: &[u8]) -> io::Result<Vec<Record>> {
+    let mut records = Vec::new();
+    decoder.push(bytes, |record| {
+        records.push(serde_json::from_slice(record).map_err(io::Error::from));
+    })?;
+    records.into_iter().collect()
 }
 
 #[derive(Serialize, Deserialize)]
@@ -41,6 +53,7 @@ enum Record {
 struct Hello {
     nonce: [u8; 32],
     encrypted: bool,
+    chat_version: u8,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -49,6 +62,7 @@ struct Transcript {
     caller: [u8; 32],
     responder: [u8; 32],
     encrypted: bool,
+    chat_version: u8,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -57,6 +71,52 @@ struct Message {
     transcript: Transcript,
     sequence: u64,
     text: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    through: Option<u64>,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Receipt {
+    transcript: Transcript,
+    through: u64,
+}
+
+/// Sequence numbers are scoped to the signed transcript. Only the UI advances
+/// delivered, after validating and inserting the peer's text into its window.
+#[derive(Default)]
+struct Receipts {
+    delivered: u64,
+    queued: u64,
+    confirmed: u64,
+    changed: bool,
+}
+
+impl Receipts {
+    fn due(&self) -> bool {
+        self.delivered > self.queued
+    }
+
+    fn confirm(&mut self, through: u64, sent: u64) -> io::Result<()> {
+        if through == 0 || through > sent || through < self.confirmed {
+            return Err(invalid("invalid signed receipt sequence"));
+        }
+        if through > self.confirmed {
+            self.confirmed = through;
+            self.changed = true;
+        }
+        Ok(())
+    }
+
+    fn take(&mut self) -> Option<u64> {
+        std::mem::take(&mut self.changed).then_some(self.confirmed)
+    }
+
+    fn advertised(&self) -> Option<u64> {
+        // Repeat the cumulative value on subsequent text. A lost standalone
+        // receipt can therefore be repaired without resending any text.
+        (self.delivered > 0).then_some(self.delivered)
+    }
 }
 
 enum State {
@@ -97,10 +157,13 @@ pub(super) struct Session {
     upgrade: Upgrade,
     enrolling: bool,
     enrollment: Option<Enrollment>,
-    outbox: VecDeque<Vec<u8>>,
+    outbox: VecDeque<(Vec<u8>, Option<u64>)>,
+    tls_text_sequence: Option<u64>,
+    last_text_sequence: Option<u64>,
     tls: Option<ChatTls>,
     protected_records: codec::Decoder,
     last_proof: Option<Signed>,
+    receipts: Receipts,
 }
 
 fn invalid(message: &'static str) -> io::Error {
@@ -157,18 +220,63 @@ impl Session {
             enrolling,
             enrollment: None,
             outbox: VecDeque::new(),
+            tls_text_sequence: None,
+            last_text_sequence: None,
             tls: None,
             protected_records: codec::Decoder::default(),
             last_proof: None,
+            receipts: Receipts::default(),
         }
     }
 
+    pub fn incomplete(&self) -> bool {
+        self.protected_records.incomplete()
+    }
+
+    pub fn delivered(&mut self) {
+        if let State::Verified { received, .. } = self.state {
+            self.receipts.delivered = received;
+        }
+    }
+
+    pub fn receipt_due(&self) -> bool {
+        !self.upgrading() && self.receipts.due()
+    }
+
+    pub fn queue_receipt(&mut self) -> io::Result<()> {
+        let State::Verified { transcript, .. } = self.state else {
+            return Err(invalid("wait for peer verification"));
+        };
+        if !self.receipt_due() {
+            return Err(invalid("no peer receipt pending"));
+        }
+        let receipt = Receipt {
+            transcript,
+            through: self.receipts.delivered,
+        };
+        let signed = self
+            .pki
+            .sign(RECEIPT, &self.peer, &serde_json::to_vec(&receipt)?)?;
+        self.queue_application(Record::Receipt(signed), None)
+    }
+
+    pub fn take_receipt(&mut self) -> Option<u64> {
+        self.receipts.take()
+    }
+
+    pub fn unconfirmed(&self) -> bool {
+        matches!(self.state, State::Verified { sent, .. } if self.receipts.confirmed < sent)
+    }
+
     pub fn reset(&mut self) {
+        self.receipts = Receipts::default();
         self.peer.clear();
         self.state = State::Idle;
         self.upgrade = Upgrade::Idle;
         self.enrollment = None;
         self.outbox.clear();
+        self.tls_text_sequence = None;
+        self.last_text_sequence = None;
         self.tls = None;
         self.protected_records = codec::Decoder::default();
     }
@@ -209,6 +317,7 @@ impl Session {
                 &serde_json::to_vec(&Hello {
                     nonce,
                     encrypted: self.encrypted,
+                    chat_version: CHAT_VERSION,
                 })?,
             )?;
             self.queue(Record::Hello(signed))?;
@@ -234,14 +343,28 @@ impl Session {
         }
     }
 
+    pub fn has_outbound(&self) -> bool {
+        !self.outbox.is_empty() || self.tls.as_ref().is_some_and(ChatTls::wants_write)
+    }
+
+    /// Only the final modem chunk of user text carries a sequence number.
+    pub fn last_text_sequence(&self) -> Option<u64> {
+        self.last_text_sequence
+    }
+
     pub fn next(&mut self) -> Result<Option<Vec<u8>>, Failure> {
-        if let Some(record) = self.outbox.pop_front() {
+        self.last_text_sequence = None;
+        if let Some((record, sequence)) = self.outbox.pop_front() {
+            self.last_text_sequence = sequence;
             return Ok(Some(record));
         }
         let Some(channel) = &mut self.tls else {
             return Ok(None);
         };
         let bytes = channel.next().map_err(Failure::Encryption)?;
+        if bytes.is_some() && !channel.wants_write() {
+            self.last_text_sequence = self.tls_text_sequence.take();
+        }
         bytes
             .map(|chunk| Self::encode_wire(Record::Tls(STANDARD.encode(chunk))))
             .transpose()
@@ -425,12 +548,8 @@ impl Session {
                 channel.key_exchange()
             ));
         }
-        let mut records = Vec::new();
-        self.protected_records.push(&plaintext, |record| {
-            records.push(serde_json::from_slice(record))
-        })?;
-        for record in records {
-            if let Some(message) = self.verify_message(record?)? {
+        for record in protected_records(&mut self.protected_records, &plaintext)? {
+            if let Some(message) = self.verify_application(record)? {
                 messages.push(message);
             }
         }
@@ -457,15 +576,20 @@ impl Session {
     }
 
     fn queue(&mut self, record: Record) -> io::Result<()> {
+        self.queue_wire(record, None)
+    }
+
+    fn queue_wire(&mut self, record: Record, sequence: Option<u64>) -> io::Result<()> {
         if self.outbox.len() == 2 {
             return Err(invalid("PKI chat queue exceeds the modem limit"));
         }
-        self.outbox.push_back(Self::encode_wire(record)?);
+        self.outbox
+            .push_back((Self::encode_wire(record)?, sequence));
         Ok(())
     }
 
     pub fn send_text(&mut self, text: &str) -> Result<(), Failure> {
-        codec::encode(text).map_err(Failure::Input)?;
+        codec::validate(text).map_err(Failure::Input)?;
         if self.enrolling {
             return Err(Failure::Input(invalid(
                 "This call is for certificate enrollment. Use /cert.",
@@ -489,17 +613,26 @@ impl Session {
             transcript,
             sequence,
             text: text.into(),
+            through: self.receipts.advertised(),
         })?;
         let message = self.pki.sign(MESSAGE, &self.peer, &payload)?;
-        if let Some(channel) = &mut self.tls {
-            let frame = codec::encode_record(&serde_json::to_vec(&message)?)?;
-            channel.send(&frame).map_err(Failure::Input)?;
-        } else {
-            self.queue(Record::Text(message)).map_err(Failure::Input)?;
-        }
+        self.queue_application(Record::Text(message), Some(sequence))
+            .map_err(Failure::Input)?;
         if let State::Verified { sent, .. } = &mut self.state {
             *sent = sequence;
         }
+        Ok(())
+    }
+
+    fn queue_application(&mut self, record: Record, sequence: Option<u64>) -> io::Result<()> {
+        if let Some(channel) = &mut self.tls {
+            // ChatTls refuses new plaintext until it has drained the previous send.
+            channel.send(&codec::encode_record(&serde_json::to_vec(&record)?)?)?;
+            self.tls_text_sequence = sequence;
+        } else {
+            self.queue_wire(record, sequence)?;
+        }
+        self.receipts.queued = self.receipts.delivered;
         Ok(())
     }
 
@@ -536,12 +669,30 @@ impl Session {
         Ok(())
     }
 
-    fn verify_message(&mut self, signed: Signed) -> io::Result<Option<String>> {
+    fn verify_application(&mut self, record: Record) -> io::Result<Option<String>> {
+        let signed = match record {
+            Record::Text(signed) => signed,
+            Record::Receipt(signed) => {
+                let receipt: Receipt = self.verify(RECEIPT, &signed)?;
+                let State::Verified {
+                    transcript, sent, ..
+                } = self.state
+                else {
+                    return Err(invalid("received a receipt before peer verification"));
+                };
+                if receipt.transcript != transcript {
+                    return Err(invalid("signed receipt does not bind this chat"));
+                }
+                self.receipts.confirm(receipt.through, sent)?;
+                return Ok(None);
+            }
+            _ => return Err(invalid("unexpected protected chat record")),
+        };
         let message: Message = self.verify(MESSAGE, &signed)?;
         let State::Verified {
             transcript,
             received,
-            ..
+            sent,
         } = &mut self.state
         else {
             return Err(invalid("received a message before peer verification"));
@@ -549,7 +700,10 @@ impl Session {
         if message.transcript != *transcript || received.checked_add(1) != Some(message.sequence) {
             return Err(invalid("replayed or out-of-order signed message"));
         }
-        codec::encode(&message.text)?;
+        codec::validate(&message.text)?;
+        if let Some(through) = message.through {
+            self.receipts.confirm(through, *sent)?;
+        }
         *received = message.sequence;
         self.last_proof = Some(signed);
         Ok(Some(self.format_message(&self.peer, &message.text)))
@@ -578,6 +732,9 @@ impl Session {
         match (record, &self.state) {
             (Record::Hello(signed), State::AwaitingHello) => {
                 let hello: Hello = self.verify(HELLO, &signed)?;
+                if hello.chat_version != CHAT_VERSION {
+                    return Err(invalid("peer requested a different chat version").into());
+                }
                 if hello.encrypted != self.encrypted {
                     return Err(Failure::Encryption(invalid(
                         "peer requested a different chat protection mode",
@@ -587,6 +744,7 @@ impl Session {
                     caller: hello.nonce,
                     responder: pki::nonce()?,
                     encrypted: self.encrypted,
+                    chat_version: hello.chat_version,
                 };
                 let challenge =
                     self.pki
@@ -597,6 +755,9 @@ impl Session {
             }
             (Record::Challenge(signed), State::AwaitingChallenge(nonce)) => {
                 let transcript: Transcript = self.verify(CHALLENGE, &signed)?;
+                if transcript.chat_version != CHAT_VERSION {
+                    return Err(invalid("peer requested a different chat version").into());
+                }
                 if transcript.caller != *nonce {
                     return Err(invalid("peer challenge does not bind this chat").into());
                 }
@@ -655,16 +816,87 @@ impl Session {
                     _ => Err(invalid("repeated encryption request").into()),
                 }
             }
-            (Record::Text(signed), State::Verified { .. })
+            (record @ (Record::Text(_) | Record::Receipt(_)), State::Verified { .. })
                 if !self.encrypted
                     && matches!(self.upgrade, Upgrade::Idle | Upgrade::Requested) =>
             {
-                Ok(self.verify_message(signed)?)
+                Ok(self.verify_application(record)?)
             }
-            (Record::Text(_), State::Verified { .. }) => Err(Failure::Encryption(invalid(
-                "received a message in the wrong protection mode",
-            ))),
+            (Record::Text(_) | Record::Receipt(_), State::Verified { .. }) => Err(
+                Failure::Encryption(invalid("received a message in the wrong protection mode")),
+            ),
             _ => Err(invalid("unexpected PKI record").into()),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn receipts_are_cumulative_idempotent_and_do_not_ack_themselves() {
+        let mut receipts = Receipts::default();
+        receipts.confirm(1, 4).unwrap();
+        receipts.confirm(3, 4).unwrap();
+        assert_eq!(receipts.take(), Some(3));
+        receipts.confirm(3, 4).unwrap();
+        assert_eq!(receipts.take(), None);
+        assert_eq!(receipts.advertised(), None);
+        assert!(!receipts.due());
+    }
+
+    #[test]
+    fn zero_future_and_regressive_receipts_cannot_change_delivery() {
+        let mut receipts = Receipts::default();
+        assert!(receipts.confirm(0, 0).is_err());
+        assert!(receipts.confirm(1, 0).is_err());
+        receipts.confirm(2, 2).unwrap();
+        assert!(receipts.confirm(1, 2).is_err());
+        assert!(receipts.confirm(3, 2).is_err());
+        assert_eq!(receipts.take(), Some(2));
+        assert_eq!(receipts.take(), None);
+    }
+
+    #[test]
+    fn later_replies_repeat_a_lost_receipt_without_an_extra_ack() {
+        let mut receipts = Receipts::default();
+        assert_eq!(receipts.advertised(), None);
+        receipts.delivered = 2;
+        assert!(receipts.due());
+        receipts.queued = receipts.delivered;
+        assert!(!receipts.due());
+        assert_eq!(receipts.advertised(), Some(2));
+        receipts.delivered = 3;
+        assert!(receipts.due());
+        assert_eq!(receipts.advertised(), Some(3));
+    }
+
+    #[test]
+    fn incomplete_protected_receipts_wait_for_every_byte() {
+        let body = br#"{"type":"receipt","value":{"from":"A","to":"B","data":"","signature":""}}"#;
+        let wire = codec::encode_record(body).unwrap();
+        for split in 1..wire.len() {
+            let mut decoder = codec::Decoder::default();
+            assert!(
+                protected_records(&mut decoder, &wire[..split])
+                    .unwrap()
+                    .is_empty()
+            );
+            assert!(decoder.incomplete());
+            let records = protected_records(&mut decoder, &wire[split..]).unwrap();
+            assert!(matches!(records.as_slice(), [Record::Receipt(_)]));
+            assert!(!decoder.incomplete());
+        }
+    }
+
+    #[test]
+    fn signed_handshake_requires_an_explicit_version() {
+        let hello = serde_json::json!({ "nonce": vec![0u8; 32], "encrypted": true });
+        let challenge = serde_json::json!({
+            "caller": vec![1u8; 32], "responder": vec![2u8; 32], "encrypted": true,
+        });
+        assert!(serde_json::from_value::<Hello>(hello).is_err());
+        assert!(serde_json::from_value::<Transcript>(challenge).is_err());
     }
 }

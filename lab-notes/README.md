@@ -105,3 +105,9 @@ The [first BW500 host implementation](2026-12-14-varac-host.md) records
 the versioned endpoint, private managed attachment, virtual handoff and
 binary transfer tests. It also separates one replayed reception from
 independent decoder evidence.
+
+## Native chat delivery, 15 December 2026
+
+The [two-terminal BW500 bench](2026-12-15-chat-v2.md) distinguishes
+literal text, modem acknowledgments, peer receipts and an incomplete
+incoming record. It documents the boundary with VarAC text mode.

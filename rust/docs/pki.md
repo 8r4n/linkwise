@@ -240,8 +240,14 @@ linkwise pki verify-chat station-pki.json message-proof.json
 The JSON output identifies the signing callsign and recipient and includes the
 signed session identifiers, sequence number, and text. This is evidence of
 what the station key signed. It does not establish who was at the keyboard,
-the signing time, or whether the recipient read the message. Linkwise does
-not generate signed delivery receipts or trusted timestamps.
+the signing time, or whether the recipient read the message.
+
+In chat v2, a signed reply can include `through`, the highest contiguous
+message number accepted from the other endpoint. A standalone `/ack`
+uses the signed `linkwise/chat/receipt/2` domain and the same call
+transcript. It is checked live and leaves the latest text proof intact.
+Encryption keeps both forms inside the TLS session. Neither form provides
+a trusted timestamp. See [chat delivery](chat.md#how-to-confirm-delivery).
 
 ## Radio email
 

@@ -42,13 +42,19 @@ python3 tools/test-varac-peer.py rust/target/debug/linkwise \
 4. The runner submits a 1,024-byte line plus Enter in one terminal write.
    The peer receives the exact frame without another keystroke. A 1,025-byte
    line stays in the draft for correction and the peer receives nothing.
-5. The terminal disconnects. The peer calls back on the same sockets and
-   both applications exchange fresh text. The terminal rejects a non-ASCII
-   draft. The peer disconnects and the terminal restores its settings on exit.
-6. A fresh pair completes only the six BW500 setup bursts. The runner
+5. The peer sends a complete line and the first seven bytes of a 14-byte
+   message together. The terminal displays the complete line and warns on
+   disconnect that it discarded a record. The fragment stays hidden.
+6. The peer calls back on the same sockets and both applications exchange
+   fresh text. The terminal rejects a non-ASCII draft. The peer disconnects
+   and the terminal restores its settings on exit.
+7. A fresh pair repeats the interrupted record case with a sudden loss
+   of the virtual cable. The terminal exits with an error that includes
+   the warning about the discarded record.
+8. Another pair completes only the six BW500 setup bursts. The runner
    withholds further waveforms and closes the cable with text pending.
    The terminal must report unconfirmed delivery and exit with an error.
-   A cable-closed diagnostic is expected during this negative control.
+   Cable-closed diagnostics are expected during these two negative controls.
 
 The runner prints SHA-256 digests for both executables and the profile,
 one result per call direction and a final pass message. Unexpected bytes,
@@ -60,3 +66,26 @@ This covers a limited text subset on a clean virtual cable. It does not
 exercise a stock VarAC client, another modem implementation, RF, automatic
 frequency changes, signed chat or file delivery. A successful run alone
 cannot establish interoperability with a particular third-party version.
+
+## Two native terminals
+
+Use the same prerequisites, build and profile for the paired terminal test.
+
+~~~sh
+python3 tools/test-varac-chat.py rust/target/debug/linkwise \
+  rust/target/debug/linkwise-modemd "$profile"
+~~~
+
+Both terminals wait for the native Chat v2 handshake. The receiving
+terminal displays `&IT&` and `<SFAB>` as individual messages, followed by
+a sentence quoting both markers. These strings have control meanings
+in VarAC mode. A longer reply carries a peer receipt for the first three
+lines, then `/ack` confirms the reply without sending another line of text.
+The test checks terminal resizing, a fresh handshake and a reset to
+message number one when the other station reconnects. The final text
+reaches the other screen, but the sender disconnects before the peer can
+confirm it. The terminal reports the numbered modem acknowledgment and
+leaves delivery unconfirmed. Both terminals restore their settings on exit.
+Append
+`--host-profile varac-v1` to select that modem host interface on both
+ends. This option leaves the chat application in native mode.

@@ -288,6 +288,10 @@ impl ChatTls {
         self.connection.next()
     }
 
+    pub fn wants_write(&self) -> bool {
+        self.connection.wants_write()
+    }
+
     pub fn send(&mut self, plaintext: &[u8]) -> io::Result<()> {
         if !self.ready || self.connection.wants_write() {
             return Err(other("wait for encrypted chat to finish sending"));

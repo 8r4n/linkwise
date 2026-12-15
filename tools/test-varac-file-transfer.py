@@ -72,6 +72,7 @@ def file_pair(args, scenario):
             sender.enter(f"/connect {calls[1]}")
             for terminal in terminals:
                 terminal.expect("Connected at BW500")
+                terminal.expect("Chat v2 ready")
             sender.enter("Chat after failed handoff")
             receiver.expect(f"<{calls[0]:9}   > Chat after failed handoff")
             sender.enter("/disconnect")
@@ -94,6 +95,7 @@ def file_pair(args, scenario):
             sender.enter(f"/connect {calls[1]}")
             for terminal in terminals:
                 terminal.expect("Connected at BW500")
+                terminal.expect("Chat v2 ready")
             sender.enter(f"/sendfile {original}")
             sender.expect("File 1 awaiting approval")
             receiver.expect("File 1 offered")
@@ -105,6 +107,7 @@ def file_pair(args, scenario):
             sender.enter(f"/sendfile {retry}")
             receiver.expect("File 1 offered: accepted sample.bin")
             receiver.enter(f"/accept 1 {destination}")
+            sender.expect("Base64 bytes queued, awaiting receipt")
             receiver.expect("Received file 1", seconds=120)
             sender.expect("File 1 confirmed by peer", seconds=120)
             sender.enter("Chat after file transfer")

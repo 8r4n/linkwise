@@ -1,5 +1,21 @@
 #!/usr/bin/env python3
-"""Exercise shared PKI with Winlink mail and interactive BW500 chat."""
+r"""Exercise shared PKI with Winlink mail and interactive BW500 chat.
+
+Run on a POSIX host with Python 3, openssl on PATH, a secure-transfer build
+of Linkwise, linkwise-modemd, and the BW500 level 4 fixture. For example,
+
+    python3 tools/test-pki.py rust/target/debug/linkwise \
+        rust/target/debug/linkwise-modemd \
+        reference/vara/fixtures/level4/bw500-level4.json --receipts-only
+
+This focused run issues temporary credentials and verifies signed and TLS
+chat through two real CLI sessions over loopback virtual audio. It checks
+reply receipts, explicit /ack, signed proofs and rejection of mixed modes.
+It also disconnects during a multi-chunk TLS send and verifies that the
+peer got the full text while the sender correctly reports no peer receipt.
+A pass prints a summary for each check. RF, FIPS compliance and human
+read status are outside the scope of this bench.
+"""
 
 import argparse
 import base64
@@ -170,7 +186,31 @@ def chat_stations(stack, args, options):
             for call, port, flags in zip(CALLS, ports, options)]
 
 
-def chat(args, configs, encrypted):
+def encrypted_disconnect(args, configs, a, b, transcript):
+    # JSON escaping and the signature envelope force a second TLS wire chunk.
+    # Submit both lines together so the call must drain before disconnecting.
+    text = 'Drain check ' + '"' * 960 + ' complete'
+    a.expect(f"connected {CALLS[1]} | listen off | verified, encrypted")
+    a.enter(text + "\r/disconnect")
+    a.expect("draining | listen off | TX pending")
+    a.expect("Modem acknowledged queued text #2", seconds=180)
+    a.expect(f"{CALLS[1]} left the chat")
+    a.expect("Delivery unconfirmed. Nothing will be resent.")
+    b.expect(f"<{CALLS[0]:9} |E> Drain check", seconds=90)
+    b.expect(f"{CALLS[0]} disconnected")
+    proof = configs[1].parent / "drain-proof.json"
+    b.enter(f"/proof {proof}")
+    # Synchronize with the new export even if the first /proof is still
+    # visible in the scrollback on a terminal redraw.
+    b.enter("/who")
+    b.expect("No peer connected.")
+    assert len(proof.read_bytes()) > 2304
+    delivered = json.loads(run(args.cli, "pki", "verify-chat", configs[1], proof).stdout)
+    assert delivered["verified_sender"] == CALLS[0]
+    assert delivered["message"] == dict(transcript=transcript, sequence=2, text=text, through=1)
+
+
+def chat(args, configs, encrypted, *, receipts=False):
     with ExitStack() as stack:
         flags = ["--encrypt"] if encrypted else []
         a, b = chat_stations(stack, args, [["--pki", str(config), *flags] for config in configs])
@@ -188,6 +228,8 @@ def chat(args, configs, encrypted):
         indicator = "|E" if encrypted else "|V"
         a.enter("First authenticated line")
         a.expect(f"<{CALLS[0]:9} {indicator}> First authenticated line")
+        if receipts:
+            a.expect("Modem acknowledged queued text #1", seconds=90)
         b.expect(f"<{CALLS[0]:9} {indicator}> First authenticated line", seconds=90)
         proof = configs[1].parent / ("encrypted-chat-proof.json" if encrypted else "signed-chat-proof.json")
         b.enter(f"/proof {proof}")
@@ -196,19 +238,49 @@ def chat(args, configs, encrypted):
         record = json.loads(verified.stdout)
         assert record["verified_sender"] == CALLS[0]
         assert record["message"]["text"] == "First authenticated line"
+        if receipts:
+            assert record["message"]["transcript"]["chat_version"] == 2
+            assert record["message"]["transcript"]["encrypted"] == encrypted
+            assert record["message"]["sequence"] == 1
+            assert "through" not in record["message"]
         stored = json.loads(proof.read_bytes())
         stored["signature"] = "AA=="
         proof.write_text(json.dumps(stored))
         rejected = run(args.cli, "pki", "verify-chat", configs[1], proof, check=False)
         assert rejected.returncode != 0 and not rejected.stdout
         b.enter("Authenticated reply")
+        if receipts:
+            b.expect("Modem acknowledged queued text #1", seconds=90)
         a.expect(f"<{CALLS[1]:9} {indicator}> Authenticated reply", seconds=90)
-        a.enter("/disconnect")
-        a.expect(f"{CALLS[1]} left the chat")
-        b.expect(f"{CALLS[0]} disconnected")
+        if receipts:
+            a.expect("Peer received through #1")
+            reply_proof = proof.with_name("reply-" + proof.name)
+            a.enter(f"/proof {reply_proof}")
+            a.expect("Saved signed message")
+            reply = json.loads(run(args.cli, "pki", "verify-chat", configs[0], reply_proof).stdout)
+            assert reply["verified_sender"] == CALLS[1]
+            assert reply["message"]["transcript"] == record["message"]["transcript"]
+            assert reply["message"]["text"] == "Authenticated reply"
+            assert reply["message"]["through"] == 1
+            a.enter("/ack")
+            a.expect("Receipt queued")
+            b.expect("Peer received through #1", seconds=90)
+            b.enter("/ack")
+            b.expect("No receipt due")
+        if receipts and encrypted:
+            encrypted_disconnect(args, configs, a, b, record["message"]["transcript"])
+        else:
+            a.enter("/disconnect")
+            a.expect(f"{CALLS[1]} left the chat")
+            b.expect(f"{CALLS[0]} disconnected")
         for terminal in (a, b):
             terminal.quit()
-    print(f"chat ({'encrypted' if encrypted else 'signed'}): mutual authentication, exact text, and tamper-checked proof export")
+    summary = "mutual authentication, exact text, and tamper-checked proof export"
+    if receipts:
+        summary += ", signed reply receipt and explicit /ack"
+        if encrypted:
+            summary += ", multi-chunk drain without a final peer receipt"
+    print(f"chat ({'encrypted' if encrypted else 'signed'}): {summary}", flush=True)
 
 
 def rejected_chat(args, configs, encrypted):
@@ -221,12 +293,12 @@ def rejected_chat(args, configs, encrypted):
         if encrypted:
             b.expect(f"<{CALLS[0]:9} |F> Encryption failed", seconds=90)
         else:
-            a.expect("Connected at BW500")
-            a.enter("Unsigned text")
+            # Native v2 sends its unsigned hello before allowing user text.
             b.expect(f"<{CALLS[0]:9} |X> Verification failed", seconds=90)
+            b.expect("peer sent an unsigned record")
         b.expect("Disconnected")
         b.quit()
-    print("chat: rejected mismatched encryption mode" if encrypted else "chat: rejected unsigned text")
+    print("chat: rejected mismatched encryption mode" if encrypted else "chat: rejected unsigned hello")
 
 
 def chat_encryption_upgrade(args, configs, provisioned):
@@ -422,7 +494,7 @@ def revocation_refresh(args, directory, configs):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("cli")
     parser.add_argument("modem")
     parser.add_argument("profile")
@@ -432,7 +504,11 @@ if __name__ == "__main__":
     parser.add_argument("--skip-chat", action="store_true")
     parser.add_argument("--enrollment-only", action="store_true")
     parser.add_argument("--pqc-upgrade-only", action="store_true")
+    parser.add_argument("--receipts-only", action="store_true",
+                        help="run just the signed and TLS chat delivery checks")
     args = parser.parse_args()
+    if args.receipts_only and (args.skip_chat or args.enrollment_only or args.pqc_upgrade_only):
+        parser.error("--receipts-only requires a standalone run")
     if bool(args.openssl_fips) != bool(args.openssl_config):
         parser.error("supply both OpenSSL FIPS arguments for encrypted tests")
     with ExitStack() as stack:
@@ -444,6 +520,16 @@ if __name__ == "__main__":
         issue(directory)
         configs = [profile(directory, call, peer, args.openssl_fips, args.openssl_config)
                    for call, peer in (CALLS, CALLS[::-1])]
+        if args.receipts_only:
+            for config in configs:
+                document = json.loads(config.read_text())
+                document["allow_chat_encryption"] = True
+                config.write_text(json.dumps(document))
+                run(args.cli, "pki", "check", config)
+            for encrypted in (False, True):
+                chat(args, configs, encrypted, receipts=True)
+                rejected_chat(args, configs, encrypted)
+            raise SystemExit
         if args.pqc_upgrade_only:
             for config in configs:
                 document = json.loads(config.read_text())

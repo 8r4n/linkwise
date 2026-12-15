@@ -28,18 +28,6 @@ def message(call, text):
 
 
 class Terminal(chat["Chat"]):
-    def rows(self, *texts):
-        """Match in order within one redraw, so old notices cannot confirm new text."""
-        pattern = re.compile(b".*?".join(re.escape(t.encode()) for t in texts), re.DOTALL)
-
-        def ready():
-            start = self.output.rfind(b"\x1b[2J")
-            return self.eof or pattern.search(self.output, max(0, start))
-
-        with self.changed:
-            if not self.changed.wait_for(ready, WAIT) or self.eof:
-                raise AssertionError(f"missing {texts!r} in terminal tail {self.output[-1500:]!r}")
-
     def hidden(self, *texts):
         with self.changed:
             for text in texts:
@@ -146,9 +134,14 @@ def local_calls(terminal, peer):
     terminal.rows(f"Peer: {PEER} (connected)")
     print("Full-length paste passed. The longer draft stayed local.", flush=True)
 
+    # Only the first of these two records is complete. Dropping the second
+    # must be visible and its bytes must never seed the next call.
+    peer.send(record("Before interruption") + b"14 Partial")
+    terminal.rows(message(PEER, "Before interruption"))
     terminal.enter("/disconnect")
     peer.expect("DISCONNECTED")
-    terminal.rows(f"{PEER} left the chat")
+    terminal.rows("Incomplete incoming record discarded.", f"{PEER} left the chat")
+    terminal.hidden("Partial")
     terminal.enter("/who")
     terminal.rows("No peer connected.")
     peer.quiet()
@@ -180,7 +173,7 @@ def peer_calls(terminal, peer):
     print("Peer caller passed reconnect, idle terminal reply and remote disconnect.", flush=True)
 
 
-def open_pair(stack, args):
+def open_pair(stack, args, *, relay=True):
     local, remote = [bench.start_station(stack, args.modem, args.profile, call, 500)
                      for call in (LOCAL, PEER)]
     audio = stack.enter_context(socket.create_connection(("127.0.0.1", local[2]), timeout=WAIT))
@@ -188,12 +181,32 @@ def open_pair(stack, args):
     for command in (f"MYCALL {PEER}", "P2P SESSION", "BW500", "LISTEN OFF"):
         peer.command(command)
     terminal = Terminal(stack, args.cli, LOCAL, local, options=("--varac",))
+    if relay:
+        for source, target in ((audio, peer.audio), (peer.audio, audio)):
+            threading.Thread(target=chat["relay"], args=(source, target), daemon=True).start()
     return terminal, peer, audio
+
+
+def drop_incomplete(args):
+    with ExitStack() as stack:
+        terminal, peer, audio = open_pair(stack, args)
+        peer.command("LISTEN ON")
+        terminal.enter(f"/connect {PEER}")
+        peer.expect(f"CONNECTED {LOCAL} {PEER} 500")
+        terminal.rows("Connected at BW500")
+        peer.send(record("Before cable loss") + b"14 Partial")
+        terminal.rows(message(PEER, "Before cable loss"))
+        audio.shutdown(socket.SHUT_RDWR)
+        if terminal.process.wait(timeout=10) <= 0:
+            raise AssertionError("expected an error exit on cable loss")
+        terminal.hidden("Partial")
+        terminal.expect("Incomplete incoming record discarded.", seconds=10)
+    print("Cable loss reported an incomplete incoming record.", flush=True)
 
 
 def drop_pending(args):
     with ExitStack() as stack:
-        terminal, peer, audio = open_pair(stack, args)
+        terminal, peer, audio = open_pair(stack, args, relay=False)
         peer.command("LISTEN ON")
         terminal.enter(f"/connect {PEER}")
         # Relay only the six setup bursts, as in bench.establish_bw500.
@@ -225,9 +238,7 @@ def main():
     for name, path in vars(args).items():
         print(name, sha256(path.read_bytes()).hexdigest(), flush=True)
     with ExitStack() as stack:
-        terminal, peer, audio = open_pair(stack, args)
-        for source, target in ((audio, peer.audio), (peer.audio, audio)):
-            threading.Thread(target=chat["relay"], args=(source, target), daemon=True).start()
+        terminal, peer, _ = open_pair(stack, args)
         terminal.enter("/who")  # Ensure Crossterm is polling before the first resize.
         terminal.expect("No peer connected.")
         terminal.resize(1100, rows=48)  # Keep long lines intact for exact display checks.
@@ -236,6 +247,7 @@ def main():
         peer_calls(terminal, peer)
         terminal.hidden("&IT&", "<S:VC>", "<Q>", "blocked.bin", "blocked-pki", "File 1 offered")
         terminal.quit()
+    drop_incomplete(args)
     drop_pending(args)
     print("Passed both directions with the synthetic text peer. No stock client was run.")
 

@@ -17,15 +17,42 @@ linkwise chat YOURCALL
 
 The modem starts with listening off in chat. To receive a direct call, enter
 `/listen on`. To originate one, enter `/connect PEERCALL`. Once the peer
-window opens, type a line and press Enter. The status line shows the active
-peer and whether an outgoing line is pending. The modem acknowledgment
-confirms transport progress. It cannot confirm what the other operator sees.
+window opens, wait for `Chat v2 ready` before typing a line and pressing
+Enter. With `--pki`, wait for the verified peer notice. Use the current
+client at both ends. Ordinary Linkwise calls now require v2. Earlier
+native clients cannot join. To call a VarAC operator, start the client in
+[VarAC text mode](#chat-with-a-varac-operator) before connecting.
 
 Use `/disconnect` to end the call or `/quit` (also Ctrl-C) to close the
 session and release the modem. When coordinating a direct bench call with
 VarAC, use BW500 and select a regular operating frequency in VarAC to avoid
 its calling-frequency QSY exchange. Use virtual audio with CAT, PTT, CQ,
 beacons, and reporting disabled during a radio-free test.
+
+## How to confirm delivery
+
+On a native call, send a line such as `&IT&` or `<SFAB>`. Both appear as
+ordinary text. Only a file command can start a transfer. Numbering starts
+at one in each direction and resets on the next call.
+
+| Terminal indication | Meaning |
+| --- | --- |
+| Local echo and `TX pending` | Your station queued the line. |
+| `Modem acknowledged queued text #2` | The modem cleared your second line. Peer confirmation can arrive separately. |
+| `Peer received through #2` | The other application reports accepting your first two lines into the peer window. |
+| `Delivery unconfirmed` | No matching confirmation arrived before the call ended. The text may have arrived. |
+| `Incomplete incoming record discarded` | The incoming stream ended partway through a record. Its contents are discarded. |
+
+Your next reply automatically confirms all peer text accepted so far.
+If you have nothing to add, type `/ack` in the peer window. This sends
+one cumulative receipt when one is due. Silence generates no receipt
+traffic and a receipt never triggers another receipt. Let the modem
+finish before leaving. Disconnecting does not send an automatic receipt.
+
+A receipt says nothing about whether a person read the message. Plain
+receipts are unauthenticated. Both [signed and TLS calls](pki.md)
+verify the sender and bind receipts to that call. To understand which
+records can cross a connection, see the [v2 format](chat-v2.md).
 
 ## Chat with a VarAC operator
 
@@ -94,6 +121,7 @@ on both stations.
 
 | Command or key | Effect |
 | --- | --- |
+| `/ack` | Confirm accepted native text when no reply is planned. Unavailable in VarAC mode. |
 | `/status` | Show the link and listen state in the current window. |
 | `/who` | Show your callsign and the current peer. In the Status window, show the active call. |
 | `/window N` or Alt+0–9 | Select a numbered window. Window 0 is status. An asterisk indicates activity in another window. |
@@ -189,8 +217,12 @@ python3 tools/test-varac-chat.py rust/target/debug/linkwise rust/target/debug/li
 ~~~
 
 This exercises the same terminal program and BW500 modem code used by the
-client workflow. The bench sends short text and a reply spanning more than
-one modem delivery and checks acknowledgment, disconnect, and terminal restore.
+client workflow. The bench checks literal controls, a compressible reply, cumulative
+receipts, the final `/ack`, an unanswered line, reconnect and terminal
+restoration. For signed and encrypted checks, rebuild with
+`--features secure-transfer` and run
+`python3 tools/test-pki.py rust/target/debug/linkwise rust/target/debug/linkwise-modemd "$profile" --receipts-only`.
+The latter needs OpenSSL on PATH for temporary test credentials.
 
 ## Troubleshoot
 
