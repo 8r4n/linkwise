@@ -1122,13 +1122,24 @@ impl<'a> Engine<'a> {
                 {
                     // Repeat the actual verdict. A generic same-rate query answer
                     // would lose a gear change if the original reply dropped.
+                    let last = self.rates.as_ref().and_then(|r| r.last_reply);
+                    if self.virtual_rates(cable) && !self.rejected_over {
+                        // After a lost full DATA burst the peer asks for the
+                        // other parity. Our cached verdict belongs to the
+                        // previous over. A closing ACK is never alternate.
+                        let alternate = matches(Message::Bw500AlternateQuery, &link.called)
+                            || matches(Message::Bw500AlternateQueryShort, &link.called);
+                        if alternate != last.is_some_and(|(_, parity)| parity) {
+                            return Ok(());
+                        }
+                    }
                     let answer = if self.rejected_over {
                         Message::DataReply {
                             responder: !local_caller,
                             step: Bw500IntermediateReply::NotDelivered,
                         }
                         .synthesize_on(&link.called, bandwidth)
-                    } else if let Some(step) = self.rates.as_ref().and_then(|r| r.last_reply) {
+                    } else if let Some((step, _)) = last {
                         Message::DataReply {
                             responder: !local_caller,
                             step,

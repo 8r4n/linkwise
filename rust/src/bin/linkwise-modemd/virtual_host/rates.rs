@@ -8,7 +8,8 @@ pub(super) struct Session {
     pub next_receive: u8,
     pub max: u8,
     pub transfer: Option<Transfer>,
-    pub last_reply: Option<Bw500IntermediateReply>,
+    // The second field selects the alternate query for even numbered full overs.
+    pub last_reply: Option<(Bw500IntermediateReply, bool)>,
     pub last_full_audio: Option<[u8; 32]>,
 }
 
@@ -30,6 +31,7 @@ pub(super) struct Transfer {
     pub outstanding: Option<Over>,
     pub retries: u8,
     top_singles: u8,
+    late_answers: u8,
 }
 
 pub(super) struct Over {
@@ -47,6 +49,7 @@ impl Transfer {
             outstanding: None,
             retries: 0,
             top_singles: 0,
+            late_answers: 0,
         }
     }
 
@@ -127,6 +130,32 @@ impl Transfer {
         self.level = next_level;
     }
 
+    // A virtual cable preserves order within each direction. A delayed
+    // direct ACK can cross one or both queries, whose expanded replies
+    // lack a sequence number. Never credit those to the following over,
+    // even when it too has timed out. A fresh direct answer drains the
+    // ambiguity. If a reply was lost, prefer exhausting the bounded
+    // queries to guessing which bytes the peer accepted.
+    fn accept_answer(&mut self, phase: Phase, expanded: bool, greeting: bool) -> bool {
+        if expanded {
+            if phase == Phase::DataAck && !greeting {
+                return false;
+            }
+            if self.late_answers > 0 {
+                self.late_answers -= 1;
+                return false;
+            }
+        }
+        self.late_answers = match phase {
+            // Suppress one late or duplicated answer after a query.
+            // A direct ACK can cross both scheduled queries.
+            Phase::IntermediateQueryLong if !expanded => 2,
+            Phase::IntermediateQueryShort | Phase::IntermediateQueryLong => 1,
+            _ => 0,
+        };
+        true
+    }
+
     pub fn rejected(&mut self) -> bool {
         self.retries += 1;
         self.top_singles = 0;
@@ -150,42 +179,55 @@ impl Engine<'_> {
         let link = self.session.as_ref().unwrap();
         let caller_sends = link.caller == self.local;
         let bw = self.mode.bandwidth();
-        let answered = |reply: Reply| {
+        let virtual_rates = self.virtual_rates(cable);
+        let direct = |reply: Reply| {
             reply
                 .find_on(&link.called, caller_sends, samples, start, bw)
-                .is_some()
-                || Message::DataReply {
-                    responder: caller_sends,
-                    step: reply,
-                }
-                .find_on(&link.called, samples, start, bw)
                 .is_some()
         };
         let session_control =
             |message: Message| message.find_on(&link.called, samples, start, bw).is_some();
+        let expanded = |step| {
+            session_control(Message::DataReply {
+                responder: caller_sends,
+                step,
+            })
+        };
         let querying = self.phase != Phase::DataAck;
         let rates = self.rates.as_mut().unwrap();
         let tx = rates.transfer.as_mut().expect("answer requires a delivery");
-        let over = tx
+        let closing = tx
             .outstanding
             .as_ref()
-            .expect("answer requires a keyed over");
-        let nak = answered(Reply::NotDelivered)
+            .expect("answer requires a keyed over")
+            .closing;
+        let direct_nak = direct(Reply::NotDelivered);
+        let expanded_nak = !direct_nak && expanded(Reply::NotDelivered);
+        let nak = direct_nak
+            || expanded_nak
             || querying
                 && (session_control(Message::QueryMissingData)
                     || session_control(Message::Bw500DataNakQuery))
             || !caller_sends && session_control(Message::Bw500CallerDataNak);
-        if nak {
-            if !tx.rejected() {
+        let reconfirm = self.retry_on_confirm
+            && session_control(Message::ConfirmAt(link.responder_first_level.max(4)));
+        if nak || reconfirm {
+            if virtual_rates {
+                if nak && !tx.accept_answer(self.phase, expanded_nak, self.retry_on_confirm) {
+                    return Ok(true);
+                }
+                // send_over will count the retry. Its query must still
+                // refer to the same unacknowledged full over.
+                if !closing {
+                    self.intermediate_transmissions -= 1;
+                }
+            }
+            if nak && !tx.rejected() {
                 self.fail_delivery(cable, "peer refused the negotiated DATA retries")
                     .await?;
                 return Ok(true);
             }
-        } else if self.retry_on_confirm
-            && session_control(Message::ConfirmAt(link.responder_first_level.max(4)))
-        {
-            self.retry_on_confirm = false;
-        } else if over.closing {
+        } else if closing {
             let ack = if caller_sends {
                 control::find_connected_ack(bw, &link.caller, samples, start)
             } else {
@@ -199,15 +241,27 @@ impl Engine<'_> {
             self.acknowledge_delivery(cable).await?;
             return Ok(true);
         } else {
-            let step = Reply::LEVEL_STEPS
-                .into_iter()
-                .find_map(|(reply, step)| answered(reply).then_some(step));
-            let step = step.or_else(|| {
-                (querying && session_control(Message::Bw500IntermediateQueryAck)).then_some(0)
+            let answer = Reply::LEVEL_STEPS.into_iter().find_map(|(reply, step)| {
+                if direct(reply) {
+                    Some((step, false))
+                } else {
+                    expanded(reply).then_some((step, true))
+                }
             });
-            let Some(next) = step.and_then(|step| tx.level.checked_add_signed(step)) else {
+            let Some((step, from_query)) = answer.or_else(|| {
+                (!virtual_rates && querying && session_control(Message::Bw500IntermediateQueryAck))
+                    .then_some((0, true))
+            }) else {
                 return Ok(false);
             };
+            let Some(next) = tx.level.checked_add_signed(step) else {
+                return Ok(false);
+            };
+            if virtual_rates && !tx.accept_answer(self.phase, from_query, self.retry_on_confirm) {
+                // The control was consumed. Do not scan it again as a
+                // different candidate from the same virtual waveform.
+                return Ok(true);
+            }
             tx.delivered(Session::available(next, rates.max), rates.max);
             self.report_buffer()?;
         }
@@ -277,7 +331,7 @@ impl Engine<'_> {
             && self.last_received.is_some()
             && fingerprint.is_some()
             && rates.last_full_audio == fingerprint
-            && let Some(step) = rates.last_reply
+            && let Some((step, _)) = rates.last_reply
         {
             self.rejected_over = false;
             return Ok(step.synthesize_on(&link.called, responder, bw));
@@ -308,6 +362,8 @@ impl Engine<'_> {
         }
         let role = if responder { "responder" } else { "caller" };
         eprintln!("BW{width} virtual {role} accepted DATA level {level}");
+        let alternate =
+            self.last_received.is_some() && rates.last_reply.is_some_and(|(_, last)| !last);
         self.receive_bytes.extend(bytes);
         self.last_received = Some((level, frames.pop().unwrap()));
         self.rejected_over = false;
@@ -331,7 +387,7 @@ impl Engine<'_> {
         } else {
             Reply::SameLevel
         };
-        rates.last_reply = Some(step);
+        rates.last_reply = Some((step, alternate));
         rates.next_receive = (level + 1).min(rates.max);
         let answer = if self.phase == Phase::ConfirmAck && !responder {
             Message::DataReply {
@@ -350,6 +406,42 @@ impl Engine<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn query_answers_cannot_retire_the_next_over() {
+        use Phase::{DataAck, IntermediateQueryLong as Long, IntermediateQueryShort as Short};
+
+        for (phase, expanded) in [(Short, false), (Long, false), (Short, true), (Long, true)] {
+            let payload = [0; 130];
+            let mut tx = Transfer::new(4, payload.len());
+            tx.prepare(500, 4, "W9SSJ", &payload).unwrap();
+            assert!(tx.accept_answer(phase, expanded, false));
+            tx.delivered(4, 4);
+            tx.prepare(500, 4, "W9SSJ", &payload).unwrap();
+            assert!(!tx.accept_answer(DataAck, true, false));
+            assert!(!tx.accept_answer(Short, true, false));
+            // Only a direct ACK crossing both queries can leave two
+            // expanded answers outstanding on the ordered virtual cable.
+            assert_eq!(
+                tx.accept_answer(Long, true, false),
+                phase != Long || expanded
+            );
+            assert_eq!(tx.offset, 43);
+            assert!(tx.outstanding.is_some());
+        }
+    }
+
+    #[test]
+    fn greeting_and_fresh_direct_answers_preserve_query_recovery() {
+        use Phase::{DataAck, IntermediateQueryShort as Short};
+
+        let mut tx = Transfer::new(4, 130);
+        assert!(!tx.accept_answer(DataAck, true, false));
+        assert!(tx.accept_answer(DataAck, true, true));
+        assert!(tx.accept_answer(Short, true, false));
+        assert!(tx.accept_answer(DataAck, false, false));
+        assert!(tx.accept_answer(Short, true, false));
+    }
+
     #[test]
     fn fit_hints_match_the_pinned_reference_at_strict_capacity_boundaries() {
         // hfmodem f6b6cf4, hfmodem.kestrel.arq.phy.fit_code; capacities
