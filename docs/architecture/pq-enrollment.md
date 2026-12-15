@@ -1,7 +1,7 @@
 # Offline enrollment and recovery for strict native chat
 
 This is a bench procedure for [experimental chat](experimental-pq-chat.md).
-It requires the feature build, a Linux station with a trusted launcher,
+It requires the feature build, a supported Unix station with a trusted launcher,
 a correct clock, a local filesystem with advisory locking and durable
 rename, and an offline provisioning authority. The CLI never transfers
 a private key or fetches missing trust. Do not use the test CA for a real
@@ -22,7 +22,7 @@ umask 077
 export LINKWISE_PQ_STATE="$HOME/.local/state/linkwise-pq"
 mkdir -p -m 700 "$LINKWISE_PQ_STATE"
 linkwise pki pq-manifest AA1AA.json > AA1AA.manifest
-sha256sum AA1AA.manifest
+sha256sum AA1AA.manifest   # On macOS use shasum -a 256 AA1AA.manifest
 ~~~
 
 The manifest is a public commitment to a validated bundle. It includes

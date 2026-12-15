@@ -15,8 +15,9 @@ with a temporary writable overlay.
 
 Create a disposable UEFI Rocky Linux 9 QEMU guest with enough root and
 scratch space for Anaconda, the desktop image, and the ISO. A 24 GiB sparse
-scratch disk is a starting allocation. Install the compiler, Rust toolchain,
-ALSA development libraries and RPM tools for the Linkwise build. Install
+scratch disk is a starting allocation. Install the C and C++ compilers,
+Rust toolchain, CMake, Go, Perl, libclang, ALSA development libraries
+and RPM tools for the Linkwise build. Install
 `lorax-lmc-novirt`, `lorax-templates-rocky`, `xorriso`, and `pykickstart` for the
 image. Attach only the builder's virtual disks while composing. Lorax runs
 Anaconda in the guest and needs root access.

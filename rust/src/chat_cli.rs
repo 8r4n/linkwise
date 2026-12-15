@@ -99,7 +99,7 @@ pub async fn run(args: &[OsString]) -> Result<(), Failure> {
         #[cfg(feature = "experimental-pq-chat")]
         return writeln!(
             io::stdout().lock(),
-            "{HELP}\nExperimental strict profiles also accept --bandwidth 500|2300|2750."
+            "{HELP}\nOrdinary chat starts unencrypted. Selecting an enrolled strict profile requires encryption.\nExperimental strict profiles also accept --bandwidth 500|2300|2750."
         )
         .map_err(Failure::operation);
         #[cfg(not(feature = "experimental-pq-chat"))]

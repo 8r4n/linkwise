@@ -3,10 +3,11 @@
 Linkwise provides a two-way software modem, station diagnostics, and local
 modem simulations. See Station Setup for audio routing and transmit settings.
 
-This preview installer omits the `secure-transfer` feature. Use a source
-build for gzip/SHA-256 file transfer, shared PKI, protected chat and mail,
-and QSL certificate postcards. See the [PKI guide](../../rust/docs/pki.md)
-for setup and hybrid chat requirements.
+The current project installer includes [optional encrypted chat](encrypted-chat.md)
+for private, software-only tests. Installation leaves chat unencrypted
+by default. Use `linkwise pki capabilities` to check your installed
+build before enrolling disposable test identities. Older packages
+may lack the experimental feature.
 
 ## Install or update
 
@@ -18,9 +19,14 @@ for setup and hybrid chat requirements.
 3. Open Terminal and run:
 
    ```sh
+   /usr/local/bin/linkwise pki capabilities
    /usr/local/bin/linkwise-modemd --version
    /usr/local/bin/linkwise-modemd --simulate
    ```
+
+Upgrade `/usr/local/bin/linkwise` together with its matching library
+in `/usr/local/lib/linkwise`. Moving only the CLI can break its
+relative library lookup.
 
 The simulation runs locally without a radio. Development packages can be
 unsigned. If macOS rejects the package, ask the distributor for a signed

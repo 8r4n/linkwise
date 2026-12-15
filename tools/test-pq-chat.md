@@ -28,6 +28,11 @@ cargo build --locked --manifest-path rust/Cargo.toml \
 python3 -B tools/test-pq-chat.py --cli rust/target/debug/linkwise
 ~~~
 
+Use `--plain-only` with `--cli` to exercise default chat between two
+fresh clients with no profile and no encryption. This mode requires
+neither OpenSSL nor a trust directory. The full run starts with the
+same control before provisioning.
+
 Use `--pki-only` with `--cli` to skip the terminal tests. Add
 `--live-revocation` to a full run to establish another encrypted session
 and atomically replace only the responder’s CRL. The caller must then be

@@ -24,6 +24,7 @@ use linkwise::{
 const USAGE: &str = "linkwise — radio-control and modem research service
 
 Usage:
+  linkwise pki capabilities   Report available chat encryption and its default as JSON
   linkwise pki check FILE     Validate a shared station identity and trust profile
   linkwise pki verify-chat FILE PROOF  Verify an exported signed chat message
   linkwise pki fingerprint ca|cert FILE  Display a SHA-256 fingerprint
@@ -102,6 +103,22 @@ async fn main() {
         );
     }
     if args.first().is_some_and(|arg| arg == "pki") {
+        if args.len() == 2 && args[1] == "capabilities" {
+            #[cfg(feature = "experimental-pq-chat")]
+            if let Err(error) = aws_lc_rs::try_fips_mode() {
+                fail(1, error.into());
+            }
+            let strict = cfg!(all(unix, feature = "experimental-pq-chat"));
+            let report = serde_json::json!({
+                "experimental_pq_chat": strict,
+                "encryption_default": false,
+                "strict_profile_requires_encryption": strict,
+            });
+            if let Err(error) = writeln!(std::io::stdout().lock(), "{report}") {
+                fail(1, error.into());
+            }
+            return;
+        }
         #[cfg(feature = "secure-transfer")]
         {
             #[cfg(feature = "experimental-pq-chat")]

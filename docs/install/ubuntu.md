@@ -3,10 +3,11 @@
 Linkwise provides a two-way software modem, station diagnostics, and local
 modem simulations. See Station Setup for audio routing and transmit settings.
 
-This preview installer omits the `secure-transfer` feature. Use a source
-build for gzip/SHA-256 file transfer, shared PKI, protected chat and mail,
-and QSL certificate postcards. See the [PKI guide](../../rust/docs/pki.md)
-for setup and hybrid chat requirements.
+The current project installer includes [optional encrypted chat](encrypted-chat.md)
+for private, software-only tests. Installation leaves chat unencrypted
+by default. Use `linkwise pki capabilities` to check your installed
+build before enrolling disposable test identities. Older packages
+may lack the experimental feature.
 
 ## Install or update
 
@@ -15,7 +16,8 @@ where you downloaded the matching package, run the following command,
 substituting the downloaded filename:
 
 ```sh
-sudo apt install ./linkwise-modem_0.1.0_arm64.deb
+sudo apt install ./linkwise-modem_0.1.1_arm64.deb
+linkwise pki capabilities
 linkwise-modemd --version
 linkwise-modemd --simulate
 ```

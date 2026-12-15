@@ -778,6 +778,27 @@ def revoke(cli, folder, binary, had_chat, live):
     print("PASS local and peer revocation persists after restart and CRL rollback", flush=True)
 
 
+def plain_default(cli):
+    """Installing the provider alone must not select an encrypted channel."""
+    with ExitStack() as stack:
+        stack.enter_context(patch.dict(os.environ))
+        os.environ.pop("LINKWISE_PQ_STATE", None)
+        relay = Loopback(stack, CALLS, False)
+        chat_type = runpy.run_path(str(Path(__file__).with_name("test-varac-chat.py")))["Chat"]
+        a, b = [chat_type(stack, cli, call, relay.ports[i]) for i, call in enumerate(CALLS)]
+        b.enter("/listen on")
+        b.expect("Listening enabled")
+        a.enter(f"/connect {CALLS[1]}")
+        for station in (a, b):
+            station.expect("Chat v2 ready", seconds=15)
+        text = "Plain default probe 0847"
+        a.enter(text)
+        b.expect(f"<{CALLS[0]:9}   > {text}", seconds=15)
+        assert all(b"\0LW3" not in wire for wire in relay.wire)
+        disconnect(a, b, CALLS)
+    print("PASS default chat between two fresh terminals uses unencrypted v2", flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
@@ -785,6 +806,8 @@ def main():
                       help="retain disposable credentials in this new private directory")
     mode.add_argument("--cli", type=Path, help="linkwise built with experimental-pq-chat")
     parser.add_argument("--openssl", default="openssl", help="OpenSSL 3.5+ executable")
+    parser.add_argument("--plain-only", action="store_true",
+                        help="test ordinary chat without profiles or OpenSSL")
     parser.add_argument("--pki-only", action="store_true", help="skip interactive chat checks")
     parser.add_argument("--live-revocation", action="store_true",
                         help="also test a live CRL update during a call (adds about 30 seconds)")
@@ -795,6 +818,12 @@ def main():
         parser.error("--live-revocation requires a full --cli run")
     if args.pki_only and not args.cli:
         parser.error("--pki-only requires --cli")
+    if args.plain_only and (not args.cli or args.pki_only or args.live_revocation):
+        parser.error("--plain-only requires --cli and no other test mode")
+    if args.cli and not args.pki_only:
+        plain_default(args.cli)
+        if args.plain_only:
+            return
     binary = shutil.which(args.openssl)
     if binary is None:
         parser.error("provide OpenSSL 3.5+ via --openssl")

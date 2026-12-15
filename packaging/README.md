@@ -8,14 +8,38 @@ For Windows, follow the [WinGet release instructions](windows/winget-release.md)
 Build on the target OS and architecture with Python 3.9 or newer and the
 repository's Rust toolchain. The packager compiles the locked release build
 with native audio support and bundles the installation and station guides.
-Run these commands from the repository root.
+For Ubuntu, Fedora and macOS, also provide CMake, Perl, libclang and
+Go for the AWS-LC build. Run these commands from the repository root.
 
 | Build host | Prerequisites | Command |
 | --- | --- | --- |
 | macOS | Xcode Command Line Tools | `python3 tools/package-modem.py pkg` |
 | Windows 11 | Rust MSVC toolchain, Visual Studio C++ build tools for the target architecture, Inno Setup 6.3 or newer | `py -3 tools/package-modem.py exe --iscc "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"` |
 | Ubuntu | `build-essential libasound2-dev pkg-config dpkg-dev debhelper` | `python3 tools/package-modem.py deb` |
-| Fedora | `gcc alsa-lib-devel pkgconf-pkg-config rpm-build make selinux-policy-devel systemd-rpm-macros` | `python3 tools/package-modem.py rpm` |
+| Fedora | `gcc gcc-c++ alsa-lib-devel pkgconf-pkg-config rpm-build make selinux-policy-devel systemd-rpm-macros` | `python3 tools/package-modem.py rpm` |
+
+## Encrypted chat in the standard installer
+
+The DEB, RPM and PKG preview builds include `experimental-pq-chat`,
+which enables `secure-transfer`. The installed `linkwise` client supports
+the [strict native chat bench](../docs/install/encrypted-chat.md) with
+hybrid key agreement and ML-DSA-65 identities. The separate OpenSSL
+`pqc-chat` profile uses classical authentication and requires a different
+build. Windows support for strict chat is pending. Distribution source
+packages have their own feature selections.
+
+The macOS package includes its private AWS-LC dynamic library under
+`/usr/local/lib/linkwise`. Keep it with the matching binaries through
+installation, signing, upgrades and removal. Verify that the installed
+client works without a build-directory loader path.
+
+Installation leaves encryption off and supplies no station credentials
+or enrollment approvals. Check `linkwise pki capabilities` on the installed
+copy before testing. Both peers need the strict feature and their own
+enrolled policy. Keep experimental tests on virtual links. Including this
+feature establishes no production approval or FIPS validation.
+
+## Installer files
 
 The default output is `dist/`. Each installer has a matching SHA-256 file.
 Links between bundled guides open local files. Links to companion guides

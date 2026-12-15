@@ -87,7 +87,7 @@ covers station setup and the results of mixed-peer amateur radio chat tests.
 For plain BW500 text with a VarAC operator, use
 [`linkwise chat --varac YOURCALL`](rust/docs/chat.md#chat-with-a-varac-operator).
 Mixed-client qualification remains in progress.
-Native Linkwise chat requires v2 at both ends. A reply or `/ack` confirms
+Plain native Linkwise chat uses v2 at both ends. A reply or `/ack` confirms
 which messages reached the peer application. The [chat guide](rust/docs/chat.md)
 covers receipts, file offers, and the in-call `/encrypt` upgrade.
 The optional `secure-transfer` build adds gzip/SHA-256 file transfer,
@@ -95,6 +95,13 @@ shared PKI for signed chat and protected mail, certificate enrollment,
 message proofs, and vector QSL cards for exchanging public certificates.
 The `pqc-chat` build adds optional hybrid P-256 + ML-KEM-768 key exchange
 for live TLS 1.3 chat.
+
+The standard Ubuntu, Fedora and macOS modem preview builds include
+[experimental encrypted chat](docs/install/encrypted-chat.md).
+**Encryption is off by default.** `linkwise chat LOCAL` starts plain chat.
+For a virtual test, enroll both clients and run
+`linkwise chat --pki FILE --encrypt LOCAL`. Selecting a strict profile
+requires encryption even if you omit `--encrypt`.
 
 Use the [shared PKI guide](rust/docs/pki.md) for CA pins, out-of-band
 fingerprint checks, QSL printing and automatic photo import, and mail

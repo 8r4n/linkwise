@@ -8,6 +8,10 @@ on:
       - 'tools/test-secure-transfer.py'
       - 'tools/test-pki.py'
       - 'tools/check-pq-vectors.py'
+      - 'tools/pq-build-bom.py'
+      - 'tools/test-pq-provider.c'
+      - 'tools/test-pq-provider.py'
+      - 'tools/test-pq-refusal.py'
       - 'tools/test-pq-chat.py'
       - 'tools/test-pq-bw.py'
       - 'tools/test-varac-chat.py'
@@ -21,6 +25,10 @@ on:
       - 'tools/test-secure-transfer.py'
       - 'tools/test-pki.py'
       - 'tools/check-pq-vectors.py'
+      - 'tools/pq-build-bom.py'
+      - 'tools/test-pq-provider.c'
+      - 'tools/test-pq-provider.py'
+      - 'tools/test-pq-refusal.py'
       - 'tools/test-pq-chat.py'
       - 'tools/test-pq-bw.py'
       - 'tools/test-varac-chat.py'
@@ -89,6 +97,14 @@ jobs:
         run: |
           cargo build --locked --manifest-path rust/Cargo.toml --features experimental-pq-chat --bin linkwise
           cargo test --locked --manifest-path rust/Cargo.toml --features experimental-pq-chat --bin linkwise
+      - name: Inventory the experimental client build
+        run: LC_ALL=C python3 -B tools/pq-build-bom.py > "$RUNNER_TEMP/pq-chat.cdx.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: pq-chat-linux-x86_64-build-inventory
+          path: ${{ runner.temp }}/pq-chat.cdx.json
+          if-no-files-found: error
+          retention-days: 30
       # OpenSSL supplies disposable test credentials and an independent verifier.
       # Pin the LTS archive and its published SHA-256 together from https://openssl-library.org/source/.
       - name: Build the OpenSSL fixture tool
@@ -109,5 +125,14 @@ jobs:
           echo "FIXTURE_OPENSSL=$PWD/apps/openssl" >> "$GITHUB_ENV"
       - name: Verify published post-quantum vectors with OpenSSL
         run: python3 tools/check-pq-vectors.py --openssl "$FIXTURE_OPENSSL"
+      - name: Exercise an independent OpenSSL test peer in both roles
+        run: |
+          prefix="$RUNNER_TEMP/openssl-3.5.10"
+          cc -std=c11 -Wall -Wextra -Werror -I"$prefix/include" tools/test-pq-provider.c \
+            "$prefix/libssl.a" "$prefix/libcrypto.a" -ldl -pthread -o "$RUNNER_TEMP/pq-peer"
+          python3 -B tools/test-pq-provider.py --cli rust/target/debug/linkwise \
+            --openssl "$FIXTURE_OPENSSL" --peer "$RUNNER_TEMP/pq-peer"
+      - name: Verify interrupted and incompatible calls stay closed
+        run: python3 -B tools/test-pq-refusal.py --cli rust/target/debug/linkwise --openssl "$FIXTURE_OPENSSL"
       - name: Verify strict identities, both chat directions, proofs and downgrade refusal
         run: python3 tools/test-pq-chat.py --cli rust/target/debug/linkwise --openssl "$FIXTURE_OPENSSL" --live-revocation

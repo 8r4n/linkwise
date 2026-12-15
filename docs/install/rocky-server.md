@@ -6,6 +6,10 @@ remain under qualification. The Rocky 9.8 ARM64 assessment used a separate
 receive-only package scope.
 The server RPM includes the installed `linkwise` station manager,
 `linkwise-modemd`, and the system OpenSSL SMTP and IMAP services.
+The packaged CLI also includes [optional encrypted chat](encrypted-chat.md)
+for isolated software tests. Encryption is off by default. Use
+`linkwise pki capabilities` to check the installed binary. The strict
+chat provider is separate from the server's mail TLS configuration.
 
 ## Build and install the server RPM
 
@@ -25,9 +29,10 @@ installs the RPM for a disposable smoke test, and exercises a managed BW500
 exchange with the installed binaries and a checksum-verified waveform profile.
 It records the archived commit in `build-revision.txt` and the test output in
 `rocky-rpm-build.log`. The current server package name is
-`linkwise-modem-0.1.0-1.rockymail.aarch64.rpm` under
+`linkwise-modem-0.1.1-1.rockymail.aarch64.rpm` under
 `build-source/installer-artifacts/`. A native build on Rocky with
-`openssl-devel` and the other RPM build prerequisites can use
+`openssl-devel`, CMake, Go, Perl, a C/C++ toolchain and the other
+[RPM build prerequisites](../../packaging/README.md) can use
 `python3 tools/package-modem.py rpm --mail-tls`.
 
 The disposable signature fixture writes the bench-signed copy and its public
