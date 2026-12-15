@@ -111,6 +111,8 @@ class ManualTests(unittest.TestCase):
                 self.assertRegex(section(page, "NAME"), rf"^{title} - \S")
                 self.assertTrue(section(page, "SYNOPSIS"))
                 self.assertTrue(section(page, "DESCRIPTION"))
+                # Alternating-font macros join unquoted arguments without spaces.
+                self.assertNotRegex(page_text(page), r'(?m)^\.(?:BR|IR|RB|RI|IB|BI) [^"\n]* \. [A-Z][a-z]')
                 links = re.findall(r"\b(linkwise(?:-[a-z0-9-]+)?)\s*\((\d)\)",
                                    section(page, "SEE ALSO"))
                 linked = {f"{name}.{n}" for name, n in links}
