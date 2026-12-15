@@ -1,0 +1,1753 @@
+% Linkwise command manual. Technical profile B, one-sided US Letter.
+% Compile twice in a writable directory using a current TeX Live distribution.
+% lualatex -no-shell-escape -halt-on-error Linkwise-command-manual.tex
+% The entire edition is here. No images, generated includes or network are needed.
+% Source edition: https://github.com/8r4n/linkwise/tree/a8fddd96f045533540f3d61e1ddbbe681f833d36/docs/man
+% All six section names and the original command syntax are retained.
+% Source code quotes and hyphens are literal. Reflow applies only to prose and synopses.
+% Dependencies: KOMA-Script, geometry, fontspec, microtype, xcolor, graphicx,
+% booktabs, marginnote, mdframed, needspace, hyperref and bookmark.
+% Fonts: Libertinus Serif, Fira Sans and JetBrains Mono. A fallback uses
+% Fira Code or Libertinus Mono from the local TeX distribution.
+\providecommand{\DoNotLoadEpstopdf}{}
+\providecommand{\languagename}{english}
+\RequirePackage{fix-cm}
+\documentclass[letterpaper,11pt,oneside]{scrartcl}
+\usepackage[left=1.30in,right=2.20in,marginparwidth=1.46in,
+ marginparsep=.23in,top=1.00in,bottom=.97in,headheight=21pt,
+ headsep=20pt,footskip=34pt]{geometry}
+\usepackage{fontspec}
+\usepackage[protrusion=true,expansion=true]{microtype}
+\usepackage{booktabs,graphicx,xcolor,marginnote,mdframed,needspace}
+\definecolor{ink}{HTML}{1A1A1A}
+\definecolor{wine}{HTML}{7A1C1C}
+\definecolor{slate}{HTML}{2C3E50}
+\definecolor{paper}{HTML}{F7F6F2}
+\usepackage[unicode,colorlinks=true,urlcolor=wine,linkcolor=wine,
+ bookmarksdepth=3,bookmarksopen=true,bookmarksopenlevel=1,
+ bookmarksnumbered=true,pdfdisplaydoctitle=true,pdfpagemode=UseOutlines,
+ pdftitle={Linkwise command manual},
+ pdfsubject={Six English manuals for the Linkwise client, station and modem},
+ pdfauthor={Linkwise}]{hyperref}
+\usepackage{bookmark}
+\IfFontExistsTF{LibertinusSerif-Regular.otf}
+ {\setmainfont{LibertinusSerif-Regular.otf}[BoldFont=LibertinusSerif-Bold.otf,
+   ItalicFont=LibertinusSerif-Italic.otf,BoldItalicFont=LibertinusSerif-BoldItalic.otf,
+   Numbers=OldStyle]}
+ {\setmainfont{Libertinus Serif}[Numbers=OldStyle]}
+\IfFontExistsTF{FiraSans-Regular.otf}
+ {\setsansfont{FiraSans-Regular.otf}[BoldFont=FiraSans-Bold.otf,
+   ItalicFont=FiraSans-Italic.otf,BoldItalicFont=FiraSans-BoldItalic.otf,
+   Numbers={Lining,Monospaced}]}
+ {\setsansfont{Fira Sans}[Numbers={Lining,Monospaced}]}
+\defaultfontfeatures[\ttfamily]{Scale=.81,Numbers={Lining,Monospaced},
+ RawFeature={-calt;-liga;-clig;-dlig;-tlig}}
+\IfFontExistsTF{JetBrainsMono-Regular.ttf}
+ {\setmonofont{JetBrainsMono-Regular.ttf}}
+ {\IfFontExistsTF{JetBrains Mono}{\setmonofont{JetBrains Mono}}
+  {\IfFontExistsTF{FiraCode-Regular.ttf}{\setmonofont{FiraCode-Regular.ttf}}
+   {\setmonofont{LibertinusMono-Regular.otf}}}}
+
+% Text and figures
+\newcommand{\tn}[1]{{\addfontfeatures{Numbers={Lining,Monospaced}}#1}}
+\newcommand{\lit}[1]{{\ttfamily\hyphenchar\font=-1\color{slate}#1}}
+\newcommand{\operand}[1]{{\sffamily\itshape\addfontfeatures{RawFeature={-tlig;-liga;-calt}}\fontsize{10.0}{12}\selectfont\color{slate}#1}}
+\newcommand{\caps}[1]{{\sffamily\fontsize{8.3}{10}\selectfont
+  \addfontfeatures{LetterSpace=9}\color{slate}#1}}
+\newcommand{\labeltxt}[1]{{\sffamily\bfseries\color{slate}#1}}
+\newcommand{\relate}[2]{\leavevmode\marginnote{{\sidefont
+ \sidehead{Related topic}\hyperref[#1]{\textcolor{slate}{#2}}\par\vspace{1.5pt}\hyperref[#1]{Page~\pageref*{#1}}\par}}}
+\newcommand{\refpage}[2]{\mbox{\hyperref[#1]{\texttt{#2}}}}
+\newcommand{\readonline}[2]{\href{https://8r4n.github.io/linkwise/reference/en/docs/man/#1/}{#2}}
+\newcommand{\sourcefile}[2]{\href{https://github.com/8r4n/linkwise/blob/a8fddd96f045533540f3d61e1ddbbe681f833d36/#1}{#2}}
+\newcommand{\datafont}{\rmfamily\fontsize{11}{13.1}\selectfont
+ \addfontfeatures{Numbers={Lining,Monospaced}}}
+\newcommand{\sidefont}{\sffamily\fontsize{8.55}{11.3}\selectfont
+ \setlength{\parskip}{0pt}\raggedright\color{slate}}
+\newcommand{\sidehead}[1]{\textcolor{wine}{\bfseries #1}\par\nobreak\vspace{3pt}}
+\newcommand{\aside}[2]{\leavevmode\marginnote{{\sidefont\sidehead{#1}#2\par}}}
+\newcommand{\sidejump}[2]{\hangindent=1.9em\hangafter=1\noindent
+ \hyperref[#1]{\makebox[1.9em][l]{\bfseries\pageref*{#1}}\textcolor{slate}{#2}}\par\vspace{3.25pt}}
+\newcommand{\manualindex}[2]{\leavevmode\marginnote{{\sidefont
+ \sidehead{In this manual}#2\vspace{7pt}\readonline{#1}{Read online}\par
+ \sourcefile{docs/man/#1}{View manual source}\par}}[-69pt]}
+
+% Running heads and clickable footers
+\newcommand{\runningname}{CONTENTS}
+\newcommand{\runninglink}{contents}
+\newcommand{\runningvol}{ENGLISH EDITION}
+\makeatletter
+\def\ps@guide{%
+ \def\@oddhead{\vbox{\hbox to \textwidth{\caps{LINKWISE}\enspace
+  {\color{wine}\sffamily /}\enspace\caps{COMMAND MANUAL}\hfil
+  \caps{\runningname}}\vskip5pt\color{slate}\hrule height .4pt}}%
+ \def\@oddfoot{\sffamily\fontsize{8.55}{10}\selectfont\color{slate}%
+  \hyperlink{overview}{Contents}\hfill
+  \hyperref[\runninglink]{\textcolor{slate}{\runningvol}}\hfill
+  \textcolor{wine}{\bfseries\thepage}\enspace/\enspace\pageref*{lastpage}}}
+\makeatother
+\pagestyle{guide}
+\setcounter{secnumdepth}{3}
+\setcounter{tocdepth}{3}
+\setkomafont{section}{\sffamily\bfseries\color{slate}\fontsize{25}{29}\selectfont}
+\setkomafont{subsection}{\sffamily\bfseries\color{slate}\fontsize{13.6}{16.3}\selectfont}
+\setkomafont{subsubsection}{\sffamily\bfseries\color{slate}\fontsize{12.3}{15.2}\selectfont}
+\renewcommand*{\sectionformat}{\textcolor{wine}{\thesection}\enspace}
+\renewcommand*{\subsectionformat}{\textcolor{wine}{\thesubsection}\enspace}
+\renewcommand*{\subsubsectionformat}{\textcolor{wine}{\thesubsubsection}\enspace}
+\RedeclareSectionCommands[beforeskip=2\baselineskip,afterskip=.5\baselineskip]{section,subsection,subsubsection}
+\newcommand{\manual}[3]{\clearpage\renewcommand{\runningname}{#1}%
+ \renewcommand{\runninglink}{#3}\renewcommand{\runningvol}{#2}%
+ \section{#1}\label{#3}}
+\newcommand{\topic}[3][6.4]{\Needspace{#1\baselineskip}\subsection{#2}\label{#3}}
+\newcommand{\subtopic}[3][5.7]{\Needspace{#1\baselineskip}\subsubsection{#2}\label{#3}}
+\newcommand{\term}[1]{\par%
+ \begingroup\raggedright\color{slate}\ttfamily\hyphenchar\font=-1%
+ \fontsize{11.45}{14}\selectfont\hangindent=1.7em #1\par\endgroup
+ \nobreak\vspace{-.30\baselineskip}\nobreak}
+\newcommand{\bulletitem}[1]{\par\begingroup\hangindent=1.1em\hangafter=1%
+ \makebox[1.1em][l]{\color{wine}\textbullet}#1\par\endgroup}
+\newcommand{\synline}[1]{\par\begingroup\raggedright\hangindent=1.85em%
+ \ttfamily\fontsize{10.75}{13.1}\selectfont\hyphenchar\font=-1 #1\par\endgroup}
+\mdfdefinestyle{terminal}{backgroundcolor=paper,linecolor=wine,
+ linewidth=1pt,leftline=true,rightline=false,topline=false,bottomline=false,
+ innerleftmargin=10pt,innerrightmargin=6pt,innertopmargin=11pt,
+ innerbottommargin=6pt,skipabove=6pt,skipbelow=0pt,nobreak=true}
+\newenvironment{terminal}[1][0pt]{\par\begin{mdframed}[style=terminal,rightmargin=#1]
+ \parskip=0pt\topsep=0pt\partopsep=0pt\parindent=0pt%
+ \fontsize{10.9}{13.4}\selectfont\color{ink}}{\end{mdframed}}
+\newenvironment{synopsis}{\par\begin{mdframed}[style=terminal,innertopmargin=10pt,innerbottommargin=8pt]
+ \parskip=2.6pt\topsep=0pt\partopsep=0pt\parindent=0pt%
+ \color{slate}}{\end{mdframed}}
+\setlength{\parindent}{0pt}
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.25}
+\widowpenalty=10000
+\clubpenalty=10000
+\displaywidowpenalty=10000
+\raggedbottom
+\begin{document}
+\color{ink}
+\fontsize{11.9}{14.8}\selectfont
+\setlength{\parskip}{.5\baselineskip}
+\emergencystretch=2.85em
+\setlength{\rightskip}{0pt plus 2.2em}
+\hyphenpenalty=10000
+\exhyphenpenalty=10000
+\setlength{\parfillskip}{0pt plus 1fil}
+\pdfbookmark[1]{Contents}{manualcontents}
+\hypertarget{overview}{}\phantomsection\label{contents}
+{\sffamily\bfseries\fontsize{33}{36}\selectfont\color{slate}Linkwise\par}
+{\sffamily\fontsize{20}{23}\selectfont\color{wine}Command manual\par}
+\vspace{6pt}
+\aside{English edition}{15 December 2026\par\vspace{3pt}%
+ \href{https://github.com/8r4n/linkwise/tree/a8fddd96f045533540f3d61e1ddbbe681f833d36/docs/man}{Source revision a8fddd9}\par
+ \href{https://8r4n.github.io/linkwise/docs/\#manuals}{Online manual index}}%
+This edition collects the six manuals for the Linkwise client and modem.
+Select a title to open it. The first page of each manual lists its sections.
+Use the page footer to return here.
+
+\subsection*{Contents}
+{\datafont
+\begin{tabular*}{\linewidth}{@{}l@{\extracolsep{\fill}}lr@{}}
+\toprule
+\labeltxt{Manual} & \labeltxt{Subject} & \labeltxt{Page}\\
+\midrule
+\refpage{m1}{linkwise(1)} & Client, frames and audio & \pageref{m1}\\
+\refpage{m2}{linkwise-chat(1)} & Terminals and transfers & \pageref{m2}\\
+\refpage{m3}{linkwise-pki(1)} & Identities, proofs and QSL & \pageref{m3}\\
+\refpage{m4}{linkwise-mail(1)} & Mail and forwarding & \pageref{m4}\\
+\refpage{m5}{linkwise-station(5)} & Station configuration & \pageref{m5}\\
+\refpage{m6}{linkwise-modemd(8)} & Modem administration & \pageref{m6}\\
+\bottomrule
+\end{tabular*}\par}
+
+\subsection*{Start with a task}
+\aside{Test precautions}{Use isolated virtual links and disposable credentials for experimental encrypted chat. Keep radio hardware disconnected during software tests.}\ignorespaces
+{\datafont
+\begin{tabular*}{\linewidth}{@{}l@{\extracolsep{\fill}}r@{}}
+\toprule
+\labeltxt{Task} & \labeltxt{Page}\\
+\midrule
+\hyperref[m1s137]{Encode and decode a frame without a radio} & \pageref{m1s137}\\
+\hyperref[m2s13]{Connect two virtual terminals} & \pageref{m2s13}\\
+\hyperref[m2s62]{Interpret acknowledgments and receipts} & \pageref{m2s62}\\
+\hyperref[m2s68]{Test strict encrypted chat on a virtual link} & \pageref{m2s68}\\
+\hyperref[m2s113]{Exchange plain text with a VarAC peer} & \pageref{m2s113}\\
+\hyperref[m3s42]{Enroll or rotate a strict identity} & \pageref{m3s42}\\
+\hyperref[m3s56]{Verify a signed message or an archived receipt} & \pageref{m3s56}\\
+\hyperref[m4s44]{Import and export local mail} & \pageref{m4s44}\\
+\hyperref[m5s9]{Choose a station mode} & \pageref{m5s9}\\
+\hyperref[m6s128]{Simulate a modem without hardware} & \pageref{m6s128}\\
+\bottomrule
+\end{tabular*}\par}
+
+\aside{Project}{\href{https://github.com/8r4n/linkwise}{github.com/8r4n/linkwise}}%
+\labeltxt{Reading the syntax.} Brackets mark optional arguments.
+A vertical bar separates choices. Supply your own values for italic
+operands. Indented synopsis lines continue a command.
+
+% Original manual linkwise.1, source commit a8fddd96f045533540f3d61e1ddbbe681f833d36.
+\manual{linkwise(1)}{User Commands}{m1}
+% linkwise.1-0
+\topic{NAME}{m1s0}
+% linkwise.1-1
+\manualindex{linkwise.1}{%
+\sidejump{m1s0}{Name}%
+\sidejump{m1s2}{Synopsis}%
+\sidejump{m1s20}{Description}%
+\sidejump{m1s37}{Build features}%
+\sidejump{m1s41}{Frames and modem data}%
+\sidejump{m1s50}{Secure file transfer}%
+\sidejump{m1s63}{WAV and streaming input}%
+\sidejump{m1s77}{MCP server}%
+\sidejump{m1s80}{Standard streams}%
+\sidejump{m1s82}{Environment}%
+\sidejump{m1s118}{Exit status}%
+\sidejump{m1s129}{Signals}%
+\sidejump{m1s131}{Examples}%
+\sidejump{m1s161}{Troubleshooting}%
+\sidejump{m1s163}{See also}%
+}%
+linkwise - run the Linkwise MCP server, process modem audio or connect to a station\par
+% linkwise.1-2
+\topic{SYNOPSIS}{m1s2}
+% linkwise.1-3
+\begin{synopsis}
+\synline{linkwise}
+% linkwise.1-4
+\synline{linkwise \{-h\textbar{}--help\textbar{}-V\textbar{}--version\}}
+% linkwise.1-5
+\synline{linkwise chat [\operand{options}] \operand{local} [\operand{command-port data-port}]}
+% linkwise.1-6
+\synline{linkwise pki \operand{command} [\operand{operands}]}
+% linkwise.1-7
+\synline{linkwise qsl \operand{command} [\operand{operands}]}
+% linkwise.1-8
+\synline{linkwise mail \operand{command operands}}
+% linkwise.1-9
+\synline{linkwise secure \{send\textbar{}receive\} \operand{config file}}
+% linkwise.1-10
+\synline{linkwise encode-frame \operand{level control input output} [\operand{format}]}
+% linkwise.1-11
+\synline{linkwise transmit-frame \operand{level control input}}
+% linkwise.1-12
+\synline{linkwise decode-frame \operand{input}}
+% linkwise.1-13
+\synline{linkwise send \operand{source destination input} [\operand{command-port data-port}]}
+% linkwise.1-14
+\synline{linkwise analyze-wav \operand{input}}
+% linkwise.1-15
+\synline{linkwise decode-wav [\operand{--bandwidth} 500\textbar{}2300\textbar{}2750\operand{]} \operand{input}}
+% linkwise.1-16
+\synline{linkwise render-wav \operand{request-json output-wav}}
+% linkwise.1-17
+\synline{linkwise \{\operand{audio-inputs}\textbar{}\operand{audio-outputs}\}}
+% linkwise.1-18
+\synline{linkwise receive-audio \operand{seconds}}
+% linkwise.1-19
+\synline{linkwise receive-pcm}
+\end{synopsis}
+% linkwise.1-20
+\topic{DESCRIPTION}{m1s20}
+% linkwise.1-21
+With no arguments, \lit{linkwise} runs the Model Context Protocol (MCP) server over standard input and output. It waits for protocol messages. Use \lit{--help} for a command list or \lit{--version} to identify the installed client. For a first test without any hardware, use the file round trip below.\par
+% linkwise.1-22
+\lit{linkwise-modemd} is a separate program. Start a compatible modem before using chat, send, secure file transfer or peer mail forwarding. These clients connect to two distinct TCP ports on \tn{IPv4} loopback. The command port precedes the DATA port. For optional port pairs, use both or neither. Defaults are \tn{8300} and \tn{8301}. Use ports from \tn{1} to \tn{65535}. Only one host client can own a station at a time.\par
+% linkwise.1-23
+The frame commands, send, mail, analyze-wav, render-wav and receive-audio accept an optional \lit{--} immediately after the command name. For chat and decode-wav put this separator after the options. To avoid an ambiguous filename such as \lit{-}, prefix the filename with \lit{./}.\par
+% linkwise.1-24
+\subtopic[8.5]{Choosing a command}{m1s24}
+% linkwise.1-25
+\term{chat}
+% linkwise.1-26
+\relate{m2s13}{Connect two terminals}Interactive native text, optional signed and encrypted sessions, file offers and explicit VarAC text mode. Listening and encryption start off in an unconfigured shell. See \refpage{m2}{linkwise-chat(1)} for flags, bandwidth, commands, receipt states and recovery.\par
+% linkwise.1-27
+\term{pki}
+% linkwise.1-28
+Inspect capabilities, validate credentials, inspect fingerprints, enroll or rotate a strict identity, archive public evidence and verify proofs. See \refpage{m3}{linkwise-pki(1)}.\par
+% linkwise.1-29
+\term{qsl}
+% linkwise.1-30
+Print a public certificate card, inspect a photograph, import a verified offer or watch a directory for one. See \refpage{m3}{linkwise-pki(1)} for the distinction between cards and strict enrollment.\par
+% linkwise.1-31
+\term{mail}
+% linkwise.1-32
+Queue \tn{B2F} messages, import or export MIME, submit protected mail, serve SMTP or IMAP, or exchange mail with a peer. See \refpage{m4}{linkwise-mail(1)}.\par
+% linkwise.1-33
+\term{send}
+% linkwise.1-34
+Send a raw byte stream through a running local modem.\par
+% linkwise.1-35
+\term{secure}
+% linkwise.1-36
+Transfer a single payload using a separate mutual TLS configuration.\par
+% linkwise.1-37
+\topic{BUILD FEATURES}{m1s37}
+% linkwise.1-38
+{\raggedright The command list spans several builds. Use \lit{linkwise pki capabilities} to print a JSON report even in a build without optional PKI support. The fields \lit{experimental\_pq\_chat}, \lit{encryption\_default} and \lit{strict\_profile\_requires\_encryption} describe the binary and policy. They do not report a live session.\par}
+% linkwise.1-39
+The standard \tn{0.1.1} preview for Windows, macOS, Ubuntu and Fedora includes \lit{audio-device} and \lit{experimental-pq-chat}, which also enables \lit{secure-transfer}. Installation does not create keys or enable encryption. A selected strict profile requires encryption, including when \lit{--encrypt} is omitted. It uses hybrid P-\tn{256} and ML-KEM-\tn{768} agreement and ML-DSA-\tn{65} authentication. Test this experimental profile only with disposable identities and isolated virtual links. The preview carries no production approval or FIPS validation claim.\par
+% linkwise.1-40
+The older \lit{pqc-chat} source feature retains classical authentication. It is separate from strict chat. TLS for SMTP and IMAP requires \lit{mail-tls} or \lit{rocky-mail-tls}. Source builds without optional features still support file analysis, raw PCM input, plain chat, basic mail and MCP.\par
+% linkwise.1-41
+\topic[8.5]{FRAMES AND MODEM DATA}{m1s41}
+% linkwise.1-42
+\term{encode-frame}
+% linkwise.1-43
+\relate{m1s137}{Offline round trip}Render a single \tn{BW500} DATA frame to a file or standard output. Levels \tn{1}, \tn{2}, and \tn{3} require exactly \tn{9}, \tn{22}, and \tn{34} payload bytes, respectively. Supply a control byte in decimal or hexadecimal with a \lit{0x} prefix. Input and output accept \lit{-} for standard input and output. The default format is WAV. Specify \lit{pcm-f32le} for raw little-endian IEEE float samples. Both formats use \tn{48} kHz, mono, \tn{32-bit} samples. A named output file is overwritten after input validation.\par
+% linkwise.1-44
+\term{transmit-frame}
+% linkwise.1-45
+Encode the same DATA frame and play it on the selected output device. Requires an audio-enabled build. This command generates audio without controlling PTT. Success means the device’s presentation estimate elapsed.\par
+% linkwise.1-46
+\term{decode-frame}
+% linkwise.1-47
+Read a \tn{48} kHz mono WAV and write the payload of exactly one CRC-valid DATA frame as binary stdout. Zero or multiple frames produce an error.\par
+% linkwise.1-48
+\term{send}
+% linkwise.1-49
+Open a \tn{P2P} session through the local modem command and data ports. Send bytes from a file or standard input and wait for the modem to acknowledge the transmit queue and report disconnection. The default ports are \tn{8300} and \tn{8301}. Both custom ports must be supplied together. The source callsign must match the configured station. This command consumes inbound data to keep the transport flowing. The callsigns accept \tn{1} to \tn{12} ASCII letters, digits or hyphens. Letters become uppercase. EOF on an empty input returns success without opening a session. Nonempty input is sent in chunks of at most \tn{1024} bytes. Connection and disconnect each allow \tn{90} seconds. Each chunk has a \tn{120-second} write and acknowledgment limit. Modem acknowledgment cannot establish application acceptance.\par
+% linkwise.1-50
+\topic[8.5]{SECURE FILE TRANSFER}{m1s50}
+% linkwise.1-51
+\term{secure send, secure receive}
+% linkwise.1-52
+\relate{m2s106}{Encrypted file session}Transfer one payload between two Linkwise peers using mutual TLS \tn{1.3} with \tn{256-bit} AES-GCM traffic keys. Requires a build with the \lit{secure-transfer} feature. Start the receiver first. Both peers require a separate JSON configuration with \lit{encryption.enabled} set to \lit{true}. The default is disabled. The configuration specifies local and peer callsigns, loopback command and data ports, certificates, and a size limit. The receiver checks the byte count and SHA-\tn{256} digest before publishing a named file and refuses to overwrite an existing file. The sender checks the authenticated receipt. Both commands wait for the modem to report disconnection before returning success. See \sourcefile{rust/docs/secure-transfer.md}{\texttt{rust/docs/secure-transfer.md}} in the source tree for the configuration format and certificate setup.\par
+% linkwise.1-53
+Use a JSON object containing only \lit{encryption}. Set its boolean \lit{enabled} to true and supply \lit{settings} with all the following fields. Unknown fields are rejected.\par
+% linkwise.1-54
+\term{local\_call, peer\_call}
+% linkwise.1-55
+Different uppercase callsigns, \tn{1} to \tn{12} letters, digits or hyphens each.\par
+% linkwise.1-56
+\term{command\_port, data\_port, max\_bytes}
+% linkwise.1-57
+Distinct nonzero local ports and a positive payload byte limit.\par
+% linkwise.1-58
+\term{certificate, private\_key, ca\_certificate}
+% linkwise.1-59
+Paths to the local certificate, private key and trust anchor. Use P-\tn{256} leaves valid for both TLS client and server use. Relative paths start at the process working directory.\par
+% linkwise.1-60
+\term{peer\_certificate, peer\_dns}
+% linkwise.1-61
+Path to the expected peer leaf and its certified DNS name. Exchange pins through an authenticated channel. Swap roles on the peer.\par
+% linkwise.1-62
+A standalone transfer uses classical P-\tn{256} TLS. It does not inherit a post-quantum chat profile. A failed receive to standard output may leave a partial payload. Prefer a new named destination when atomic publication matters. A missing sender receipt leaves delivery uncertain.\par
+% linkwise.1-63
+\topic[8.5]{WAV AND STREAMING INPUT}{m1s63}
+% linkwise.1-64
+\term{analyze-wav}
+% linkwise.1-65
+Report burst candidates as a JSON object.\par
+% linkwise.1-66
+\term{decode-wav}
+% linkwise.1-67
+\relate{m1s142}{Decoded control byte}Report burst candidates and CRC-valid DATA frames as a JSON object. Each frame includes its level, sample range, payload in hexadecimal, and control byte. Both WAV commands accept \lit{-} for stdin and support \tn{16-bit} PCM and \tn{32-bit} float mono WAV input. Decoding requires \tn{48} kHz. The default channel bandwidth is \tn{500} Hz. Choose \tn{2300} or \tn{2750} Hz for a wide channel. The receiver supports levels \tn{1} through \tn{13} at \tn{500} Hz and levels \tn{1} through \tn{14} at either wide bandwidth. The report uses \lit{bw500\_data\_frames} for narrow frames and \lit{wide\_data\_frames} for wide frames. Two narrow level-\tn{13} blocks in one burst share a sample range. The same optional \lit{varac} field appears in decoded WAV, PCM and audio input reports for recognized \tn{BW500} level-\tn{2} beacons and addressed VMail waiting notices. It contains station identifiers in plain text. A beacon reports its six-character locator. A notice reports sender and recipient only. Neither establishes a completed exchange.\par
+% linkwise.1-68
+\term{render-wav}
+% linkwise.1-69
+Render a \tn{BW500} handshake stimulus from a JSON file to a WAV file. Use a file containing one JSON object with exactly two fields. For kind request or confirm, supply called. For kind ack or setup, supply caller. All values are strings. Only setup requires \lit{LINKWISE\_BW500\_PROFILE}. The destination is a named mono \tn{48} kHz float WAV. Write a JSON summary to stdout.\par
+% linkwise.1-70
+\term{audio-inputs, audio-outputs}
+% linkwise.1-71
+List native audio device names as JSON arrays. These commands, \lit{receive-audio} and \lit{transmit-frame} require the audio-device feature.\par
+% linkwise.1-72
+\term{receive-audio}
+% linkwise.1-73
+Receive for \tn{1} to \tn{3600} seconds. Write one JSON object per burst candidate, with an array of decoded frames. Each frame includes its control byte.\par
+% linkwise.1-74
+\term{receive-pcm}
+% linkwise.1-75
+Read continuous mono \tn{48} kHz signed little-endian \tn{16-bit} PCM on standard input and stream \tn{BW500} receive events as JSON lines. Feed the raw sample stream without a file header. Each process accepts one continuous stream. An unmatched final byte is an error. A raw \tn{32-bit} float stream from encode-frame is incompatible with this \tn{16-bit} input. Convert the samples or use decode-wav on WAV output.\par
+% linkwise.1-76
+A burst candidate denotes detected energy. A CRC-valid frame is a separate result. A valid WAV can therefore produce an empty frame list and a successful exit. Sample ranges use a zero-based inclusive start and an exclusive end. Divide by the sample rate for seconds. Optional profiles determine which higher rates can be decoded.\par
+% linkwise.1-77
+\topic{MCP SERVER}{m1s77}
+% linkwise.1-78
+\relate{m1s82}{Server environment}The default backend is simulated. Use an MCP client with a stdio transport. Initialize the session, send the initialized notification and request \lit{tools/list}. Use \lit{radio\_get\_controls} to discover backend support. The server, modem daemon and interactive terminal are distinct processes. Do not mix terminal text or binary samples into MCP input.\par
+% linkwise.1-79
+An optional station inventory enables station tools. Keep physical writes disabled during discovery. File processing does not need a radio backend. For a reproducible simulated session see \sourcefile{rust/docs/mcp-usage.md}{\texttt{rust/docs/mcp-usage.md}} in the source tree.\par
+% linkwise.1-80
+\topic{STANDARD STREAMS}{m1s80}
+% linkwise.1-81
+Frame payloads and waveforms use binary streams. Reports use JSON. Diagnostics go to standard error. For a frame input, EOF ends the payload and an empty, short, or oversized payload fails before encoding or playback. For \lit{send}, EOF ends the transfer. Empty input succeeds without opening a session. For \lit{secure send}, a file operand of \lit{-} reads standard input. For \lit{secure receive}, it writes binary standard output, which may contain partial data if the transfer fails.\par
+% linkwise.1-82
+\topic[8.5]{ENVIRONMENT}{m1s82}
+% linkwise.1-83
+\term{LINKWISE\_AUDIO\_INPUT}
+% linkwise.1-84
+Exact input device name. Defaults to the system input.\par
+% linkwise.1-85
+\term{LINKWISE\_AUDIO\_CHANNEL}
+% linkwise.1-86
+Zero-based input channel. Defaults to \tn{0}.\par
+% linkwise.1-87
+\term{LINKWISE\_AUDIO\_OUTPUT}
+% linkwise.1-88
+Exact output device name. Required for \lit{transmit-frame}.\par
+% linkwise.1-89
+\term{LINKWISE\_AUDIO\_OUTPUT\_CHANNEL}
+% linkwise.1-90
+Zero-based output channel. Defaults to \tn{0}.\par
+% linkwise.1-91
+\term{LINKWISE\_BW500\_PROFILE}
+% linkwise.1-92
+Optional level \tn{4} measurement profile for decoding. Required for rendering a \tn{BW500} setup stimulus.\par
+% linkwise.1-93
+\term{LINKWISE\_TONE\_PROFILE , LINKWISE\_BW500\_TONE\_PROFILE}
+% linkwise.1-94
+Optional measured tone filters for \tn{BW500} levels \tn{5} and \tn{6} and the wide tone levels. \lit{LINKWISE\_TONE\_PROFILE} takes precedence in \lit{decode-wav}, \lit{receive-pcm} and \lit{receive-audio}.\par
+% linkwise.1-95
+\term{LINKWISE\_RADIO\_BACKEND}
+% linkwise.1-96
+MCP radio backend. Defaults to \lit{simulated}. Set to \lit{rigctld} to use Hamlib.\par
+% linkwise.1-97
+\term{LINKWISE\_OLM\_CONFIG}
+% linkwise.1-98
+Optional path to the station inventory or shadow profile for the MCP server.\par
+% linkwise.1-99
+\term{LINKWISE\_RIGCTLD\_ADDR}
+% linkwise.1-100
+MCP rigctld endpoint. Defaults to \lit{hamlib:4532}.\par
+% linkwise.1-101
+\term{LINKWISE\_RADIO\_WRITES}
+% linkwise.1-102
+Enable MCP radio writes with \lit{true}. Requires station limits.\par
+% linkwise.1-103
+\term{LINKWISE\_RIGCTLD\_TIMEOUT\_MS}
+% linkwise.1-104
+Hamlib command timeout in milliseconds. Defaults to \tn{2000}.\par
+% linkwise.1-105
+\term{LINKWISE\_MIN\_FREQ\_HZ, LINKWISE\_MAX\_FREQ\_HZ}
+% linkwise.1-106
+Station frequency bounds in hertz for write policy.\par
+% linkwise.1-107
+\term{LINKWISE\_ALLOWED\_MODES}
+% linkwise.1-108
+Comma-separated allowed modes. Names are normalized to uppercase.\par
+% linkwise.1-109
+\term{LINKWISE\_MAX\_POWER\_FRACTION}
+% linkwise.1-110
+Configured upper bound on relative power, expressed as a fraction.\par
+% linkwise.1-111
+\term{LINKWISE\_ENABLED\_HAMLIB\_CONTROLS}
+% linkwise.1-112
+Comma-separated allowlist of additional control identifiers.\par
+% linkwise.1-113
+\term{LINKWISE\_AUDIT\_PATH}
+% linkwise.1-114
+{\raggedright MCP audit log, appended as JSON Lines. Defaults to \lit{/var/lib/linkwise/audit.jsonl}. Protect the directory and ensure the server can write it.\par}
+% linkwise.1-115
+\term{LINKWISE\_PQ\_STATE}
+% linkwise.1-116
+\relate{m3s49}{Station trust state}Private strict chat trust directory. Set only for the intended station and terminal. See \refpage{m3}{linkwise-pki(1)}.\par
+% linkwise.1-117
+Listener bind and login variables are listed in \refpage{m4}{linkwise-mail(1)}.\par
+% linkwise.1-118
+\topic[8.5]{EXIT STATUS}{m1s118}
+% linkwise.1-119
+\term{0}
+% linkwise.1-120
+The selected operation completed.\par
+% linkwise.1-121
+\term{1}
+% linkwise.1-122
+The operation failed, including I/O errors and a closed output pipe.\par
+% linkwise.1-123
+\term{2}
+% linkwise.1-124
+The command or its operands were invalid, or the build lacks required feature support. Some runtime validation errors use status \tn{1}.\par
+% linkwise.1-125
+\term{130}
+% linkwise.1-126
+A live send, transmit, or receive command was interrupted by SIGINT or by Ctrl-C or Ctrl-Break on Windows.\par
+% linkwise.1-127
+\term{143}
+% linkwise.1-128
+A live command was interrupted by SIGTERM on Unix.\par
+% linkwise.1-129
+\topic{SIGNALS}{m1s129}
+% linkwise.1-130
+An interrupted send closes both modem sockets. Delivery of bytes still awaiting acknowledgment is uncertain. For a secure transfer, the receiver may already have published the file if the session ends before the sender obtains the receipt. Interrupting live audio releases the device. A closed stdout pipe causes a quiet output failure.\par
+% linkwise.1-131
+\topic[8.5]{EXAMPLES}{m1s131}
+% linkwise.1-132
+\subtopic[9]{Check the installed client}{m1s132}
+% linkwise.1-133
+\begin{terminal}
+\begin{verbatim}
+linkwise --version
+linkwise pki capabilities
+linkwise chat --help
+linkwise chat --varac --help
+\end{verbatim}
+\end{terminal}
+% linkwise.1-134
+\needspace{13\baselineskip}
+\subtopic{Start chat on an isolated virtual pair}{m1s134}
+% linkwise.1-135
+\relate{m2s68}{Strict virtual chat}Use one terminal per station with private test credentials. Replace the callsign with the configured station identity. These are alternatives. The first example uses ordinary native chat. The second requires an enrolled strict identity for the experimental profile.\par
+% linkwise.1-136
+\begin{terminal}
+\begin{verbatim}
+linkwise chat AA1AA
+linkwise chat --pki aa.json --encrypt AA1AA
+\end{verbatim}
+\end{terminal}
+% linkwise.1-137
+\subtopic{Round trip without a radio}{m1s137}
+% linkwise.1-138
+Create a nine-byte payload that includes a NUL byte. Write a WAV and verify that decoding recovers the exact input.\par
+% linkwise.1-139
+\begin{terminal}
+\begin{verbatim}
+printf '\00012345678' >payload.bin
+linkwise encode-frame 1 0xa5 payload.bin tx.wav
+linkwise decode-frame tx.wav >received.bin
+cmp payload.bin received.bin
+\end{verbatim}
+\end{terminal}
+% linkwise.1-140
+\subtopic[8]{Pipe the waveform and redirect diagnostics}{m1s140}
+% linkwise.1-141
+\begin{terminal}
+\begin{verbatim}
+linkwise encode-frame 1 0xa5 - - <payload.bin 2>encode.log |
+    linkwise decode-frame - >received.bin 2>decode.log
+cmp payload.bin received.bin
+\end{verbatim}
+\end{terminal}
+% linkwise.1-142
+\subtopic[6]{Inspect the decoded control byte}{m1s142}
+% linkwise.1-143
+\begin{terminal}
+\begin{verbatim}
+linkwise decode-wav tx.wav | jq '.bw500_data_frames[].control'
+\end{verbatim}
+\end{terminal}
+% linkwise.1-144
+\newpage
+\subtopic[9]{Render and examine a request without playing it}{m1s144}
+% linkwise.1-145
+\begin{terminal}[-5pt]
+\begin{verbatim}
+printf '%s\n' '{"kind":"request","called":"BB2BB"}' >request.json
+linkwise render-wav request.json request.wav
+linkwise analyze-wav request.wav
+linkwise decode-wav --bandwidth 2300 wide.wav
+\end{verbatim}
+\end{terminal}
+% linkwise.1-146
+Use a separate wide recording for the last command.\par
+% linkwise.1-147
+\subtopic[6]{Read a headerless PCM capture}{m1s147}
+% linkwise.1-148
+\begin{terminal}
+\begin{verbatim}
+linkwise receive-pcm <mono48k.s16le >events.jsonl
+\end{verbatim}
+\end{terminal}
+% linkwise.1-149
+\subtopic{Play a frame through an isolated audio device}{m1s149}
+% linkwise.1-150
+Use the exact name reported by \lit{audio-outputs}.\par
+% linkwise.1-151
+\begin{terminal}
+\begin{verbatim}
+linkwise audio-outputs
+LINKWISE_AUDIO_OUTPUT='Loopback Device' \
+    linkwise transmit-frame 1 0xa5 - <payload.bin
+\end{verbatim}
+\end{terminal}
+% linkwise.1-152
+\subtopic{Send a file through the running modem}{m1s152}
+% linkwise.1-153
+Replace the callsigns with your configured source and intended peer.\par
+% linkwise.1-154
+\begin{terminal}
+\begin{verbatim}
+linkwise send AA1AA BB2BB message.bin 2>send.log
+\end{verbatim}
+\end{terminal}
+% linkwise.1-155
+\newpage
+\subtopic{Send an encrypted file}{m1s155}
+% linkwise.1-156
+Using secure-enabled builds, start the first command on the receiving station and the second on the sending station. The two JSON files contain the respective station’s secure transfer settings.\par
+% linkwise.1-157
+\begin{terminal}
+\begin{verbatim}
+linkwise secure receive receiver.json received.bin
+linkwise secure send sender.json original.bin 2>secure-send.log
+\end{verbatim}
+\end{terminal}
+% linkwise.1-158
+\subtopic{Read an encrypted transfer payload from standard input}{m1s158}
+% linkwise.1-159
+With the receiver listening, use shell input redirection to send a file.\par
+% linkwise.1-160
+\begin{terminal}
+\begin{verbatim}
+linkwise secure send sender.json - <original.bin
+\end{verbatim}
+\end{terminal}
+% linkwise.1-161
+\topic{TROUBLESHOOTING}{m1s161}
+% linkwise.1-162
+A terminal waiting silently with no arguments is normally serving MCP. For connection errors, check both configured ports, the station callsign and whether another client owns the modem. For empty decode results, check the sample encoding, rate, bandwidth and optional profiles. If a strict call fails, preserve its trust records and any unsent draft. Do not retry as plaintext.\par
+% linkwise.1-163
+\topic[4.35]{SEE ALSO}{m1s163}
+% linkwise.1-164
+{\raggedright \refpage{m2}{linkwise-chat(1)}, \refpage{m4}{linkwise-mail(1)}, \refpage{m3}{linkwise-pki(1)}, \refpage{m5}{linkwise-station(5)}, \refpage{m6}{linkwise-modemd(8)}\par}
+
+% Original manual linkwise-chat.1, source commit a8fddd96f045533540f3d61e1ddbbe681f833d36.
+\manual{linkwise-chat(1)}{User Commands}{m2}
+% linkwise-chat.1-0
+\topic{NAME}{m2s0}
+% linkwise-chat.1-1
+\manualindex{linkwise-chat.1}{%
+\sidejump{m2s0}{Name}%
+\sidejump{m2s2}{Synopsis}%
+\sidejump{m2s9}{Description}%
+\sidejump{m2s13}{Quick start}%
+\sidejump{m2s19}{Operands}%
+\sidejump{m2s24}{Options}%
+\sidejump{m2s40}{Terminal commands}%
+\sidejump{m2s66}{Authenticated chat}%
+\sidejump{m2s93}{File transfer}%
+\sidejump{m2s113}{VarAC text}%
+\sidejump{m2s116}{Environment}%
+\sidejump{m2s119}{Diagnostics}%
+\sidejump{m2s126}{Exit status}%
+\sidejump{m2s135}{See also}%
+}%
+linkwise-chat - exchange direct text through a local Linkwise modem\par
+% linkwise-chat.1-2
+\topic{SYNOPSIS}{m2s2}
+% linkwise-chat.1-3
+\begin{synopsis}
+\synline{linkwise chat [--secure-config \operand{CFG}] \operand{LOCAL} [\operand{PORTS}]}
+% linkwise-chat.1-4
+\synline{linkwise chat --pki \operand{FILE} [--encrypt] [--bandwidth \operand{HZ}] \operand{LOCAL} [\operand{PORTS}]}
+% linkwise-chat.1-5
+\synline{linkwise chat --pki \operand{FILE} [--encrypt] --secure-config \operand{CFG} \operand{LOCAL} [\operand{PORTS}]}
+% linkwise-chat.1-6
+\synline{linkwise chat --pki \operand{FILE} --enroll \operand{LOCAL} [\operand{PORTS}]}
+% linkwise-chat.1-7
+\synline{linkwise chat --varac \operand{LOCAL} [\operand{PORTS}]}
+% linkwise-chat.1-8
+\synline{linkwise chat [--varac] \{-h\textbar{}--help\}}
+\end{synopsis}
+% linkwise-chat.1-9
+\topic{DESCRIPTION}{m2s9}
+% linkwise-chat.1-10
+Run an interactive terminal for one direct call at a time. \lit{Encryption is off by default.} An ordinary call uses native Linkwise chat \tn{v2} over a \tn{500} Hz modem. Choose a compatible mode at both ends before connecting. The client never switches automatically to VarAC text or to a weaker protection mode.\par
+% linkwise-chat.1-11
+Start \refpage{m6}{linkwise-modemd(8)} separately. Chat attaches to its command and DATA sockets on \tn{IPv4} loopback. Use a real terminal for both standard input and standard output. A pipe, a passive decoder and a receive-only diagnostic socket cannot substitute for a chat terminal and a paired modem connection. Only one client can own the modem at a time.\par
+% linkwise-chat.1-12
+\lit{Strict encrypted chat is experimental.} Use disposable identities and test text on isolated virtual links with radio hardware disconnected. Installing the preview makes the feature available without selecting credentials or enabling encryption. The strict profile applies only to native Linkwise chat. It offers no protection for VarAC, Winlink, mail or files.\par
+% linkwise-chat.1-13
+\topic{QUICK START}{m2s13}
+% linkwise-chat.1-14
+\relate{m6s44}{Virtual modems}For a two-terminal test, first connect two virtual modems to each other. Give each a distinct command and DATA port pair. Start the receiver in one terminal.\par
+% linkwise-chat.1-15
+\begin{terminal}
+\begin{verbatim}
+linkwise chat BB2BB 18310 18311
+\end{verbatim}
+\end{terminal}
+% linkwise-chat.1-16
+Enter \lit{/listen on} and wait for confirmation. In the other terminal, run\par
+% linkwise-chat.1-17
+\begin{terminal}
+\begin{verbatim}
+linkwise chat AA1AA 18300 18301
+\end{verbatim}
+\end{terminal}
+% linkwise-chat.1-18
+Enter \lit{/connect BB2BB} and wait for \lit{Chat v2 ready} in both peer windows. Type a test line and press Enter. At the receiver, reply or enter \lit{/ack}. Wait for \lit{Peer received through \#1} at the sender. Use \lit{/disconnect} to end the call or \lit{/quit} to release the modem and exit. This example sends plaintext.\par
+% linkwise-chat.1-19
+\topic[8.5]{OPERANDS}{m2s19}
+% linkwise-chat.1-20
+\term{\operand{LOCAL}}
+% linkwise-chat.1-21
+Use the callsign configured for this modem and, if selected, the PKI profile. The terminal accepts one to twelve ASCII letters, digits or hyphens and folds letters to uppercase. The modem link format is narrower. Use one to six letters or digits, optionally followed by a hyphen and an SSID from \tn{1} to \tn{15}, for example \lit{AA1AA-2}.\par
+% linkwise-chat.1-22
+\term{\operand{PORTS}}
+% linkwise-chat.1-23
+Supply two distinct TCP port numbers as \operand{COMMAND\_PORT DATA\_PORT}, each from \tn{1} to \tn{65535}, or omit both for \tn{8300} and \tn{8301}. Each terminal uses its own local modem’s ports.\par
+% linkwise-chat.1-24
+\topic{OPTIONS}{m2s24}
+% linkwise-chat.1-25
+Place each option at most once, before \operand{LOCAL}. An optional \lit{--} ends option parsing.\par
+% linkwise-chat.1-26
+\term{-h, --help}
+% linkwise-chat.1-27
+Show terminal commands and keys without attaching to a modem. Use \lit{linkwise chat --varac --help} for the VarAC subset.\par
+% linkwise-chat.1-28
+\term{--pki \operand{FILE}}
+% linkwise-chat.1-29
+Load a station profile for authenticated native chat. The profile determines identity, trust, required protection and key exchange. Check it first with \lit{linkwise pki check} \operand{FILE}\lit{.}\par
+% linkwise-chat.1-30
+\term{--encrypt}
+% linkwise-chat.1-31
+Require encryption from the start. Requires \lit{--pki}. Use it at both endpoints. The flag alone cannot select a post-quantum algorithm. Omitting it cannot override a profile that requires encryption.\par
+% linkwise-chat.1-32
+\term{--bandwidth \operand{HZ}}
+% linkwise-chat.1-33
+\relate{m6s59}{Virtual station options}Select \tn{500}, \tn{2300} or \tn{2750} Hz for a strict \tn{v3} session. Even an explicit \tn{500} requires a strict profile and the \lit{experimental-pq-chat} build feature. Omit this option in other modes. Match the virtual modem and peer bandwidth. A conflicting modem connection notice fails the session.\par
+% linkwise-chat.1-34
+\term{--enroll}
+% linkwise-chat.1-35
+Use a version \tn{1} PKI profile for a certificate-only call. Requires \lit{--pki}. Incompatible with chat encryption, strict profiles and \lit{--secure-config}.\par
+% linkwise-chat.1-36
+\term{--secure-config \operand{CFG}}
+% linkwise-chat.1-37
+Provide a separate configuration for a dedicated encrypted file session. This option leaves text protection unchanged. It can accompany a version \tn{1} chat profile.\par
+% linkwise-chat.1-38
+\term{--varac}
+% linkwise-chat.1-39
+Use experimental VarAC peer text at \tn{500} Hz. Incompatible with PKI, enrollment, encryption, file configuration and bandwidth selection.\par
+% linkwise-chat.1-40
+\topic[8.5]{TERMINAL COMMANDS}{m2s40}
+% linkwise-chat.1-41
+\subtopic[8.5]{Calls and windows}{m2s41}
+% linkwise-chat.1-42
+\term{/connect \operand{CALL}}
+% linkwise-chat.1-43
+Call a different station by callsign. Wait until the modem is idle and any listening change is confirmed.\par
+% linkwise-chat.1-44
+\term{/listen on\textbar{}off}
+% linkwise-chat.1-45
+Enable or disable incoming calls while idle. Listening starts off.\par
+% linkwise-chat.1-46
+\term{/status}
+% linkwise-chat.1-47
+Show the link, listening state, queue and applicable protection status.\par
+% linkwise-chat.1-48
+\term{/who}
+% linkwise-chat.1-49
+Show local and peer presence. A PKI peer joins after verification. An ordinary or VarAC callsign has no cryptographic identity check.\par
+% linkwise-chat.1-50
+\term{/window \operand{N}}
+% linkwise-chat.1-51
+Select an existing window. Window \tn{0} is Status. Windows \tn{1} through \tn{9} hold peers. An asterisk marks activity elsewhere. A new peer can evict the oldest peer window and its draft.\par
+% linkwise-chat.1-52
+\term{/help}
+% linkwise-chat.1-53
+List commands and keys for the selected mode. Build and profile restrictions still apply.\par
+% linkwise-chat.1-54
+\term{/disconnect}
+% linkwise-chat.1-55
+Drain queued text and leave the call. A pending dial or active plain file transfer is aborted. Stay attached to the modem.\par
+% linkwise-chat.1-56
+\term{/quit}
+% linkwise-chat.1-57
+Disconnect as above, then exit. Ctrl-C in the chat terminal requests the same shutdown.\par
+% linkwise-chat.1-58
+\subtopic{Editing and sending}{m2s58}
+% linkwise-chat.1-59
+In the connected peer window, Enter submits one nonblank line. Native text allows up to \tn{1024} UTF-\tn{8} bytes without control characters. Start a line with \lit{//} to send one literal leading slash. Do not paste commands as text. Control strings such as \lit{\&IT\&} are ordinary text in native chat. Plain \tn{v2} can negotiate DEFLATE and compress a line when that saves bytes. Strict \tn{v3} sends signed text without compression.\par
+% linkwise-chat.1-60
+Backspace removes the last character. Ctrl-U clears the current draft. Up and Down recall up to \tn{100} recent submissions across windows. Check the selected peer and recalled text before pressing Enter. Alt plus a digit switches windows. Page Up and Page Down browse up to \tn{200} records per window. Drafts, history and scrollback reside in memory.\par
+% linkwise-chat.1-61
+If the transmit queue is busy, a file transfer is active or the peer is not ready, the terminal can retain text as a draft. Wait for readiness and for \lit{TX pending} to clear, review the draft and press Enter again. No interrupted message is resent automatically.\par
+% linkwise-chat.1-62
+\subtopic[8.5]{Receipts}{m2s62}
+% linkwise-chat.1-63
+\term{/ack}
+% linkwise-chat.1-64
+\relate{m2s87}{Saving evidence}Send a cumulative receipt for native text already accepted into the peer window when one is due. Select the connected peer and wait for the queue to clear. A reply carries the cumulative acknowledgment. A receipt triggers no return receipt. Neither silence nor disconnect issues a final receipt.\par
+% linkwise-chat.1-65
+Sequence numbers start at one in each direction on each call. Local echo shows submission. \lit{Modem acknowledged queued text \#2} means the modem cleared the second line. \lit{Peer received through \#2} means the peer application reports accepting both lines. Plain \tn{v2} receipts are unauthenticated. Signed calls verify receipts against the current session. In strict \tn{v3}, each receipt commits to the ordered signed messages. After \tn{256} unconfirmed lines the sender must wait for a receipt. No receipt proves a person read a line.\par
+% linkwise-chat.1-66
+\topic{AUTHENTICATED CHAT}{m2s66}
+% linkwise-chat.1-67
+Use \lit{linkwise pki capabilities} to inspect the build. A default source build omits PKI. The \lit{secure-transfer} feature enables version \tn{1} profiles and file transfer. The standard \tn{0.1.1} preview installers include \lit{experimental-pq-chat}, which also enables \lit{secure-transfer}. A capability report describes the executable. Verify the actual peer and protection in each call.\par
+% linkwise-chat.1-68
+\subtopic{Strict v3 on an isolated virtual bench}{m2s68}
+% linkwise-chat.1-69
+\relate{m3s42}{Offline enrollment}Use a separate version \tn{2} profile, local private signing key and private trust directory for each station. Both profiles must select \lit{p256\_mlkem768\_mldsa65} as \lit{chat\_key\_exchange}. Enroll offline using independently authenticated manifest digests as described in \refpage{m3}{linkwise-pki(1)}. Set \lit{LINKWISE\_PQ\_STATE} in each station’s launcher and keep that directory across restarts.\par
+% linkwise-chat.1-70
+For two previously enrolled stations on matching \tn{500} Hz virtual modems, run one pair of commands per terminal. Proceed only if the corresponding check succeeds.\par
+% linkwise-chat.1-71
+\begin{terminal}
+\begin{verbatim}
+linkwise pki check BB2BB.json &&
+  linkwise chat --pki BB2BB.json --encrypt BB2BB 18310 18311
+
+linkwise pki check AA1AA.json &&
+  linkwise chat --pki AA1AA.json --encrypt AA1AA 18300 18301
+\end{verbatim}
+\end{terminal}
+% linkwise-chat.1-72
+Enter \lit{/listen on} at \tn{BB2BB}, then \lit{/connect BB2BB} at \tn{AA1AA}. Wait for \lit{Chat v3}, the expected verified peer and \lit{verified, encrypted} at both ends. The strict session requires TLS \tn{1.3} with P-\tn{256} plus ML-KEM-\tn{768}, AES-\tn{256-GCM} with SHA-\tn{384}, and mutual ML-DSA-\tn{65} authentication. It binds both roles to the TLS session and signs text and receipts. The hybrid exchange retains a classical component. The client rechecks revocation during an active call and before releasing strict fragments or displaying received statements. Data already handed to the modem cannot be recalled. No production qualification or FIPS validation is claimed.\par
+% linkwise-chat.1-73
+Strict chat always starts encrypted, even without \lit{--encrypt}. It cannot use an in-call upgrade, certificate offer, QSL import or file credentials to establish trust. Stop on failure. Preserve the profile, trust directory, revocation state and any unsent draft privately. Check the clock, provider, station pins and current revocation list. Never clear state or switch to plaintext to bypass a failed check.\par
+% linkwise-chat.1-74
+\subtopic{Version 1 profiles and signed v2}{m2s74}
+% linkwise-chat.1-75
+Both stations must have compatible profiles and current trust material. A version \tn{1} profile normally signs readable text. A peer with \lit{require\_encryption} set to true requires encryption. For encrypted chat, enable either \lit{allow\_chat\_encryption} or \lit{encryption.allow\_chat}. The standard encrypted \tn{v2} path uses mutual TLS \tn{1.3} with P-\tn{256}. The separate \lit{pqc-chat} build feature supports \lit{p256\_mlkem768} with classical station identities. This option requires version \tn{3.5.9} of both the OpenSSL library and its FIPS provider. Selecting that group alone does not require confidentiality.\par
+% linkwise-chat.1-76
+\term{/encrypt}
+% linkwise-chat.1-77
+Request an upgrade in the verified signed peer window. The other operator uses the same command to accept. Wait for encryption to be confirmed at both ends before sending a held draft. Earlier plaintext remains exposed. The call stays encrypted until disconnect. A failed upgrade ends the call.\par
+% linkwise-chat.1-78
+A blank protection field indicates plain text. \lit{\textbar{}V} marks signed plaintext and \lit{\textbar{}E} marks signed encrypted text. The latter alone does not identify the key exchange. \lit{\textbar{}X} marks failed verification and \lit{\textbar{}F} an encryption or decryption failure. Rejected incoming text is hidden.\par
+% linkwise-chat.1-79
+\subtopic{Version 1 certificate exchange}{m2s79}
+% linkwise-chat.1-80
+\relate{m3s65}{Public certificate offers}Start both stations with \lit{--pki FILE --enroll} and connect normally. Wait for the enrollment challenge before sending an offer. Both stations need trusted issuers and current revocation lists. This mode carries no chat text.\par
+% linkwise-chat.1-81
+\term{/cert offer [--encrypt]}
+% linkwise-chat.1-82
+Offer the public signing certificate. Here \lit{--encrypt} adds the public encryption certificate to the offer. It does not encrypt the call.\par
+% linkwise-chat.1-83
+\term{/cert inspect}
+% linkwise-chat.1-84
+Inspect the pending offer, validation results and fingerprints. Inspect each new offer before accepting it. A call allows up to four incoming offers. A new offer clears the previous inspection and a fifth ends the call.\par
+% linkwise-chat.1-85
+\term{/cert accept [replace] SIGNING [ENCRYPTION]}
+% linkwise-chat.1-86
+Confirm the complete SHA-\tn{256} leaf fingerprints obtained independently, signing first, then encryption if included. Use \lit{replace} only after independently verifying changed certificates. Acceptance updates the shared PKI profile. Relaunch without \lit{--enroll} and reconnect to verify the peer.\par
+% linkwise-chat.1-87
+\subtopic[8.5]{Saving evidence}{m2s87}
+% linkwise-chat.1-88
+\term{/proof \operand{PATH}}
+% linkwise-chat.1-89
+\relate{m3s56}{Verifying proofs}Save the latest verified incoming message if it belongs to the selected peer.\par
+% linkwise-chat.1-90
+\term{/receipt-proof \operand{PATH}}
+% linkwise-chat.1-91
+Save the latest verified strict \tn{v3} acknowledgment for the selected peer. It may be a signed reply containing text.\par
+% linkwise-chat.1-92
+Use a private directory and a new filename for each export. The client will not overwrite an existing file. Export before another message or call replaces the evidence. \lit{Proof files can disclose plaintext even after encrypted calls.} Verify against the recipient’s current profile with \lit{linkwise pki verify-chat FILE PROOF}. See \refpage{m3}{linkwise-pki(1)} for archived keys. A signature alone establishes neither signing time nor delivery. To reconstruct what a \tn{v3} receipt covers, retain the ordered signed messages for that session and direction.\par
+% linkwise-chat.1-93
+\topic[8.5]{FILE TRANSFER}{m2s93}
+% linkwise-chat.1-94
+\subtopic{Plain native v2}{m2s94}
+% linkwise-chat.1-95
+Use the connected peer window without \lit{--pki}. One transfer can be active at a time. The build must include \lit{secure-transfer}. The client checks the AWS-LC provider mode before hashing. A SHA-\tn{256} checksum on the gzip bytes detects corruption but cannot authenticate the sender.\par
+% linkwise-chat.1-96
+\term{/sendfile \operand{PATH}}
+% linkwise-chat.1-97
+Offer a regular file up to \tn{32} KiB before compression. Choose a portable basename up to \tn{128} ASCII bytes using letters, digits, spaces, dots, underscores or hyphens. Avoid reserved device names and leading or trailing spaces or dots. Enter paths including spaces directly without shell quotes.\par
+% linkwise-chat.1-98
+\term{/accept 1 [PATH]}
+% linkwise-chat.1-99
+Save under the offered basename in the current directory or choose a destination. The receiver checks the digest and expanded size before publishing without overwriting.\par
+% linkwise-chat.1-100
+\term{/reject 1}
+% linkwise-chat.1-101
+Decline the offer.\par
+% linkwise-chat.1-102
+\term{/transfers}
+% linkwise-chat.1-103
+Show the current file state.\par
+% linkwise-chat.1-104
+\term{/cancel 1}
+% linkwise-chat.1-105
+Cancel at a record boundary. A partial record can force a call abort. There is no automatic resume. The receiver may already have the file if its receipt was lost.\par
+% linkwise-chat.1-106
+\subtopic{Dedicated encrypted transfer}{m2s106}
+% linkwise-chat.1-107
+\relate{m1s50}{File configuration}Start each terminal with \lit{--secure-config CFG} and matching station, port and peer settings. Set \lit{encryption.enabled} to true in the separate transfer configuration. Supply mutual TLS credentials, the peer certificate and a size limit. Relative paths in the transfer settings start at the process working directory. Relative paths in a PKI profile start beside that profile. The client checks the configuration when the transfer is requested. Use a named path on each endpoint. The chat commands reject a lone hyphen as a path. If a chat is active, its peer must match the configuration. The transfer closes that chat before starting a separate session. It can also start while the modem is idle.\par
+% linkwise-chat.1-108
+\term{/receivefile --encrypt \operand{PATH}}
+% linkwise-chat.1-109
+Prepare the destination on the receiving station first.\par
+% linkwise-chat.1-110
+\term{/sendfile --encrypt \operand{PATH}}
+% linkwise-chat.1-111
+Start the authenticated file session at the sender.\par
+% linkwise-chat.1-112
+The transfer uses its own TLS \tn{1.3} connection. The receiver verifies SHA-\tn{256} over the gzip data and enforces the configured size limit on the expanded file. It never overwrites a destination. Failure never retries in plaintext. During this separate transfer, a Ctrl-C signal exits the client with status \tn{130}. On a normal return to chat, listening is off. Reconnect to continue a conversation.\par
+% linkwise-chat.1-113
+\topic{VARAC TEXT}{m2s113}
+% linkwise-chat.1-114
+\relate{m6s78}{Host protocol}Run \lit{linkwise chat --varac LOCAL} against the ordinary Linkwise \tn{BW500} command and DATA ports. The peer runs VarAC with its own modem. Agree on a regular channel before connecting. The caller sends the first line after \lit{Connected at BW500}. Enter sends one record of up to \tn{1024} printable ASCII bytes. Non-ASCII input and reserved controls such as \lit{\&IT\&} and \lit{\textless{}Q\textgreater{}} stay in the draft for editing.\par
+% linkwise-chat.1-115
+The terminal shows unverified sign-on, temporary typing and manual frequency-change notices. It sends no automatic replies, typing notices or filler. It never changes frequency. File transfers, PKI, encryption and native receipts are unavailable. A modem acknowledgment cannot confirm peer display. In a VarAC \tn{16.1.8} test, a reply stayed queued until the caller sent another line. Use a human reply to confirm an exchange.\par
+% linkwise-chat.1-116
+\topic[8.5]{ENVIRONMENT}{m2s116}
+% linkwise-chat.1-117
+\term{LINKWISE\_PQ\_STATE}
+% linkwise-chat.1-118
+Absolute path to the private trust directory of one enrolled strict station. When this variable is present, a native invocation without a strict profile fails, including a plain invocation. It does not select a profile or control explicit VarAC mode. Limit it to the appropriate launcher.\par
+% linkwise-chat.1-119
+\topic[8.5]{DIAGNOSTICS}{m2s119}
+% linkwise-chat.1-120
+\term{Modem attachment or setup fails}
+% linkwise-chat.1-121
+Check both ports, the station callsign and bandwidth, any competing client and the virtual waveform connection. Attachment and initial setup each have a five-second limit.\par
+% linkwise-chat.1-122
+\term{Call or verification times out}
+% linkwise-chat.1-123
+An unanswered call and ordinary \tn{v2} negotiation each have a \tn{90-second} limit. PKI verification and encryption upgrades allow \tn{120} seconds without progress and \tn{30} minutes overall. A quiet established peer need not send keepalives.\par
+% linkwise-chat.1-124
+\term{Delivery unconfirmed}
+% linkwise-chat.1-125
+The line may have arrived. Check with the peer before any manual resend. An incomplete incoming record is discarded. Queued output allows \tn{120} seconds without acknowledgment progress. Plain file transfers allow \tn{180} seconds without progress. After draining, the modem has \tn{30} seconds to report disconnection.\par
+% linkwise-chat.1-126
+\topic[8.5]{EXIT STATUS}{m2s126}
+% linkwise-chat.1-127
+\term{0}
+% linkwise-chat.1-128
+Help displayed or the terminal ended normally. Individual calls can fail inside a successful terminal session.\par
+% linkwise-chat.1-129
+\term{1}
+% linkwise-chat.1-130
+Operational failure, for example a bad profile, unavailable modem or lost socket.\par
+% linkwise-chat.1-131
+\term{2}
+% linkwise-chat.1-132
+Invalid usage, unavailable startup option or missing interactive terminal.\par
+% linkwise-chat.1-133
+\term{130, 143}
+% linkwise-chat.1-134
+External interrupt or Unix termination signal, respectively. A terminal Ctrl-C handled as a chat key follows normal shutdown.\par
+% linkwise-chat.1-135
+\topic[4.35]{SEE ALSO}{m2s135}
+% linkwise-chat.1-136
+{\raggedright \refpage{m1}{linkwise(1)}, \refpage{m3}{linkwise-pki(1)}, \refpage{m6}{linkwise-modemd(8)}, \refpage{m5}{linkwise-station(5)}\par}
+
+% Original manual linkwise-pki.1, source commit a8fddd96f045533540f3d61e1ddbbe681f833d36.
+\manual{linkwise-pki(1)}{User Commands}{m3}
+% linkwise-pki.1-0
+\topic{NAME}{m3s0}
+% linkwise-pki.1-1
+\manualindex{linkwise-pki.1}{%
+\sidejump{m3s0}{Name}%
+\sidejump{m3s2}{Synopsis}%
+\sidejump{m3s17}{Description}%
+\sidejump{m3s24}{Profiles}%
+\sidejump{m3s34}{Checks and fingerprints}%
+\sidejump{m3s42}{Strict enrollment}%
+\sidejump{m3s56}{Proofs}%
+\sidejump{m3s65}{Certificates and QSL}%
+\sidejump{m3s77}{Examples}%
+\sidejump{m3s82}{Exit status}%
+\sidejump{m3s84}{See also}%
+}%
+linkwise-pki - check station identities, enroll chat keys and verify signed records\par
+% linkwise-pki.1-2
+\topic{SYNOPSIS}{m3s2}
+% linkwise-pki.1-3
+\begin{synopsis}
+\synline{linkwise pki capabilities}
+% linkwise-pki.1-4
+\synline{linkwise pki check \operand{FILE}}
+% linkwise-pki.1-5
+\synline{linkwise pki fingerprint ca\textbar{}cert \operand{PEM}}
+% linkwise-pki.1-6
+\synline{linkwise pki verify-chat \operand{FILE PROOF}}
+% linkwise-pki.1-7
+\synline{linkwise pki pq-manifest \operand{FILE}}
+% linkwise-pki.1-8
+\synline{linkwise pki pq-enroll \operand{FILE SHA256}}
+% linkwise-pki.1-9
+\synline{linkwise pki pq-rotate \operand{FILE SHA256}}
+% linkwise-pki.1-10
+\synline{linkwise pki archive-chat \operand{FILE PEER}}
+% linkwise-pki.1-11
+\synline{linkwise pki verify-chat-history \operand{ARCHIVE SHA256 PROOF}}
+% linkwise-pki.1-12
+\synline{linkwise qsl \{-h\textbar{}--help\}}
+% linkwise-pki.1-13
+\synline{linkwise qsl card \operand{FILE TO PDF} --utc \operand{TIME} --freq-khz \operand{KHZ} --mode \operand{MODE} --rst \operand{RST} [--grid \operand{GRID}] [--notes \operand{TEXT}] [--size usps\textbar{}4x6] [--signing-only]}
+% linkwise-pki.1-14
+\synline{linkwise qsl inspect \operand{PHOTO}}
+% linkwise-pki.1-15
+\synline{linkwise qsl import \operand{FILE FROM PHOTO SIGNING} [\operand{ENCRYPTION}] [--replace]}
+% linkwise-pki.1-16
+\synline{linkwise qsl receive \operand{FILE FROM DIRECTORY SIGNING} [\operand{ENCRYPTION}]}
+\end{synopsis}
+% linkwise-pki.1-17
+\topic{DESCRIPTION}{m3s17}
+% linkwise-pki.1-18
+These local commands work with station credentials, public certificate offers and detached signatures. They do not contact a station, issue certificates or fetch revocation lists. Encryption is off by default. The preview installers include strict native chat on Ubuntu, Fedora, macOS and Windows. Installing the client creates no station keys.\par
+% linkwise-pki.1-19
+Use the experimental encrypted profile only on an isolated virtual bench with two Linkwise clients, disconnected radio hardware, disposable keys and sample messages. The profile has no production approval or validation claim. It does not enable encrypted VarAC, Winlink, mail or file transfers.\par
+% linkwise-pki.1-20
+\subtopic[8.5]{Build features}{m3s20}
+% linkwise-pki.1-21
+\term{capabilities}
+% linkwise-pki.1-22
+Available in every build. Writes one JSON object to standard output. On a supported strict build, \lit{experimental\_pq\_chat} and \lit{strict\_profile\_requires\_encryption} are true. \lit{encryption\_default} is false in all builds. A failed provider mode check in the experimental build is an error. The report describes the installed client. It cannot establish peer identity, session protection or support for individual legacy providers.\par
+% linkwise-pki.1-23
+All other commands require the \lit{secure-transfer} Cargo feature. The version \tn{2} profile, all three \lit{pq-} commands, \lit{archive-chat} and \lit{verify-chat-history} require \lit{experimental-pq-chat} on Unix or Windows. This includes \lit{secure-transfer}. The separate \lit{pqc-chat} feature supplies an optional version \tn{1} key exchange.\par
+% linkwise-pki.1-24
+\topic{PROFILES}{m3s24}
+% linkwise-pki.1-25
+\relate{m2s66}{Authenticated chat}\operand{FILE} is a trusted station JSON profile up to \tn{64} KiB. Use the full path for each file or a path relative to the working directory. Relative paths inside the profile resolve beside it. Keep each PEM input within \tn{1} MiB. Protect the profile, its directory, the clock, launcher and referenced files. A mail profile can select an external executable. Keep unencrypted PKCS\#\tn{8} PEM private keys readable only by their owner and keep issuer private keys offline.\par
+% linkwise-pki.1-26
+Use the modem’s exact station identity for \lit{callsign}. PKI callsigns use \tn{1} to \tn{12} uppercase ASCII letters, digits or hyphens. \operand{TO} is the other station receiving a card. \operand{FROM} and \operand{PEER} are the expected remote sender. The modem can impose tighter limits. Supply \lit{signing.certificate}, \lit{signing.private\_key}, a list of trust anchors in \lit{authorities}, current signed PEM CRLs in \lit{revocation\_lists} and a \lit{peers} object keyed by callsign. Each peer has a \lit{signing\_certificate}. The leaf DNS subject alternative name is the lowercase callsign followed by \lit{.radio.linkwise.invalid}. Authenticate the authority and station fingerprints independently.\par
+% linkwise-pki.1-27
+\subtopic{Version 1}{m3s27}
+% linkwise-pki.1-28
+Set \lit{version} to \tn{1}. Use named-curve P-\tn{256} signing identities with digitalSignature usage, ECDSA/SHA-\tn{256} chains and intermediates after the leaf in issuer order. If extended key usage is present include emailProtection. With multiple CA keys, pin each peer to its issuing trust anchor in \lit{peer\_authorities}. A single CA key supplies the default pin.\par
+% linkwise-pki.1-29
+\lit{linkwise chat --pki} \operand{FILE LOCAL} authenticates the station and signs messages. Signed plaintext remains readable. Permit TLS \tn{1.3} with \lit{allow\_chat\_encryption} or \lit{encryption.allow\_chat}. Request it at startup with \lit{--encrypt} or enter \lit{/encrypt} at both ends during a signed session. A peer’s \lit{require\_encryption} selects protection for that peer and enforces it for protected mail. Wait for verification and the negotiated protection at both ends. The default encrypted chat uses P-\tn{256}. The optional \lit{chat\_key\_exchange} value \lit{p256\_mlkem768} requires a separate pqc-chat build with both the OpenSSL library and its FIPS provider at version \tn{3.5.9}. It keeps ECDSA identities and by itself does not require encryption.\par
+% linkwise-pki.1-30
+For protected mail use \lit{--pki} with \lit{mail queue}, \lit{mail import} or \lit{mail export}. Add \lit{--encrypt} to require encryption. \lit{mail submit} requires \lit{--pki} and signs and encrypts MIME input for a single recipient. Use a separate P-\tn{256} keyAgreement certificate and key under \lit{encryption.credential}, the peer’s \lit{encryption\_certificate}, \lit{encryption.allow\_mail}, an absolute trusted \lit{encryption.openssl} and \lit{encryption.openssl\_config} for encrypted CMS mail. This requires OpenSSL \tn{3} with the FIPS provider and AES-GCM CMS support. Secure file transfer has a separate \lit{--secure-config} setting.\par
+% linkwise-pki.1-31
+\subtopic{Version 2}{m3s31}
+% linkwise-pki.1-32
+\relate{m2s68}{Test encrypted chat}Set \lit{version} to \tn{2}, \lit{chat\_key\_exchange} to \lit{p256\_mlkem768\_mldsa65}, \lit{allow\_chat\_encryption} to true and \lit{require\_encryption} to true for every peer. Start \lit{trust\_generation} at \tn{1}, the default when omitted. It must be positive. Use one currently valid self-signed ML-DSA-\tn{65} root. Its basic constraints must mark it as a CA and its key usage must include keyCertSign and cRLSign. Supply one current numbered CRL from that issuer with a future nextUpdate. Use distinct directly issued ML-DSA-\tn{65} signing certificates for the local station and \tn{1} to \tn{32} peers. Each leaf has only digitalSignature usage, one exact DNS name and no explicit extended key usage. Supply exactly one matching local PKCS\#\tn{8} private key. Omit the mail \lit{encryption} block and all peer \lit{encryption\_certificate} entries. Pin the root key for every peer in \lit{peer\_authorities}. Pin the complete local certificate in \lit{signing.sha256} and each peer certificate in its \lit{signing\_sha256}.\par
+% linkwise-pki.1-33
+An enrolled version \tn{2} profile always requires encrypted native chat, even without \lit{--encrypt}. Check for TLS \tn{1.3} with P-\tn{256} plus ML-KEM-\tn{768}, ML-DSA-\tn{65} authentication and AES-\tn{256-GCM} with SHA-\tn{384}. This profile uses chat protocol version \tn{3} without plaintext fallback. Callsigns, traffic timing and record sizes can remain observable. It cannot enroll through chat or a QSL card.\par
+% linkwise-pki.1-34
+\topic[8.5]{CHECKS AND FINGERPRINTS}{m3s34}
+% linkwise-pki.1-35
+\term{check \operand{FILE}}
+% linkwise-pki.1-36
+Load the profile, validate credentials and revocation status and test the local keys and configured providers. Print the verified callsign on success. A strict profile must already be enrolled. The check exercises the configured mail key with a local round trip when a mail encryption block is present. It cannot establish a working connection.\par
+% linkwise-pki.1-37
+\term{fingerprint ca \operand{PEM}}
+% linkwise-pki.1-38
+Print the SHA-\tn{256} of the first certificate’s DER SubjectPublicKeyInfo. Use this key digest for authority pins.\par
+% linkwise-pki.1-39
+\term{fingerprint cert \operand{PEM}}
+% linkwise-pki.1-40
+Print the SHA-\tn{256} of the first complete DER certificate. Use this certificate digest for leaf pins and certificate offers. Neither fingerprint operation establishes trust.\par
+% linkwise-pki.1-41
+Supply full SHA-\tn{256} values as \tn{64} hexadecimal digits, optionally colon-separated, without a prefix or filename. For manifests and archives, hash the exact output bytes including the final newline. Keep redirection byte preserving, for example with PowerShell \tn{7.4} or later on Windows. Check for successful completion before using redirected output.\par
+% linkwise-pki.1-42
+\topic[8.5]{STRICT ENROLLMENT}{m3s42}
+% linkwise-pki.1-43
+\term{pq-manifest \operand{FILE}}
+% linkwise-pki.1-44
+\relate{m3s77}{Enrollment example}Validate a candidate profile, including local key possession, and write a compact public JSON manifest. It commits to the format, generation, station, issuer, station and peer certificate and key hashes and the signed CRL body digest. It omits paths and secrets. This operation does not consult or update enrollment. Even a retired bundle may produce a manifest.\par
+% linkwise-pki.1-45
+\term{pq-enroll \operand{FILE SHA256}}
+% linkwise-pki.1-46
+Recompute the candidate manifest and install the policy only if its digest matches and the station has no saved enrollment. Obtain the digest independently from an authority that checked the current roster, generation, certificates and CRL. A digest supplied with untrusted files cannot authorize them. Success is silent.\par
+% linkwise-pki.1-47
+\term{pq-rotate \operand{FILE SHA256}}
+% linkwise-pki.1-48
+Install an independently approved replacement for an enrolled station. Keep the station and format unchanged and increment \lit{trust\_generation} by exactly one. Generate the new manifest first. A changed certificate requires a fresh key. Removed and replaced keys are retired. Changing the issuer key requires all new station keys. The previous private key is unnecessary. Success is silent.\par
+% linkwise-pki.1-49
+\subtopic{Environment and files}{m3s49}
+% linkwise-pki.1-50
+Set \lit{LINKWISE\_PQ\_STATE} in the trusted launcher to an existing absolute private local directory separate from credential staging. Use a directory per station, private trusted parents, local locking and durable rename. Avoid symlinks and junctions. On Unix use the station account and mode \tn{0700}. On Windows use local fixed NTFS with a protected directory DACL granting just the owner one inheritable full control entry. Keep this setting for every strict session. When present it blocks ordinary and version \tn{1} native chat.\par
+% linkwise-pki.1-51
+\lit{CALL.json} contains the public policy, generation, key history, CRL version and an accidental corruption checksum. Limits are \tn{256} KiB and \tn{1024} retired key identifiers. \lit{CALL.lock} serializes access. Contention fails immediately. After a final synchronization error, recheck the active profile before retrying because the new record may already be visible.\par
+% linkwise-pki.1-52
+Opening an enrolled profile, even for a check, may record a newer authenticated CRL before a later error such as a revoked credential. With the same issuer, use the same signed CRL content or a higher number with nondecreasing issuance time. Chat reloads CRLs at connection and every \tn{30} seconds while connected. Replace CRLs atomically. Restart clients after changes to trust anchors or CRL paths.\par
+% linkwise-pki.1-53
+\subtopic{Recovery}{m3s53}
+% linkwise-pki.1-54
+\relate{m3s56}{Archive before rotation}Before planned rotation save public verification archives for both directions. Stop sessions and coordinate the change at both endpoints. Revoke lost or compromised keys and distribute the updated signed CRL. After issuer compromise verify a fresh root independently of that issuer. Check the newly installed profile before restarting.\par
+% linkwise-pki.1-55
+Keep current encrypted offline backups of credentials, authority records and state with separate access controls. The checksum cannot detect malicious replacement or whole-disk rollback. If state is missing or corrupt, verify a current trusted snapshot against independent generation, retirement and CRL records. If that is impossible, provision a fresh issuer and all new keys on a clean host after independent confirmation. Never delete state or roll back a CRL to make a profile work.\par
+% linkwise-pki.1-56
+\topic{PROOFS}{m3s56}
+% linkwise-pki.1-57
+In chat, \lit{/proof} \operand{PATH} saves the latest verified incoming text proof. In strict chat, \lit{/receipt-proof} \operand{PATH} saves the latest peer acknowledgment, possibly carried by a reply. Use new private files. Proofs and verification output can reveal plaintext even after encrypted chat.\par
+% linkwise-pki.1-58
+\term{verify-chat \operand{FILE PROOF}}
+% linkwise-pki.1-59
+\relate{m2s87}{Export a proof}Check an exported proof of at most \tn{8192} bytes against the recipient’s current profile, including its local credentials. Version \tn{1} authenticates the sender, recipient and ECDSA signature on a JSON message payload of up to \tn{4096} decoded bytes. The offline verifier does not enforce the live chat version, transcript or sequence checks. Version \tn{2} accepts a chat version \tn{3} signed message or receipt. Print the verified sender, recipient and signed content as JSON.\par
+% linkwise-pki.1-60
+\term{archive-chat \operand{FILE PEER}}
+% linkwise-pki.1-61
+While the receiving station’s strict profile is current, export JSON with the public issuer, peer sender and local recipient certificates. Save one archive per direction and certificate change. Record its exact SHA-\tn{256}, station pair, direction, date and generation in a separate authenticated log. Protect the station association.\par
+% linkwise-pki.1-62
+\term{verify-chat-history \operand{ARCHIVE SHA256 PROOF}}
+% linkwise-pki.1-63
+Check the pinned archive (up to \tn{65536} bytes), its station and issuer signatures and a version \tn{3} proof (up to \tn{8192} bytes). Use the independently recorded archive digest. No station profile, private key or enrollment state is required. This does not consult current validity or revocation lists. The JSON result reports \lit{trust} as \lit{pinned\_archive\_only} and historical trust, signing time and revocation as unknown.\par
+% linkwise-pki.1-64
+A signature establishes what the key signed. It cannot establish a trusted time, who used the key, session encryption, delivery or human attention. To determine what a receipt covers retain the ordered signed messages for that session and direction.\par
+% linkwise-pki.1-65
+\topic{CERTIFICATE OFFERS AND QSL}{m3s65}
+% linkwise-pki.1-66
+\relate{m2s79}{Certificate exchange}For version \tn{1} chat enrollment, launch both terminals with \lit{linkwise chat --pki} \operand{FILE} \lit{--enroll} \operand{LOCAL} and establish a call. At enrollment readiness enter \lit{/cert offer} or \lit{/cert offer --encrypt} to include the public mail certificate. Use \lit{/cert inspect} and check fingerprints through a trusted independent channel. Use \lit{/cert accept} [\lit{replace}] \operand{SIGNING} [\operand{ENCRYPTION}] to store the peer inline in the profile. An offered or inline chain contains one to eight certificates. Use a regular profile file in a writable directory. The update refuses a symbolic link and preserves the existing peer’s \lit{require\_encryption} policy on replacement. Disconnect and relaunch for normal chat.\par
+% linkwise-pki.1-67
+The separate \lit{linkwise qsl} commands exchange version \tn{1} public certificates offline. They neither back up nor print a private key. The separate source tree utility \sourcefile{tools/print-pki-card.py}{\texttt{tools/print-pki-card.py}} can produce a private encrypted recovery card for one key. Never mail a recovery card. It cannot restore enrollment or replace the station backups.\par
+% linkwise-pki.1-68
+\term{card}
+% linkwise-pki.1-69
+Create a new landscape PDF addressed to \operand{TO}. The QR carries a signed public certificate offer. The printed contact details are outside that signature. Both signing and mail encryption certificates are required unless \lit{--signing-only} is supplied. Print at actual size. \lit{--size usps} defaults to \tn{5.5} by \tn{3.5} inches. \lit{--size 4x6} selects \tn{6} by \tn{4} inches. Existing output files are preserved.\par
+% linkwise-pki.1-70
+Supply each required option once. \lit{--utc} takes an RFC \tn{3339} timestamp (UTC year \tn{1900} to \tn{9999}). \lit{--freq-khz} takes a positive decimal below \tn{1000000000} with at most ten characters. \lit{--mode} takes one to eight printable ASCII characters. \lit{--rst} takes two or three nonzero digits with readability \tn{1} to \tn{5}. Optional \lit{--grid} takes a four or six character Maidenhead locator and \lit{--notes} takes up to \tn{45} printable ASCII characters.\par
+% linkwise-pki.1-71
+\term{inspect}
+% linkwise-pki.1-72
+Decode an untrusted QR from a JPEG, PNG or scanned text file. This preview cannot authorize the sender. Scans are limited to \tn{24} MiB, images to \tn{8000} pixels per dimension, QR text to \tn{2331} bytes and expanded offers to \tn{16} KiB.\par
+% linkwise-pki.1-73
+\term{import}
+% linkwise-pki.1-74
+Verify the offer addressed to this station from \operand{FROM} against trusted authorities, revocation lists and the independently obtained signing certificate digest \operand{SIGNING}. Supply \operand{ENCRYPTION} when the offer also contains a mail certificate. Save the peer inline. A signing-only offer preserves an existing mail certificate. To replace an installed certificate put \lit{--replace} last.\par
+% linkwise-pki.1-75
+\term{receive}
+% linkwise-pki.1-76
+Watch an existing directory with at most \tn{1000} entries for new or changed files ending in .jpg, .jpeg, .png or .txt. Wait for stable input and apply the same import checks without replacement. Rejected offers are reported and watching continues. Exit after one successful import or interrupt to stop.\par
+% linkwise-pki.1-77
+\topic{EXAMPLES}{m3s77}
+% linkwise-pki.1-78
+In a private Unix bench directory with a trusted profile and fresh state path, generate a candidate manifest.\par
+% linkwise-pki.1-79
+\begin{terminal}
+\begin{verbatim}
+umask 077
+set -C
+export LINKWISE_PQ_STATE="$HOME/bench-AA1AA"
+mkdir -m 700 "$LINKWISE_PQ_STATE" &&
+  linkwise pki pq-manifest AA1AA.json > candidate.json
+\end{verbatim}
+\end{terminal}
+% linkwise-pki.1-80
+After independent approval set \lit{APPROVED} to the authenticated manifest digest.\par
+% linkwise-pki.1-81
+\begin{terminal}
+\begin{verbatim}
+linkwise pki pq-enroll AA1AA.json "$APPROVED" &&
+  linkwise pki check AA1AA.json
+\end{verbatim}
+\end{terminal}
+% linkwise-pki.1-82
+\topic{EXIT STATUS}{m3s82}
+% linkwise-pki.1-83
+Zero indicates success. Status \tn{2} covers unsupported command syntax or a missing build feature and QSL invalid input. Status \tn{1} covers operational or verification errors including provider, digest, policy, revocation and storage failures. Read diagnostics on standard error and stop on failure. The \lit{pki} commands take positional arguments only. Use \lit{linkwise qsl --help} for card syntax.\par
+% linkwise-pki.1-84
+\topic[4.35]{SEE ALSO}{m3s84}
+% linkwise-pki.1-85
+{\raggedright \refpage{m1}{linkwise(1)}, \refpage{m2}{linkwise-chat(1)}, \refpage{m4}{linkwise-mail(1)}, \refpage{m6}{linkwise-modemd(8)}, \refpage{m5}{linkwise-station(5)}\par}
+
+% Original manual linkwise-mail.1, source commit a8fddd96f045533540f3d61e1ddbbe681f833d36.
+\manual{linkwise-mail(1)}{User Commands}{m4}
+% linkwise-mail.1-0
+\topic{NAME}{m4s0}
+% linkwise-mail.1-1
+\manualindex{linkwise-mail.1}{%
+\sidejump{m4s0}{Name}%
+\sidejump{m4s2}{Synopsis}%
+\sidejump{m4s10}{Description}%
+\sidejump{m4s13}{Local messages}%
+\sidejump{m4s24}{Mail clients}%
+\sidejump{m4s30}{Peer forwarding}%
+\sidejump{m4s34}{Files}%
+\sidejump{m4s43}{Examples}%
+\sidejump{m4s58}{Diagnostics}%
+\sidejump{m4s60}{See also}%
+}%
+linkwise-mail - queue and exchange \tn{B2F} mail or attach a local mail client\par
+% linkwise-mail.1-2
+\topic{SYNOPSIS}{m4s2}
+% linkwise-mail.1-3
+\begin{synopsis}
+\synline{linkwise mail queue [\operand{--pki file [--encrypt]}] \operand{mailbox envelope}}
+% linkwise-mail.1-4
+\synline{linkwise mail import [\operand{--pki file [--encrypt]}] \operand{mailbox input}}
+% linkwise-mail.1-5
+\synline{linkwise mail export [\operand{--pki file [--encrypt]}] \operand{mailbox message-id}}
+% linkwise-mail.1-6
+\synline{linkwise mail submit --pki \operand{file mailbox recipient}}
+% linkwise-mail.1-7
+\synline{linkwise mail smtp \operand{mailbox callsign} [\operand{port [--tls cert key \textbar{} --starttls cert key]}]}
+% linkwise-mail.1-8
+\synline{linkwise mail imap \operand{mailbox} [\operand{port [--tls cert key]}]}
+% linkwise-mail.1-9
+\synline{linkwise mail \{\operand{exchange}\textbar{}\operand{listen}\} \operand{mailbox local peer} [\operand{command-port data-port}]}
+\end{synopsis}
+% linkwise-mail.1-10
+\topic{DESCRIPTION}{m4s10}
+% linkwise-mail.1-11
+Use \lit{linkwise mail} with a private directory on a local filesystem. The command after \lit{mail} chooses whether to convert a message, serve a local mail application, or contact a peer through a running modem. A successful queue operation records a local message only. Peer forwarding does not by itself deliver mail to an Internet gateway.\par
+% linkwise-mail.1-12
+For optional PKI operations, put \lit{--pki} and the profile immediately after the subcommand, then \lit{--encrypt} when applicable, before the mailbox. Use the shared signing and mail profile. Strict chat identities have a different purpose. Use disposable data on an isolated bench for protected tests.\par
+% linkwise-mail.1-13
+\topic[8.5]{LOCAL MESSAGES}{m4s13}
+% linkwise-mail.1-14
+\term{mail queue}
+% linkwise-mail.1-15
+Queue a Winlink \tn{B2F} envelope of up to \tn{1} MiB in a private mailbox directory. Use a local filesystem with hard-link support.\par
+% linkwise-mail.1-16
+\term{mail import, mail export}
+% linkwise-mail.1-17
+\relate{m4s44}{Local conversion}Import an RFC \tn{5322/MIME} file into the transmit queue with \lit{mail import}. Export a received message as MIME to standard output with \lit{mail export}, using its \tn{B2F} message ID as the final operand. For import, use one callsign@winlink.org address each in From and To. Omit Cc and Bcc. Include a text body the MIME parser can extract and give each attachment a filename. Import assigns a new \tn{12-character} \tn{B2F} ID independent of the Internet Message-ID.\par
+% linkwise-mail.1-18
+\term{Protected radio mail}
+% linkwise-mail.1-19
+Pass \lit{--pki FILE} to mail queue, import, or export to use the shared station profile. Protected mail supports one recipient and covers the content and attachments. Add \lit{--encrypt} to encrypt on import or queue, or require encrypted input on export. If the profile sets \lit{require\_encryption} for this peer, both requirements apply even without \lit{--encrypt}. Outer routing fields remain visible. Exchange and listen forward the protected envelope through the usual queue.\par
+% linkwise-mail.1-20
+\term{mail submit}
+% linkwise-mail.1-21
+Read a MIME message from standard input. Verify the From address against the station profile and the To address against RECIPIENT, which must be the single callsign@winlink.org destination. Sign and encrypt the message before it enters the \tn{B2F} outbox. Requires secure-transfer support and a trusted encryption certificate for the recipient.\par
+% linkwise-mail.1-22
+For queue, import and export, supply real paths or a message ID. Only submit reads MIME from standard input. Use shell redirection to save an export and check the exit status before using the file. Signed export reports the verified sender on standard error.\par
+% linkwise-mail.1-23
+The \tn{B2F} envelope limit is \tn{1} MiB including headers and attachments. An imported MIME file can be larger, but must fit after conversion. The importer reads at most \tn{2} MiB plus a byte. Allow space for additional signature and encryption material. Protected mail needs a \lit{secure-transfer} build. CMS encryption needs the absolute path to an OpenSSL executable, its configuration file, the FIPS and base providers, permission to use mail and suitable encryption credentials. See \sourcefile{rust/docs/pki.md}{\texttt{rust/docs/pki.md}} for the profile fields. Chat capabilities alone cannot establish mail support.\par
+% linkwise-mail.1-24
+\topic[8.5]{MAIL CLIENTS}{m4s24}
+% linkwise-mail.1-25
+\term{mail smtp}
+% linkwise-mail.1-26
+\relate{m4s49}{Local client examples}Accept local SMTP submissions and queue them for \tn{B2F} peer-to-peer forwarding. The listener defaults to \tn{IPv4} loopback on port \tn{2525}. Set \lit{LINKWISE\_SMTP\_BIND} to override the bind address. With TLS support in the build, append \lit{PORT --tls CERT.pem KEY.pem} for implicit TLS or \lit{PORT --starttls CERT.pem KEY.pem} for SMTP STARTTLS. Set both \lit{LINKWISE\_SMTP\_USER} and \lit{LINKWISE\_SMTP\_PASSWORD} to require SMTP authentication over TLS. Non-loopback listeners require TLS and authentication. The authenticated account can submit only as the configured station.\par
+% linkwise-mail.1-27
+\term{mail imap}
+% linkwise-mail.1-28
+Expose the Inbox and the Sent archive over IMAP. Clients can set or clear the persistent read flag with \lit{STORE} or \lit{UID STORE}. EXAMINE opens either mailbox in read-only mode. The listener defaults to \tn{IPv4} loopback on port \tn{1143}. Set \lit{LINKWISE\_IMAP\_BIND} to override the bind address. With TLS support in the build, append \lit{PORT --tls CERT.pem KEY.pem} to use implicit TLS. Local connections are automatically authenticated by default. Set both \lit{LINKWISE\_IMAP\_USER} and \lit{LINKWISE\_IMAP\_PASSWORD} to require IMAP LOGIN over TLS. Non-loopback listeners require TLS and authentication. Select the inbox or poll with NOOP to discover newly received mail. Inbox UIDs persist across listener restarts. Keep the \lit{imap-inbox} metadata directory with the mailbox when making a backup. IMAP clients can fetch complete messages or individual MIME sections. Sent copies saved with APPEND retain their UIDs across restarts. The Sent archive is capped at \tn{64} MiB and is stored under \lit{imap-sent} in the mailbox directory. Saving a Sent copy has no effect on the transmit queue.\par
+% linkwise-mail.1-29
+The two bind settings must be literal \tn{IPv4} or \tn{IPv6} addresses. Bind only to loopback unless authenticated remote access is specifically intended. Other processes with local access may reach a loopback listener. Treat the user and password variables as secrets and scope them to the listener process. Specify both or neither for each service. Supply a nonzero numeric port before the TLS flag. The mail listeners need \lit{mail-tls} or Linux \lit{rocky-mail-tls} for TLS. The experimental chat feature does not enable these flags. TLS on the mail client connection does not protect a stored message or a later modem exchange.\par
+% linkwise-mail.1-30
+\topic[8.5]{PEER FORWARDING}{m4s30}
+% linkwise-mail.1-31
+\term{mail exchange, mail listen}
+% linkwise-mail.1-32
+\relate{m4s52}{Two virtual modems}Call a peer or listen for a specified peer through the local modem. Exchange queued and incoming \tn{B2F} messages in one session. The default loopback command and data ports are \tn{8300} and \tn{8301}. Supply both port overrides together. Run one exchange at a time per mailbox. Incoming envelopes are stored under \lit{inbox} using the lowercase hexadecimal encoding of the message ID as the filename, with a \lit{.b2f} suffix. Success requires \tn{B2F} termination and a modem disconnection notice.\par
+% linkwise-mail.1-33
+Use reciprocal local and peer callsigns of \tn{1} to \tn{12} ASCII letters, digits or hyphens. Lowercase letters are converted to uppercase. One side listens and the other calls. Use two distinct nonzero ports from \tn{1} to \tn{65535} on \tn{IPv4} loopback. Host attachment has a five-second timeout. Compressed exchange data is bounded at \tn{2} MiB per message.\par
+% linkwise-mail.1-34
+\topic[8.5]{FILES}{m4s34}
+% linkwise-mail.1-35
+\term{MAILBOX/outbox}
+% linkwise-mail.1-36
+Pending \tn{B2F} envelopes. Keep a backup before moving a mailbox.\par
+% linkwise-mail.1-37
+\term{MAILBOX/inbox}
+% linkwise-mail.1-38
+Received envelopes. Use the original ID for export, not the encoded filename. Use the same private mailbox path for the local listeners.\par
+% linkwise-mail.1-39
+\term{MAILBOX/finished}
+% linkwise-mail.1-40
+Confirmed or rejected message IDs. Finalization removes the queued copy. Keep this history to prevent the same ID being offered again. A rejection ends the offer without confirming delivery.\par
+% linkwise-mail.1-41
+\term{MAILBOX/imap-inbox, MAILBOX/imap-sent}
+% linkwise-mail.1-42
+Persistent IMAP metadata and local copies. Stop writers before backup.\par
+% linkwise-mail.1-43
+\newpage
+\topic[8.5]{EXAMPLES}{m4s43}
+% linkwise-mail.1-44
+\subtopic{Local conversion}{m4s44}
+% linkwise-mail.1-45
+Use a new working directory. This creates a local message and places it in the outbox. The example makes no network connection.\par
+% linkwise-mail.1-46
+\begin{terminal}
+\begin{verbatim}
+umask 077
+printf '%s\n' 'From: AA1AA@winlink.org' \
+  'To: BB2BB@winlink.org' 'Subject: Local test' '' \
+  'Test message' >outgoing.eml
+linkwise mail import ./mailbox outgoing.eml
+\end{verbatim}
+\end{terminal}
+% linkwise-mail.1-47
+Export a separate message already received in the inbox. Replace \tn{TEST123} with its actual ID.\par
+% linkwise-mail.1-48
+\begin{terminal}
+\begin{verbatim}
+linkwise mail export ./mailbox TEST123 >received.eml
+\end{verbatim}
+\end{terminal}
+% linkwise-mail.1-49
+\subtopic{Local applications}{m4s49}
+% linkwise-mail.1-50
+In separate terminals on a trusted host, connect the mail client to \tn{127.0.0.1} using SMTP port \tn{2525} and IMAP port \tn{1143}. The unprotected examples use no passwords.\par
+% linkwise-mail.1-51
+\begin{terminal}
+\begin{verbatim}
+linkwise mail smtp ./mailbox AA1AA
+linkwise mail imap ./mailbox
+\end{verbatim}
+\end{terminal}
+% linkwise-mail.1-52
+\newpage
+\subtopic{Two isolated software modems}{m4s52}
+% linkwise-mail.1-53
+Run the first line at \tn{BB2BB} and the next two at \tn{AA1AA}. The two modem instances have different local host ports. Use separate mailbox paths.\par
+% linkwise-mail.1-54
+\begin{terminal}
+\begin{verbatim}
+linkwise mail listen ./b BB2BB AA1AA 18300 18301
+linkwise mail queue ./a message.b2f
+linkwise mail exchange ./a AA1AA BB2BB 8300 8301
+\end{verbatim}
+\end{terminal}
+% linkwise-mail.1-55
+\subtopic{Protected submission}{m4s55}
+% linkwise-mail.1-56
+The MIME headers must name the enrolled sender and the single recipient.\par
+% linkwise-mail.1-57
+\begin{terminal}
+\begin{verbatim}
+linkwise mail submit --pki mail.json ./a \
+  BB2BB@winlink.org <message.eml
+\end{verbatim}
+\end{terminal}
+% linkwise-mail.1-58
+\topic{DIAGNOSTICS}{m4s58}
+% linkwise-mail.1-59
+A nonzero exit can indicate a malformed envelope, a duplicate ID, an untrusted certificate, a feature omitted at build time, or an interrupted exchange. Inspect the mailbox and the peer’s state before resubmitting. An interrupted call can leave delivery unconfirmed. See \refpage{m1}{linkwise(1)} for exit codes. Protect both the mailbox and any exported plaintext.\par
+% linkwise-mail.1-60
+\topic[4.35]{SEE ALSO}{m4s60}
+% linkwise-mail.1-61
+{\raggedright \refpage{m1}{linkwise(1)}, \refpage{m3}{linkwise-pki(1)}, \refpage{m6}{linkwise-modemd(8)}, \refpage{m5}{linkwise-station(5)}\par}
+
+% Original manual linkwise-station.5, source commit a8fddd96f045533540f3d61e1ddbbe681f833d36.
+\manual{linkwise-station(5)}{File Formats}{m5}
+% linkwise-station.5-0
+\topic{NAME}{m5s0}
+% linkwise-station.5-1
+\manualindex{linkwise-station.5}{%
+\sidejump{m5s0}{Name}%
+\sidejump{m5s2}{Synopsis}%
+\sidejump{m5s7}{Description}%
+\sidejump{m5s16}{Fields}%
+\sidejump{m5s35}{Examples}%
+\sidejump{m5s44}{Diagnostics}%
+\sidejump{m5s46}{Files}%
+\sidejump{m5s57}{See also}%
+}%
+linkwise-station - configure Linkwise receive diagnostics and two-way modem stations\par
+% linkwise-station.5-2
+\topic{SYNOPSIS}{m5s2}
+% linkwise-station.5-3
+\begin{synopsis}
+\synline{linkwise-modemd --check-config \operand{FILE}}
+% linkwise-station.5-4
+\synline{linkwise-modemd --check-station \operand{FILE}}
+% linkwise-station.5-5
+\synline{linkwise-modemd --serve-station \operand{FILE}}
+% linkwise-station.5-6
+\synline{linkwise-modemd --serve-managed-station \operand{FILE}}
+\end{synopsis}
+% linkwise-station.5-7
+\topic{DESCRIPTION}{m5s7}
+% linkwise-station.5-8
+The station file is one UTF-\tn{8} JSON object, at most \tn{16} KiB. Use double quotes for names and strings, decimal integers for numbers, and JSON booleans for switches. Unknown fields, including extra fields in device objects, are rejected. Pass the filename explicitly. The installed services supply their own paths. Restart the station after changing the file.\par
+% linkwise-station.5-9
+\subtopic[8.5]{Choose a mode}{m5s9}
+% linkwise-station.5-10
+% linkwise-station.5-11
+\bulletitem{Omit \lit{bandwidth} for passive \tn{BW500} diagnostics. The command port returns one JSON line per connection and then closes. The station opens only the capture device and leaves DATA unbound. A host application expecting a modem command socket cannot use this mode.}
+% linkwise-station.5-12
+% linkwise-station.5-13
+\bulletitem{Set \lit{bandwidth} for a two-way, half-duplex audio station. The command and binary DATA listeners bind to \tn{IPv4} loopback. Local clients can cause playback, including automatic answers. Linkwise leaves radio keying and release to external equipment.}
+% linkwise-station.5-14
+% linkwise-station.5-15
+\bulletitem{On Windows, the installed service can instead expose a \tn{BW500} waveform test cable with \lit{winlink\_test\_audio\_port}. This selection is specific to the service dispatcher.}
+% linkwise-station.5-16
+\topic[8.5]{FIELDS}{m5s16}
+% linkwise-station.5-17
+\term{version}
+% linkwise-station.5-18
+Required integer. Use \tn{1}.\par
+% linkwise-station.5-19
+\term{callsign}
+% linkwise-station.5-20
+Required string. The loader trims surrounding whitespace and uppercases ASCII letters. Use one to six ASCII letters or digits, optionally followed by a hyphen and a decimal SSID from \tn{1} through \tn{15} without leading zeros. For example, \lit{W1AW-7} is valid. Omit the suffix for the base identity.\par
+% linkwise-station.5-21
+\term{input, output}
+% linkwise-station.5-22
+Both objects are required in every mode. Each contains a nonblank \lit{name} string and a zero-based \lit{channel} integer from \tn{0} through \tn{65535}. Copy the complete device name from the corresponding list printed by \lit{linkwise-modemd --audio-devices}. The device must actually offer that channel at \tn{48} kHz. Use channel \tn{0} for mono.\par
+% linkwise-station.5-23
+\term{bandwidth}
+% linkwise-station.5-24
+\relate{m6s35}{Station operations}Optional integer in hertz. Choose \tn{500}, \tn{2300} or \tn{2750}. The two-way \tn{BW500} mode requires \lit{bw500\_profile}. Wide modes use built-in waveforms. The managed native service requires an explicit bandwidth.\par
+% linkwise-station.5-25
+\term{bw500\_profile}
+% linkwise-station.5-26
+Path string naming a measured \tn{BW500} level-\tn{4} JSON waveform file, at most \tn{128} KiB. Relative paths start at the station file’s directory. Use an absolute path or copy the profile alongside the configuration. For receive diagnostics it enables measured level-\tn{4} decoding. Both check commands validate any supplied profile even for a wide station.\par
+% linkwise-station.5-27
+\term{host\_profile}
+% linkwise-station.5-28
+Optional string selecting the local command dialect. The default \lit{linkwise-v1} supports diagnostics and all three native widths. Experimental \lit{varac-v1} requires two-way \tn{BW500} and the waveform profile. It requires a matching MYCALL before CONNECT, LISTEN ON or CHAT ON. CHAT ON enables automatic answering. The profile does not supply a KISS endpoint or LISTEN CQ. Remove this field and restart to restore the default.\par
+% linkwise-station.5-29
+\term{command\_port, data\_port}
+% linkwise-station.5-30
+Optional TCP port integers from \tn{1} through \tn{65535}, defaulting to \tn{8300} and \tn{8301} respectively. Choose distinct values even for diagnostics. Both checks validate the numbers. The station check briefly binds both ports. Managed native sessions reserve their own ephemeral pair. For clients that derive DATA from the command port, choose consecutive ports with DATA second.\par
+% linkwise-station.5-31
+\term{winlink\_test\_audio\_port}
+% linkwise-station.5-32
+\relate{m6s22}{Station checks}Windows only. Set an integer from \tn{1} through \tn{65535} distinct from both host ports. Omit \lit{bandwidth}, supply \lit{bw500\_profile} and set DATA to the command port plus one. The \lit{LinkwiseModem} Windows service then uses a loopback waveform socket in place of native audio. Attach the waveform peer before the application. Foreground \lit{--serve-station} still selects diagnostics when bandwidth is absent. \lit{--check-station} checks the native devices and the two host ports, leaving this third port untested.\par
+% linkwise-station.5-33
+\term{verify\_bw500\_fixture}
+% linkwise-station.5-34
+Windows only. This optional boolean defaults to false. In receive diagnostics, true adds \lit{exact\_fixture\_matches} to the status. It counts level-\tn{2} frames with control byte \tn{0x99} and payload bytes \tn{0} through \tn{21} in ascending order. Remove the switch after testing an isolated capture route.\par
+% linkwise-station.5-35
+\topic[8.5]{EXAMPLES}{m5s35}
+% linkwise-station.5-36
+\subtopic{Two-way BW500}{m5s36}
+% linkwise-station.5-37
+Save this example as station.json beside the waveform profile. Replace the callsign and both device names. Use isolated audio routes for tests. A two-way station can play audio when a client connects or enables automatic answers.\par
+% linkwise-station.5-38
+\begin{terminal}
+\begin{verbatim}
+{
+  "version": 1,
+  "callsign": "W1AW",
+  "input": {"name": "Radio input", "channel": 0},
+  "output": {"name": "Radio output", "channel": 0},
+  "bandwidth": 500,
+  "bw500_profile": "bw500-profile.json"
+}
+\end{verbatim}
+\end{terminal}
+% linkwise-station.5-39
+This file uses the default linkwise-\tn{v1} host profile. To move the host pair to ports \tn{8400} and \tn{8401}, set \lit{command\_port} to \tn{8400} and \lit{data\_port} to \tn{8401} and update the client to match.\par
+% linkwise-station.5-40
+\subtopic{Receive diagnostics}{m5s40}
+% linkwise-station.5-41
+For a minimal receive-only file, remove the \lit{bandwidth} and \lit{bw500\_profile} lines and the comma after the output object. Keep both device objects. To enable measured level-\tn{4} decoding, remove only the bandwidth line.\par
+% linkwise-station.5-42
+\subtopic{Check either file}{m5s42}
+% linkwise-station.5-43
+\relate{m6s120}{Configuration check}Run \lit{linkwise-modemd --check-config station.json} to check the syntax and referenced files. Then use \lit{linkwise-modemd --check-station station.json} to check the devices and ports. The second check needs an audio-enabled build and briefly opens capture. It plays no audio.\par
+% linkwise-station.5-44
+\topic{DIAGNOSTICS}{m5s44}
+% linkwise-station.5-45
+A receive-only station reports three status fields by default. \lit{ready} is true when capture is running. Silence can still produce samples. \lit{received\_frames} counts frames since startup, starting at zero. \lit{last\_level} is null until a frame arrives. No decoded message bodies appear in the status.\par
+% linkwise-station.5-46
+\enlargethispage{12pt}
+\topic[8.5]{FILES}{m5s46}
+% linkwise-station.5-47
+\term{/etc/linkwise/station.json}
+% linkwise-station.5-48
+Linux system service configuration for receive diagnostics. The packaged system unit sets HOME to \lit{/nonexistent}. Two-way operation needs a writable lock directory. Use the per-user service or a foreground process for native two-way operation pending Linkwise issue \#\tn{166}.\par
+% linkwise-station.5-49
+\term{\textasciitilde{}/.config/linkwise/station.json}
+% linkwise-station.5-50
+Linux per-user service configuration.\par
+% linkwise-station.5-51
+\term{\textasciitilde{}/Library/Application Support/Linkwise/station.json}
+% linkwise-station.5-52
+macOS login agent configuration.\par
+% linkwise-station.5-53
+\term{\%ProgramData\%\textbackslash{}Linkwise\textbackslash{}station.json}
+% linkwise-station.5-54
+Windows service configuration.\par
+% linkwise-station.5-55
+\term{\$HOME/.linkwise/audio-leases/}
+% linkwise-station.5-56
+Native two-way device locks on Unix. On Windows the base directory is \lit{LOCALAPPDATA}. The service account must be able to create and write this directory. The locks cover device names across input and output within one lock directory. Leave lock files in place.\par
+% linkwise-station.5-57
+\topic[4.35]{SEE ALSO}{m5s57}
+% linkwise-station.5-58
+{\raggedright \refpage{m1}{linkwise(1)}, \refpage{m6}{linkwise-modemd(8)}\par}
+
+% Original manual linkwise-modemd.8, source commit a8fddd96f045533540f3d61e1ddbbe681f833d36.
+\manual{linkwise-modemd(8)}{System Administration}{m6}
+% linkwise-modemd.8-0
+\topic{NAME}{m6s0}
+% linkwise-modemd.8-1
+\manualindex{linkwise-modemd.8}{%
+\sidejump{m6s0}{Name}%
+\sidejump{m6s2}{Synopsis}%
+\sidejump{m6s16}{Description}%
+\sidejump{m6s22}{Information and checks}%
+\sidejump{m6s35}{Station operations}%
+\sidejump{m6s44}{Simulations and cables}%
+\sidejump{m6s69}{Operands}%
+\sidejump{m6s78}{Host protocol}%
+\sidejump{m6s83}{Managed sessions}%
+\sidejump{m6s98}{Signals}%
+\sidejump{m6s100}{Environment}%
+\sidejump{m6s109}{Exit status}%
+\sidejump{m6s116}{Examples}%
+\sidejump{m6s136}{See also}%
+}%
+linkwise-modemd - check, run and simulate a Linkwise software modem\par
+% linkwise-modemd.8-2
+\topic{SYNOPSIS}{m6s2}
+% linkwise-modemd.8-3
+\begin{synopsis}
+\synline{linkwise-modemd \{-h\textbar{}--help\textbar{}-V\textbar{}--version\}}
+% linkwise-modemd.8-4
+\synline{linkwise-modemd \{--host-capabilities\textbar{}--audio-devices\}}
+% linkwise-modemd.8-5
+\synline{linkwise-modemd \{--check-config\textbar{}--check-station\} \operand{FILE}}
+% linkwise-modemd.8-6
+\synline{linkwise-modemd \{--serve-station\textbar{}--serve-managed-station\} \operand{FILE}}
+% linkwise-modemd.8-7
+\synline{linkwise-modemd --reconcile-session \operand{JOURNAL OWNER EPOCH ACKNOWLEDGED DISCARDED}}
+% linkwise-modemd.8-8
+\synline{linkwise-modemd --simulate}
+% linkwise-modemd.8-9
+\synline{linkwise-modemd --simulate-audio \operand{PROFILE}}
+% linkwise-modemd.8-10
+\synline{linkwise-modemd --serve-bench \operand{CALL} [\operand{CONTROL DATA}]}
+% linkwise-modemd.8-11
+\synline{linkwise-modemd --serve-virtual-bw500 \operand{CALL PROFILE} [--host-profile \operand{NAME} \textbar{} --varac-ports \operand{ALT\_CONTROL} \operand{ALT\_DATA}] [--through-level \operand{MAX TONE} \textbar{} --rx-through-7 \operand{TONE}] [\operand{CONTROL DATA AUDIO}]}
+% linkwise-modemd.8-12
+\synline{linkwise-modemd --serve-virtual-wide \operand{CALL WIDTH} [--host-profile linkwise-v1] [--through-level \operand{MAX} \operand{TONE}] [\operand{CONTROL DATA AUDIO}]}
+% linkwise-modemd.8-13
+\synline{linkwise-modemd --serve-managed-virtual-bw500 \operand{CALL PROFILE} [--host-profile \operand{NAME}]}
+% linkwise-modemd.8-14
+\synline{linkwise-modemd --virtual-audio-device \operand{AUDIO INPUT OUTPUT}}
+% linkwise-modemd.8-15
+\synline{linkwise-modemd --windows-service \operand{FILE}}
+\end{synopsis}
+% linkwise-modemd.8-16
+\topic{DESCRIPTION}{m6s16}
+% linkwise-modemd.8-17
+Select one operation. The program runs in the foreground unless launched by a service manager. It uses separate command and binary DATA streams for connected operation. All modem listeners bind to \tn{IPv4} loopback (\tn{127.0.0.1}). An ordinary loopback connection carries no pairing credential. Use it only on a trusted host.\par
+% linkwise-modemd.8-18
+To check a file without opening devices, use \lit{--check-config}. To receive diagnostics without playback, omit \lit{bandwidth} from the station file and use \lit{--serve-station}. To test without station hardware, start with \lit{--simulate}. See \refpage{m5}{linkwise-station(5)} for the JSON format, service paths and mode selection.\par
+% linkwise-modemd.8-19
+\subtopic{Audio and station control}{m6s19}
+% linkwise-modemd.8-20
+The \lit{audio-device} build feature enables device enumeration, station checks, native service modes and the audio bridge. The Windows service dispatcher also requires Windows. The simulations and virtual waveform sockets work without this feature. Use \lit{--host-capabilities} to inspect the installed build.\par
+% linkwise-modemd.8-21
+Native playback and the device bridge can drive real equipment. A local client can request a connection or enable automatic answering. Use isolated audio routes for testing. The daemon leaves frequency selection, PTT and physical release to external equipment. A successful software check gives no assurance of RF isolation or delivery.\par
+% linkwise-modemd.8-22
+\topic[8.5]{INFORMATION AND CHECKS}{m6s22}
+% linkwise-modemd.8-23
+\term{-h, --help}
+% linkwise-modemd.8-24
+Print usage and exit.\par
+% linkwise-modemd.8-25
+\term{-V, --version}
+% linkwise-modemd.8-26
+Print the program name and version.\par
+% linkwise-modemd.8-27
+\term{--host-capabilities}
+% linkwise-modemd.8-28
+Print a JSON object with schema version \tn{1}, the default host profile, per-profile capabilities, receive-only interface and \lit{native\_audio\_build} flag. This static query opens no devices and grants no permissions.\par
+% linkwise-modemd.8-29
+\term{--audio-devices}
+% linkwise-modemd.8-30
+Print separate input and output name lists. Quote names containing spaces when passing them to the bridge.\par
+% linkwise-modemd.8-31
+\term{--check-config \operand{FILE}}
+% linkwise-modemd.8-32
+\relate{m5s16}{Station fields}Validate the station JSON, its mode constraints and any referenced \tn{BW500} measurement profile. This check requires neither native audio nor open ports.\par
+% linkwise-modemd.8-33
+\term{--check-station \operand{FILE}}
+% linkwise-modemd.8-34
+Validate the file, open capture, wait up to two seconds for a sample block, check the advertised \tn{48} kHz output format and temporarily bind both configured host ports. These checks also apply to a diagnostics file. No test sound is played. The result covers the devices and ports at check time.\par
+% linkwise-modemd.8-35
+\topic[8.5]{STATION OPERATIONS}{m6s35}
+% linkwise-modemd.8-36
+\term{--serve-station \operand{FILE}}
+% linkwise-modemd.8-37
+\relate{m5s9}{Station modes}Read the configuration once. With no bandwidth, listen on the command port for status queries. Each connection receives a newline-terminated JSON snapshot and closes. With a bandwidth of \tn{500}, \tn{2300} or \tn{2750} Hz, open the named audio devices and accept one command and DATA pair at a time. The default host ports are \tn{8300} and \tn{8301}. Native two-way operation needs a writable device lock directory. On Linux use the per-user unit or a foreground process for this mode pending the system service fix in issue \#\tn{166}. See \hyperref[m6s98]{SIGNALS} for shutdown behavior.\par
+% linkwise-modemd.8-38
+\term{--serve-managed-station \operand{FILE}}
+% linkwise-modemd.8-39
+Admit one supervisor-owned native attachment. Require a station file with explicit two-way bandwidth, private pipes, a journal, and proof on both ephemeral host sockets. See \hyperref[m6s83]{MANAGED SESSIONS}.\par
+% linkwise-modemd.8-40
+\term{--reconcile-session \operand{JOURNAL OWNER EPOCH ACKNOWLEDGED DISCARDED}}
+% linkwise-modemd.8-41
+Resolve uncertain bytes in a stopped native session. This changes the journal. The two UUIDs must match the recorded identity. The last two operands are nonnegative byte counts to add to the respective totals. Their sum cannot exceed the unresolved count. Use only independently established outcomes. The command prints the updated JSON snapshot and sends no DATA.\par
+% linkwise-modemd.8-42
+\term{--windows-service \operand{FILE}}
+% linkwise-modemd.8-43
+Entry point for the Windows Service Control Manager service \lit{LinkwiseModem}. A configured \lit{winlink\_test\_audio\_port} selects the isolated \tn{BW500} waveform test in this dispatcher. Otherwise the service runs the station mode selected by bandwidth. Use \lit{--serve-station} for an ordinary foreground station.\par
+% linkwise-modemd.8-44
+\topic[8.5]{SIMULATIONS AND WAVEFORM CABLES}{m6s44}
+% linkwise-modemd.8-45
+\term{--simulate}
+% linkwise-modemd.8-46
+Run two simulated roles through establishment and a \tn{256-byte} transfer. Lose the first answer, recover using a state query and print the accounting snapshot.\par
+% linkwise-modemd.8-47
+\term{--simulate-audio \operand{PROFILE}}
+% linkwise-modemd.8-48
+Run a \tn{BW500} loopback with synthesized \tn{48} kHz waveforms. Check binary transfers in both directions, losses and duplicate suppression with the private simulation framing.\par
+% linkwise-modemd.8-49
+\term{--serve-bench \operand{CALL}}
+% linkwise-modemd.8-50
+Serve a simulated \tn{BW500} peer that echoes acknowledged DATA. Supply both ports to override \tn{8300} and \tn{8301}. The bench initiates simulated direct connections and rejects incoming listen requests.\par
+% linkwise-modemd.8-51
+\term{--serve-virtual-bw500 \operand{CALL PROFILE}}
+% linkwise-modemd.8-52
+\relate{m6s132}{Virtual waveform cable}Serve one \tn{BW500} host pair and a waveform cable at a time. Attach the cable peer first. The command, DATA and audio ports default to \tn{8300}, \tn{8301} and \tn{8302}. Supply all three ports to override them.\par
+% linkwise-modemd.8-53
+\term{--serve-virtual-wide \operand{CALL WIDTH}}
+% linkwise-modemd.8-54
+Serve the same three sockets at a fixed width of \tn{2300} or \tn{2750} Hz using the built-in wide waveform. Only the default host profile is accepted.\par
+% linkwise-modemd.8-55
+\term{--serve-managed-virtual-bw500 \operand{CALL PROFILE}}
+% linkwise-modemd.8-56
+Reserve one \tn{BW500} host pair and audio socket on ephemeral ports. All three require a capability. The only optional argument is a single host profile selection.\par
+% linkwise-modemd.8-57
+\term{--virtual-audio-device \operand{AUDIO INPUT OUTPUT}}
+% linkwise-modemd.8-58
+Connect to an unmanaged local waveform port and bridge it to two named audio devices at \tn{48} kHz on channel zero. Use independent, isolated capture and playback paths. The bridge opens devices and can play received waveforms.\par
+% linkwise-modemd.8-59
+\subtopic{Virtual station options}{m6s59}
+% linkwise-modemd.8-60
+Place the host option first, then the rate option, then the port triple. The two host options are mutually exclusive.\par
+% linkwise-modemd.8-61
+\term{--host-profile \operand{NAME}}
+% linkwise-modemd.8-62
+Select \lit{linkwise-v1} (default) or the experimental \tn{BW500-only} \lit{varac-v1}. The selection fixes command interpretation for each attachment.\par
+% linkwise-modemd.8-63
+\term{--varac-ports \operand{ALT\_CONTROL ALT\_DATA}}
+% linkwise-modemd.8-64
+Add a separate varac-\tn{v1} command and DATA pair to the unmanaged linkwise-\tn{v1} \tn{BW500} bench. Use distinct nonzero ports separate from the primary three. The first complete pair owns the attachment. Reconnect the waveform peer for a handoff.\par
+% linkwise-modemd.8-65
+\term{--through-level \operand{MAX TONE}}
+% linkwise-modemd.8-66
+Enable negotiated DATA rates in both directions on an unmanaged waveform cable. Choose a ceiling from \tn{4} through \tn{13} for \tn{BW500} or \tn{4} through \tn{14} for either wide mode. Omitting the option uses the basic level-\tn{4} path.\par
+% linkwise-modemd.8-67
+\term{--rx-through-7 \operand{TONE}}
+% linkwise-modemd.8-68
+\tn{BW500} alias for \lit{--through-level 7} \operand{TONE} in both directions.\par
+% linkwise-modemd.8-69
+\topic[8.5]{OPERANDS}{m6s69}
+% linkwise-modemd.8-70
+\term{\operand{CALL}}
+% linkwise-modemd.8-71
+Local callsign, one to six ASCII letters or digits with an optional SSID from -\tn{1} through -\tn{15}. Use a single identity for the station.\par
+% linkwise-modemd.8-72
+\term{\operand{PROFILE}}
+% linkwise-modemd.8-73
+Path to the measured \tn{BW500} level-\tn{4} grid and pulse JSON file.\par
+% linkwise-modemd.8-74
+\term{\operand{TONE}}
+% linkwise-modemd.8-75
+Path to the measured tone filter JSON file. Use the matching fixtures for the selected modem build.\par
+% linkwise-modemd.8-76
+\term{\operand{CONTROL}, \operand{DATA}, \operand{AUDIO}}
+% linkwise-modemd.8-77
+\relate{m5s16}{Port configuration}TCP port numbers. On the primary bench and virtual listeners, port \tn{0} requests automatic assignment. The startup line on standard output gives the actual addresses. The audio port carries waveform records rather than a media stream.\par
+% linkwise-modemd.8-78
+\topic{HOST PROTOCOL}{m6s78}
+% linkwise-modemd.8-79
+Open both sockets of an ordinary host pair within five seconds of the first attachment. Either socket may connect first. A waiting socket retains up to \tn{8} KiB of early input. Losing either channel ends the pair. Send printable ASCII commands of at most \tn{512} bytes terminated by a single carriage return. Use the separate DATA socket for binary bytes. Read asynchronous notices as well as command replies. A paired host sends IAMALIVE every \tn{60} seconds.\par
+% linkwise-modemd.8-80
+VERSION reports the active implementation. MYCALL must match the configured local identity. Use the matching \tn{BW500}, \tn{BW2300} or \tn{BW2750} command to confirm the width. Connected waveform hosts support direct \tn{P2P} SESSION, LISTEN ON or OFF, CONNECT with source and destination callsigns, and uncompressed DATA. A rejected command returns WRONG. Wait for CONNECTED before writing DATA. An OK only accepts the request. BUFFER reports outstanding bytes. A zero count alone cannot prove receipt by the peer application. DISCONNECT requests an orderly close after queued DATA. ABORT cancels the current session.\par
+% linkwise-modemd.8-81
+The experimental varac-\tn{v1} profile requires a matching MYCALL before CONNECT, LISTEN ON or CHAT ON. It accepts a companion tag of the form \lit{MYCALL W1AW W1AW-T} and maps CHAT ON and OFF to the corresponding LISTEN commands. It provides neither LISTEN CQ nor a live KISS endpoint. Stock VarAC qualification remains open.\par
+% linkwise-modemd.8-82
+The waveform cable uses one four-byte big-endian sample count per record, followed by that many little-endian \tn{32-bit} floating-point mono samples at \tn{48} kHz. The record limit is \tn{384},\tn{000} samples.\par
+% linkwise-modemd.8-83
+\topic{MANAGED SESSIONS}{m6s83}
+% linkwise-modemd.8-84
+\relate{m6s98}{Shutdown signals}Use a fresh random capability of \tn{64} hexadecimal digits for each child. Keep it off the command line and out of logs. Read the readiness JSON line from standard output. Prefix each socket with the identical \tn{64} digits followed by a single LF, before any protocol bytes. Each prefix has a one-second read timeout within the common five-second attachment deadline.\par
+% linkwise-modemd.8-85
+\subtopic{Virtual BW500}{m6s85}
+% linkwise-modemd.8-86
+Write the capability followed by LF to private standard input. Read \lit{control\_port}, \lit{data\_port} and \lit{audio\_port} from readiness. Prove possession on all three sockets.\par
+% linkwise-modemd.8-87
+\subtopic{Native station}{m6s87}
+% linkwise-modemd.8-88
+Write a single JSON object followed by LF to private standard input, at most \tn{4096} bytes including LF. Supply exactly these fields.\par
+% linkwise-modemd.8-89
+% linkwise-modemd.8-90
+\bulletitem{\lit{owner} and \lit{epoch} are non-nil UUID strings. Use a fresh epoch per admission.}
+% linkwise-modemd.8-91
+% linkwise-modemd.8-92
+\bulletitem{\lit{capability} is the hexadecimal string without a line ending.}
+% linkwise-modemd.8-93
+% linkwise-modemd.8-94
+\bulletitem{\lit{journal} is a nonempty path to the session receipt in a private writable directory. Use an absolute path to avoid dependence on the working directory.}
+% linkwise-modemd.8-95
+% linkwise-modemd.8-96
+\bulletitem{\lit{max\_duration\_ms} is a positive integer session budget in milliseconds. It also bounds the attachment deadline.}
+% linkwise-modemd.8-97
+Keep the pipe open and silent. EOF, extra input or a pipe error revokes the session. Readiness reports the owner, epoch, \lit{control\_port}, \lit{data\_port} and \lit{physical\_release\_qualified: false}. The process opens native audio after proof on both sockets. A final \lit{session\_receipt} line reports accounting when available. Check the process exit status as well. The journal stores counts and playback state without the payload. Unresolved bytes block another admission against that journal. Opening an interrupted journal moves queued bytes to unresolved.\par
+% linkwise-modemd.8-98
+\topic{SIGNALS}{m6s98}
+% linkwise-modemd.8-99
+On Unix, SIGINT and SIGTERM request station shutdown. On Windows, Ctrl-C and Ctrl-Break stop a foreground station. The Windows service accepts Stop and Shutdown. The ordinary two-way station allows up to three seconds for local shutdown and the receive diagnostic waits up to eight seconds for its capture worker. Stopping can cancel playback without sending a disconnect waveform. For orderly closure use DISCONNECT and wait for DISCONNECTED before stopping the process. Restart to apply configuration changes.\par
+% linkwise-modemd.8-100
+\topic[8.5]{ENVIRONMENT}{m6s100}
+% linkwise-modemd.8-101
+\term{LINKWISE\_LOG\_LEVEL}
+% linkwise-modemd.8-102
+Set to \lit{error} to suppress informational station log messages. Errors and some direct diagnostic output still appear on standard error.\par
+% linkwise-modemd.8-103
+\term{NOTIFY\_SOCKET}
+% linkwise-modemd.8-104
+Linux service manager notification socket for readiness and status.\par
+% linkwise-modemd.8-105
+\term{LINKWISE\_UNIFIED\_LOG}
+% linkwise-modemd.8-106
+When present on macOS, also send station log and status messages to syslog.\par
+% linkwise-modemd.8-107
+\term{HOME, LOCALAPPDATA}
+% linkwise-modemd.8-108
+\relate{m5s46}{Device lock paths}Base directory for native device locks on Unix and Windows, respectively. See \refpage{m5}{linkwise-station(5)}.\par
+% linkwise-modemd.8-109
+\topic[8.5]{EXIT STATUS}{m6s109}
+% linkwise-modemd.8-110
+\term{0}
+% linkwise-modemd.8-111
+The selected operation completed successfully or the station stopped normally.\par
+% linkwise-modemd.8-112
+\term{1}
+% linkwise-modemd.8-113
+The selected operation failed, including a configuration, capability, device, socket or journal error.\par
+% linkwise-modemd.8-114
+\term{2}
+% linkwise-modemd.8-115
+The invocation did not match a supported top-level form. Handlers that parse additional operands can instead report an error with status \tn{1}.\par
+% linkwise-modemd.8-116
+\topic[8.5]{EXAMPLES}{m6s116}
+% linkwise-modemd.8-117
+\subtopic{Inspect the build and list devices}{m6s117}
+% linkwise-modemd.8-118
+Check \lit{linkwise-modemd --host-capabilities} for native audio support. List all devices or filter the names for USB devices.\par
+% linkwise-modemd.8-119
+\begin{terminal}
+\begin{verbatim}
+linkwise-modemd --audio-devices
+linkwise-modemd --audio-devices | grep -i usb
+\end{verbatim}
+\end{terminal}
+% linkwise-modemd.8-120
+\subtopic{Validate a station file}{m6s120}
+% linkwise-modemd.8-121
+Save the result and any error messages separately without opening devices.\par
+% linkwise-modemd.8-122
+\begin{terminal}
+\begin{verbatim}
+linkwise-modemd --check-config "Field Station/station.json" \
+    >check.out 2>check.err
+\end{verbatim}
+\end{terminal}
+% linkwise-modemd.8-123
+\newpage
+\subtopic{Query a receive-only station}{m6s123}
+% linkwise-modemd.8-124
+\relate{m5s44}{Diagnostic fields}Omit \lit{bandwidth} in station.json and leave the host ports at their defaults. Check the devices and start the foreground service only if the check succeeds.\par
+% linkwise-modemd.8-125
+\begin{terminal}
+\begin{verbatim}
+linkwise-modemd --check-station station.json &&
+    linkwise-modemd --serve-station station.json 2>station.log
+\end{verbatim}
+\end{terminal}
+% linkwise-modemd.8-126
+In a second terminal, use netcat and jq to read the cumulative frame count. The same status object includes ready and \lit{last\_level}.\par
+% linkwise-modemd.8-127
+\begin{terminal}
+\begin{verbatim}
+nc 127.0.0.1 8300 | jq '.received_frames'
+\end{verbatim}
+\end{terminal}
+% linkwise-modemd.8-128
+\subtopic{Exercise the modem without hardware}{m6s128}
+% linkwise-modemd.8-129
+Save both output streams from one simulation in a single file.\par
+% linkwise-modemd.8-130
+\begin{terminal}
+\begin{verbatim}
+linkwise-modemd --simulate >simulation.log 2>&1
+\end{verbatim}
+\end{terminal}
+% linkwise-modemd.8-131
+To test a host application with an echo peer, run \lit{linkwise-modemd --serve-bench W1AW 0 0} and connect to the two ports printed at startup.\par
+% linkwise-modemd.8-132
+\subtopic{Prepare a virtual cable from a source checkout}{m6s132}
+% linkwise-modemd.8-133
+Run from the repository root. The fetch helper needs network access on first use. The virtual station waits for a waveform peer followed by a host pair.\par
+% linkwise-modemd.8-134
+\begin{terminal}[-48pt]
+\begin{verbatim}
+tone=$(python3 tools/fetch-modem-profile.py --bw500-tone)
+linkwise-modemd --serve-virtual-wide W1AW 2300 --through-level 14 "$tone"
+\end{verbatim}
+\end{terminal}
+% linkwise-modemd.8-135
+For \tn{BW500}, run \sourcefile{tools/fetch-modem-profile.py}{\texttt{python3 tools/fetch-modem-profile.py}} without the tone option and pass the printed profile path to \lit{--simulate-audio} or as the operand after the callsign in \lit{--serve-virtual-bw500}. The \tn{BW500} rate ceiling is \tn{13}.\par
+% linkwise-modemd.8-136
+\topic[4.35]{SEE ALSO}{m6s136}
+% linkwise-modemd.8-137
+{\raggedright \refpage{m1}{linkwise(1)}, \refpage{m5}{linkwise-station(5)}\par}
+\label{lastpage}
+\end{document}
