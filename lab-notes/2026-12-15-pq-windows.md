@@ -65,6 +65,23 @@ token user as owner and a protected, user-only access list. A missing
 enrollment must now return the precise expected diagnostic. The native
 tests run before the installer test. Both builds still require retests.
 
+## ARM64 provider retest
+
+The [second ARM64 build](https://github.com/8r4n/linkwise/actions/runs/49471938829/job/152297490558)
+passed the pinned provider’s upstream self-test, linked the CLI, checked
+the staged capability report and built Setup. Dumpbin listed
+`VCRUNTIME140.dll`. All four Rust tests then stopped while provisioning
+their temporary directories. Windows returned access denied (5) from
+`SetSecurityInfo`. The installed client check did not run. Subsequent CI
+collects both native storage and installed-client results before allowing
+an upload. Both must pass.
+
+The next fixture creates a fresh directory with the required permissions
+in one step. Negative cases create a separate exposed directory and
+recreate a test record with exactly one extra access entry. No existing
+object needs an ownership change. Isolated MSVC checks and Clippy passed
+for both targets. The production storage policy is unchanged.
+
 ## Native evidence still required
 
 Run the release builds, installation and removal checks, NTFS tests and

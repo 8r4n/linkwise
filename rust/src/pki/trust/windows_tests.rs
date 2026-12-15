@@ -1,12 +1,15 @@
 //! Native NTFS tests. Use only a fresh, empty, disposable directory.
 use super::*;
-use std::{fs, process::Command};
+use std::{ffi::CStr, fs, process::Command};
 use windows_sys::Win32::{
     Security::{
-        ACL_REVISION, AddAccessAllowedAceEx, Authorization::SetSecurityInfo, CreateWellKnownSid,
-        InitializeAcl, PROTECTED_DACL_SECURITY_INFORMATION, WinWorldSid,
+        Authorization::{
+            ConvertSidToStringSidA, ConvertStringSecurityDescriptorToSecurityDescriptorA,
+            SDDL_REVISION_1,
+        },
+        CreateWellKnownSid, WinWorldSid,
     },
-    Storage::FileSystem::{WRITE_DAC, WRITE_OWNER},
+    Storage::FileSystem::CreateDirectoryW,
 };
 
 fn world() -> User {
@@ -20,61 +23,48 @@ fn world() -> User {
     sid
 }
 
-fn provision(path: &Path, extra_ace: bool) {
-    let file = File::options()
-        .access_mode(WRITE_DAC | WRITE_OWNER)
-        .custom_flags(FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT)
-        .open(path)
-        .unwrap();
+// Apply the same protected DACL as the installed-client fixture at creation.
+// Never take ownership of an existing directory or propagate changes to children.
+fn fixture_descriptor(inheritance: &str, extra_ace: bool) -> Private {
     let user = User::current().unwrap();
-    let mut storage = [0u32; 64];
-    let acl = storage.as_mut_ptr().cast();
-    // SAFETY: InitializeAcl receives a DWORD-aligned scratch buffer with
-    // room for both ACEs. Windows copies the SIDs and descriptor contents.
+    let mut text = null_mut();
+    // SAFETY: Windows returns a NUL-terminated ASCII SID. Copy it before
+    // releasing the LocalAlloc buffer. No file paths use the ANSI API.
+    let sid = unsafe {
+        check(ConvertSidToStringSidA(user.sid(), &mut text)).unwrap();
+        let sid = CStr::from_ptr(text.cast()).to_owned();
+        LocalFree(text.cast());
+        sid
+    };
+    let sid = sid.to_str().unwrap();
+    // Negative fixtures also grant Everyone FILE_READ_ATTRIBUTES.
+    let extra = if extra_ace { "(A;;0x80;;;WD)" } else { "" };
+    let sddl = format!("O:{sid}D:P(A;{inheritance};FA;;;{sid}){extra}\0");
+    let mut descriptor = null_mut();
+    // SAFETY: the NUL-terminated SDDL lives through conversion. Private
+    // owns the resulting LocalAlloc buffer and frees it exactly once.
     unsafe {
-        check(InitializeAcl(
-            acl,
-            size_of_val(&storage) as u32,
-            ACL_REVISION,
+        check(ConvertStringSecurityDescriptorToSecurityDescriptorA(
+            sddl.as_ptr(),
+            SDDL_REVISION_1,
+            &mut descriptor,
+            null_mut(),
         ))
         .unwrap();
-        check(AddAccessAllowedAceEx(
-            acl,
-            ACL_REVISION,
-            if path.is_dir() {
-                CONTAINER_INHERIT_ACE | OBJECT_INHERIT_ACE
-            } else {
-                0
-            },
-            FILE_ALL_ACCESS,
-            user.sid(),
-        ))
-        .unwrap();
-        if extra_ace {
-            check(AddAccessAllowedAceEx(
-                acl,
-                ACL_REVISION,
-                0,
-                FILE_READ_ATTRIBUTES,
-                world().sid(),
-            ))
-            .unwrap();
-        }
-        assert_eq!(
-            SetSecurityInfo(
-                file.as_raw_handle(),
-                SE_FILE_OBJECT,
-                OWNER_SECURITY_INFORMATION
-                    | DACL_SECURITY_INFORMATION
-                    | PROTECTED_DACL_SECURITY_INFORMATION,
-                user.sid(),
-                null_mut(),
-                acl,
-                null_mut()
-            ),
-            ERROR_SUCCESS
-        );
     }
+    Private(descriptor)
+}
+
+fn fixture_dir(path: PathBuf, extra_ace: bool) -> PathBuf {
+    let descriptor = fixture_descriptor("OICI", extra_ace);
+    let attrs = SECURITY_ATTRIBUTES {
+        nLength: size_of::<SECURITY_ATTRIBUTES>() as u32,
+        lpSecurityDescriptor: descriptor.0,
+        bInheritHandle: 0,
+    };
+    // SAFETY: both the descriptor and NUL-terminated path live through creation.
+    check(unsafe { CreateDirectoryW(wide(&path).as_ptr(), &attrs) }).unwrap();
+    path
 }
 
 // Only the persistence mechanism is under test. No live station or keys.
@@ -94,8 +84,7 @@ fn state(generation: u64) -> State {
 #[test]
 fn private_state_survives_locked_and_failed_replacements() {
     let scratch = tempfile::tempdir().unwrap();
-    let dir = scratch.path();
-    provision(dir, false);
+    let dir = &fixture_dir(scratch.path().join("state"), false);
     let call = "AA1AA";
     locked(dir, call, |old| {
         assert!(old.is_none());
@@ -146,8 +135,7 @@ fn private_state_survives_locked_and_failed_replacements() {
 #[test]
 fn rejects_substituted_oversized_and_exposed_records() {
     let scratch = tempfile::tempdir().unwrap();
-    let dir = scratch.path();
-    provision(dir, false);
+    let dir = &fixture_dir(scratch.path().join("state"), false);
     locked(dir, "AA1AA", |_| Ok(Some(state(1)))).unwrap();
     let name = dir.join("station-AA1AA.json");
     let swapped = dir.join("station-BB2BB.json");
@@ -162,9 +150,15 @@ fn rejects_substituted_oversized_and_exposed_records() {
         .set_len(super::super::STATE_LIMIT + 1)
         .unwrap();
     assert!(locked(dir, "AA1AA", |_| panic!("oversized record accepted")).is_err());
-    fs::write(&name, bytes).unwrap();
+    fs::write(&name, &bytes).unwrap();
     locked(dir, "AA1AA", |_| Ok(None)).unwrap();
-    provision(&name, true);
+    // Recreate the same valid record with only its ACL changed.
+    fs::remove_file(&name).unwrap();
+    fixture_descriptor("", true)
+        .exclusive(&name, true)
+        .unwrap()
+        .write_all(&bytes)
+        .unwrap();
     let error = locked(dir, "AA1AA", |_| panic!("file with extra ACE accepted")).unwrap_err();
     assert!(
         error
@@ -177,15 +171,14 @@ fn rejects_substituted_oversized_and_exposed_records() {
 #[test]
 fn rejects_foreign_owner_extra_access_and_nonlocal_paths() {
     let scratch = tempfile::tempdir().unwrap();
-    let dir = scratch.path();
-    provision(dir, false);
+    let dir = &fixture_dir(scratch.path().join("state"), false);
     let user = User::current().unwrap();
     directories(dir, &user).unwrap();
     let error = directories(dir, &world())
         .err()
         .expect("wrong owner accepted");
     assert!(error.to_string().contains("owner mismatch"));
-    provision(dir, true);
+    let dir = &fixture_dir(scratch.path().join("exposed"), true);
     let error = locked(dir, "AA1AA", |_| panic!("extra ACE accepted")).unwrap_err();
     assert!(
         error
@@ -207,11 +200,8 @@ fn rejects_foreign_owner_extra_access_and_nonlocal_paths() {
 fn rejects_directory_junction_at_any_depth() {
     let scratch = tempfile::tempdir().unwrap();
     let root = scratch.path();
-    let target = root.join("real");
-    fs::create_dir(&target).unwrap();
-    provision(&target, false);
-    fs::create_dir(target.join("sub")).unwrap();
-    provision(&target.join("sub"), false);
+    let target = fixture_dir(root.join("real"), false);
+    fixture_dir(target.join("sub"), false);
     let shell = PathBuf::from(std::env::var_os("SystemRoot").unwrap()).join("System32/cmd.exe");
     let status = Command::new(shell)
         .current_dir(root)

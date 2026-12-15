@@ -162,10 +162,12 @@ jobs:
             $env:PATH = "$($dll[0].DirectoryName);$env:PATH"
           }
           cargo test --release --locked --manifest-path rust/Cargo.toml --target $target --features audio-device,experimental-pq-chat --bin linkwise pki::trust::windows
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # Collect both results on the disposable host. Either failure blocks upload.
+          $storageExit = $LASTEXITCODE
           $env:PATH = $oldPath
           python tools/smoke-test-package.py $packages[0].FullName
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ($storageExit -ne 0) { exit $storageExit }
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: linkwise-${{ matrix.os }}-${{ matrix.arch }}

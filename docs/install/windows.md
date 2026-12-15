@@ -21,6 +21,11 @@ be true and `encryption_default` to be false. Preserve the provider DLL
 alongside the client. The installer records both file hashes in
 `docs\chat-provider.json`.
 
+The ARM64 preview provider imports `VCRUNTIME140.dll`. On a clean
+machine, install the matching [Microsoft Visual C++ Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist)
+if the runtime is absent. Keep the Microsoft runtime separate from
+the Linkwise provider DLL.
+
 ## Install or update
 
 1. In Settings → System → About, check System type. Choose the
