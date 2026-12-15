@@ -159,6 +159,7 @@ impl Pki {
         challenge: Option<&[u8; 32]>,
         include_encryption: bool,
     ) -> io::Result<CertificateOffer> {
+        self.require_legacy_identity()?;
         let signing = pem_objects(&self.directory.join(&self.profile.signing.certificate))?;
         self.validate_chain(&signing, self.callsign(), true)?;
         let encryption = if include_encryption {
@@ -200,6 +201,7 @@ impl Pki {
         challenge: Option<&[u8; 32]>,
         offer: &CertificateOffer,
     ) -> io::Result<()> {
+        self.require_legacy_identity()?;
         if !valid_call(peer) || peer == self.callsign() || offer.proof.from != peer {
             return Err(other("certificate offer is from the wrong station"));
         }
@@ -384,6 +386,8 @@ impl Pki {
             .map(|der| CertificateSource::Inline(InlineCertificate { der: der.clone() }))
             .or_else(|| old.and_then(|entry| entry.encryption_certificate));
         let updated = Peer {
+            #[cfg(feature = "experimental-pq-chat")]
+            signing_sha256: None,
             signing_certificate: CertificateSource::Inline(InlineCertificate {
                 der: offered.signing.clone(),
             }),

@@ -49,6 +49,7 @@ Listening starts off. Use linkwise chat --varac LOCAL for VarAC text mode.
   /cancel 1                    Stop a file transfer
   /transfers                   Show the current file transfer
   /proof PATH                  Save the last verified message from this peer
+  /receipt-proof PATH          Save the latest strict chat receipt (experimental)
   /sendfile --encrypt PATH     Send over a dedicated authenticated session
   /receivefile --encrypt PATH  Accept a dedicated authenticated session
   /help              Show commands and keys
@@ -95,11 +96,22 @@ impl VerificationTimer {
 
 pub async fn run(args: &[OsString]) -> Result<(), Failure> {
     if args.len() == 1 && (args[0] == "--help" || args[0] == "-h") {
+        #[cfg(feature = "experimental-pq-chat")]
+        return writeln!(
+            io::stdout().lock(),
+            "{HELP}\nExperimental strict profiles also accept --bandwidth 500|2300|2750."
+        )
+        .map_err(Failure::operation);
+        #[cfg(not(feature = "experimental-pq-chat"))]
         return writeln!(io::stdout().lock(), "{HELP}").map_err(Failure::operation);
     }
     if matches!(args, [mode, help] if mode == "--varac" && (help == "-h" || help == "--help")) {
         return writeln!(io::stdout().lock(), "{}", varac::HELP).map_err(Failure::operation);
     }
+    #[cfg(feature = "experimental-pq-chat")]
+    let mut bandwidth = None;
+    #[cfg(not(feature = "experimental-pq-chat"))]
+    let bandwidth = None;
     let mut varac = false;
     let mut args = args;
     let mut secure_config = None;
@@ -108,6 +120,16 @@ pub async fn run(args: &[OsString]) -> Result<(), Failure> {
     let mut enroll = false;
     loop {
         match args {
+            #[cfg(feature = "experimental-pq-chat")]
+            [flag, value, rest @ ..] if flag == "--bandwidth" && bandwidth.is_none() => {
+                bandwidth = Some(match value.to_str() {
+                    Some("500") => "500",
+                    Some("2300") => "2300",
+                    Some("2750") => "2750",
+                    _ => return Err(Failure::usage("expected --bandwidth 500, 2300 or 2750")),
+                });
+                args = rest;
+            }
             [flag, rest @ ..] if flag == "--varac" && !varac => {
                 varac = true;
                 args = rest;
@@ -143,6 +165,11 @@ pub async fn run(args: &[OsString]) -> Result<(), Failure> {
             _ => break,
         }
     }
+    if bandwidth.is_some() && pki_config.is_none() {
+        return Err(Failure::usage(
+            "--bandwidth requires an experimental strict chat profile",
+        ));
+    }
     if varac && (secure_config.is_some() || pki_config.is_some() || encrypt || enroll) {
         return Err(Failure::usage(
             "VarAC text mode cannot use Linkwise PKI, enrollment or encrypted transfers",
@@ -175,7 +202,7 @@ pub async fn run(args: &[OsString]) -> Result<(), Failure> {
     tokio::select! {
         biased;
         event = linkwise::signals::stop() => Err(interruption(event, "chat interrupted; delivery may be unconfirmed")),
-        result = chat(&local, (command_port, data_port), secure_config, pki_config, encrypt, enroll, varac) => result.map_err(Failure::operation),
+        result = chat(&local, (command_port, data_port), secure_config, pki_config, encrypt, enroll, (varac,bandwidth)) => result.map_err(Failure::operation),
     }
 }
 
@@ -217,6 +244,7 @@ enum Payload {
 }
 
 struct Chat {
+    bandwidth: &'static str,
     link: Link,
     peer_present: bool,
     departure: Departure,
@@ -251,6 +279,7 @@ struct Chat {
 impl Chat {
     fn new() -> Self {
         Self {
+            bandwidth: "500",
             link: Link::Idle,
             peer_present: false,
             departure: Departure::default(),
@@ -314,6 +343,10 @@ impl Chat {
             } else {
                 pki.status()
             };
+            #[cfg(feature = "experimental-pq-chat")]
+            if pki.strict_chat() {
+                return format!("Chat v3 | {status} | {protection}");
+            }
             return format!("{status} | {protection}");
         }
         format!("Chat v2 | {status}")
@@ -432,9 +465,12 @@ impl Chat {
                 self.finish_disconnect();
             }
             let parts: Vec<_> = rest.split_ascii_whitespace().collect();
-            let [caller, called, "500"] = parts.as_slice() else {
+            let [caller, called, width] = parts.as_slice() else {
                 return Err(io::Error::other("unexpected modem connection notice"));
             };
+            if *width != self.bandwidth {
+                return Err(io::Error::other("unexpected modem connection bandwidth"));
+            }
             let peer = match &self.link {
                 Link::Idle
                     if (self.listening || self.listen_change.is_some_and(|(on, _)| on))
@@ -450,7 +486,7 @@ impl Chat {
                 callsign(OsStr::new(peer)).map_err(|_| io::Error::other("invalid modem peer"))?;
             let index = self.view.peer(&peer);
             self.view.select(index);
-            self.view.log(index, "Connected at BW500");
+            self.view.log(index, format!("Connected at BW{width}"));
             self.link = Link::Connected(index);
             #[cfg(feature = "secure-transfer")]
             if let Some(pki) = &mut self.pki {
@@ -640,23 +676,25 @@ impl Chat {
                     timer.progress(Instant::now());
                 }
                 let mut error = None;
-                let decoded = self.decoder.push(bytes, |record| {
-                    if error.is_none() {
-                        match pki.receive(record) {
-                            Ok(messages) => {
-                                for message in messages {
-                                    self.view.log(index, message);
+                let decoded = self
+                    .decoder
+                    .push_bounded(bytes, pki.record_limit(), |record| {
+                        if error.is_none() {
+                            match pki.receive(record) {
+                                Ok(messages) => {
+                                    for message in messages {
+                                        self.view.log(index, message);
+                                    }
+                                    pki.delivered();
+                                    if let Some(seq) = pki.take_receipt() {
+                                        self.view
+                                            .log(index, format!("Peer received through #{seq}"));
+                                    }
                                 }
-                                pki.delivered();
-                                if let Some(seq) = pki.take_receipt() {
-                                    self.view
-                                        .log(index, format!("Peer received through #{seq}"));
-                                }
+                                Err(failure) => error = Some(failure),
                             }
-                            Err(failure) => error = Some(failure),
                         }
-                    }
-                });
+                    });
                 if let Some(error) = error.or_else(|| decoded.err().map(Into::into)) {
                     self.decoder = codec::Decoder::default();
                     self.reject_pki(index, error);
@@ -876,19 +914,26 @@ impl Chat {
         } else if let Some((send, path)) = encrypted {
             self.encrypted_file(local, ports, control, index, send, path)
                 .await?;
-        } else if command == "/proof" {
+        } else if command == "/proof" || command == "/receipt-proof" {
             #[cfg(feature = "secure-transfer")]
             let result = self
                 .pki
                 .as_ref()
                 .ok_or_else(|| io::Error::other("start chat with --pki"))
                 .and_then(|pki| {
-                    pki.export_proof(&self.view.windows[index].peer, Path::new(arguments))
+                    pki.export_proof(
+                        &self.view.windows[index].peer,
+                        Path::new(arguments),
+                        command == "/receipt-proof",
+                    )
                 });
             #[cfg(not(feature = "secure-transfer"))]
             let result: io::Result<()> =
                 Err(io::Error::other("PKI support is unavailable in this build"));
             let status = match result {
+                Ok(()) if command == "/receipt-proof" => {
+                    format!("Saved signed receipt to {arguments}")
+                }
                 Ok(()) => format!("Saved signed message to {arguments}"),
                 Err(error) => format!("Proof export failed: {error}"),
             };
@@ -1284,8 +1329,33 @@ async fn chat(
     _pki_config: Option<OsString>,
     _encrypt: bool,
     _enroll: bool,
-    varac: bool,
+    (varac, bandwidth): (bool, Option<&'static str>),
 ) -> io::Result<()> {
+    #[cfg(feature = "secure-transfer")]
+    let station = if let Some(path) = _pki_config {
+        let pki = crate::pki::Pki::load(Path::new(&path))?;
+        if pki.callsign() != local {
+            return Err(io::Error::other(
+                "chat callsign does not match shared PKI configuration",
+            ));
+        }
+        if bandwidth.is_some() && !pki.strict_chat() {
+            return Err(io::Error::other(
+                "--bandwidth requires an experimental strict chat profile",
+            ));
+        }
+        if pki.strict_chat() {
+            if _enroll || _secure_config.is_some() {
+                return Err(io::Error::other(
+                    "strict chat cannot use enrollment or file-transfer credentials",
+                ));
+            }
+            pki.check()?;
+        }
+        Some(pki_chat::Session::new(pki, _encrypt, _enroll))
+    } else {
+        None
+    };
     let (command_port, data_port) = ports;
     let (control, data) = timeout(HOST_WAIT, async {
         tokio::try_join!(
@@ -1297,21 +1367,14 @@ async fn chat(
     .map_err(|error| io::Error::other(format!("cannot attach to local modem: {error}")))?;
     let mut control = Control::new(control);
     let mut state = Chat::new();
+    state.bandwidth = bandwidth.unwrap_or("500");
     if varac {
         state.varac = Some(varac::Peer::default());
     }
     #[cfg(feature = "secure-transfer")]
     {
         state.secure_config = _secure_config;
-        if let Some(path) = _pki_config {
-            let pki = crate::pki::Pki::load(Path::new(&path))?;
-            if pki.callsign() != local {
-                return Err(io::Error::other(
-                    "chat callsign does not match shared PKI configuration",
-                ));
-            }
-            state.pki = Some(pki_chat::Session::new(pki, _encrypt, _enroll));
-        }
+        state.pki = station;
         let mut data = data;
         while !state.quitting {
             data = attached(local, ports, &mut state, &mut control, data).await?;
@@ -1371,12 +1434,12 @@ async fn terminal_session(
     data: TcpStream,
 ) -> io::Result<TcpStream> {
     timeout(HOST_WAIT, async {
-        for command in [format!("MYCALL {local}"), "P2P SESSION".into(), "BW500".into(), "LISTEN OFF".into()] {
+        for command in [format!("MYCALL {local}"), "P2P SESSION".into(), format!("BW{}",chat.bandwidth), "LISTEN OFF".into()] {
             control.command(&command).await?;
         }
         Ok::<_, io::Error>(())
     }).await.map_err(|_| io::Error::other("modem attachment timed out; check if it is occupied or awaiting a waveform peer"))?
-        .map_err(|error| io::Error::other(format!("modem setup failed; check callsign, BW500 mode, and whether another client owns it: {error}")))?;
+        .map_err(|error| io::Error::other(format!("modem setup failed; check callsign, bandwidth, and whether another client owns it: {error}")))?;
 
     let _terminal = Terminal::enter()?;
     let (mut read, mut write) = data.into_split();

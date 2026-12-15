@@ -53,7 +53,16 @@ impl Decoder {
         Some((received, received + self.size - partial.len()))
     }
 
-    pub fn push(&mut self, bytes: &[u8], mut record: impl FnMut(&[u8])) -> io::Result<()> {
+    pub fn push(&mut self, bytes: &[u8], record: impl FnMut(&[u8])) -> io::Result<()> {
+        self.push_bounded(bytes, MAX_RECORD, record)
+    }
+
+    pub(super) fn push_bounded(
+        &mut self,
+        bytes: &[u8],
+        limit: usize,
+        mut record: impl FnMut(&[u8]),
+    ) -> io::Result<()> {
         for &byte in bytes {
             if let Some(body) = &mut self.body {
                 body.push(byte);
@@ -64,7 +73,7 @@ impl Decoder {
             } else if byte.is_ascii_digit() && self.digits < 5 {
                 self.digits += 1;
                 self.size = self.size * 10 + usize::from(byte - b'0');
-            } else if byte == b' ' && (1..=MAX_RECORD).contains(&self.size) {
+            } else if byte == b' ' && (1..=MAX_RECORD.min(limit)).contains(&self.size) {
                 self.body = Some(Vec::with_capacity(self.size));
             } else {
                 return Err(io::Error::new(

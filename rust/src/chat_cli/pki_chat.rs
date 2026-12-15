@@ -1,5 +1,9 @@
-//! Linkwise chat v2 with signed text and receipts, optionally carried over TLS.
+//! Linkwise chat v2 with optional TLS and experimental TLS-first strict sessions.
+#[cfg(feature = "experimental-pq-chat")]
+mod strict;
 use std::{collections::VecDeque, io, path::Path};
+#[cfg(feature = "experimental-pq-chat")]
+pub(crate) use strict::verify_proof as verify_strict_proof;
 
 use base64::{Engine, engine::general_purpose::STANDARD};
 use serde::{Deserialize, Serialize};
@@ -84,7 +88,7 @@ struct Receipt {
 
 /// Sequence numbers are scoped to the signed transcript. Only the UI advances
 /// delivered, after validating and inserting the peer's text into its window.
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct Receipts {
     delivered: u64,
     queued: u64,
@@ -121,6 +125,10 @@ impl Receipts {
 
 enum State {
     Idle,
+    #[cfg(feature = "experimental-pq-chat")]
+    Binding,
+    #[cfg(feature = "experimental-pq-chat")]
+    Bound(Box<strict::Stream>),
     AwaitingHello,
     AwaitingChallenge([u8; 32]),
     AwaitingProof(Transcript),
@@ -162,6 +170,8 @@ pub(super) struct Session {
     last_text_sequence: Option<u64>,
     tls: Option<ChatTls>,
     protected_records: codec::Decoder,
+    #[cfg(feature = "experimental-pq-chat")]
+    evidence: strict::Evidence,
     last_proof: Option<Signed>,
     receipts: Receipts,
 }
@@ -224,16 +234,39 @@ impl Session {
             last_text_sequence: None,
             tls: None,
             protected_records: codec::Decoder::default(),
+            #[cfg(feature = "experimental-pq-chat")]
+            evidence: strict::Evidence::default(),
             last_proof: None,
             receipts: Receipts::default(),
         }
     }
 
+    #[cfg(feature = "experimental-pq-chat")]
+    pub fn strict_chat(&self) -> bool {
+        self.pki.strict_chat()
+    }
+
+    pub fn record_limit(&self) -> usize {
+        #[cfg(feature = "experimental-pq-chat")]
+        if self.pki.strict_chat() {
+            return strict::MAX_WIRE;
+        }
+        TAG.len() + 4096
+    }
+
     pub fn incomplete(&self) -> bool {
+        #[cfg(feature = "experimental-pq-chat")]
+        if self.pki.strict_chat() && self.tls.as_ref().is_some_and(ChatTls::strict_incomplete) {
+            return true;
+        }
         self.protected_records.incomplete()
     }
 
     pub fn delivered(&mut self) {
+        #[cfg(feature = "experimental-pq-chat")]
+        if let State::Bound(stream) = &self.state {
+            self.receipts.delivered = stream.received();
+        }
         if let State::Verified { received, .. } = self.state {
             self.receipts.delivered = received;
         }
@@ -244,6 +277,13 @@ impl Session {
     }
 
     pub fn queue_receipt(&mut self) -> io::Result<()> {
+        #[cfg(feature = "experimental-pq-chat")]
+        if self.pki.strict_chat() {
+            if !self.receipt_due() {
+                return Err(invalid("no peer receipt pending"));
+            }
+            return self.send_strict(None);
+        }
         let State::Verified { transcript, .. } = self.state else {
             return Err(invalid("wait for peer verification"));
         };
@@ -265,6 +305,10 @@ impl Session {
     }
 
     pub fn unconfirmed(&self) -> bool {
+        #[cfg(feature = "experimental-pq-chat")]
+        if let State::Bound(stream) = &self.state {
+            return self.receipts.confirmed < stream.sent();
+        }
         matches!(self.state, State::Verified { sent, .. } if self.receipts.confirmed < sent)
     }
 
@@ -284,6 +328,9 @@ impl Session {
     pub fn start(&mut self, peer: &str, caller: bool) -> Result<(), Failure> {
         self.reset();
         self.caller = caller;
+        if self.enrolling && self.pki.strict_chat() {
+            return Err(invalid("strict chat requires offline enrollment").into());
+        }
         self.pki
             .refresh_revocation((!self.enrolling).then_some(peer))?;
         if self.enrolling {
@@ -304,11 +351,16 @@ impl Session {
         if !self.pki.has_peer(peer) {
             return Err(invalid("connected peer is absent from shared PKI configuration").into());
         }
-        self.encrypted = self.force_encryption || self.pki.require_encryption(peer)?;
+        self.encrypted =
+            self.pki.strict_chat() || self.force_encryption || self.pki.require_encryption(peer)?;
         if self.encrypted {
             self.check_chat_encryption()?;
         }
         self.peer = peer.into();
+        #[cfg(feature = "experimental-pq-chat")]
+        if self.pki.strict_chat() {
+            return self.start_strict();
+        }
         if caller {
             let nonce = pki::nonce()?;
             let signed = self.pki.sign(
@@ -337,6 +389,8 @@ impl Session {
         }
         match self.state {
             State::Idle => "PKI ready",
+            #[cfg(feature = "experimental-pq-chat")]
+            State::Bound(_) => "verified, encrypted",
             State::Verified { .. } if self.encrypted => "verified, encrypted",
             State::Verified { .. } => "verified, signed",
             _ => "verifying peer",
@@ -358,12 +412,27 @@ impl Session {
             self.last_text_sequence = sequence;
             return Ok(Some(record));
         }
+        #[cfg(feature = "experimental-pq-chat")]
+        if self.pki.strict_chat()
+            && self.tls.as_ref().is_some_and(ChatTls::wants_write)
+            && let Err(error) = self.refresh_revocation()
+        {
+            self.tls = None;
+            return Err(error);
+        }
         let Some(channel) = &mut self.tls else {
             return Ok(None);
         };
         let bytes = channel.next().map_err(Failure::Encryption)?;
         if bytes.is_some() && !channel.wants_write() {
             self.last_text_sequence = self.tls_text_sequence.take();
+        }
+        #[cfg(feature = "experimental-pq-chat")]
+        if self.pki.strict_chat() {
+            return bytes
+                .map(|chunk| strict::wire(&chunk))
+                .transpose()
+                .map_err(Failure::Encryption);
         }
         bytes
             .map(|chunk| Self::encode_wire(Record::Tls(STANDARD.encode(chunk))))
@@ -372,6 +441,10 @@ impl Session {
     }
 
     pub fn verified(&self) -> bool {
+        #[cfg(feature = "experimental-pq-chat")]
+        if self.pki.strict_chat() {
+            return self.tls.is_some() && matches!(self.state, State::Bound(_));
+        }
         matches!(self.state, State::Verified { .. })
     }
 
@@ -479,6 +552,11 @@ impl Session {
     }
 
     pub fn request_encryption(&mut self) -> Result<&'static str, Failure> {
+        if self.pki.strict_chat() {
+            return Err(Failure::Input(invalid(
+                "strict chat requires encryption from the start",
+            )));
+        }
         let State::Verified { transcript, .. } = self.state else {
             return Err(Failure::Input(invalid("wait for peer verification")));
         };
@@ -590,6 +668,10 @@ impl Session {
 
     pub fn send_text(&mut self, text: &str) -> Result<(), Failure> {
         codec::validate(text).map_err(Failure::Input)?;
+        #[cfg(feature = "experimental-pq-chat")]
+        if self.pki.strict_chat() {
+            return self.send_strict(Some(text)).map_err(Failure::Input);
+        }
         if self.enrolling {
             return Err(Failure::Input(invalid(
                 "This call is for certificate enrollment. Use /cert.",
@@ -648,13 +730,24 @@ impl Session {
         Ok(serde_json::from_slice(&payload)?)
     }
 
-    pub fn export_proof(&self, peer: &str, path: &Path) -> io::Result<()> {
-        use std::io::Write;
+    pub fn export_proof(&self, peer: &str, path: &Path, receipt: bool) -> io::Result<()> {
+        #[cfg(feature = "experimental-pq-chat")]
+        if self.pki.strict_chat() {
+            return self.evidence.export(peer, path, receipt);
+        }
+        if receipt {
+            return Err(invalid("receipt export requires strict chat"));
+        }
         let proof = self
             .last_proof
             .as_ref()
             .filter(|proof| proof.from == peer)
             .ok_or_else(|| invalid("no verified message to export for this peer"))?;
+        Self::save_proof(path, proof)
+    }
+
+    fn save_proof(path: &Path, proof: &impl Serialize) -> io::Result<()> {
+        use std::io::Write;
         let mut output = tempfile::NamedTempFile::new_in(
             path.parent()
                 .filter(|parent| !parent.as_os_str().is_empty())
@@ -710,6 +803,14 @@ impl Session {
     }
 
     pub fn receive(&mut self, wire: &[u8]) -> Result<Vec<String>, Failure> {
+        #[cfg(feature = "experimental-pq-chat")]
+        if self.pki.strict_chat() {
+            let result = self.receive_strict(wire);
+            if result.is_err() {
+                self.tls = None;
+            }
+            return result;
+        }
         let body = wire
             .strip_prefix(TAG)
             .ok_or_else(|| invalid("peer sent an unsigned record in a PKI session"))?;

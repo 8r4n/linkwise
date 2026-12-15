@@ -23,6 +23,8 @@ use super::{ChatKeyExchange, PEM_LIMIT, Pki, other, pem_objects, read_bounded};
 
 #[cfg(feature = "pqc-chat")]
 mod pqc;
+#[cfg(feature = "experimental-pq-chat")]
+mod strict;
 
 pub(super) fn check_pqc_provider() -> io::Result<()> {
     #[cfg(feature = "pqc-chat")]
@@ -41,14 +43,20 @@ const MAX_PENDING_BYTES: usize = 32 * 1024;
 
 #[derive(Debug)]
 struct VerifiedPeer {
+    // RFC 7250 uses the same rustls certificate slot for one pinned DER SPKI.
+    scheme: SignatureScheme,
     certificate: CertificateDer<'static>,
     algorithms: WebPkiSupportedAlgorithms,
 }
 
 impl VerifiedPeer {
     // Pki has already checked the entire configured chain, callsign, CA pin and CRLs.
-    fn verify_leaf(&self, presented: &CertificateDer<'_>) -> Result<(), Error> {
-        if self.certificate == *presented {
+    fn verify_leaf(
+        &self,
+        presented: &CertificateDer<'_>,
+        intermediates: &[CertificateDer<'_>],
+    ) -> Result<(), Error> {
+        if self.certificate == *presented && (!self.raw_key() || intermediates.is_empty()) {
             Ok(())
         } else {
             Err(Error::InvalidCertificate(
@@ -57,16 +65,30 @@ impl VerifiedPeer {
         }
     }
 
+    fn raw_key(&self) -> bool {
+        self.scheme == SignatureScheme::ML_DSA_65
+    }
+
     fn signature(
         &self,
         message: &[u8],
         certificate: &CertificateDer<'_>,
         signature: &DigitallySignedStruct,
     ) -> Result<HandshakeSignatureValid, Error> {
-        if signature.scheme != SignatureScheme::ECDSA_NISTP256_SHA256 {
+        if signature.scheme != self.scheme {
             return Err(Error::General(
                 "unexpected Linkwise TLS signature scheme".into(),
             ));
+        }
+        #[cfg(feature = "experimental-pq-chat")]
+        if self.raw_key() {
+            let spki = rustls::pki_types::SubjectPublicKeyInfoDer::from(certificate.as_ref());
+            return rustls::crypto::verify_tls13_signature_with_raw_key(
+                message,
+                &spki,
+                signature,
+                &self.algorithms,
+            );
         }
         verify_tls13_signature(message, certificate, signature, &self.algorithms)
     }
@@ -76,12 +98,12 @@ impl ServerCertVerifier for VerifiedPeer {
     fn verify_server_cert(
         &self,
         end_entity: &CertificateDer<'_>,
-        _: &[CertificateDer<'_>],
+        intermediates: &[CertificateDer<'_>],
         _: &ServerName<'_>,
         _: &[u8],
         _: UnixTime,
     ) -> Result<ServerCertVerified, Error> {
-        self.verify_leaf(end_entity)
+        self.verify_leaf(end_entity, intermediates)
             .map(|()| ServerCertVerified::assertion())
     }
 
@@ -104,7 +126,11 @@ impl ServerCertVerifier for VerifiedPeer {
     }
 
     fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {
-        vec![SignatureScheme::ECDSA_NISTP256_SHA256]
+        vec![self.scheme]
+    }
+
+    fn requires_raw_public_keys(&self) -> bool {
+        self.raw_key()
     }
 }
 
@@ -116,10 +142,10 @@ impl ClientCertVerifier for VerifiedPeer {
     fn verify_client_cert(
         &self,
         end_entity: &CertificateDer<'_>,
-        _: &[CertificateDer<'_>],
+        intermediates: &[CertificateDer<'_>],
         _: UnixTime,
     ) -> Result<ClientCertVerified, Error> {
-        self.verify_leaf(end_entity)
+        self.verify_leaf(end_entity, intermediates)
             .map(|()| ClientCertVerified::assertion())
     }
 
@@ -142,7 +168,11 @@ impl ClientCertVerifier for VerifiedPeer {
     }
 
     fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {
-        vec![SignatureScheme::ECDSA_NISTP256_SHA256]
+        vec![self.scheme]
+    }
+
+    fn requires_raw_public_keys(&self) -> bool {
+        self.raw_key()
     }
 }
 
@@ -234,6 +264,8 @@ pub(crate) struct ChatTls {
     expected_binding: Option<[u8; 32]>,
     received_binding: Vec<u8>,
     ready: bool,
+    #[cfg(feature = "experimental-pq-chat")]
+    strict: Option<strict::Progress>,
 }
 
 impl ChatTls {
@@ -256,6 +288,14 @@ impl ChatTls {
                 peer,
                 caller,
             )?),
+            #[cfg(feature = "experimental-pq-chat")]
+            ChatKeyExchange::P256Mlkem768Mldsa65 => Box::new(strict::connection(
+                &local[0],
+                &key,
+                &certificate,
+                peer,
+                caller,
+            )?),
             ChatKeyExchange::P256Mlkem768 => {
                 #[cfg(feature = "pqc-chat")]
                 {
@@ -274,21 +314,56 @@ impl ChatTls {
                 }
             }
         };
-        Ok(Self {
+        Ok(Self::start(
+            connection,
+            transcript,
+            caller,
+            #[cfg(feature = "experimental-pq-chat")]
+            pki.strict_chat(),
+        ))
+    }
+
+    fn start(
+        connection: Box<dyn WireTls>,
+        transcript: Vec<u8>,
+        caller: bool,
+        #[cfg(feature = "experimental-pq-chat")] strict: bool,
+    ) -> Self {
+        Self {
             connection,
             transcript,
             caller,
             expected_binding: None,
             received_binding: Vec::new(),
             ready: false,
-        })
+            #[cfg(feature = "experimental-pq-chat")]
+            strict: strict.then(strict::Progress::default),
+        }
     }
 
     pub fn next(&mut self) -> io::Result<Option<Vec<u8>>> {
-        self.connection.next()
+        #[cfg(feature = "experimental-pq-chat")]
+        self.ensure_live()?;
+        #[cfg(feature = "experimental-pq-chat")]
+        if self.wait_for_flight() {
+            return Ok(None);
+        }
+        let chunk = self.connection.next()?;
+        #[cfg(feature = "experimental-pq-chat")]
+        if let Some(progress) = &mut self.strict
+            && (self.expected_binding.is_some() || self.ready)
+            && !self.connection.wants_write()
+        {
+            progress.binding_sent = true;
+        }
+        Ok(chunk)
     }
 
     pub fn wants_write(&self) -> bool {
+        #[cfg(feature = "experimental-pq-chat")]
+        if self.ensure_live().is_err() || self.wait_for_flight() {
+            return false;
+        }
         self.connection.wants_write()
     }
 
@@ -300,14 +375,33 @@ impl ChatTls {
     }
 
     pub fn receive(&mut self, wire: &[u8]) -> io::Result<Vec<u8>> {
+        #[cfg(feature = "experimental-pq-chat")]
+        self.ensure_live()?;
+        let result = self.receive_packet(wire);
+        #[cfg(feature = "experimental-pq-chat")]
+        if result.is_err()
+            && let Some(progress) = &mut self.strict
+        {
+            // Never release an already queued binding or application write after failure.
+            progress.failed = true;
+            self.ready = false;
+        }
+        result
+    }
+
+    fn receive_packet(&mut self, wire: &[u8]) -> io::Result<Vec<u8>> {
         if wire.is_empty() || wire.len() > WIRE_CHUNK {
             return Err(other("invalid chat TLS chunk size"));
+        }
+        #[cfg(feature = "experimental-pq-chat")]
+        if let Some(progress) = &mut self.strict {
+            progress.track(wire, self.ready)?;
         }
         let mut plaintext = self.connection.receive(wire)?;
         if self.connection.is_handshaking() {
             return Ok(Vec::new());
         }
-        if self.expected_binding.is_none() {
+        if !self.ready && self.expected_binding.is_none() {
             self.connection.check_profile()?;
             let (local, peer) = if self.caller {
                 (CALLER_BINDING, RESPONDER_BINDING)
@@ -322,16 +416,23 @@ impl ChatTls {
             let take = (32 - self.received_binding.len()).min(plaintext.len());
             self.received_binding.extend(plaintext.drain(..take));
             if self.received_binding.len() == 32 {
-                if self
+                let expected = self
                     .expected_binding
-                    .as_ref()
-                    .map(|binding| binding.as_slice())
-                    != Some(&self.received_binding)
-                {
-                    return Err(other("TLS binding does not match this BW500 chat"));
-                }
+                    .take()
+                    .ok_or_else(|| other("missing TLS binding"))?;
+                aws_lc_rs::constant_time::verify_slices_are_equal(
+                    &expected,
+                    &self.received_binding,
+                )
+                .map_err(|_| other("TLS binding does not match this chat"))?;
+                self.received_binding.fill(0);
+                self.received_binding.clear();
                 self.ready = true;
             }
+        }
+        #[cfg(feature = "experimental-pq-chat")]
+        if self.strict.as_ref().is_some_and(|p| !p.binding_sent) && !plaintext.is_empty() {
+            return Err(other("chat data before local TLS binding was sent"));
         }
         Ok(plaintext)
     }
@@ -356,6 +457,7 @@ fn classical_connection(
     let provider = crate::secure_cli::fips_tls_provider();
     let verifier = Arc::new(VerifiedPeer {
         certificate,
+        scheme: SignatureScheme::ECDSA_NISTP256_SHA256,
         algorithms: provider.signature_verification_algorithms,
     });
     let mut connection = if caller {
