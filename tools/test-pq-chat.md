@@ -11,7 +11,8 @@ ports. It never starts a modem, opens an audio device or contacts a station.
 Use Python 3.8 or newer with the standard library and assertions enabled,
 a current system clock and a writable private temporary area. The OpenSSL
 command must support ML-DSA-65, seed-only PKCS#8 output and certificate
-revocation list generation. The [OpenSSL ML-DSA
+revocation list generation. The date tests also need `openssl x509` with
+`-not_before` and `-not_after`. The [OpenSSL ML-DSA
 documentation](https://docs.openssl.org/3.5/man7/EVP_PKEY-ML-DSA/) describes
 the key formats. The generator was tested with OpenSSL 3.5.10. It uses the
 default provider with an empty OpenSSL configuration for its subprocesses.
@@ -38,6 +39,23 @@ Use `--pki-only` with `--cli` to skip the terminal tests. Add
 and atomically replace only the responder’s CRL. The caller must then be
 rejected and the session closed at the next refresh, about 30 seconds later.
 
+Add `--live-expiry` to exercise a short-lived station certificate. The two
+live tests can run together in a full terminal run.
+
+~~~sh
+python3 -B tools/test-pq-chat.py --cli rust/target/debug/linkwise \
+  --openssl /path/to/openssl --live-expiry --live-revocation
+~~~
+
+The expiry trial uses separate, temporary enrollment records and a new
+leaf with a 20-second lifetime. Both clients must finish enrollment and
+mutual verification before it expires. The next 30-second credential
+refresh must close the session. Both terminals must return to idle and
+at least one must report `CertExpired`. The test starts a fresh `pki check`
+for each unchanged profile and requires the same error. Expect a PASS
+line for live expiry. A host too slow to establish the call within the
+validity window fails the trial. Do not change the system clock.
+
 A successful run prints a series of `PASS` lines and exits with status zero. A tool error,
 assertion failure or timeout exits nonzero. Both modes use a temporary
 directory and remove it on normal exit or a handled error.
@@ -61,6 +79,14 @@ explains how to supply an independent digest.
   usage and a damaged root signature. A missing, duplicated, expired,
   future-dated or damaged CRL must fail. Revocation must block both local
   and peer use of the affected credential.
+* Both the full run and `--pki-only` test two reissued station certificates,
+  one expired and one valid only in the future. Each retains the original
+  station key, name and issuer. The local and peer profiles carry the new
+  certificate hash. An OpenSSL fixture check ignores time only to confirm
+  the chain, hostname and revocation status. Linkwise must reject the
+  candidate in both roles with the specific certificate date error.
+  The active profile check separately rejects changed enrollment pins.
+  Both original profiles must still pass.
 * An unenrolled, damaged, nonprivate or linked state file fails closed.
   The bench checks mismatched approval digests, skipped generations,
   same-key reissue, retired keys, planned renewal, key loss and a separately provisioned

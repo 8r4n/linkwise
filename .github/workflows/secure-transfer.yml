@@ -136,4 +136,4 @@ jobs:
       - name: Verify interrupted and incompatible calls stay closed
         run: python3 -B tools/test-pq-refusal.py --cli rust/target/debug/linkwise --openssl "$FIXTURE_OPENSSL"
       - name: Verify strict identities, both chat directions, proofs and downgrade refusal
-        run: python3 tools/test-pq-chat.py --cli rust/target/debug/linkwise --openssl "$FIXTURE_OPENSSL" --live-revocation
+        run: python3 tools/test-pq-chat.py --cli rust/target/debug/linkwise --openssl "$FIXTURE_OPENSSL" --live-revocation --live-expiry

@@ -98,6 +98,24 @@ def smoke_windows_chat(cli):
         "--cli", cli, timeout=420)
 
 
+def smoke_unix_chat(cli, openssl):
+    """An explicit fixture tool requires the complete installed client bench."""
+    tools = Path(__file__).resolve().parent
+    python = [sys.executable, "-B"]
+    env = {k: v for k, v in os.environ.items()
+           if not k.startswith(("LD_", "DYLD_")) and k != "LINKWISE_PQ_STATE"}
+    if openssl is None:
+        run(*python, tools / "test-pq-chat.py", "--cli", cli, "--plain-only", env=env, timeout=90)
+        return
+    # Fedora builds and installs as container root. Exercise credentials,
+    # state and both PTYs without root privileges, using accessible test tools.
+    if os.geteuid() == 0:
+        python = ["sudo", "-n", "-H", "-u", "nobody", "--", *python]
+    options = ["--cli", cli, "--openssl", openssl]
+    run(*python, tools / "test-pq-chat.py", *options, "--live-revocation", env=env, timeout=420)
+    run(*python, tools / "test-pq-separated.py", *options, env=env, timeout=180)
+
+
 def verify_installed_guide_links(docs):
     for guide in docs.glob("*.md"):
         content = guide.read_text(encoding="utf-8")
@@ -175,7 +193,7 @@ def smoke_rocky_bw500(cli, modem, profile):
     print("Installed Rocky RPM passed the radio-free managed BW500 MCP smoke test.")
 
 
-def smoke(package, version, station, rocky_bw500_profile=None):
+def smoke(package, version, station, rocky_bw500_profile=None, pq_openssl=None):
     system = platform.system()
     suffix = package.suffix
     if system == "Darwin" and suffix == ".pkg":
@@ -270,8 +288,7 @@ def smoke(package, version, station, rocky_bw500_profile=None):
         if system == "Windows":
             smoke_windows_chat(cli)
         else:
-            run(sys.executable, "-B", Path(__file__).with_name("test-pq-chat.py"),
-                "--cli", cli, "--plain-only", timeout=90)
+            smoke_unix_chat(cli, pq_openssl)
         run(cli, "--help")
         run(sys.executable, Path(__file__).with_name("test-modem-cli.py"), cli)
         run(modem, "--help")
@@ -306,7 +323,14 @@ def main():
     parser.add_argument("package", type=Path)
     parser.add_argument("--rocky-bw500-profile", type=Path,
                         help="test the installed Rocky Linux 9 server RPM over managed virtual BW500")
+    parser.add_argument("--pq-openssl", type=Path,
+                        help="require full Unix installed chat tests with this OpenSSL 3.5+ executable")
     args = parser.parse_args()
+    if args.pq_openssl is not None:
+        tool = args.pq_openssl
+        if (os.name != "posix" or not tool.is_absolute() or not tool.is_file()
+                or not os.access(tool, os.X_OK)):
+            parser.error("--pq-openssl requires an absolute executable path on Unix")
     package = args.package.resolve()
     version = re.fullmatch(r"linkwise-modem[-_](\d+\.\d+\.\d+)[-_].+", package.name)
     if not version:
@@ -326,7 +350,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="linkwise-station-") as directory:
         station = Path(directory) / "station.json"
         station.write_text(configuration, encoding="utf-8")
-        smoke(package, version[1], station, rocky_bw500_profile)
+        smoke(package, version[1], station, rocky_bw500_profile, args.pq_openssl)
         if station.read_text(encoding="utf-8") != configuration:
             raise RuntimeError("Uninstall modified the station configuration")
     print(f"Package smoke test passed: {package.name}")
