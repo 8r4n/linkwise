@@ -29,3 +29,14 @@ intake, idempotent import and reverse exchange. That baseline passed
 with the old QR reader. The Linux security workflow repeats this test on
 the updated build. The complete mail test still requires its original
 provider configuration. No station identity or radio was used.
+
+## Lockfile correction
+
+The [first updated Linux build](https://github.com/8r4n/linkwise/actions/runs/49531301690/job/152496010516)
+failed before running the crypto tests. Cargo also changed bindgen 0.73.2
+to use syn 2, although prettyplease 0.3.0 consumes syn 3 syntax trees.
+The two crates could no longer exchange a parsed file. The correction
+restores the exact original bindgen lock entry. The locked dependency tree
+again places both consumers on syn 3.0.9, while the older bindgen 0.72.1
+uses its original syn 2. The six target notice checks passed again. Neither
+the dependency notice checks nor Cargo metadata alone prove compilation.
