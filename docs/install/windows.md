@@ -129,3 +129,13 @@ station callsign in Linkwise and Express. Keep the stock VARA process
 closed and disable its auto-launch if configured. Select BW500.
 To switch to native audio, use the wizard or remove
 `winlink_test_audio_port` and set `bandwidth` in the station configuration.
+
+## Command reference
+
+Use the installed `linkwise.exe --help` and `linkwise-modemd.exe --help`
+in PowerShell. For the interactive commands use `linkwise.exe chat --help`
+or `linkwise.exe chat --varac --help`. These commands display help without
+starting a station. The [online manuals](https://8r4n.github.io/linkwise/docs/#manuals)
+cover the client, daemon, station settings, chat, PKI and mail.
+They include platform-specific options. Replace bare executable names
+with the full path if the installation folder is outside `PATH`.

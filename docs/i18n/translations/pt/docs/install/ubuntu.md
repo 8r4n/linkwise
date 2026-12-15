@@ -26,15 +26,20 @@ Use `man 8 linkwise-modemd` para os comandos e `man 5 linkwise-station` para o f
 Em uma estação de desktop, salve a configuração em `~/.config/linkwise/station.json` e execute os comandos abaixo.
 
 ```sh
+linkwise-modemd --check-config "$HOME/.config/linkwise/station.json"
+linkwise-modemd --check-station "$HOME/.config/linkwise/station.json"
 systemctl --user enable --now linkwise-modem.service
-journalctl --user -u linkwise-modem.service
+journalctl --user -u linkwise-modem.service -n 50
 ```
 
 Para uma estação dedicada, coloque a configuração e os perfis pertencentes ao administrador em `/etc/linkwise`. O serviço precisa ler os arquivos e acessar diretamente as entradas e saídas ALSA configuradas. Use apenas um serviço para os mesmos dispositivos e portas.
 
+> Use o serviço do sistema apenas para diagnóstico de recepção e omita `bandwidth`. Para operação nos dois sentidos, use o serviço do usuário. Veja [#166](https://github.com/8r4n/linkwise/issues/166)
+
 ```sh
+linkwise-modemd --check-config /etc/linkwise/station.json
 sudo systemctl enable --now linkwise-modem.service
-sudo journalctl -u linkwise-modem.service
+sudo journalctl -u linkwise-modem.service -n 50
 ```
 
 Com `bandwidth` configurado, o modem abre as duas portas no loopback IPv4. Sem o campo, a porta de comando fornece diagnóstico de recepção em JSON. Consulte com `nc 127.0.0.1 8300`.

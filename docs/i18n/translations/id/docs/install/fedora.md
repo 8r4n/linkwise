@@ -26,15 +26,20 @@ Gunakan `man 8 linkwise-modemd` untuk perintah dan `man 5 linkwise-station` untu
 Untuk stasiun desktop, simpan konfigurasi di `~/.config/linkwise/station.json`, lalu jalankan perintah berikut.
 
 ```sh
+linkwise-modemd --check-config "$HOME/.config/linkwise/station.json"
+linkwise-modemd --check-station "$HOME/.config/linkwise/station.json"
 systemctl --user enable --now linkwise-modem.service
-journalctl --user -u linkwise-modem.service
+journalctl --user -u linkwise-modem.service -n 50
 ```
 
 Untuk stasiun khusus, simpan konfigurasi dan profil milik administrator di `/etc/linkwise`. Layanan harus dapat membaca berkas dan mengakses langsung masukan serta keluaran ALSA yang diatur. Gunakan satu layanan saja untuk perangkat dan pasangan porta yang sama.
 
+> Gunakan layanan sistem hanya untuk diagnostik penerimaan dan hilangkan `bandwidth`. Untuk komunikasi dua arah, gunakan layanan pengguna. Lihat [#166](https://github.com/8r4n/linkwise/issues/166)
+
 ```sh
+linkwise-modemd --check-config /etc/linkwise/station.json
 sudo systemctl enable --now linkwise-modem.service
-sudo journalctl -u linkwise-modem.service
+sudo journalctl -u linkwise-modem.service -n 50
 ```
 
 Jika `bandwidth` diatur, kedua porta modem terbuka pada loopback IPv4. Jika kolom ini dihilangkan, porta perintah menampilkan diagnostik penerimaan JSON. Baca dengan `nc 127.0.0.1 8300`.

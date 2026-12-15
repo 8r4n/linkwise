@@ -28,8 +28,9 @@ use crate::{
 };
 use terminal::{Terminal, View};
 
-const HELP: &str = "Usage: linkwise chat [--pki FILE [--encrypt | --enroll]] [--secure-config FILE] LOCAL [COMMAND_PORT DATA_PORT]
-Direct VARA HF BW500 terminal chat via local linkwise-modemd (ports 8300/8301).
+const HELP: &str = "Usage: linkwise chat [--pki FILE [--encrypt]] [--secure-config FILE] LOCAL [COMMAND_PORT DATA_PORT]
+       linkwise chat --pki FILE --enroll LOCAL [COMMAND_PORT DATA_PORT]
+Direct terminal chat via local linkwise-modemd (default BW500, ports 8300/8301).
 Listening starts off. Use linkwise chat --varac LOCAL for VarAC text mode.
 
   /connect CALL      Start a direct call
@@ -99,7 +100,7 @@ pub async fn run(args: &[OsString]) -> Result<(), Failure> {
         #[cfg(feature = "experimental-pq-chat")]
         return writeln!(
             io::stdout().lock(),
-            "{HELP}\nOrdinary chat starts unencrypted. Selecting an enrolled strict profile requires encryption.\nExperimental strict profiles also accept --bandwidth 500|2300|2750."
+            "{HELP}\nOrdinary chat starts unencrypted. Selecting an enrolled strict profile requires encryption.\nExperimental strict profiles also accept --bandwidth 500|2300|2750.\nThey cannot use --enroll or --secure-config. See linkwise-chat(1)."
         )
         .map_err(Failure::operation);
         #[cfg(not(feature = "experimental-pq-chat"))]

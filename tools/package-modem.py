@@ -100,7 +100,8 @@ def check_chat(cli):
 
 
 def stage_man_pages(directory, *, compress=False):
-    for name in ("linkwise.1", "linkwise-modemd.8", "linkwise-station.5"):
+    for name in ("linkwise.1", "linkwise-chat.1", "linkwise-mail.1",
+                 "linkwise-pki.1", "linkwise-modemd.8", "linkwise-station.5"):
         source = ROOT / "docs/man" / name
         section = directory / ("man" + source.suffix[1:])
         section.mkdir(parents=True, exist_ok=True)

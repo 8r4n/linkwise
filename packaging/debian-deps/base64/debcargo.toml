@@ -1,0 +1,13 @@
+overlay = "."
+maintainer = "8r4n <linkwise.dev@gmail.com>"
+summary = "Encode and decode base64 data with the 0.22 API"
+semver_suffix = true
+collapse_features = true
+
+[source]
+vcs_git = "https://github.com/8r4n/linkwise.git"
+vcs_browser = "https://github.com/8r4n/linkwise"
+
+[packages.lib]
+# oauth2 constrains the unqualified feature by version. rmcp names 0.22 explicitly.
+provides = ["librust-base64+default-dev (= ${binary:Version})"]

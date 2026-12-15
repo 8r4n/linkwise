@@ -26,15 +26,20 @@ DNF आवश्यक सिस्टम लाइब्रेरी इंस�
 डेस्कटॉप स्टेशन के लिए कॉन्फ़िगरेशन `~/.config/linkwise/station.json` में सहेजें और नीचे के कमांड चलाएँ।
 
 ```sh
+linkwise-modemd --check-config "$HOME/.config/linkwise/station.json"
+linkwise-modemd --check-station "$HOME/.config/linkwise/station.json"
 systemctl --user enable --now linkwise-modem.service
-journalctl --user -u linkwise-modem.service
+journalctl --user -u linkwise-modem.service -n 50
 ```
 
 समर्पित स्टेशन के लिए प्रशासक के स्वामित्व वाली कॉन्फ़िगरेशन और प्रोफ़ाइल फ़ाइलें `/etc/linkwise` में रखें। सेवा को उन्हें पढ़ने और निर्धारित ALSA इनपुट तथा आउटपुट तक सीधे पहुँचने की अनुमति चाहिए। एक ही उपकरण और पोर्ट जोड़ी के लिए एक सेवा चलाएँ।
 
+> सिस्टम सेवा का उपयोग केवल रिसेप्शन की जाँच के लिए करें और `bandwidth` हटा दें। दोतरफ़ा संचार के लिए उपयोगकर्ता सेवा चलाएँ। देखें [#166](https://github.com/8r4n/linkwise/issues/166)
+
 ```sh
+linkwise-modemd --check-config /etc/linkwise/station.json
 sudo systemctl enable --now linkwise-modem.service
-sudo journalctl -u linkwise-modem.service
+sudo journalctl -u linkwise-modem.service -n 50
 ```
 
 `bandwidth` होने पर दोनों पोर्ट IPv4 लूपबैक पर खुलते हैं। उसके बिना कमांड पोर्ट JSON में रिसेप्शन निदान देता है। उसे `nc 127.0.0.1 8300` से पढ़ें।

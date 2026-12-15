@@ -1,89 +1,151 @@
-.TH LINKWISE-STATION 5 "2026-12-14" "Linkwise" "File Formats"
+.TH LINKWISE-STATION 5 "2026-12-15" "Linkwise" "File Formats"
+.nh
+.ad l
 .SH NAME
-linkwise\-station \- Linkwise modem station configuration
+linkwise\-station \- configure Linkwise receive diagnostics and two-way modem stations
 .SH SYNOPSIS
-.I station.json
+.B linkwise\-modemd \-\-check\-config
+.I FILE
+.br
+.B linkwise\-modemd \-\-check\-station
+.I FILE
+.br
+.B linkwise\-modemd \-\-serve\-station
+.I FILE
+.br
+.B linkwise\-modemd \-\-serve\-managed\-station
+.I FILE
 .SH DESCRIPTION
-The station configuration is a UTF-8 JSON object.
-The file is limited to 16 KiB.
-Unknown keys are rejected.
-.BR linkwise-modemd (8)
-reads the file specified on its command line.
+The station file is one UTF-8 JSON object, at most 16 KiB.
+Use double quotes for names and strings, decimal integers for numbers,
+and JSON booleans for switches.
+Unknown fields, including extra fields in device objects, are rejected.
+Pass the filename explicitly.
+The installed services supply their own paths.
+Restart the station after changing the file.
+.SS Choose a mode
+.IP \(bu 3
+Omit
+.B bandwidth
+for passive BW500 diagnostics.
+The command port returns one JSON line per connection and then closes.
+The station opens only the capture device and leaves DATA unbound.
+A host application expecting a modem command socket cannot use this mode.
+.IP \(bu
+Set
+.B bandwidth
+for a two-way, half-duplex audio station.
+The command and binary DATA listeners bind to IPv4 loopback.
+Local clients can cause playback, including automatic answers.
+Linkwise leaves radio keying and release to external equipment.
+.IP \(bu
+On Windows, the installed service can instead expose a BW500 waveform
+test cable with
+.BR winlink_test_audio_port .
+This selection is specific to the service dispatcher.
 .SH FIELDS
 .TP
 .B version
 Required integer.
-Use 1 for this format.
+Use 1.
 .TP
 .B callsign
-Required station callsign.
-Linkwise trims whitespace and converts letters to uppercase.
+Required string.
+The loader trims surrounding whitespace and uppercases ASCII letters.
+Use one to six ASCII letters or digits, optionally followed by a hyphen
+and a decimal SSID from 1 through 15 without leading zeros.
+For example,
+.B W1AW\-7
+is valid.
+Omit the suffix for the base identity.
 .TP
 .BR input ", " output
-Required objects with a
+Both objects are required in every mode.
+Each contains a nonblank
 .B name
-string and a zero-based integer
-.B channel .
-Use the exact device names reported by
-.BR "linkwise-modemd --audio-devices" .
+string and a zero-based
+.B channel
+integer from 0 through 65535.
+Copy the complete device name from the corresponding list printed by
+.BR "linkwise\-modemd \-\-audio\-devices" .
+The device must actually offer that channel at 48 kHz.
+Use channel 0 for mono.
 .TP
 .B bandwidth
-Optional integer in Hz.
-Use 500, 2300, or 2750 for two-way native audio.
-Omit this field to run receive diagnostics.
-.TP
-.B host_profile
-Optional string.
-The default linkwise\-v1 preserves the existing station interface.
-Experimental varac\-v1 requires explicit two-way bandwidth 500 and a BW500 profile.
-A matching MYCALL is required before enabling incoming calls or connecting.
-CHAT ON arms automatic answers that can produce transmit audio.
-Receive diagnostics and wider modes reject varac\-v1.
-Remove the field and restart the station to restore the default.
-.TP
-.BR command_port ", " data_port
-Optional TCP ports.
-The defaults are 8300 and 8301 respectively.
-Choose distinct nonzero port numbers.
-Only the command port is used for receive diagnostics.
-For Winlink Express, use the command port followed by the next consecutive
-port for data.
+Optional integer in hertz.
+Choose 500, 2300 or 2750.
+The two-way BW500 mode requires
+.BR bw500_profile .
+Wide modes use built-in waveforms.
+The managed native service requires an explicit bandwidth.
 .TP
 .B bw500_profile
-Path to a BW500 measurement profile in JSON, limited to 128 KiB.
-Relative paths are resolved from the station file's directory.
-The field is required for two-way operation at 500 Hz and optional for
-receive diagnostics.
+Path string naming a measured BW500 level-4 JSON waveform file,
+at most 128 KiB.
+Relative paths start at the station file's directory.
+Use an absolute path or copy the profile alongside the configuration.
+For receive diagnostics it enables measured level-4 decoding.
+Both check commands validate any supplied profile even for a wide station.
+.TP
+.B host_profile
+Optional string selecting the local command dialect.
+The default
+.B linkwise\-v1
+supports diagnostics and all three native widths.
+Experimental
+.B varac\-v1
+requires two-way BW500 and the waveform profile.
+It requires a matching MYCALL before CONNECT, LISTEN ON or CHAT ON.
+CHAT ON enables automatic answering.
+The profile does not supply a KISS endpoint or LISTEN CQ.
+Remove this field and restart to restore the default.
+.TP
+.BR command_port ", " data_port
+Optional TCP port integers from 1 through 65535, defaulting to
+8300 and 8301 respectively.
+Choose distinct values even for diagnostics.
+Both checks validate the numbers.
+The station check briefly binds both ports.
+Managed native sessions reserve their own ephemeral pair.
+For clients that derive DATA from the command port, choose consecutive
+ports with DATA second.
 .TP
 .B winlink_test_audio_port
-Windows only. When set, the station exposes a radio-free BW500 waveform
-socket on this distinct nonzero loopback port. Omit
+Windows only.
+Set an integer from 1 through 65535 distinct from both host ports.
+Omit
 .BR bandwidth ,
-specify
-.BR bw500_profile ,
-and set the DATA port to the command port plus one.
+supply
+.B bw500_profile
+and set DATA to the command port plus one.
+The
+.B LinkwiseModem
+Windows service then uses a loopback waveform socket in place of native
+audio.
+Attach the waveform peer before the application.
+Foreground
+.B \-\-serve\-station
+still selects diagnostics when bandwidth is absent.
+.B \-\-check\-station
+checks the native devices and the two host ports, leaving this third port
+untested.
 .TP
 .B verify_bw500_fixture
-Windows only. Set to true for the receive diagnostic that counts exact
-level-2 BW500 fixture matches. Use this setting with an isolated audio
-route and remove it after verifying capture.
-.SH FILES
-.TP
-.I /etc/linkwise/station.json
-Linux system service configuration.
-.TP
-.I ~/.config/linkwise/station.json
-Linux user service configuration.
-.TP
-.I ~/Library/Application Support/Linkwise/station.json
-macOS login agent configuration.
-.TP
-.I %ProgramData%\eLinkwise\eStation.json
-Windows service configuration.
+Windows only.
+This optional boolean defaults to false.
+In receive diagnostics, true adds
+.B exact_fixture_matches
+to the status.
+It counts level-2 frames with control byte 0x99 and payload bytes
+0 through 21 in ascending order.
+Remove the switch after testing an isolated capture route.
 .SH EXAMPLES
-A two-way 500 Hz station configuration follows.
-Replace the callsign, device names, and profile path with those for your
-station.
+.SS Two-way BW500
+Save this example as station.json beside the waveform profile.
+Replace the callsign and both device names.
+Use isolated audio routes for tests.
+A two-way station can play audio when a client connects or enables
+automatic answers.
 .EX
 {
   "version": 1,
@@ -94,5 +156,67 @@ station.
   "bw500_profile": "bw500-profile.json"
 }
 .EE
+.PP
+This file uses the default linkwise\-v1 host profile.
+To move the host pair to ports 8400 and 8401, set
+.B command_port
+to 8400 and
+.B data_port
+to 8401 and update the client to match.
+.SS Receive diagnostics
+For a minimal receive-only file, remove the
+.B bandwidth
+and
+.B bw500_profile
+lines and the comma after the output object.
+Keep both device objects.
+To enable measured level-4 decoding, remove only the bandwidth line.
+.SS Check either file
+Run
+.B linkwise\-modemd \-\-check\-config \%station.json
+to check the syntax and referenced files.
+Then use
+.B linkwise\-modemd \-\-check\-station \%station.json
+to check the devices and ports.
+The second check needs an audio-enabled build and briefly opens capture.
+It plays no audio.
+.SH DIAGNOSTICS
+A receive-only station reports three status fields by default.
+.B ready
+is true when capture is running.
+Silence can still produce samples.
+.B received_frames
+counts frames since startup, starting at zero.
+.B last_level
+is null until a frame arrives.
+No decoded message bodies appear in the status.
+.SH FILES
+.TP
+.I /etc/linkwise/station.json
+Linux system service configuration for receive diagnostics.
+The packaged system unit sets HOME to
+.IR /nonexistent .
+Two-way operation needs a writable lock directory.
+Use the per-user service or a foreground process for native two-way
+operation pending Linkwise issue #166.
+.TP
+.I ~/.config/linkwise/station.json
+Linux per-user service configuration.
+.TP
+.I ~/Library/Application Support/Linkwise/station.json
+macOS login agent configuration.
+.TP
+.I %ProgramData%\eLinkwise\estation.json
+Windows service configuration.
+.TP
+.I $HOME/.linkwise/audio\-leases/
+Native two-way device locks on Unix.
+On Windows the base directory is
+.BR LOCALAPPDATA .
+The service account must be able to create and write this directory.
+The locks cover device names across input and output within one lock
+directory.
+Leave lock files in place.
 .SH SEE ALSO
-.BR linkwise-modemd (8)
+.BR linkwise (1),
+.BR linkwise\-modemd (8)

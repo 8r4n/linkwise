@@ -1,37 +1,54 @@
-.TH LINKWISE-MODEMD 8 "2026-12-14" "Linkwise" "System Administration"
+.TH LINKWISE-MODEMD 8 "2026-12-15" "Linkwise" "System Administration"
+.nh
+.ad l
 .SH NAME
-linkwise\-modemd \- run and diagnose a Linkwise software modem station
+linkwise\-modemd \- check, run and simulate a Linkwise software modem
 .SH SYNOPSIS
 .B linkwise\-modemd
-.RB { \-h | \-\-help | \-\-version | \-\-host\-capabilities | \-\-audio\-devices | \-\-simulate }
+.RB { \-h | \-\-help | \-V | \-\-version }
 .br
 .B linkwise\-modemd
-.RB { \-\-check\-config | \-\-check\-station | \-\-serve\-station }
+.RB { \-\-host\-capabilities | \-\-audio\-devices }
+.br
+.B linkwise\-modemd
+.RB { \-\-check\-config | \-\-check\-station }
 .I FILE
+.br
+.B linkwise\-modemd
+.RB { \-\-serve\-station | \-\-serve\-managed\-station }
+.I FILE
+.br
+.B linkwise\-modemd \-\-reconcile\-session
+.I JOURNAL OWNER EPOCH ACKNOWLEDGED DISCARDED
+.br
+.B linkwise\-modemd \-\-simulate
 .br
 .B linkwise\-modemd \-\-simulate\-audio
 .I PROFILE
 .br
 .B linkwise\-modemd \-\-serve\-bench
-.IR CALL " [" CONTROL_PORT " " DATA_PORT ]
+.I CALL
+.RI [ "CONTROL DATA" ]
 .br
 .B linkwise\-modemd \-\-serve\-virtual\-bw500
 .I CALL PROFILE
 .RB [ \-\-host\-profile
 .I NAME
 .RB "| " \-\-varac\-ports
-.IR COMMAND_PORT " " DATA_PORT ]
+.IR ALT_CONTROL " " ALT_DATA ]
 .RB [ \-\-through\-level
-.I MAX TONE_PROFILE
+.I MAX TONE
 .RB "| " \-\-rx\-through\-7
-.IR TONE_PROFILE ]
-.RI [ "CONTROL_PORT DATA_PORT AUDIO_PORT" ]
+.IR TONE ]
+.RI [ "CONTROL DATA AUDIO" ]
 .br
 .B linkwise\-modemd \-\-serve\-virtual\-wide
-.I CALL BANDWIDTH
+.I CALL WIDTH
+.RB [ \-\-host\-profile
+.BR linkwise\-v1 ]
 .RB [ \-\-through\-level
-.IR MAX " " TONE_PROFILE ]
-.RI [ "CONTROL_PORT DATA_PORT AUDIO_PORT" ]
+.IR MAX " " TONE ]
+.RI [ "CONTROL DATA AUDIO" ]
 .br
 .B linkwise\-modemd \-\-serve\-managed\-virtual\-bw500
 .I CALL PROFILE
@@ -39,182 +56,396 @@ linkwise\-modemd \- run and diagnose a Linkwise software modem station
 .IR NAME ]
 .br
 .B linkwise\-modemd \-\-virtual\-audio\-device
-.I AUDIO_PORT INPUT_DEVICE OUTPUT_DEVICE
+.I AUDIO INPUT OUTPUT
+.br
+.B linkwise\-modemd \-\-windows\-service
+.I FILE
 .SH DESCRIPTION
-Run a native audio station, check a station configuration, or exercise the
-modem in a radio-free bench session.
-Select one operation per invocation.
-The packaged audio build uses 48 kHz audio.
-Station and bench listeners bind to IPv4 loopback.
-.SH OPTIONS
+Select one operation.
+The program runs in the foreground unless launched by a service manager.
+It uses separate command and binary DATA streams for connected operation.
+All modem listeners bind to IPv4 loopback (127.0.0.1).
+An ordinary loopback connection carries no pairing credential.
+Use it only on a trusted host.
+.PP
+To check a file without opening devices, use
+.BR \-\-check\-config .
+To receive diagnostics without playback, omit
+.B bandwidth
+from the station file and use
+.BR \-\-serve\-station .
+To test without station hardware, start with
+.BR \-\-simulate .
+See
+.BR linkwise\-station (5)
+for the JSON format, service paths and mode selection.
+.SS Audio and station control
+The
+.B audio\-device
+build feature enables device enumeration, station checks, native
+service modes and the audio bridge.
+The Windows service dispatcher also requires Windows.
+The simulations and virtual waveform sockets work without this feature.
+Use
+.B \-\-host\-capabilities
+to inspect the installed build.
+.PP
+Native playback and the device bridge can drive real equipment.
+A local client can request a connection or enable automatic answering.
+Use isolated audio routes for testing.
+The daemon leaves frequency selection, PTT and physical release to external
+equipment.
+A successful software check gives no assurance of RF isolation or delivery.
+.SH INFORMATION AND CHECKS
 .TP
 .BR \-h ", " \-\-help
 Print usage and exit.
 .TP
-.B \-\-version
-Print the program version and exit.
+.BR \-V ", " \-\-version
+Print the program name and version.
 .TP
 .B \-\-host\-capabilities
-Print the compiled host profiles, widths and feature flags as JSON and exit.
-This query opens no devices and conveys no station permissions.
+Print a JSON object with schema version 1, the default host profile,
+per-profile capabilities, receive-only interface and
+.B native_audio_build
+flag.
+This static query opens no devices and grants no permissions.
 .TP
 .B \-\-audio\-devices
-List the available capture and playback device names.
+Print separate input and output name lists.
+Quote names containing spaces when passing them to the bridge.
 .TP
 .BI "\-\-check\-config " FILE
-Validate the station JSON and any referenced BW500 waveform profile.
+Validate the station JSON, its mode constraints and any referenced
+BW500 measurement profile.
+This check requires neither native audio nor open ports.
 .TP
 .BI "\-\-check\-station " FILE
-Validate the configuration, wait for capture samples, check the advertised
-output format, and temporarily reserve the command and data ports.
-This check plays no audio.
+Validate the file, open capture, wait up to two seconds for a sample
+block, check the advertised 48 kHz output format and temporarily bind
+both configured host ports.
+These checks also apply to a diagnostics file.
+No test sound is played.
+The result covers the devices and ports at check time.
+.SH STATION OPERATIONS
 .TP
 .BI "\-\-serve\-station " FILE
-Run the station in the foreground.
-A configured bandwidth enables transmit and receive using the configured
-devices and separate command and data sockets.
-Without a bandwidth, the command socket returns receive diagnostics as JSON.
-On Windows, a configured
-.B winlink_test_audio_port
-selects the isolated BW500 waveform test instead of native audio.
+Read the configuration once.
+With no bandwidth, listen on the command port for status queries.
+Each connection receives a newline-terminated JSON snapshot and closes.
+With a bandwidth of 500, 2300 or 2750 Hz, open the named audio devices
+and accept one command and DATA pair at a time.
+The default host ports are 8300 and 8301.
+Native two-way operation needs a writable device lock directory.
+On Linux use the per-user unit or a foreground process for this mode
+pending the system service fix in issue #166.
 See
-.BR linkwise-station (5)
-for the test settings.
-The foreground station handles SIGINT and SIGTERM on Unix
-and Ctrl-C and Ctrl-Break on Windows.
-Installed Windows services handle Service Control Manager Stop and Shutdown.
-An active two-way station attempts a modem disconnect within three seconds,
-then releases its local resources.
-Restart the service to apply configuration changes.
-SIGKILL and SIGSTOP are handled by the operating system.
+.B SIGNALS
+for shutdown behavior.
+.TP
+.BI "\-\-serve\-managed\-station " FILE
+Admit one supervisor-owned native attachment.
+Require a station file with explicit two-way bandwidth, private pipes,
+a journal, and proof on both ephemeral host sockets.
+See
+.BR "MANAGED SESSIONS" .
+.TP
+.BI "\-\-reconcile\-session " "JOURNAL OWNER EPOCH ACKNOWLEDGED DISCARDED"
+Resolve uncertain bytes in a stopped native session.
+This changes the journal.
+The two UUIDs must match the recorded identity.
+The last two operands are nonnegative byte counts to add to the respective
+totals.
+Their sum cannot exceed the unresolved count.
+Use only independently established outcomes.
+The command prints the updated JSON snapshot and sends no DATA.
+.TP
+.BI "\-\-windows\-service " FILE
+Entry point for the Windows Service Control Manager service
+.BR LinkwiseModem .
+A configured
+.B winlink_test_audio_port
+selects the isolated BW500 waveform test in this dispatcher.
+Otherwise the service runs the station mode selected by bandwidth.
+Use
+.B \-\-serve\-station
+for an ordinary foreground station.
+.SH SIMULATIONS AND WAVEFORM CABLES
 .TP
 .B \-\-simulate
-Run a local modem exchange using simulated devices.
+Run two simulated roles through establishment and a 256-byte transfer.
+Lose the first answer, recover using a state query and print the
+accounting snapshot.
 .TP
 .BI "\-\-simulate\-audio " PROFILE
-Run a local exchange using synthesized BW500 waveforms and the specified
-measurement profile.
+Run a BW500 loopback with synthesized 48 kHz waveforms.
+Check binary transfers in both directions, losses and duplicate
+suppression with the private simulation framing.
 .TP
 .BI "\-\-serve\-bench " CALL
-Serve a simulated echo peer.
-The default command and data ports are 8300 and 8301.
-Supply both ports to override them.
+Serve a simulated BW500 peer that echoes acknowledged DATA.
+Supply both ports to override 8300 and 8301.
+The bench initiates simulated direct connections and rejects
+incoming listen requests.
 .TP
 .BI "\-\-serve\-virtual\-bw500 " "CALL PROFILE"
-Serve a BW500 bench station with a TCP waveform cable.
-The default command, data, and waveform ports are 8300, 8301, and 8302.
+Serve one BW500 host pair and a waveform cable at a time.
+Attach the cable peer first.
+The command, DATA and audio ports default to 8300, 8301 and 8302.
 Supply all three ports to override them.
 .TP
-.BI "\-\-host\-profile " NAME
-For virtual BW500, select linkwise\-v1 (default) or experimental varac\-v1.
-The latter requires a matching MYCALL before CONNECT, CHAT ON or LISTEN ON.
-CHAT ON enables automatic answering and may cause audio output.
-Stock VarAC compatibility is unverified.
-.TP
-.BI "\-\-varac\-ports " "COMMAND_PORT DATA_PORT"
-Add a second command and DATA pair for varac\-v1 on the unmanaged BW500 bench.
-Use distinct nonzero loopback ports in a trusted environment.
-The first complete pair owns the session.
-Reattach the waveform peer for each handoff.
-This option and \-\-host\-profile are mutually exclusive.
-.TP
-.BI "\-\-serve\-virtual\-wide " "CALL BANDWIDTH"
-Serve a waveform cable station at 2300 or 2750 Hz.
-Port arguments follow the same rules as for
-.BR \-\-serve\-virtual\-bw500 .
-.TP
-.BI "\-\-through\-level " "MAX TONE_PROFILE"
-Set the maximum negotiated DATA level in both directions on the virtual cable.
-Use 4 through 13 at 500 Hz or 4 through 14 at 2300 and 2750 Hz.
-The default ceiling is 4.
-.I TONE_PROFILE
-is a JSON file of measured tone filters.
-.TP
-.BI "\-\-rx\-through\-7 " TONE_PROFILE
-At 500 Hz, select the same ceiling as
-.BI "\-\-through\-level 7 " TONE_PROFILE .
+.BI "\-\-serve\-virtual\-wide " "CALL WIDTH"
+Serve the same three sockets at a fixed width of 2300 or 2750 Hz
+using the built-in wide waveform.
+Only the default host profile is accepted.
 .TP
 .BI "\-\-serve\-managed\-virtual\-bw500 " "CALL PROFILE"
-Serve one BW500 association for a station manager.
-Read its capability token from standard input and report the three
-assigned loopback ports as JSON on standard output.
+Reserve one BW500 host pair and audio socket on ephemeral ports.
+All three require a capability.
+The only optional argument is a single host profile selection.
 .TP
-.BI "\-\-virtual\-audio\-device " "AUDIO_PORT INPUT_DEVICE OUTPUT_DEVICE"
-Bridge a local waveform socket to the selected capture and playback devices
-on channel zero.
-Use independent audio routes for an isolated test.
+.BI "\-\-virtual\-audio\-device " "AUDIO INPUT OUTPUT"
+Connect to an unmanaged local waveform port and bridge it to two named
+audio devices at 48 kHz on channel zero.
+Use independent, isolated capture and playback paths.
+The bridge opens devices and can play received waveforms.
+.SS Virtual station options
+Place the host option first, then the rate option, then the port triple.
+The two host options are mutually exclusive.
+.TP
+.BI "\-\-host\-profile " NAME
+Select
+.B linkwise\-v1
+(default) or the experimental BW500-only
+.BR varac\-v1 .
+The selection fixes command interpretation for each attachment.
+.TP
+.BI "\-\-varac\-ports " "ALT_CONTROL ALT_DATA"
+Add a separate varac\-v1 command and DATA pair to the unmanaged
+linkwise\-v1 BW500 bench.
+Use distinct nonzero ports separate from the primary three.
+The first complete pair owns the attachment.
+Reconnect the waveform peer for a handoff.
+.TP
+.BI "\-\-through\-level " "MAX TONE"
+Enable negotiated DATA rates in both directions on an unmanaged
+waveform cable.
+Choose a ceiling from 4 through 13 for BW500 or 4 through 14 for
+either wide mode.
+Omitting the option uses the basic level-4 path.
+.TP
+.BI "\-\-rx\-through\-7 " TONE
+BW500 alias for
+.BI "\-\-through\-level 7 " TONE
+in both directions.
 .SH OPERANDS
-.I FILE
-is a station JSON file described in
-.BR linkwise-station (5).
-.I PROFILE
-is a BW500 measurement profile in JSON.
+.TP
 .I CALL
-is the local station callsign.
-Quote device names containing spaces.
-.SH EXIT STATUS
+Local callsign, one to six ASCII letters or digits with an optional
+SSID from \-1 through \-15.
+Use a single identity for the station.
 .TP
-.B 0
-The operation succeeded.
+.I PROFILE
+Path to the measured BW500 level-4 grid and pulse JSON file.
 .TP
-.B 1
-An operation failed, including an invalid file or an audio or socket error.
+.I TONE
+Path to the measured tone filter JSON file.
+Use the matching fixtures for the selected modem build.
 .TP
-.B 2
-The command line did not select a recognized operation.
+.IR CONTROL ", " DATA ", " AUDIO
+TCP port numbers.
+On the primary bench and virtual listeners, port 0 requests
+automatic assignment.
+The startup line on standard output gives the actual addresses.
+The audio port carries waveform records rather than a media stream.
+.SH HOST PROTOCOL
+Open both sockets of an ordinary host pair within five seconds of
+the first attachment.
+Either socket may connect first.
+A waiting socket retains up to 8 KiB of early input.
+Losing either channel ends the pair.
+Send printable ASCII commands of at most 512 bytes terminated by a
+single carriage return.
+Use the separate DATA socket for binary bytes.
+Read asynchronous notices as well as command replies.
+A paired host sends IAMALIVE every 60 seconds.
+.PP
+VERSION reports the active implementation.
+MYCALL must match the configured local identity.
+Use the matching BW500, BW2300 or BW2750 command to confirm the width.
+Connected waveform hosts support direct P2P SESSION, LISTEN ON or OFF,
+CONNECT with source and destination callsigns, and uncompressed DATA.
+A rejected command returns WRONG.
+Wait for CONNECTED before writing DATA. An OK only accepts the request.
+BUFFER reports outstanding bytes.
+A zero count alone cannot prove receipt by the peer application.
+DISCONNECT requests an orderly close after queued DATA.
+ABORT cancels the current session.
+.PP
+The experimental varac\-v1 profile requires a matching MYCALL before
+CONNECT, LISTEN ON or CHAT ON.
+It accepts a companion tag of the form
+.B MYCALL W1AW W1AW\-T
+and maps CHAT ON and OFF to the corresponding LISTEN commands.
+It provides neither LISTEN CQ nor a live KISS endpoint.
+Stock VarAC qualification remains open.
+.PP
+The waveform cable uses one four-byte big-endian sample count per record,
+followed by that many little-endian 32-bit floating-point mono samples
+at 48 kHz.
+The record limit is 384,000 samples.
+.SH MANAGED SESSIONS
+Use a fresh random capability of 64 hexadecimal digits for each child.
+Keep it off the command line and out of logs.
+Read the readiness JSON line from standard output.
+Prefix each socket with the identical 64 digits followed by a single LF,
+before any protocol bytes.
+Each prefix has a one-second read timeout within the common five-second
+attachment deadline.
+.SS Virtual BW500
+Write the capability followed by LF to private standard input.
+Read
+.BR control_port ,
+.B data_port
+and
+.B audio_port
+from readiness.
+Prove possession on all three sockets.
+.SS Native station
+Write a single JSON object followed by LF to private standard input,
+at most 4096 bytes including LF.
+Supply exactly these fields.
+.IP \(bu 3
+.B owner
+and
+.B epoch
+are non-nil UUID strings.
+Use a fresh epoch per admission.
+.IP \(bu
+.B capability
+is the hexadecimal string without a line ending.
+.IP \(bu
+.B journal
+is a nonempty path to the session receipt in a private writable directory.
+Use an absolute path to avoid dependence on the working directory.
+.IP \(bu
+.B max_duration_ms
+is a positive integer session budget in milliseconds.
+It also bounds the attachment deadline.
+.PP
+Keep the pipe open and silent.
+EOF, extra input or a pipe error revokes the session.
+Readiness reports the owner, epoch,
+.BR control_port ,
+.B data_port
+and
+.BR "physical_release_qualified: false" .
+The process opens native audio after proof on both sockets.
+A final
+.B session_receipt
+line reports accounting when available.
+Check the process exit status as well.
+The journal stores counts and playback state without the payload.
+Unresolved bytes block another admission against that journal.
+Opening an interrupted journal moves queued bytes to unresolved.
+.SH SIGNALS
+On Unix, SIGINT and SIGTERM request station shutdown.
+On Windows, Ctrl-C and Ctrl-Break stop a foreground station.
+The Windows service accepts Stop and Shutdown.
+The ordinary two-way station allows up to three seconds for local
+shutdown and the receive diagnostic waits up to eight seconds for its
+capture worker.
+Stopping can cancel playback without sending a disconnect waveform.
+For orderly closure use DISCONNECT and wait for DISCONNECTED before
+stopping the process.
+Restart to apply configuration changes.
 .SH ENVIRONMENT
 .TP
 .B LINKWISE_LOG_LEVEL
 Set to
 .B error
-to suppress informational startup and session messages.
-The default emits both informational messages and errors.
+to suppress informational station log messages.
+Errors and some direct diagnostic output still appear on standard error.
+.TP
+.B NOTIFY_SOCKET
+Linux service manager notification socket for readiness and status.
+.TP
+.B LINKWISE_UNIFIED_LOG
+When present on macOS, also send station log and status messages to syslog.
+.TP
+.BR HOME ", " LOCALAPPDATA
+Base directory for native device locks on Unix and Windows, respectively.
+See
+.BR linkwise\-station (5).
+.SH EXIT STATUS
+.TP
+.B 0
+The selected operation completed successfully or the station stopped normally.
+.TP
+.B 1
+The selected operation failed, including a configuration, capability,
+device, socket or journal error.
+.TP
+.B 2
+The invocation did not match a supported top-level form.
+Handlers that parse additional operands can instead report an error with
+status 1.
 .SH EXAMPLES
-.SS Find USB audio devices
-List all device names first, then use a filter to narrow the list.
-Copy the complete input and output names into the station configuration.
+.SS Inspect the build and list devices
+Check
+.B linkwise\-modemd \-\-host\-capabilities
+for native audio support.
+List all devices or filter the names for USB devices.
 .EX
 linkwise-modemd --audio-devices
 linkwise-modemd --audio-devices | grep -i usb
 .EE
-.SS Validate a station configuration
-Quote paths containing spaces.
-Save the confirmation and diagnostics in separate files.
+.SS Validate a station file
+Save the result and any error messages separately without opening devices.
 .EX
 linkwise-modemd --check-config "Field Station/station.json" \e
     >check.out 2>check.err
 .EE
-.SS Check audio and run a station
-Stop any service using the same devices or ports before running these commands.
-The second command stays in the foreground. Press Ctrl-C to stop it.
+.SS Query a receive-only station
+Omit
+.B bandwidth
+in station.json and leave the host ports at their defaults.
+Check the devices and start the foreground service only if the check succeeds.
 .EX
 linkwise-modemd --check-station station.json &&
     linkwise-modemd --serve-station station.json 2>station.log
 .EE
-.SS Read receive diagnostics as JSON
-Run the station without a
-.B bandwidth
-field, then query the default command port from a second terminal.
-With
-.BR jq (1)
-installed, extract the number of decoded frames.
+.PP
+In a second terminal, use netcat and jq to read the cumulative frame count.
+The same status object includes ready and last_level.
 .EX
 nc 127.0.0.1 8300 | jq '.received_frames'
 .EE
-.SS Simulate an exchange without radio hardware
-Run the built-in simulation to exercise a local exchange.
-Capture its output and diagnostics together for troubleshooting.
+.SS Exercise the modem without hardware
+Save both output streams from one simulation in a single file.
 .EX
 linkwise-modemd --simulate >simulation.log 2>&1
 .EE
 .PP
-Start a 2300 Hz virtual station with a level-14 ceiling.
-Obtain the measured filters from a Linkwise source checkout.
+To test a host application with an echo peer, run
+.B linkwise\-modemd \-\-serve\-bench W1AW 0 0
+and connect to the two ports printed at startup.
+.SS Prepare a virtual cable from a source checkout
+Run from the repository root.
+The fetch helper needs network access on first use.
+The virtual station waits for a waveform peer followed by a host pair.
 .EX
 tone=$(python3 tools/fetch-modem-profile.py --bw500-tone)
 linkwise-modemd --serve-virtual-wide W1AW 2300 --through-level 14 "$tone"
 .EE
+.PP
+For BW500, run
+.B python3 tools/fetch\-modem\-profile.py
+without the tone option and pass the printed profile path to
+.B \-\-simulate\-audio
+or as the operand after the callsign in
+.BR \-\-serve\-virtual\-bw500 .
+The BW500 rate ceiling is 13.
 .SH SEE ALSO
 .BR linkwise (1),
-
-.BR linkwise-station (5)
+.BR linkwise\-station (5)

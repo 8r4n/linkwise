@@ -1,0 +1,565 @@
+.TH LINKWISE-CHAT 1 "2026-12-15" "Linkwise" "User Commands"
+.nh
+.ad l
+.SH NAME
+linkwise\-chat \- exchange direct text through a local Linkwise modem
+.SH SYNOPSIS
+.B linkwise chat
+.RB [ \-\-secure\-config
+.IR CFG ]
+.I LOCAL
+.RI [ PORTS ]
+.br
+.B linkwise chat \-\-pki
+.I FILE
+.RB [ \-\-encrypt ]
+.RB [ \-\-bandwidth
+.IR HZ ]
+.I LOCAL
+.RI [ PORTS ]
+.br
+.B linkwise chat \-\-pki
+.I FILE
+.RB [ \-\-encrypt ]
+.B \-\-secure\-config
+.I CFG
+.I LOCAL
+.RI [ PORTS ]
+.br
+.B linkwise chat \-\-pki
+.I FILE
+.B \-\-enroll
+.I LOCAL
+.RI [ PORTS ]
+.br
+.B linkwise chat \-\-varac
+.I LOCAL
+.RI [ PORTS ]
+.br
+.B linkwise chat
+.RB [ \-\-varac ]
+.RB { \-h | \-\-help }
+.SH DESCRIPTION
+Run an interactive terminal for one direct call at a time.
+.B Encryption is off by default.
+An ordinary call uses native Linkwise chat v2 over a 500 Hz modem.
+Choose a compatible mode at both ends before connecting.
+The client never switches automatically to VarAC text or to a weaker
+protection mode.
+.PP
+Start
+.BR linkwise\-modemd (8)
+separately.
+Chat attaches to its command and DATA sockets on IPv4 loopback.
+Use a real terminal for both standard input and standard output.
+A pipe, a passive decoder and a receive\-only diagnostic socket cannot
+substitute for a chat terminal and a paired modem connection.
+Only one client can own the modem at a time.
+.PP
+.B Strict encrypted chat is experimental.
+Use disposable identities and test text on isolated virtual links with
+radio hardware disconnected.
+Installing the preview makes the feature available without selecting
+credentials or enabling encryption.
+The strict profile applies only to native Linkwise chat.
+It offers no protection for VarAC, Winlink, mail or files.
+.SH QUICK START
+For a two\-terminal test, first connect two virtual modems to each other.
+Give each a distinct command and DATA port pair.
+Start the receiver in one terminal.
+.PP
+.nf
+.RS
+linkwise chat BB2BB 18310 18311
+.RE
+.fi
+.PP
+Enter
+.B /listen on
+and wait for confirmation.
+In the other terminal, run
+.PP
+.nf
+.RS
+linkwise chat AA1AA 18300 18301
+.RE
+.fi
+.PP
+Enter
+.B /connect BB2BB
+and wait for
+.B Chat v2 ready
+in both peer windows.
+Type a test line and press Enter.
+At the receiver, reply or enter
+.BR /ack .
+Wait for
+.B Peer received through #1
+at the sender.
+Use
+.B /disconnect
+to end the call or
+.B /quit
+to release the modem and exit.
+This example sends plaintext.
+.SH OPERANDS
+.TP
+.I LOCAL
+Use the callsign configured for this modem and, if selected, the PKI
+profile.
+The terminal accepts one to twelve ASCII letters, digits or hyphens
+and folds letters to uppercase.
+The modem link format is narrower.
+Use one to six letters or digits, optionally followed by a hyphen and
+an SSID from 1 to 15, for example
+.BR AA1AA\-2 .
+.TP
+.I PORTS
+Supply two distinct TCP port numbers as
+.IR "COMMAND_PORT DATA_PORT" ,
+each from 1 to 65535, or omit both for 8300 and 8301.
+Each terminal uses its own local modem's ports.
+.SH OPTIONS
+Place each option at most once, before
+.IR LOCAL .
+An optional
+.B \-\-
+ends option parsing.
+.TP
+.BR \-h ", " \-\-help
+Show terminal commands and keys without attaching to a modem.
+Use
+.B linkwise chat \-\-varac \-\-help
+for the VarAC subset.
+.TP
+.BI \-\-pki " FILE"
+Load a station profile for authenticated native chat.
+The profile determines identity, trust, required protection and key
+exchange.
+Check it first with
+.BI "linkwise pki check " FILE .
+.TP
+.B \-\-encrypt
+Require encryption from the start.
+Requires
+.BR \-\-pki .
+Use it at both endpoints.
+The flag alone cannot select a post\-quantum algorithm.
+Omitting it cannot override a profile that requires encryption.
+.TP
+.BI \-\-bandwidth " HZ"
+Select 500, 2300 or 2750 Hz for a strict v3 session.
+Even an explicit 500 requires a strict profile and the
+.B experimental\-pq\-chat
+build feature.
+Omit this option in other modes.
+Match the virtual modem and peer bandwidth.
+A conflicting modem connection notice fails the session.
+.TP
+.B \-\-enroll
+Use a version 1 PKI profile for a certificate\-only call.
+Requires
+.BR \-\-pki .
+Incompatible with chat encryption, strict profiles and
+.BR \-\-secure\-config .
+.TP
+.BI \-\-secure\-config " CFG"
+Provide a separate configuration for a dedicated encrypted file session.
+This option leaves text protection unchanged.
+It can accompany a version 1 chat profile.
+.TP
+.B \-\-varac
+Use experimental VarAC peer text at 500 Hz.
+Incompatible with PKI, enrollment, encryption, file configuration and
+bandwidth selection.
+.SH TERMINAL COMMANDS
+.SS Calls and windows
+.TP
+.BI /connect " CALL"
+Call a different station by callsign.
+Wait until the modem is idle and any listening change is confirmed.
+.TP
+.B /listen on\fR|\fBoff
+Enable or disable incoming calls while idle.
+Listening starts off.
+.TP
+.B /status
+Show the link, listening state, queue and applicable protection status.
+.TP
+.B /who
+Show local and peer presence.
+A PKI peer joins after verification.
+An ordinary or VarAC callsign has no cryptographic identity check.
+.TP
+.BI /window " N"
+Select an existing window.
+Window 0 is Status.
+Windows 1 through 9 hold peers.
+An asterisk marks activity elsewhere.
+A new peer can evict the oldest peer window and its draft.
+.TP
+.B /help
+List commands and keys for the selected mode.
+Build and profile restrictions still apply.
+.TP
+.B /disconnect
+Drain queued text and leave the call.
+A pending dial or active plain file transfer is aborted.
+Stay attached to the modem.
+.TP
+.B /quit
+Disconnect as above, then exit.
+Ctrl\-C in the chat terminal requests the same shutdown.
+.SS Editing and sending
+In the connected peer window, Enter submits one nonblank line.
+Native text allows up to 1024 UTF\-8 bytes without control characters.
+Start a line with
+.B //
+to send one literal leading slash.
+Do not paste commands as text.
+Control strings such as
+.B &IT&
+are ordinary text in native chat.
+Plain v2 can negotiate DEFLATE and compress a line when that saves bytes.
+Strict v3 sends signed text without compression.
+.PP
+Backspace removes the last character.
+Ctrl\-U clears the current draft.
+Up and Down recall up to 100 recent submissions across windows.
+Check the selected peer and recalled text before pressing Enter.
+Alt plus a digit switches windows.
+Page Up and Page Down browse up to 200 records per window.
+Drafts, history and scrollback reside in memory.
+.PP
+If the transmit queue is busy, a file transfer is active or the peer
+is not ready, the terminal can retain text as a draft.
+Wait for readiness and for
+.B TX pending
+to clear, review the draft and press Enter again.
+No interrupted message is resent automatically.
+.SS Receipts
+.TP
+.B /ack
+Send a cumulative receipt for native text already accepted into the
+peer window when one is due.
+Select the connected peer and wait for the queue to clear.
+A reply carries the cumulative acknowledgment.
+A receipt triggers no return receipt.
+Neither silence nor disconnect issues a final receipt.
+.PP
+Sequence numbers start at one in each direction on each call.
+Local echo shows submission.
+.B Modem acknowledged queued text #2
+means the modem cleared the second line.
+.B Peer received through #2
+means the peer application reports accepting both lines.
+Plain v2 receipts are unauthenticated.
+Signed calls verify receipts against the current session.
+In strict v3, each receipt commits to the ordered signed messages.
+After 256 unconfirmed lines the sender must wait for a receipt.
+No receipt proves a person read a line.
+.SH AUTHENTICATED CHAT
+Use
+.B linkwise pki capabilities
+to inspect the build.
+A default source build omits PKI.
+The
+.B secure\-transfer
+feature enables version 1 profiles and file transfer.
+The standard 0.1.1 preview installers include
+.BR experimental\-pq\-chat ,
+which also enables
+.BR secure\-transfer .
+A capability report describes the executable.
+Verify the actual peer and protection in each call.
+.SS Strict v3 on an isolated virtual bench
+Use a separate version 2 profile, local private signing key and private
+trust directory for each station.
+Both profiles must select
+.B p256_mlkem768_mldsa65
+as
+.BR chat_key_exchange .
+Enroll offline using independently authenticated manifest digests as
+described in
+.BR linkwise\-pki (1).
+Set
+.B LINKWISE_PQ_STATE
+in each station's launcher and keep that directory across restarts.
+.PP
+For two previously enrolled stations on matching 500 Hz virtual modems,
+run one pair of commands per terminal.
+Proceed only if the corresponding check succeeds.
+.PP
+.nf
+.RS
+linkwise pki check BB2BB.json &&
+  linkwise chat \-\-pki BB2BB.json \-\-encrypt BB2BB 18310 18311
+
+linkwise pki check AA1AA.json &&
+  linkwise chat \-\-pki AA1AA.json \-\-encrypt AA1AA 18300 18301
+.RE
+.fi
+.PP
+Enter
+.B /listen on
+at BB2BB, then
+.B /connect BB2BB
+at AA1AA.
+Wait for
+.BR "Chat v3" ,
+the expected verified peer and
+.B verified, encrypted
+at both ends.
+The strict session requires TLS 1.3 with P\-256 plus ML\-KEM\-768,
+AES\-256\-GCM with SHA\-384, and mutual ML\-DSA\-65 authentication.
+It binds both roles to the TLS session and signs text and receipts.
+The hybrid exchange retains a classical component.
+The client rechecks revocation during an active call and before
+releasing strict fragments or displaying received statements.
+Data already handed to the modem cannot be recalled.
+No production qualification or FIPS validation is claimed.
+.PP
+Strict chat always starts encrypted, even without
+.BR \-\-encrypt .
+It cannot use an in\-call upgrade, certificate offer, QSL import or
+file credentials to establish trust.
+Stop on failure.
+Preserve the profile, trust directory, revocation state and any unsent
+draft privately.
+Check the clock, provider, station pins and current revocation list.
+Never clear state or switch to plaintext to bypass a failed check.
+.SS Version 1 profiles and signed v2
+Both stations must have compatible profiles and current trust material.
+A version 1 profile normally signs readable text.
+A peer with
+.B require_encryption
+set to true requires encryption.
+For encrypted chat, enable either
+.B allow_chat_encryption
+or
+.BR encryption.allow_chat .
+The standard encrypted v2 path uses mutual TLS 1.3 with P\-256.
+The separate
+.B pqc\-chat
+build feature supports
+.B p256_mlkem768
+with classical station identities.
+This option requires version 3.5.9 of both the OpenSSL library
+and its FIPS provider.
+Selecting that group alone does not require confidentiality.
+.TP
+.B /encrypt
+Request an upgrade in the verified signed peer window.
+The other operator uses the same command to accept.
+Wait for encryption to be confirmed at both ends before sending a held
+draft.
+Earlier plaintext remains exposed.
+The call stays encrypted until disconnect.
+A failed upgrade ends the call.
+.PP
+A blank protection field indicates plain text.
+.B |V
+marks signed plaintext and
+.B |E
+marks signed encrypted text.
+The latter alone does not identify the key exchange.
+.B |X
+marks failed verification and
+.B |F
+an encryption or decryption failure.
+Rejected incoming text is hidden.
+.SS Version 1 certificate exchange
+Start both stations with
+.B \-\-pki FILE \-\-enroll
+and connect normally.
+Wait for the enrollment challenge before sending an offer.
+Both stations need trusted issuers and current revocation lists.
+This mode carries no chat text.
+.TP
+.B /cert offer \fR[\fB\-\-encrypt\fR]
+Offer the public signing certificate.
+Here
+.B \-\-encrypt
+adds the public encryption certificate to the offer.
+It does not encrypt the call.
+.TP
+.B /cert inspect
+Inspect the pending offer, validation results and fingerprints.
+Inspect each new offer before accepting it.
+A call allows up to four incoming offers.
+A new offer clears the previous inspection and a fifth ends the call.
+.TP
+.B /cert accept \fR[\fBreplace\fR] \fISIGNING \fR[\fIENCRYPTION\fR]
+Confirm the complete SHA\-256 leaf fingerprints obtained independently,
+signing first, then encryption if included.
+Use
+.B replace
+only after independently verifying changed certificates.
+Acceptance updates the shared PKI profile.
+Relaunch without
+.B \-\-enroll
+and reconnect to verify the peer.
+.SS Saving evidence
+.TP
+.BI /proof " PATH"
+Save the latest verified incoming message if it belongs to the selected
+peer.
+.TP
+.BI /receipt\-proof " PATH"
+Save the latest verified strict v3 acknowledgment for the selected peer.
+It may be a signed reply containing text.
+.PP
+Use a private directory and a new filename for each export.
+The client will not overwrite an existing file.
+Export before another message or call replaces the evidence.
+.B Proof files can disclose plaintext even after encrypted calls.
+Verify against the recipient's current profile with
+.BR "linkwise pki verify\-chat FILE PROOF" .
+See
+.BR linkwise\-pki (1)
+for archived keys.
+A signature alone establishes neither signing time nor delivery.
+To reconstruct what a v3 receipt covers, retain the ordered signed
+messages for that session and direction.
+.SH FILE TRANSFER
+.SS Plain native v2
+Use the connected peer window without
+.BR \-\-pki .
+One transfer can be active at a time.
+The build must include
+.BR secure\-transfer .
+The client checks the AWS\-LC provider mode before hashing.
+A SHA\-256 checksum on the gzip bytes detects corruption but cannot
+authenticate the sender.
+.TP
+.BI /sendfile " PATH"
+Offer a regular file up to 32 KiB before compression.
+Choose a portable basename up to 128 ASCII bytes using letters, digits,
+spaces, dots, underscores or hyphens.
+Avoid reserved device names and leading or trailing spaces or dots.
+Enter paths including spaces directly without shell quotes.
+.TP
+.B /accept 1 \fR[\fIPATH\fR]
+Save under the offered basename in the current directory or choose
+a destination.
+The receiver checks the digest and expanded size before publishing
+without overwriting.
+.TP
+.B /reject 1
+Decline the offer.
+.TP
+.B /transfers
+Show the current file state.
+.TP
+.B /cancel 1
+Cancel at a record boundary.
+A partial record can force a call abort.
+There is no automatic resume.
+The receiver may already have the file if its receipt was lost.
+.SS Dedicated encrypted transfer
+Start each terminal with
+.B \-\-secure\-config CFG
+and matching station, port and peer settings.
+Set
+.B encryption.enabled
+to true in the separate transfer configuration.
+Supply mutual TLS credentials, the peer certificate and a size limit.
+Relative paths in the transfer settings start at the process working
+directory. Relative paths in a PKI profile start beside that profile.
+The client checks the configuration when the transfer is requested.
+Use a named path on each endpoint.
+The chat commands reject a lone hyphen as a path.
+If a chat is active, its peer must match the configuration.
+The transfer closes that chat before starting a separate session.
+It can also start while the modem is idle.
+.TP
+.BI "/receivefile \-\-encrypt " PATH
+Prepare the destination on the receiving station first.
+.TP
+.BI "/sendfile \-\-encrypt " PATH
+Start the authenticated file session at the sender.
+.PP
+The transfer uses its own TLS 1.3 connection.
+The receiver verifies SHA\-256 over the gzip data and enforces the
+configured size limit on the expanded file.
+It never overwrites a destination.
+Failure never retries in plaintext.
+During this separate transfer, a Ctrl\-C signal exits the client
+with status 130.
+On a normal return to chat, listening is off.
+Reconnect to continue a conversation.
+.SH VARAC TEXT
+Run
+.B linkwise chat \-\-varac LOCAL
+against the ordinary Linkwise BW500 command and DATA ports.
+The peer runs VarAC with its own modem.
+Agree on a regular channel before connecting.
+The caller sends the first line after
+.BR "Connected at BW500" .
+Enter sends one record of up to 1024 printable ASCII bytes.
+Non\-ASCII input and reserved controls such as
+.B &IT&
+and
+.B <Q>
+stay in the draft for editing.
+.PP
+The terminal shows unverified sign\-on, temporary typing and manual
+frequency\-change notices.
+It sends no automatic replies, typing notices or filler.
+It never changes frequency.
+File transfers, PKI, encryption and native receipts are unavailable.
+A modem acknowledgment cannot confirm peer display.
+In a VarAC 16.1.8 test, a reply stayed queued until the caller sent
+another line.
+Use a human reply to confirm an exchange.
+.SH ENVIRONMENT
+.TP
+.B LINKWISE_PQ_STATE
+Absolute path to the private trust directory of one enrolled strict
+station.
+When this variable is present, a native invocation without a strict
+profile fails, including a plain invocation.
+It does not select a profile or control explicit VarAC mode.
+Limit it to the appropriate launcher.
+.SH DIAGNOSTICS
+.TP
+.B Modem attachment or setup fails
+Check both ports, the station callsign and bandwidth, any competing
+client and the virtual waveform connection.
+Attachment and initial setup each have a five\-second limit.
+.TP
+.B Call or verification times out
+An unanswered call and ordinary v2 negotiation each have a 90\-second
+limit.
+PKI verification and encryption upgrades allow 120 seconds without
+progress and 30 minutes overall.
+A quiet established peer need not send keepalives.
+.TP
+.B Delivery unconfirmed
+The line may have arrived.
+Check with the peer before any manual resend.
+An incomplete incoming record is discarded.
+Queued output allows 120 seconds without acknowledgment progress.
+Plain file transfers allow 180 seconds without progress.
+After draining, the modem has 30 seconds to report disconnection.
+.SH EXIT STATUS
+.TP
+.B 0
+Help displayed or the terminal ended normally.
+Individual calls can fail inside a successful terminal session.
+.TP
+.B 1
+Operational failure, for example a bad profile, unavailable modem or
+lost socket.
+.TP
+.B 2
+Invalid usage, unavailable startup option or missing interactive terminal.
+.TP
+.BR 130 ", " 143
+External interrupt or Unix termination signal, respectively.
+A terminal Ctrl\-C handled as a chat key follows normal shutdown.
+.SH SEE ALSO
+.BR linkwise (1),
+.BR linkwise\-pki (1),
+.BR linkwise\-modemd (8),
+.BR linkwise\-station (5)

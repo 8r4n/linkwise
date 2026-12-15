@@ -1,9 +1,31 @@
-.TH LINKWISE 1 "2026-12-04" "Linkwise" "User Commands"
+.TH LINKWISE 1 "2026-12-15" "Linkwise" "User Commands"
+.nh
+.ad l
 .SH NAME
-linkwise \- operate the Linkwise modem
+linkwise \- run the Linkwise MCP server, process modem audio or connect to a station
 .SH SYNOPSIS
 .B linkwise
-.RB [ \-\-help | \-\-version ]
+.br
+.B linkwise
+.RB { \-h | \-\-help | \-V | \-\-version }
+.br
+.B linkwise chat
+.RI [ options ] " local " [ "command-port data-port" ]
+.br
+.B linkwise pki
+.I command
+.RI [ operands ]
+.br
+.B linkwise qsl
+.I command
+.RI [ operands ]
+.br
+.B linkwise mail
+.I command operands
+.br
+.B linkwise secure
+.RB { send | receive }
+.I config file
 .br
 .B linkwise encode-frame
 .I level control input output
@@ -19,83 +41,7 @@ linkwise \- operate the Linkwise modem
 .I source destination input
 .RI [ "command-port data-port" ]
 .br
-.B linkwise chat \-\-varac
-.I local
-.RI [ "command-port data-port" ]
-.br
-.B linkwise chat
-.RI [ "\-\-pki file [\-\-encrypt | \-\-enroll]" ]
-.RI [ "\-\-secure-config file" ]
-.I local
-.RI [ "command-port data-port" ]
-.br
-.B linkwise mail queue
-.RI [ "\-\-pki file [\-\-encrypt]" ]
-.I mailbox envelope
-.br
-.B linkwise mail import
-.RI [ "\-\-pki file [\-\-encrypt]" ]
-.I mailbox input
-.br
-.B linkwise mail export
-.RI [ "\-\-pki file [\-\-encrypt]" ]
-.I mailbox message-id
-.br
-.B linkwise mail submit \-\-pki
-.I file mailbox recipient
-.br
-.B linkwise mail smtp
-.I mailbox callsign
-.RI [ "port [\-\-tls cert key | \-\-starttls cert key]" ]
-.br
-.B linkwise mail imap
-.I mailbox
-.RI [ "port [\-\-tls cert key]" ]
-.br
-.B linkwise mail
-.RI { exchange | listen }
-.I mailbox local peer
-.RI [ "command-port data-port" ]
-.br
-.B linkwise pki
-.RI { check | verify-chat }
-.I profile
-.RI [ proof ]
-.br
-.B linkwise pki fingerprint
-.RI { ca | cert }
-.I certificate
-.br
-.B linkwise qsl card
-.I profile to pdf
-.B \-\-utc
-.I timestamp
-.B \-\-freq-khz
-.I frequency
-.B \-\-mode
-.I mode
-.B \-\-rst
-.I report
-.RI [ options ]
-.br
-.B linkwise qsl inspect
-.I photo
-.br
-.B linkwise qsl import
-.I profile from photo signing-sha256
-.RI [ encryption-sha256 ]
-.RB [ \-\-replace ]
-.br
-.B linkwise qsl receive
-.I profile from directory signing-sha256
-.RI [ encryption-sha256 ]
-.br
-.B linkwise secure
-.RI { send | receive }
-.I config file
-.br
-.B linkwise
-.B analyze-wav
+.B linkwise analyze-wav
 .I input
 .br
 .B linkwise decode-wav
@@ -113,15 +59,99 @@ linkwise \- operate the Linkwise modem
 .br
 .B linkwise receive-pcm
 .SH DESCRIPTION
-With no arguments, start the MCP server on standard input and output.
-An optional
+With no arguments,
+.B linkwise
+runs the Model Context Protocol (MCP) server over standard input and
+output. It waits for protocol messages. Use
+.B \-\-help
+for a command list or
+.B \-\-version
+to identify the installed client.
+For a first test without any hardware, use the file round trip below.
+.PP
+.B linkwise-modemd
+is a separate program. Start a compatible modem before using chat,
+send, secure file transfer or peer mail forwarding.
+These clients connect to two distinct TCP ports on IPv4 loopback.
+The command port precedes the DATA port. For optional port pairs,
+use both or neither. Defaults are 8300 and 8301. Use ports from 1 to
+65535. Only one host client can own a station at a time.
+.PP
+The frame commands, send, mail, analyze-wav, render-wav and receive-audio
+accept an optional
 .B \-\-
-before command operands ends option parsing.
-A path written as
-.B ./-
-refers to a literal file named
-.BR - .
-.SH COMMANDS
+immediately after the command name. For chat and decode-wav put this
+separator after the options. To avoid an ambiguous filename such as
+.BR \- ,
+prefix the filename with
+.BR ./ .
+.SS Choosing a command
+.TP
+.B chat
+Interactive native text, optional signed and encrypted sessions,
+file offers and explicit VarAC text mode. Listening and encryption
+start off in an unconfigured shell. See
+.BR linkwise-chat (1)
+for flags, bandwidth, commands, receipt states and recovery.
+.TP
+.B pki
+Inspect capabilities, validate credentials, inspect fingerprints,
+enroll or rotate a strict identity, archive public evidence and verify
+proofs. See
+.BR linkwise-pki (1).
+.TP
+.B qsl
+Print a public certificate card, inspect a photograph, import a
+verified offer or watch a directory for one. See
+.BR linkwise-pki (1)
+for the distinction between cards and strict enrollment.
+.TP
+.B mail
+Queue B2F messages, import or export MIME, submit protected mail,
+serve SMTP or IMAP, or exchange mail with a peer. See
+.BR linkwise-mail (1).
+.TP
+.B send
+Send a raw byte stream through a running local modem.
+.TP
+.B secure
+Transfer a single payload using a separate mutual TLS configuration.
+.SH BUILD FEATURES
+The command list spans several builds. Use
+.B linkwise pki capabilities
+to print a JSON report even in a build without optional PKI support.
+The fields
+.BR experimental_pq_chat ,
+.B encryption_default
+and
+.B strict_profile_requires_encryption
+describe the binary and policy. They do not report a live session.
+.PP
+The standard 0.1.1 preview for Windows, macOS, Ubuntu and Fedora
+includes
+.B audio-device
+and
+.BR experimental-pq-chat ,
+which also enables
+.BR secure-transfer .
+Installation does not create keys or enable encryption.
+A selected strict profile requires encryption, including when
+.B \-\-encrypt
+is omitted. It uses hybrid P-256 and ML-KEM-768 agreement and
+ML-DSA-65 authentication. Test this experimental profile only with
+disposable identities and isolated virtual links.
+The preview carries no production approval or FIPS validation claim.
+.PP
+The older
+.B pqc-chat
+source feature retains classical authentication. It is separate
+from strict chat. TLS for SMTP and IMAP requires
+.B mail-tls
+or
+.BR rocky-mail-tls .
+Source builds without optional features still support file
+analysis, raw PCM input, plain chat, basic mail and MCP.
+.SH FRAMES AND MODEM DATA
 .TP
 .B encode-frame
 Render a single BW500 DATA frame to a file or standard output.
@@ -155,302 +185,20 @@ The default ports are 8300 and 8301.
 Both custom ports must be supplied together.
 The source callsign must match the configured station.
 This command consumes inbound data to keep the transport flowing.
-.TP
-.B chat
-Open an interactive direct text client for a local Linkwise modem in
-VARA HF BW500 mode. The callsign must match the station configuration.
-The command and DATA ports default to 8300 and 8301.
-Supply both custom ports together. Only one RF client can own the modem.
-.TP
-.B "Chat with a VarAC peer"
-Use
-.B linkwise chat \-\-varac
-with your local callsign and the normal Linkwise BW500 modem.
-The other station runs VarAC and its own supported modem.
-Coordinate a regular operating channel before connecting.
-Use /connect CALL and send the first line, or /listen on to receive a call.
-The peer mode sends one record per submitted line of up to 1024 printable
-ASCII bytes. It shows sign-on, typing and manual frequency-change notices.
-No automatic replies, frequency changes, file transfers or PKI are enabled.
-A modem acknowledgment cannot establish peer display.
-Use
-.B linkwise chat \-\-varac \-\-help
-for available commands.
-.TP
-.B "Chat commands"
-Use
-.B "/listen on"
-to receive calls,
-.B "/connect CALL"
-to dial, and
-.B "/disconnect"
-to end a call. The peer window opens on connection. Enter sends one line
-of up to 1024 UTF-8 bytes. Prefix a literal leading slash with a second slash.
-Messages wrap at word boundaries and reflow when the terminal is resized.
-Timestamped presence notices appear in the peer and Status windows.
-A PKI peer joins after verification.
-Use
-.B /who
-to show your callsign and the current peer.
-Use
-.B "/window N"
-or Alt+number to switch windows, and
-.B /help
-to list commands and key bindings. Scrollback and input history are
-held in memory. Use the proof command to save a verified message.
-.TP
-.B "Authenticated chat"
-Start both clients with
-.B "\-\-pki FILE"
-to use the shared X.509 station profile.
-The clients check the certificate and prove possession of their keys
-before exchanging signed text.
-Inside the callsign brackets,
-.B |V
-indicates signed plaintext and
-.B |E
-indicates signed and encrypted chat.
-.B |X
-marks failed verification and
-.B |F
-marks an encryption or decryption failure.
-The callsign, status code, and start of the message occupy fixed columns.
-Add
-.B \-\-encrypt
-on both clients to protect the signed records with mutually authenticated
-TLS 1.3 using ephemeral P-256 and AES-256-GCM.
-Encrypted chat requires transport opt-in and the AWS-LC FIPS provider.
-The optional
-.B pqc-chat
-build feature supports the
-.B p256_mlkem768
-profile with OpenSSL FIPS provider 3.5.9.
-Both peers must select that profile to use hybrid key exchange.
-During a verified signed call, enter
-.B /encrypt
-to request an upgrade. The other operator enters the same command to accept.
-Chat holds new text as a draft until both clients confirm encryption.
-The call remains encrypted until disconnect.
-The
-.B secure-transfer
-build feature enables PKI.
-.TP
-.B "Certificate enrollment"
-Start both stations with
-.B "\-\-pki FILE \-\-enroll"
-and connect as usual.
-Enter
-.B "/cert offer"
-to send a public signing certificate, or add
-.B "\-\-encrypt"
-to include the public encryption certificate.
-The recipient runs
-.B "/cert inspect"
-and compares SHA-256 fingerprints over a trusted channel before running
-.B "/cert accept SIGNING [ENCRYPTION]" .
-Use
-.B "/cert accept replace SIGNING [ENCRYPTION]"
-to replace an installed certificate.
-Both stations must already trust the issuing authorities and have current CRLs.
-Profiles with multiple CA keys require a per-callsign CA key fingerprint.
-Enrollment writes accepted certificates to the shared station profile.
-Reconnect with
-.B "\-\-pki FILE"
-to verify the peer and exchange text.
-.TP
-.B "/proof PATH"
-Save the latest verified incoming message from the selected peer as a private
-file. This exports the message text even if the session was encrypted.
-.TP
-.B "Chat file transfer"
-In the connected peer window,
-.B /sendfile PATH
-offers a gzip file with a SHA-256 checksum.
-.B /accept 1
-saves to the offered basename in the current directory, and
-.B /accept 1 PATH
-chooses another destination. The receiver publishes a verified file
-without overwriting. The file limit is 32 KiB before compression.
-.B /reject 1
-declines an offer,
-.B /cancel 1
-stops the transfer and may abort the call to discard a partial record.
-.B /transfers
-shows the transfer state. File transfer requires the
-.B secure-transfer
-build feature and the AWS-LC provider in FIPS mode. Stock VarAC file
-offers advertise MD5 and are declined.
-.TP
-.B "Encrypted chat file transfer"
-Start chat with
-.B --secure-config FILE
-before the local callsign in a build with the
-.B secure-transfer
-feature. The receiver runs
-.B /receivefile --encrypt PATH
-before the sender runs
-.B /sendfile --encrypt PATH .
-The chat uses the attached modem for a dedicated mutually authenticated
-TLS session with gzip and SHA-256, then returns to chat. Both peers need
-Linkwise and matching certificate configurations. Authentication failure
-ends the transfer. See the chat guide for setup and transport restrictions.
-.TP
-.B "Chat shutdown"
-.B /quit
-and Ctrl-C drain pending output and disconnect before exiting.
-The client aborts after 120 seconds without transmit acknowledgment progress
-or after 30 seconds waiting for the modem to disconnect once the queue drains.
-Queued text after link loss has unconfirmed delivery and is never resent
-automatically.
-.TP
-.B mail queue
-Queue a Winlink B2F envelope of up to 1 MiB in a private mailbox directory.
-Use a local filesystem with hard-link support.
-.TP
-.B mail import, mail export
-Import an RFC 5322/MIME file into the transmit queue with
-.BR "mail import" .
-Export a received message as MIME to standard output with
-.BR "mail export" ,
-using its B2F message ID as the final operand.
-.TP
-.B "Protected radio mail"
-Pass
-.B "\-\-pki FILE"
-to mail queue, import, or export to use the shared station profile.
-Protected mail supports one recipient and covers the content and attachments.
-Add
-.B \-\-encrypt
-to encrypt on import or queue, or require encrypted input on export.
-Exchange and listen forward the protected envelope through the usual queue.
-.TP
-.B pki check
-Check the station profile, certificate roles, trust chain, and revocation.
-.TP
-.B pki fingerprint
-Print the SHA-256 fingerprint of the CA public key with
-.B ca
-or of the complete leaf certificate with
-.BR cert .
-.TP
-.B pki verify-chat
-Verify a proof exported by chat with the recipient's station profile and
-write the signed message as JSON.
-.TP
-.B qsl card
-Create a one-page landscape PDF for the blank side of a USPS 5.5 by 3.5
-inch stamped card. Print on matching stock at actual size (100 percent).
-Use
-.B "\-\-size 4x6"
-for 6 by 4 inch stock. Supply an RFC 3339 QSO timestamp, frequency in kHz,
-mode and RST report.
-.B "\-\-grid LOCATOR"
-adds a Maidenhead locator and
-.B "\-\-notes TEXT"
-adds up to 45 printable ASCII characters. The QR symbol carries public
-signing and mail-encryption certificate chains and binds them to the
-intended recipient with the sender's signature. Use
-.B \-\-signing-only
-to omit the mail-encryption certificate. Requires secure-transfer support.
-.TP
-.B qsl inspect, qsl import
-Read a JPEG or PNG photograph or a text file containing the QR payload.
-Inspection displays the unverified offer and certificate fingerprints.
-Import checks the signed sender and recipient, callsign and certificate
-roles, the configured CA pin and revocation status, and the complete
-SHA-256 leaf fingerprints obtained through an independent trusted channel.
-Import saves the public certificates to the shared chat and mail PKI
-profile. Supply the signing fingerprint first and the encryption fingerprint
-when included. Use
-.B \-\-replace
-to authorize a changed leaf after verifying the new fingerprints.
-.TP
-.B qsl receive
-Wait for a new or changed JPEG, PNG, or QR text file in a directory
-where a phone shares its photos, then import one verified offer.
-The existing peer's leaf certificates are preserved if the card offers a
-replacement. Use Ctrl-C to stop waiting. A phone can share through AirDrop
-or a synced folder. Export as JPEG or PNG if the original is HEIC.
-.TP
-.B mail submit --pki FILE MAILBOX RECIPIENT
-Read a MIME message from standard input. Verify the From address against
-the station profile and the To address against RECIPIENT, which must be
-the single callsign@winlink.org destination. Sign and encrypt the message
-before it enters the B2F outbox. Requires secure-transfer support and a
-trusted encryption certificate for the recipient.
-.TP
-.B mail smtp
-Accept local SMTP submissions and queue them for B2F peer-to-peer forwarding.
-The listener defaults to IPv4 loopback on port 2525.
-Set
-.B LINKWISE_SMTP_BIND
-to override the bind address.
-With TLS support in the build, append
-.B PORT --tls CERT.pem KEY.pem
-for implicit TLS or
-.B PORT --starttls CERT.pem KEY.pem
-for SMTP STARTTLS.
-Set both
-.B LINKWISE_SMTP_USER
-and
-.B LINKWISE_SMTP_PASSWORD
-to require SMTP authentication over TLS.
-Non-loopback listeners require TLS and authentication.
-The authenticated account can submit only as the configured station.
-.TP
-.B mail imap
-Expose the Inbox and the Sent archive over IMAP.
-Clients can set or clear the persistent read flag with
-.B STORE
-or
-.BR "UID STORE" .
-EXAMINE opens either mailbox in read-only mode.
-The listener defaults to IPv4 loopback on port 1143.
-Set
-.B LINKWISE_IMAP_BIND
-to override the bind address.
-With TLS support in the build, append
-.B PORT --tls CERT.pem KEY.pem
-to use implicit TLS.
-Local connections are automatically authenticated by default.
-Set both
-.B LINKWISE_IMAP_USER
-and
-.B LINKWISE_IMAP_PASSWORD
-to require IMAP LOGIN over TLS.
-Non-loopback listeners require TLS and authentication.
-Select the inbox or poll with NOOP to discover newly received mail.
-Inbox UIDs persist across listener restarts.
-Keep the
-.B imap-inbox
-metadata directory with the mailbox when making a backup.
-IMAP clients can fetch complete messages or individual MIME sections.
-Sent copies saved with APPEND retain their UIDs across restarts.
-The Sent archive is capped at 64 MiB and is stored under
-.B imap-sent
-in the mailbox directory.
-Saving a Sent copy has no effect on the transmit queue.
-.TP
-.B mail exchange, mail listen
-Call a peer or listen for a specified peer through the local modem.
-Exchange queued and incoming B2F messages in one session.
-The default loopback command and data ports are 8300 and 8301.
-Supply both port overrides together.
-Run one exchange at a time per mailbox.
-Incoming envelopes are stored under
-.B inbox
-using the lowercase hexadecimal encoding of the message ID as the filename,
-with a
-.B .b2f
-suffix.
-Success requires B2F termination and a modem disconnection notice.
+The callsigns accept 1 to 12 ASCII letters, digits or hyphens.
+Letters become uppercase. EOF on an empty input returns success
+without opening a session. Nonempty input is sent in chunks of at
+most 1024 bytes. Connection and disconnect each allow 90 seconds.
+Each chunk has a 120-second write and acknowledgment limit.
+Modem acknowledgment cannot establish application acceptance.
+.SH SECURE FILE TRANSFER
 .TP
 .B secure send, secure receive
 Transfer one payload between two Linkwise peers using mutual TLS 1.3
 with 256-bit AES-GCM traffic keys.
 Requires a build with the
 .B secure-transfer
-feature, available in the full Rocky RPM or when building from source.
+feature. Start the receiver first.
 Both peers require a separate JSON configuration with
 .B encryption.enabled
 set to
@@ -462,9 +210,39 @@ a named file and refuses to overwrite an existing file.
 The sender checks the authenticated receipt.
 Both commands wait for the modem to report disconnection
 before returning success.
-See the encrypted P2P transfer guide in the source tree
-.RI (rust/docs/secure-transfer.md)
+See
+.I rust/docs/secure-transfer.md
+in the source tree
 for the configuration format and certificate setup.
+.PP
+Use a JSON object containing only
+.BR encryption .
+Set its boolean
+.B enabled
+to true and supply
+.B settings
+with all the following fields. Unknown fields are rejected.
+.TP
+.BR local_call ", " peer_call
+Different uppercase callsigns, 1 to 12 letters, digits or hyphens each.
+.TP
+.BR command_port ", " data_port ", " max_bytes
+Distinct nonzero local ports and a positive payload byte limit.
+.TP
+.BR certificate ", " private_key ", " ca_certificate
+Paths to the local certificate, private key and trust anchor.
+Use P-256 leaves valid for both TLS client and server use.
+Relative paths start at the process working directory.
+.TP
+.BR peer_certificate ", " peer_dns
+Path to the expected peer leaf and its certified DNS name.
+Exchange pins through an authenticated channel. Swap roles on the peer.
+.PP
+A standalone transfer uses classical P-256 TLS. It does not inherit
+a post-quantum chat profile. A failed receive to standard output may
+leave a partial payload. Prefer a new named destination when atomic
+publication matters. A missing sender receipt leaves delivery uncertain.
+.SH WAV AND STREAMING INPUT
 .TP
 .B analyze-wav
 Report burst candidates as a JSON object.
@@ -492,10 +270,19 @@ a completed exchange.
 .TP
 .B render-wav
 Render a BW500 handshake stimulus from a JSON file to a WAV file.
+Use a file containing one JSON object with exactly two fields.
+For kind request or confirm, supply called. For kind ack or setup,
+supply caller. All values are strings. Only setup requires
+.BR LINKWISE_BW500_PROFILE .
+The destination is a named mono 48 kHz float WAV.
 Write a JSON summary to stdout.
 .TP
 .B audio-inputs, audio-outputs
-List native audio device names as JSON arrays.
+List native audio device names as JSON arrays. These commands,
+.B receive-audio
+and
+.B transmit-frame
+require the audio-device feature.
 .TP
 .B receive-audio
 Receive for 1 to 3600 seconds. Write one JSON object per burst candidate,
@@ -506,6 +293,31 @@ Read continuous mono 48 kHz signed little-endian 16-bit PCM on standard input
 and stream BW500 receive events as JSON lines.
 Feed the raw sample stream without a file header.
 Each process accepts one continuous stream.
+An unmatched final byte is an error.
+A raw 32-bit float stream from encode-frame is incompatible with this
+16-bit input. Convert the samples or use decode-wav on WAV output.
+.PP
+A burst candidate denotes detected energy. A CRC-valid frame is a
+separate result. A valid WAV can therefore produce an empty frame
+list and a successful exit. Sample ranges use a zero-based inclusive
+start and an exclusive end. Divide by the sample rate for seconds.
+Optional profiles determine which higher rates can be decoded.
+.SH MCP SERVER
+The default backend is simulated. Use an MCP client with a stdio
+transport. Initialize the session, send the initialized notification
+and request
+.BR tools/list .
+Use
+.B radio_get_controls
+to discover backend support. The server, modem daemon and interactive
+terminal are distinct processes. Do not mix terminal text or binary
+samples into MCP input.
+.PP
+An optional station inventory enables station tools. Keep physical
+writes disabled during discovery. File processing does not need a
+radio backend. For a reproducible simulated session see
+.I rust/docs/mcp-usage.md
+in the source tree.
 .SH STANDARD STREAMS
 Frame payloads and waveforms use binary streams. Reports use JSON.
 Diagnostics go to standard error.
@@ -567,6 +379,35 @@ MCP rigctld endpoint. Defaults to
 Enable MCP radio writes with
 .BR true .
 Requires station limits.
+.TP
+.B LINKWISE_RIGCTLD_TIMEOUT_MS
+Hamlib command timeout in milliseconds. Defaults to 2000.
+.TP
+.BR LINKWISE_MIN_FREQ_HZ ", " LINKWISE_MAX_FREQ_HZ
+Station frequency bounds in hertz for write policy.
+.TP
+.B LINKWISE_ALLOWED_MODES
+Comma-separated allowed modes. Names are normalized to uppercase.
+.TP
+.B LINKWISE_MAX_POWER_FRACTION
+Configured upper bound on relative power, expressed as a fraction.
+.TP
+.B LINKWISE_ENABLED_HAMLIB_CONTROLS
+Comma-separated allowlist of additional control identifiers.
+.TP
+.B LINKWISE_AUDIT_PATH
+MCP audit log, appended as JSON Lines.
+Defaults to
+.IR /var/lib/linkwise/audit.jsonl .
+Protect the directory and ensure the server can write it.
+.TP
+.B LINKWISE_PQ_STATE
+Private strict chat trust directory. Set only for the intended
+station and terminal. See
+.BR linkwise-pki (1).
+.PP
+Listener bind and login variables are listed in
+.BR linkwise-mail (1).
 .SH EXIT STATUS
 .TP
 .B 0
@@ -577,7 +418,7 @@ The operation failed, including I/O errors and a closed output pipe.
 .TP
 .B 2
 The command or its operands were invalid, or the build lacks
-secure transfer support.
+required feature support. Some runtime validation errors use status 1.
 .TP
 .B 130
 A live send, transmit, or receive command was interrupted by SIGINT
@@ -593,30 +434,22 @@ if the session ends before the sender obtains the receipt.
 Interrupting live audio releases the device.
 A closed stdout pipe causes a quiet output failure.
 .SH EXAMPLES
-.SS Print a QSL card with public certificates
+.SS Check the installed client
 .EX
-linkwise qsl card station-pki.json BB2BB qsl.pdf \\
-  \-\-utc 2026-11-15T19:30:00Z \-\-freq-khz 7105 \-\-mode BW500 \-\-rst 59
+linkwise \-\-version
+linkwise pki capabilities
+linkwise chat \-\-help
+linkwise chat \-\-varac \-\-help
 .EE
-.SS Receive a QSL card from a phone photo
-Start the receiver, then share a close JPEG or PNG photo of the QR symbol
-to the watched directory. Replace the fingerprint placeholders with the
-complete SHA-256 fingerprints obtained from the station.
+.SS Start chat on an isolated virtual pair
+Use one terminal per station with private test credentials. Replace the
+callsign with the configured station identity. These are alternatives.
+The first example uses ordinary native chat. The second requires an
+enrolled strict identity for the experimental profile.
 .EX
-linkwise qsl receive station-pki.json AA1AA "$HOME/Downloads" \\
-  SIGNING_SHA256 ENCRYPTION_SHA256
+linkwise chat AA1AA
+linkwise chat \-\-pki aa.json \-\-encrypt AA1AA
 .EE
-.SS Attach terminal chat to a configured BW500 station
-Start the station daemon, then open a second terminal using the callsign
-from its configuration.
-.EX
-linkwise-modemd --serve-station station.json
-linkwise chat YOURCALL
-.EE
-In the chat terminal, use
-.B "/connect PEERCALL"
-or
-.B "/listen on" .
 .SS Round trip without a radio
 Create a nine-byte payload that includes a NUL byte. Write a WAV and
 verify that decoding recovers the exact input.
@@ -636,6 +469,18 @@ cmp payload.bin received.bin
 .EX
 linkwise decode-wav tx.wav | jq '.bw500_data_frames[].control'
 .EE
+.SS Render and examine a request without playing it
+.EX
+printf '%s\en' '{"kind":"request","called":"BB2BB"}' >request.json
+linkwise render-wav request.json request.wav
+linkwise analyze-wav request.wav
+linkwise decode-wav \-\-bandwidth 2300 wide.wav
+.EE
+Use a separate wide recording for the last command.
+.SS Read a headerless PCM capture
+.EX
+linkwise receive-pcm <mono48k.s16le >events.jsonl
+.EE
 .SS Play a frame through an isolated audio device
 Use the exact name reported by
 .BR audio-outputs .
@@ -647,19 +492,7 @@ LINKWISE_AUDIO_OUTPUT='Loopback Device' \\
 .SS Send a file through the running modem
 Replace the callsigns with your configured source and intended peer.
 .EX
-linkwise send W1AW K1ABC message.bin 2>send.log
-.EE
-.SS Exchange queued Winlink mail
-.nf
-linkwise mail queue ./mailbox message.b2f
-linkwise mail exchange ./mailbox N0CALL W1AW
-.fi
-.SS Import and export MIME mail
-Import an email for the next peer exchange.
-Export a received message by its B2F message ID.
-.EX
-linkwise mail import ./mailbox outgoing.eml
-linkwise mail export ./mailbox TEST123 >received.eml
+linkwise send AA1AA BB2BB message.bin 2>send.log
 .EE
 .SS Send an encrypted file
 Using secure-enabled builds, start the first command on the receiving
@@ -674,16 +507,16 @@ With the receiver listening, use shell input redirection to send a file.
 .EX
 linkwise secure send sender.json - <original.bin
 .EE
-.SS Authenticate a station and verify a chat message
-.EX
-linkwise pki check station-pki.json
-linkwise chat --pki station-pki.json AA1AA
-linkwise pki verify-chat station-pki.json message-proof.json
-.EE
-.SS Queue signed radio email
-.EX
-linkwise mail import --pki station-pki.json ./mailbox outgoing.eml
-.EE
+.SH TROUBLESHOOTING
+A terminal waiting silently with no arguments is normally serving MCP.
+For connection errors, check both configured ports, the station callsign
+and whether another client owns the modem. For empty decode results,
+check the sample encoding, rate, bandwidth and optional profiles.
+If a strict call fails, preserve its trust records and any unsent draft.
+Do not retry as plaintext.
 .SH SEE ALSO
-.BR linkwise-modemd (8),
-.BR linkwise-station (5)
+.BR linkwise-chat (1),
+.BR linkwise-mail (1),
+.BR linkwise-pki (1),
+.BR linkwise-station (5),
+.BR linkwise-modemd (8)

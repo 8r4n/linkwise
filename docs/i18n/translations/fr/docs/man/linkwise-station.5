@@ -26,7 +26,7 @@ Ports TCP facultatifs. Les valeurs par défaut sont respectivement 8300 et 8301.
 Chemin vers un profil de mesure BW500 en JSON, de 128 Kio au plus. Les chemins relatifs partent du dossier du fichier de station. Le profil est obligatoire en mode bidirectionnel à 500 Hz et facultatif pour le diagnostic de réception.
 .TP
 .B winlink_test_audio_port
-Windows uniquement. Expose un socket de forme d’onde BW500 sans radio sur ce port de bouclage distinct et non nul. Omettez bandwidth, indiquez bw500_profile et réglez le port DATA sur le port de commande plus un.
+Uniquement pour le service Windows. Expose un socket de forme d’onde BW500 sans radio sur ce port de bouclage distinct et non nul. Omettez bandwidth, indiquez bw500_profile et réglez le port DATA sur le port de commande plus un.
 .TP
 .B verify_bw500_fixture
 Windows uniquement. Utilisez true pour compter les correspondances exactes avec le signal de test BW500 de niveau 2. Utilisez une liaison audio isolée et retirez ce réglage après avoir vérifié la capture.

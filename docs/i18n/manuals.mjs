@@ -8,7 +8,10 @@ import { operatorRuns, operatorSections } from "./operator.mjs";
 const bidirectional = (text, dir) => operatorRuns(text, dir)
   .map(({ text, isolate }) => isolate ? "\u2066" + text + "\u2069" : text).join("");
 
-export const manuals = ["linkwise.1", "linkwise-station.5", "linkwise-modemd.8"];
+export const manuals = [
+  "linkwise.1", "linkwise-chat.1", "linkwise-mail.1", "linkwise-pki.1",
+  "linkwise-station.5", "linkwise-modemd.8",
+];
 const escape = (value) => "\\&" + value.replaceAll("\\", "\\e");
 
 export async function buildManuals(output, { manpath = false } = {}) {
@@ -31,7 +34,8 @@ export async function buildManuals(output, { manpath = false } = {}) {
             escape(bidirectional(t.guide[key + "Text"], dir)),
             ...(commands.length ? [".EX", ...commands.join("\n").split("\n").map(escape), ".EE"] : []),
           ])]
-        : [escape(bidirectional(name === "linkwise-station.5" ? t.man.stationText : t.man.daemonText, dir))];
+        : [escape(bidirectional(name.endsWith(".1") ? t.guide.lede :
+            name === "linkwise-station.5" ? t.man.stationText : t.man.daemonText, dir))];
       const split = canonical.indexOf("\n.SH SYNOPSIS");
       if (split < 0) throw new Error("Missing SYNOPSIS in " + relative);
       await writeFile(new URL(name, destination), [

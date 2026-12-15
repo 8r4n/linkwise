@@ -57,7 +57,7 @@ jobs:
             docker exec "$container" apt-get update
           done
 
-      - name: Prepare and build three candidate Rust packages
+      - name: Prepare and build four candidate Rust packages
         run: |
           set -euo pipefail
           work="$RUNNER_TEMP/linkwise-debian"
@@ -80,6 +80,7 @@ jobs:
           docker exec app bash -euc '
             apt-get -y --no-install-recommends install build-essential dpkg-dev fakeroot lintian /work/crates/librust-*-dev_*.deb
             apt-get -y --no-install-recommends build-dep /work/app/source
+            dpkg-query -W librust-base64-0.22-dev librust-base64-dev
             for file in /work/crates/librust-*-dev_*.deb; do
               name=$(dpkg-deb -f "$file" Package)
               test "$(dpkg-deb -f "$file" Version)" = "$(dpkg-query -W -f="\${Version}" "$name")"

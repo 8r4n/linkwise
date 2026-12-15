@@ -12,8 +12,9 @@ overlay=$(mktemp -d)
 trap 'rm -rf "$overlay"' EXIT
 # debcargo creates its extraction directory under the working directory.
 cd "$out"
-for crate in hound mail-builder pin-project-lite; do
+for crate in base64 hound mail-builder pin-project-lite; do
     case "$crate" in
+        base64) version=0.22.1; checksum=72b3254f16251a8381aa12e40e3c4d2f0199f8c6508fbecb9d91f575e0fbb8c6 ;;
         hound) version=3.5.1; checksum=62adaabb884c94955b19907d60019f4e145d091c75345379e70d1ee696f7854f ;;
         mail-builder) version=0.4.4; checksum=900998f307338c4013a28ab14d760b784067324b164448c6d98a89e44810473b ;;
         pin-project-lite) version=0.2.19; checksum=f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe ;;
@@ -21,6 +22,13 @@ for crate in hound mail-builder pin-project-lite; do
     target="$out/rust-$crate-$version"
     test ! -e "$target" || { echo "$target already exists" >&2; exit 1; }
     cp -R "$recipes/$crate" "$overlay/"
+    if [ "$crate" = base64 ]; then
+        # Retain the Debian test patches and notices, but give the old API a distinct name.
+        tarball="$overlay/base64.debian.tar.xz"
+        curl -fsSL https://deb.debian.org/debian/pool/main/r/rust-base64/rust-base64_0.22.1-3.debian.tar.xz -o "$tarball"
+        printf '%s  %s\n' 239dedf6f6a6988e12712d876d5be5389aac499fdfdf8f4955a6670fc1fabfe0 "$tarball" | sha256sum -c -
+        tar -C "$overlay/$crate" --strip-components=1 -xf "$tarball" debian/patches debian/copyright
+    fi
     if [ "$crate" = pin-project-lite ]; then
         # Carry the reviewed copyright notices and Debian changelog history forward.
         tarball="$overlay/previous.debian.tar.xz"
