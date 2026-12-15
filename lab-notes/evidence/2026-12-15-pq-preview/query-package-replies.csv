@@ -1,0 +1,7 @@
+width_hz,impairment,caller,result,mutual_s,receipt_s,end_s,phase,waveform_s,bursts,modem_acks,delivered,bytes_pending,max_cli_kib,max_modem_kib
+500,replies,AA1AA,passed,169.201,297.554,297.679,data_audit,292.326,169,3,3,0,9180,15236
+500,replies,BB2BB,passed,169.24,297.582,297.736,data_audit,292.326,169,3,3,0,9048,15232
+2300,replies,AA1AA,passed,120.152,190.354,190.466,data_audit,189.502,121,3,3,0,11156,23272
+2300,replies,BB2BB,passed,119.995,190.205,190.331,data_audit,189.502,121,3,3,0,11224,23284
+2750,replies,AA1AA,passed,120.447,190.704,190.818,data_audit,189.828,121,3,3,0,11092,25056
+2750,replies,BB2BB,passed,120.434,190.726,190.859,data_audit,189.828,121,3,3,0,9120,25048

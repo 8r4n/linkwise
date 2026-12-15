@@ -1,0 +1,48 @@
+{
+  "utc": "2026-12-15T12:34:10.453245+00:00",
+  "inputs": {
+    "linkwise": "73da9757c4a32766933c95509fe76aa98d7a8b1a0a0bd1e3e3f3a84eb2938aba",
+    "linkwise-modemd": "debb372e569b9d2f61a7d97e46e34a1750342414a88b3e074bac693a7a5cbfdb",
+    "bw500-tone.json": "af152ebf4648a7d4eb8da0e207d391f10c70808bd200cdf4d4c55b54bd5bc783",
+    "bw500-level4.json": "7fe1eed44ca50f20cb7f64e1e70b9e21d8fe9c348a920609b9888bfdde82bb48",
+    "openssl": "de549676692349bd3fd319eaae4654494523c2c540a45d5b07ed6247781cd08c",
+    "test-pq-bw.py": "88e8c14e54e4d273e6ab4a7a5a7c1571432a63c9f7bb728a8b0bf7929dd38462",
+    "test-pq-chat.py": "f8254296a6e21a7c68de7b28ce6b12167be586f7fc519bb310df6895e3b30261",
+    "test-virtual-bw500.py": "7fc9862403e44d4649a8f35cfddc22691b52ceeee21403da59ae02515152e56b",
+    "test-varac-chat.py": "42cd48eee81d0271b3c523937e0085802d22bbfed10467628c6600d7cb108a1a"
+  },
+  "tests": [
+    [
+      500,
+      "replies",
+      "AA1AA"
+    ],
+    [
+      500,
+      "replies",
+      "BB2BB"
+    ],
+    [
+      2300,
+      "replies",
+      "AA1AA"
+    ],
+    [
+      2300,
+      "replies",
+      "BB2BB"
+    ],
+    [
+      2750,
+      "replies",
+      "AA1AA"
+    ],
+    [
+      2750,
+      "replies",
+      "BB2BB"
+    ]
+  ],
+  "concurrency": 3,
+  "outer_timeout_s": 780
+}
