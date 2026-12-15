@@ -2,6 +2,25 @@
 use super::*;
 use rustls::pki_types::SignatureVerificationAlgorithm;
 
+/// Use the same strict parser at initial profile load and every TLS reload.
+/// AWS-LC accepts a valid PKCS#8 prefix with extra bytes after the DER object.
+pub(super) fn private_key(strict: bool, pem: &[u8]) -> io::Result<PrivatePkcs8KeyDer<'static>> {
+    if !strict {
+        return PrivatePkcs8KeyDer::from_pem_slice(pem).map_err(other);
+    }
+    let mut keys = PrivatePkcs8KeyDer::pem_slice_iter(pem);
+    let key = keys
+        .next()
+        .ok_or_else(|| other("missing strict chat private key"))?
+        .map_err(other)?;
+    if keys.next().is_some() {
+        return Err(other("expected one strict chat private key"));
+    }
+    der::asn1::AnyRef::from_der(key.secret_pkcs8_der())
+        .map_err(|_| other("invalid or trailing strict chat private key data"))?;
+    Ok(key)
+}
+
 pub(super) enum StationKey {
     Ecdsa(EcdsaKeyPair),
     #[cfg(feature = "experimental-pq-chat")]

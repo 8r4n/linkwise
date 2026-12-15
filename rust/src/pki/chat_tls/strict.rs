@@ -111,7 +111,7 @@ pub(super) fn connection(
 ) -> io::Result<StrictTls> {
     connect(
         spki(local)?,
-        PrivatePkcs8KeyDer::from_pem_slice(key).map_err(other)?,
+        super::super::identity::private_key(true, key)?,
         spki(peer)?,
         callsign,
         caller,

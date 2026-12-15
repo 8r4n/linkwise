@@ -150,3 +150,40 @@ interoperability, historical trust evidence and further negative tests.
 requires independent review, vectors, installed package tests and
 evidence for a named assurance target. [Other applications](https://github.com/8r4n/linkwise/issues/142)
 are outside this native chat experiment.
+
+## Follow-up controls and provider checks
+
+The basic BW500 unpaced control completed in 845 bursts and 1,749.610
+seconds of waveform before processing and gaps. That leaves just 50.4
+seconds of the verification cap. Treat this configuration as unqualified.
+A separate negotiated BW500 control with version 1 P-256 credentials
+and encryption used the same messages. Its single paced call verified
+at 104.203 seconds and completed at 159.707 seconds, with 143.313 seconds
+of waveform in 86 bursts. Both control measurements were made on the
+same experimental CLI binary as the six paced calls. The two wide
+results above apply to the experimental profile only.
+
+We repeated the two-terminal strict exchange with explicit `--encrypt`
+in each direction. Both passed. All four pairings of strict chat with
+classical signed or encrypted clients failed closed in either role.
+A build with only `secure-transfer` refused the new profile. Its 46 CLI
+tests passed. The virtual legacy receipt bench passed with the
+experimental binary, including signed and encrypted disconnects.
+
+Standalone probes used the locked Rust library and [NIST ACVP sample
+files](https://github.com/usnistgov/ACVP-Server/tree/c719d09ba78c58c8a2083f0967c23fafb2e088bc/gen-val/json-files).
+ML-KEM-768 matched 35 decapsulation outputs including five implicit
+rejections and all 20 key decisions. Invalid keys were rejected at use.
+Deterministic encapsulation and key generation were outside this probe.
+ML-DSA-65 matched 25 key-generation cases and six pure, empty-context
+signature verification cases across six sample revisions. Forty-five
+local mutations and 15 mismatched contexts were rejected. These are
+sample checks outside the application. They provide no certification.
+
+The provider accepted trailing zero bytes after valid DER keys in 25
+private and 25 public key tests. The strict application extracts canonical
+public keys from validated certificates. We added a complete DER check
+for the private key at profile load and at TLS reload, with two more
+negative fixtures for a trailing byte and duplicate PKCS#8 blocks.
+The timed data above predates this parser hardening. It remains a record
+of the specified binary.

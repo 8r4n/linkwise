@@ -144,6 +144,16 @@ def check_profiles(cli, folder, binary):
     invalid("leaf-pin", ["peers", peer, "signing_sha256"], wrong)
     invalid("local-pin", ["signing", "sha256"], wrong)
     invalid("private-key", ["signing", "private_key"], peer + ".key")
+    # The provider can accept a valid DER prefix. Both CLI key loads must
+    # reject extra bytes and multiple PKCS#8 objects before provider import.
+    key_pem = (folder / (local + ".key")).read_bytes()
+    der_key = base64.b64decode(b"".join(key_pem.splitlines()[1:-1]), validate=True)
+    (folder / "suffix.key").write_bytes(b"-----BEGIN PRIVATE KEY-----\n"
+                                        + base64.encodebytes(der_key + b"\0")
+                                        + b"-----END PRIVATE KEY-----\n")
+    (folder / "twice.key").write_bytes(key_pem + b"\n" + key_pem)
+    invalid("trailing-der", ["signing", "private_key"], "suffix.key")
+    invalid("multiple-keys", ["signing", "private_key"], "twice.key")
     invalid("identity", ["peers", peer],
             dict(signing_certificate=local + ".pem", signing_sha256=original["signing"]["sha256"],
                  require_encryption=True))

@@ -44,7 +44,8 @@ directory and remove it on normal exit or a handled error.
   both chains, station names and revocation status. The profiles pin the CA
   public key and both leaf certificates by SHA-256.
 * The CLI accepts both profiles and rejects altered policy settings, key,
-  identity and pin mismatches, a classical station key signed by the
+  identity and pin mismatches, trailing DER bytes, duplicate PKCS#8
+  keys, a classical station key signed by the
   ML-DSA CA, key reuse across stations or roles, email-only extended key
   usage and a damaged root signature. A missing, duplicated, expired,
   future-dated or damaged CRL must fail. Revocation must block both local

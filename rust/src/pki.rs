@@ -298,7 +298,7 @@ impl Pki {
             anchors[0].strict.as_ref(),
         )?;
         let key_bytes = read_bounded(&directory.join(&profile.signing.private_key), PEM_LIMIT)?;
-        let key = PrivatePkcs8KeyDer::from_pem_slice(&key_bytes).map_err(other)?;
+        let key = identity::private_key(profile.strict_chat(), &key_bytes)?;
         let signing = StationKey::load(profile.strict_chat(), key.secret_pkcs8_der())?;
         let pki = Self {
             profile,
