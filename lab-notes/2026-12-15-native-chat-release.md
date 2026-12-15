@@ -160,9 +160,19 @@ No preview installer contains this follow-up.
 A second retest used the actual [Ubuntu ARM64 CI installer from #164](https://github.com/8r4n/linkwise/actions/runs/49541928815/artifacts/16880898352).
 Its client hash is identical to the preview. Its modem hash is
 `e44ec7102fa8545e265e19bdb56f1a7ca3833ac1d3d5f24abb3aeb07d1e4f367`.
-The [six late reply cases](evidence/2026-12-15-pq-preview/query-package-replies.csv)
-passed with that pair, including both BW500
-calls in under 298 seconds to a signed receipt.
+The [packaged pair completed all 18 calls](evidence/2026-12-15-pq-preview/query-package-replies.csv)
+across the three erasure schedules, two calling roles and three widths.
+All 54 messages, 54 modem acknowledgments and 18 signed receipts passed
+their checks. Both BW500 late reply cases reached a signed receipt in
+under 298 seconds. All final DATA gaps were zero.
+
+The [plan](evidence/2026-12-15-pq-preview/query-package-plan.json)
+records the private loader wrapper hashes, waveform inputs and test order.
+Run the [virtual bench](../tools/test-pq-bw.md) with the same grid,
+tone profile and pacing as the preview, using the packaged pair from
+the follow-up. The series ran from 12:51:39 to 13:10:20 UTC with up
+to four concurrent pairs. Input hashes matched again at the end. This
+retest covers the specified erasures on one operating system and CPU.
 
 ## Provider and assurance boundary
 
