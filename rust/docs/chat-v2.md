@@ -79,3 +79,10 @@ verification. TLS mode carries signed application records inside TLS.
 A receipt cannot complete a handshake, replace a text proof or trigger
 a downgrade. No text compression is negotiated in protected mode.
 Certificate enrollment remains a separate certificate-only protocol.
+
+The protected handshake has a separate timer from dialing. Receiving
+DATA or observing the modem acknowledge additional bytes extends the
+inactivity deadline to 120 seconds. Identical buffer notices do not
+count as progress. A 30-minute absolute deadline bounds verification,
+including inline TLS setup. A later in-call encryption request starts
+a fresh bounded interval. No timeout permits plaintext fallback.

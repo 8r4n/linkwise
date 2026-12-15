@@ -65,6 +65,34 @@ const DATA_TAIL_WAIT: Duration = Duration::from_millis(250);
 #[cfg(feature = "secure-transfer")]
 const REVOCATION_REFRESH: Duration = Duration::from_secs(30);
 
+// A paced BW500 proof can span many DATA frames. Bound both an idle
+// exchange and the total time a peer can occupy a handshake.
+#[cfg(feature = "secure-transfer")]
+struct VerificationTimer {
+    idle: Instant,
+    limit: Instant,
+}
+
+#[cfg(feature = "secure-transfer")]
+impl VerificationTimer {
+    fn new(now: Instant) -> Self {
+        Self {
+            idle: now + SEND_WAIT,
+            limit: now + Duration::from_secs(30 * 60),
+        }
+    }
+
+    fn expired(&self, now: Instant) -> bool {
+        now >= self.idle || now >= self.limit
+    }
+
+    fn progress(&mut self, now: Instant) {
+        if !self.expired(now) {
+            self.idle = now + SEND_WAIT;
+        }
+    }
+}
+
 pub async fn run(args: &[OsString]) -> Result<(), Failure> {
     if args.len() == 1 && (args[0] == "--help" || args[0] == "-h") {
         return writeln!(io::stdout().lock(), "{HELP}").map_err(Failure::operation);
@@ -213,7 +241,7 @@ struct Chat {
     #[cfg(feature = "secure-transfer")]
     pki: Option<pki_chat::Session>,
     #[cfg(feature = "secure-transfer")]
-    pki_deadline: Option<Instant>,
+    pki_deadline: Option<VerificationTimer>,
     #[cfg(feature = "secure-transfer")]
     pki_recheck_at: Option<Instant>,
     #[cfg(feature = "secure-transfer")]
@@ -430,7 +458,7 @@ impl Chat {
                     self.reject_pki(index, error);
                     return Ok(());
                 }
-                self.pki_deadline = Some(Instant::now() + LINK_WAIT);
+                self.pki_deadline = Some(VerificationTimer::new(Instant::now()));
                 self.pki_recheck_at = Some(Instant::now() + REVOCATION_REFRESH);
             }
             if self.varac.is_some() {
@@ -481,6 +509,10 @@ impl Chat {
             if acknowledged > 0 {
                 *remaining = remaining.saturating_sub(acknowledged);
                 *deadline = Instant::now() + SEND_WAIT;
+                #[cfg(feature = "secure-transfer")]
+                if let Some(timer) = &mut self.pki_deadline {
+                    timer.progress(Instant::now());
+                }
                 if matches!(self.payload, Payload::File) {
                     self.files.progress();
                 }
@@ -602,6 +634,11 @@ impl Chat {
             let peer = self.view.windows[index].peer.clone();
             #[cfg(feature = "secure-transfer")]
             if let Some(pki) = &mut self.pki {
+                if !bytes.is_empty()
+                    && let Some(timer) = &mut self.pki_deadline
+                {
+                    timer.progress(Instant::now());
+                }
                 let mut error = None;
                 let decoded = self.decoder.push(bytes, |record| {
                     if error.is_none() {
@@ -628,7 +665,7 @@ impl Chat {
                 let verified = pki.verified();
                 if pki.upgrading() {
                     self.pki_deadline
-                        .get_or_insert_with(|| Instant::now() + LINK_WAIT);
+                        .get_or_insert_with(|| VerificationTimer::new(Instant::now()));
                 } else if verified || pki.enrollment_ready() {
                     self.pki_deadline = None;
                 }
@@ -1183,7 +1220,7 @@ impl Chat {
             match pki.request_encryption() {
                 Ok(message) => {
                     self.pki_deadline
-                        .get_or_insert_with(|| Instant::now() + LINK_WAIT);
+                        .get_or_insert_with(|| VerificationTimer::new(Instant::now()));
                     self.view.log(index, message);
                 }
                 Err(error @ pki_chat::Failure::Input(_)) => {
@@ -1398,7 +1435,7 @@ async fn terminal_session(
                     }
                 }
                 #[cfg(feature = "secure-transfer")]
-                if chat.pki_deadline.is_some_and(|deadline| now >= deadline)
+                if chat.pki_deadline.as_ref().is_some_and(|timer| timer.expired(now))
                     && let Some(index) = chat.link.window()
                 {
                     let upgrading = chat.pki.as_ref().is_some_and(|pki| pki.upgrading());
@@ -1557,6 +1594,36 @@ async fn terminal_session(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(feature = "secure-transfer")]
+    #[test]
+    fn paced_verification_needs_real_progress_and_keeps_an_absolute_deadline() {
+        let start = Instant::now();
+        let at = |seconds| start + Duration::from_secs(seconds);
+        let mut timer = VerificationTimer::new(start);
+        assert!(!timer.expired(at(91)));
+        timer.progress(at(60));
+        timer.progress(at(150));
+        assert!(!timer.expired(at(207)));
+        assert!(timer.expired(at(270)));
+        timer.progress(at(271));
+        assert!(timer.expired(at(271)));
+
+        let mut timer = VerificationTimer::new(start);
+        for t in (60..=1800).step_by(60) {
+            timer.progress(at(t));
+        }
+        assert!(!timer.expired(at(1799)));
+        assert!(timer.expired(at(1800)));
+
+        let mut chat = Chat::new();
+        chat.pki_deadline = Some(VerificationTimer::new(start));
+        chat.pending = Some((8, 8, at(120)));
+        chat.notice("AA1AA", "BUFFER 8").unwrap();
+        assert_eq!(chat.pki_deadline.as_ref().unwrap().idle, at(120));
+        chat.notice("AA1AA", "BUFFER 4").unwrap();
+        assert!(chat.pki_deadline.as_ref().unwrap().idle >= at(120));
+    }
 
     #[test]
     fn final_data_after_disconnect_stays_with_the_old_peer() {

@@ -4,9 +4,10 @@ r"""Exercise shared PKI with Winlink mail and interactive BW500 chat.
 Run on a POSIX host with Python 3, openssl on PATH, a secure-transfer build
 of Linkwise, linkwise-modemd, and the BW500 level 4 fixture. For example,
 
+    profile=$(python3 tools/fetch-modem-profile.py)
     python3 tools/test-pki.py rust/target/debug/linkwise \
         rust/target/debug/linkwise-modemd \
-        reference/vara/fixtures/level4/bw500-level4.json --receipts-only
+        "$profile" --receipts-only
 
 This focused run issues temporary credentials and verifies signed and TLS
 chat through two real CLI sessions over loopback virtual audio. It checks
@@ -32,6 +33,10 @@ from pathlib import Path
 
 CHAT = runpy.run_path(str(Path(__file__).with_name("test-varac-chat.py")))
 CALLS = ("KN6MQS", "BB2BB")
+# A loaded ARM host may spend over 90 seconds exchanging certificates
+# across simulated BW500. Keep each bench wait bounded.
+CHAT_WAIT = 150
+TLS_WAIT = 360
 
 
 def run(*args, cwd=None, check=True, input=None):
@@ -186,17 +191,24 @@ def chat_stations(stack, args, options):
             for call, port, flags in zip(CALLS, ports, options)]
 
 
+def wait_for_chat_queue(terminal, encrypted, *, listening=False):
+    # Verification and peer delivery can precede the local BUFFER 0 report.
+    # This exact status excludes both TX pending and a pending TLS upgrade.
+    mode = "encrypted" if encrypted else "signed"
+    listen, peer = ("on", CALLS[0]) if listening else ("off", CALLS[1])
+    terminal.expect(f"connected {peer} | listen {listen} | verified, {mode}", seconds=CHAT_WAIT)
+
+
 def encrypted_disconnect(args, configs, a, b, transcript):
     # JSON escaping and the signature envelope force a second TLS wire chunk.
     # Submit both lines together so the call must drain before disconnecting.
     text = 'Drain check ' + '"' * 960 + ' complete'
-    a.expect(f"connected {CALLS[1]} | listen off | verified, encrypted")
     a.enter(text + "\r/disconnect")
     a.expect("draining | listen off | TX pending")
-    a.expect("Modem acknowledged queued text #2", seconds=180)
+    a.expect("Modem acknowledged queued text #2", seconds=TLS_WAIT)
     a.expect(f"{CALLS[1]} left the chat")
     a.expect("Delivery unconfirmed. Nothing will be resent.")
-    b.expect(f"<{CALLS[0]:9} |E> Drain check", seconds=90)
+    b.expect(f"<{CALLS[0]:9} |E> Drain check", seconds=CHAT_WAIT)
     b.expect(f"{CALLS[0]} disconnected")
     proof = configs[1].parent / "drain-proof.json"
     b.enter(f"/proof {proof}")
@@ -217,20 +229,20 @@ def chat(args, configs, encrypted, *, receipts=False):
         b.enter("/listen on")
         b.expect("Listening enabled")
         a.enter(f"/connect {CALLS[1]}")
-        a.expect(f"Verified peer: {CALLS[1]}", seconds=90)
-        b.expect(f"Verified peer: {CALLS[0]}", seconds=90)
+        a.expect(f"Verified peer: {CALLS[1]}", seconds=CHAT_WAIT)
+        b.expect(f"Verified peer: {CALLS[0]}", seconds=CHAT_WAIT)
         a.expect(f"{CALLS[1]} joined the chat (verified)")
         b.expect(f"{CALLS[0]} joined the chat (verified)")
         if encrypted:
             for terminal in (a, b):
-                terminal.expect("Encryption enabled.", seconds=90)
-            a.expect(f"connected {CALLS[1]} | listen off | verified, encrypted")
+                terminal.expect("Encryption enabled.", seconds=TLS_WAIT)
+        wait_for_chat_queue(a, encrypted)
         indicator = "|E" if encrypted else "|V"
         a.enter("First authenticated line")
         a.expect(f"<{CALLS[0]:9} {indicator}> First authenticated line")
         if receipts:
-            a.expect("Modem acknowledged queued text #1", seconds=90)
-        b.expect(f"<{CALLS[0]:9} {indicator}> First authenticated line", seconds=90)
+            a.expect("Modem acknowledged queued text #1", seconds=CHAT_WAIT)
+        b.expect(f"<{CALLS[0]:9} {indicator}> First authenticated line", seconds=CHAT_WAIT)
         proof = configs[1].parent / ("encrypted-chat-proof.json" if encrypted else "signed-chat-proof.json")
         b.enter(f"/proof {proof}")
         b.expect("Saved signed message")
@@ -248,10 +260,11 @@ def chat(args, configs, encrypted, *, receipts=False):
         proof.write_text(json.dumps(stored))
         rejected = run(args.cli, "pki", "verify-chat", configs[1], proof, check=False)
         assert rejected.returncode != 0 and not rejected.stdout
+        wait_for_chat_queue(b, encrypted, listening=True)
         b.enter("Authenticated reply")
         if receipts:
-            b.expect("Modem acknowledged queued text #1", seconds=90)
-        a.expect(f"<{CALLS[1]:9} {indicator}> Authenticated reply", seconds=90)
+            b.expect("Modem acknowledged queued text #1", seconds=CHAT_WAIT)
+        a.expect(f"<{CALLS[1]:9} {indicator}> Authenticated reply", seconds=CHAT_WAIT)
         if receipts:
             a.expect("Peer received through #1")
             reply_proof = proof.with_name("reply-" + proof.name)
@@ -262,9 +275,12 @@ def chat(args, configs, encrypted, *, receipts=False):
             assert reply["message"]["transcript"] == record["message"]["transcript"]
             assert reply["message"]["text"] == "Authenticated reply"
             assert reply["message"]["through"] == 1
+            wait_for_chat_queue(a, encrypted)
             a.enter("/ack")
             a.expect("Receipt queued")
-            b.expect("Peer received through #1", seconds=90)
+            wait_for_chat_queue(a, encrypted)
+            b.expect("Peer received through #1", seconds=CHAT_WAIT)
+            wait_for_chat_queue(b, encrypted, listening=True)
             b.enter("/ack")
             b.expect("No receipt due")
         if receipts and encrypted:
@@ -291,14 +307,15 @@ def rejected_chat(args, configs, encrypted):
         b.expect("Listening enabled")
         a.enter(f"/connect {CALLS[1]}")
         if encrypted:
-            b.expect(f"<{CALLS[0]:9} |F> Encryption failed", seconds=90)
+            b.expect(f"<{CALLS[0]:9} |F> Encryption failed", seconds=CHAT_WAIT)
         else:
             # Native v2 sends its unsigned hello before allowing user text.
-            b.expect(f"<{CALLS[0]:9} |X> Verification failed", seconds=90)
+            b.expect(f"<{CALLS[0]:9} |X> Verification failed", seconds=CHAT_WAIT)
             b.expect("peer sent an unsigned record")
         b.expect("Disconnected")
         b.quit()
-    print("chat: rejected mismatched encryption mode" if encrypted else "chat: rejected unsigned hello")
+    print("chat: rejected mismatched encryption mode" if encrypted else "chat: rejected unsigned hello",
+          flush=True)
 
 
 def chat_encryption_upgrade(args, configs, provisioned):
@@ -308,15 +325,16 @@ def chat_encryption_upgrade(args, configs, provisioned):
         b.enter("/listen on")
         b.expect("Listening enabled")
         a.enter(f"/connect {CALLS[1]}")
-        a.expect(f"Verified peer: {CALLS[1]}", seconds=90)
-        b.expect(f"Verified peer: {CALLS[0]}", seconds=90)
+        a.expect(f"Verified peer: {CALLS[1]}", seconds=CHAT_WAIT)
+        b.expect(f"Verified peer: {CALLS[0]}", seconds=CHAT_WAIT)
+        wait_for_chat_queue(a, False)
         a.enter("Signed before the upgrade")
         a.expect(f"<{CALLS[0]:9} |V> Signed before the upgrade")
-        b.expect(f"<{CALLS[0]:9} |V> Signed before the upgrade", seconds=90)
-        a.expect(f"connected {CALLS[1]} | listen off | verified, signed")
+        b.expect(f"<{CALLS[0]:9} |V> Signed before the upgrade", seconds=CHAT_WAIT)
+        wait_for_chat_queue(a, False)
         a.enter("/encrypt")
         if provisioned:
-            b.expect("Peer requested encryption.", seconds=90)
+            b.expect("Peer requested encryption.", seconds=CHAT_WAIT)
             a.enter("Held until the upgrade")
             a.expect("Text kept as draft.")
             b.enter("/encrypt")
@@ -324,13 +342,13 @@ def chat_encryption_upgrade(args, configs, provisioned):
             algorithm = ("P-256 + ML-KEM-768" if profile.get("chat_key_exchange") == "p256_mlkem768"
                          else "P-256")
             for terminal in (a, b):
-                terminal.expect(f"Encryption enabled. TLS 1.3 with {algorithm}.", seconds=90)
-            a.expect(f"connected {CALLS[1]} | listen off | verified, encrypted")
+                terminal.expect(f"Encryption enabled. TLS 1.3 with {algorithm}.", seconds=TLS_WAIT)
+            wait_for_chat_queue(a, True)
             a.enter("")
-            b.expect(f"<{CALLS[0]:9} |E> Held until the upgrade", seconds=90)
-            b.expect(f"connected {CALLS[0]} | listen on | verified, encrypted")
+            b.expect(f"<{CALLS[0]:9} |E> Held until the upgrade", seconds=CHAT_WAIT)
+            wait_for_chat_queue(b, True, listening=True)
             b.enter("Encrypted reply")
-            a.expect(f"<{CALLS[1]:9} |E> Encrypted reply", seconds=90)
+            a.expect(f"<{CALLS[1]:9} |E> Encrypted reply", seconds=CHAT_WAIT)
             a.enter("/disconnect")
         else:
             a.expect(f"<{CALLS[1]:9} |F> Encryption failed")
@@ -354,7 +372,7 @@ def reject_classical_downgrade(args, configs):
         b.enter("/listen on")
         b.expect("Listening enabled")
         a.enter(f"/connect {CALLS[1]}")
-        b.expect(f"<{CALLS[0]:9} |F> Encryption failed", seconds=90)
+        b.expect(f"<{CALLS[0]:9} |F> Encryption failed", seconds=CHAT_WAIT)
         b.expect(" | idle | ")
         b.quit()
     print("chat: hybrid TLS rejected a classical-only peer")
@@ -394,13 +412,13 @@ def enrollment(args, root):
         b.expect("Listening enabled")
         a.enter(f"/connect {CALLS[1]}")
         for terminal in (a, b):
-            terminal.expect("Enrollment ready.", seconds=90)
+            terminal.expect("Enrollment ready.", seconds=CHAT_WAIT)
         b.enter("/cert accept")
         b.expect("use /cert inspect and compare fingerprints")
         offer = "/cert offer --encrypt" if encrypted else "/cert offer"
         for sender, receiver, sender_call in ((a, b, CALLS[0]), (b, a, CALLS[1])):
             sender.enter(offer)
-            receiver.expect(f"Certificate offer from {sender_call}.", seconds=90)
+            receiver.expect(f"Certificate offer from {sender_call}.", seconds=CHAT_WAIT)
             receiver.enter("/cert inspect")
             receiver.expect("Offered signing certificate SHA-256")
             if encrypted:
@@ -460,9 +478,9 @@ def rejected_enrollment(args, configs):
         b.expect("Listening enabled")
         a.enter(f"/connect {CALLS[1]}")
         for terminal in (a, b):
-            terminal.expect("Enrollment ready.", seconds=90)
+            terminal.expect("Enrollment ready.", seconds=CHAT_WAIT)
         b.enter("/cert offer")
-        a.expect(f"<{CALLS[1]:9} |X> Verification failed", seconds=90)
+        a.expect(f"<{CALLS[1]:9} |X> Verification failed", seconds=CHAT_WAIT)
         a.expect("UnknownIssuer")
         a.expect(" | idle | ")
         a.quit()
@@ -481,8 +499,8 @@ def revocation_refresh(args, directory, configs):
         b.enter("/listen on")
         b.expect("Listening enabled")
         a.enter(f"/connect {CALLS[1]}")
-        a.expect(f"{CALLS[1]} joined the chat (verified)", seconds=90)
-        b.expect(f"{CALLS[0]} joined the chat (verified)", seconds=90)
+        a.expect(f"{CALLS[1]} joined the chat (verified)", seconds=CHAT_WAIT)
+        b.expect(f"{CALLS[0]} joined the chat (verified)", seconds=CHAT_WAIT)
         run("openssl", "ca", "-config", "ca.conf", "-revoke", f"{CALLS[1]}-sign.pem", cwd=directory)
         run("openssl", "ca", "-gencrl", "-config", "ca.conf", "-out", "fresh.crl", cwd=directory)
         (directory / "fresh.crl").replace(watched)

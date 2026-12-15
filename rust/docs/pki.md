@@ -316,6 +316,13 @@ Point `OPENSSL_CONF` to the approved provider configuration with
 }
 ~~~
 
+To require encryption from the first line on a virtual bench, start
+**both** clients with `linkwise chat --pki FILE --encrypt YOURCALL`.
+Selecting the hybrid group configures key exchange for an encrypted
+call. A signed call can otherwise begin in cleartext. Wait for the
+exact hybrid TLS notice at both ends before submitting text. A plain
+`|E` marker alone cannot identify which group was negotiated.
+
 Run `linkwise pki check FILE` before connecting. Linkwise checks the
 OpenSSL library and FIPS provider versions, verifies approved-mode
 configuration and runs the provider self-tests. The TLS connection
@@ -327,7 +334,9 @@ reports `TLS 1.3 with P-256 + ML-KEM-768` when the channel is ready.
 The hybrid group protects session key establishment. Station identity
 uses ECDSA certificates. This setting applies to live chat.
 Use the security policy to qualify the installed provider and operating
-environment for deployments with CMVP requirements.
+environment for deployments with CMVP requirements. A successful
+handshake or provider mode flag cannot establish deployment validation.
+See [the ARM64 qualification checklist](https://github.com/8r4n/linkwise/issues/135).
 
 [openssl-fips]: https://csrc.nist.gov/projects/cryptographic-module-validation-program/certificate/5586
 

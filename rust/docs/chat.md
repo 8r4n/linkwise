@@ -18,7 +18,8 @@ linkwise chat YOURCALL
 The modem starts with listening off in chat. To receive a direct call, enter
 `/listen on`. To originate one, enter `/connect PEERCALL`. Once the peer
 window opens, wait for `Chat v2 ready` before typing a line and pressing
-Enter. With `--pki`, wait for the verified peer notice. Use the current
+Enter. With `--pki`, wait for the verified peer notice and let `TX pending`
+clear. With `--encrypt`, check for `verified, encrypted`. Use the current
 client at both ends. Ordinary Linkwise calls now require v2. Earlier
 native clients cannot join. To call a VarAC operator, start the client in
 [VarAC text mode](#chat-with-a-varac-operator) before connecting.
@@ -230,7 +231,8 @@ The latter needs OpenSSL on PATH for temporary test credentials.
 | --- | --- |
 | Modem setup fails | Confirm the callsign, BW500 mode, and both command and DATA ports. If overriding the defaults, pass both ports as `linkwise chat YOURCALL COMMAND_PORT DATA_PORT`. |
 | Modem is occupied | Exit the existing chat or mail RF client. One client holds the paired local ports at a time. SMTP and IMAP services can run independently of that RF session. |
-| Call times out | Check the peer's listen setting, the audio route, and the station configurations. The client aborts a call after 90 seconds. |
+| Call times out | Check the peer's listen setting, the audio route, and the station configurations. The client abandons an unanswered modem call after 90 seconds. |
+| Verification takes several minutes | The signed proof and TLS handshake can span many BW500 frames. A new DATA fragment or a decrease in the modem queue extends the idle deadline. Verification ends after 120 seconds without progress or 30 minutes in total. |
 | Stock VarAC reply stays queued after sign-on | In the tested Linkwise-originated call, a follow-up text line opened a new transmit turn and allowed the queued reply to arrive. |
 | Pending output followed by link loss | Delivery is unconfirmed. Reconnect and resend manually if appropriate. |
 | Disconnect takes too long | The client allows 120 seconds without transmit acknowledgment progress while draining, then 30 seconds for the modem to disconnect. It requests an abort if either deadline expires. |
