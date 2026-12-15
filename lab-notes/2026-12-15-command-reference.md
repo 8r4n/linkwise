@@ -54,3 +54,21 @@ remains open. The [system service audio lock](https://github.com/8r4n/linkwise/i
 limits Linux two-way service startup. The installation guides describe a
 user service and foreground alternative. The configuration check alone
 cannot demonstrate access to the audio lock.
+
+## Debian dependency check
+
+After the export correction, the [amd64](https://github.com/8r4n/linkwise/actions/runs/49552697656/job/152570919211)
+and [arm64](https://github.com/8r4n/linkwise/actions/runs/49552697656/job/152570919992)
+jobs both reached the application build dependencies. Neither could
+resolve the base64 0.22 default feature. Debian unstable now ships
+[0.23.1](https://packages.debian.org/sid/librust-base64-dev) while the
+review snapshot and MCP stack still use 0.22. The compatibility recipe
+under [#169](https://github.com/8r4n/linkwise/issues/169) supplies the
+older API in a separately named package alongside the distribution library.
+The project installers use their existing Cargo lockfile.
+
+Local checks matched the 0.22.1 crate and Debian 0.22.1-3 packaging
+digests in the [preparation script](../packaging/debian-deps/prepare.sh).
+The four Debian test patches applied without fuzz. These checks do not
+establish package coinstallation, the isolated source build or the
+installed tests. The Debian CI jobs test those steps on both architectures.

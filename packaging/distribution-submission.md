@@ -43,7 +43,11 @@ The [December 4 crate inventory](distribution-dependencies.tsv) compared 119 nor
 | Remote-control protocol (MCP) | Debian’s rmcp 3.10.0 and its macros passed the real stdio shadow-session test, including guarded radio controls. | On December 11, Ubuntu arm64 proposed supplied rmcp 3.10.0-2 and its macros. The offline build and installed-package test passed with 30 proposed Rust packages and the three Debian crate candidates. Recheck the release pocket after migration. [Package versions and APT settings](ubuntu-deps/README.md) |
 | Pinning regression | The build retains the pin-project-lite 0.2.19 minimum. The local `0.2.19-1~linkwise1` candidate passed its stable tests and rejected the three upstream pinned-drop regression examples. Debian and Ubuntu publish 0.2.17. | Request an update from the existing Debian maintainer. [Debian tracker](https://tracker.debian.org/pkg/rust-pin-project-lite) · [Upstream changelog](https://github.com/taiki-e/pin-project-lite/blob/v0.2.19/CHANGELOG.md) |
 
-The [three crate recipes and reproduction steps](debian-deps/README.md) cover Hound, mail-builder and pin-project-lite. Each candidate has an unsigned source package, an arm64 binary and test evidence. The Debian Rust team uses separate debcargo-conf merge requests and sponsorship markers for library crates. Its guidance reserves the WNPP ITP for applications such as Linkwise. The December 4 check found no open Hound or mail-builder WNPP request and no open pin-project-lite update bug. Recheck the trackers immediately before filing. [Debian Rust team workflow](https://wiki.debian.org/Teams/RustPackaging)
+The [local recipes](debian-deps/README.md) include a fourth, versioned
+base64 0.22 compatibility package for the [unstable transition](https://github.com/8r4n/linkwise/issues/169).
+It is separate from the three Debian Rust proposals described here.
+
+The three submissions cover Hound, mail-builder and pin-project-lite. Each candidate has an unsigned source package, an arm64 binary and test evidence. The Debian Rust team uses separate debcargo-conf merge requests and sponsorship markers for library crates. Its guidance reserves the WNPP ITP for applications such as Linkwise. The December 4 check found no open Hound or mail-builder WNPP request and no open pin-project-lite update bug. Recheck the trackers immediately before filing. [Debian Rust team workflow](https://wiki.debian.org/Teams/RustPackaging)
 
 Each patch applies separately to the Debian Rust team’s [debcargo-conf revision 7276365](https://salsa.debian.org/rust-team/debcargo-conf/-/tree/72763651024cd11faf442a2f6a0008624ae3e1cd). All three applied cleanly and produced arm64 packages in Debian unstable. Apply one patch per branch with `git am`, then open the corresponding Salsa merge request. Hound and mail-builder include a request for sponsorship. The pin-project-lite patch preserves the existing uploaders and changelog.
 
@@ -55,7 +59,7 @@ Each patch applies separately to the Debian Rust team’s [debcargo-conf revisio
 
 Fedora previously retired CPAL and Hound. A later Hound reviewer raised the redistribution rights of the WAV test files. The candidate vendor filter excludes them. Coordinate with the prior maintainer on a re-review or unretirement before opening another request. [Fedora Hound review history](https://bugzilla.redhat.com/show_bug.cgi?id=2447797)
 
-After the three crates enter Debian unstable, rerun `apt-get -s build-dep .` and build the source in a fresh chroot with only the public archive enabled. Repeat for Ubuntu when rmcp 3.10 and the crate changes become available there. [Debian Rust packaging policy](https://rust-team.pages.debian.net/book/policy.html)
+After the three crates enter Debian unstable and the base64 dependencies resolve from the archive, rerun `apt-get -s build-dep .` and build the source in a fresh chroot with only the public archive enabled. Repeat for Ubuntu when rmcp 3.10 and the crate changes become available there. [Debian Rust packaging policy](https://rust-team.pages.debian.net/book/policy.html)
 
 ## What has been tested
 

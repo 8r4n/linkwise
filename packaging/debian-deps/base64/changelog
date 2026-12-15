@@ -1,0 +1,6 @@
+rust-base64-0.22 (0.22.1-1~linkwise1) UNRELEASED; urgency=medium
+
+  * Build the 0.22 API alongside unstable's 0.23 library.
+  * Reuse the test patches from Debian rust-base64 0.22.1-3.
+
+ -- 8r4n <linkwise.dev@gmail.com>  Tue, 15 Dec 2026 13:46:00 +0000
