@@ -86,7 +86,7 @@ impl User {
         self.0.as_ptr().cast_mut().cast()
     }
 
-    fn private(&self, file: &File, directory: bool) -> io::Result<Private> {
+    fn private(&self, file: &File, directory: bool, stage: &str) -> io::Result<Private> {
         let (mut owner, mut acl, mut descriptor) = (null_mut(), null_mut(), null_mut());
         // SAFETY: the descriptor owns the SID, ACL and ACE pointers returned
         // by Windows. Read them only on success and free the descriptor once.
@@ -103,42 +103,61 @@ impl User {
             )
         };
         if result != ERROR_SUCCESS {
-            return Err(io::Error::from_raw_os_error(result as i32));
+            let error = io::Error::from_raw_os_error(result as i32);
+            return Err(io::Error::new(
+                error.kind(),
+                format!("strict chat {stage} ACL read failed: {error}"),
+            ));
         }
+        let descriptor = Private(descriptor);
+        let rejected = |reason: &str| {
+            other(format!(
+                "strict chat {stage} requires a private current-user ACL ({reason})"
+            ))
+        };
         let mut ace = null_mut();
         let (mut control, mut revision) = (0, 0);
         // Accept only one simple, full-control allow entry for this user.
-        // The private directory must protect its DACL and pass it to children.
-        // SAFETY: validate the ACL, type and variable-sized entry before
-        // accessing the SID. All pointers remain live through the comparisons.
-        let allowed = unsafe {
-            !owner.is_null()
-                && EqualSid(self.sid(), owner) != 0
-                && !acl.is_null()
-                && IsValidAcl(acl) != 0
-                && (*acl).AceCount == 1
-                && GetSecurityDescriptorControl(descriptor, &mut control, &mut revision) != 0
-                && (!directory || control & SE_DACL_PROTECTED != 0)
-                && GetAce(acl, 0, &mut ace) != 0
-                && {
-                    let header = *ace.cast::<ACE_HEADER>();
-                    u32::from(header.AceType) == ACCESS_ALLOWED_ACE_TYPE
-                        && usize::from(header.AceSize)
-                            == offset_of!(ACCESS_ALLOWED_ACE, SidStart)
-                                + GetLengthSid(self.sid()) as usize
-                        && (!directory
-                            || u32::from(header.AceFlags)
-                                == (OBJECT_INHERIT_ACE | CONTAINER_INHERIT_ACE))
-                        && (*ace.cast::<ACCESS_ALLOWED_ACE>()).Mask == FILE_ALL_ACCESS
-                        && EqualSid(
-                            self.sid(),
-                            ace.byte_add(offset_of!(ACCESS_ALLOWED_ACE, SidStart)),
-                        ) != 0
-                }
-        };
-        let descriptor = Private(descriptor);
-        if !allowed {
-            return Err(other("strict chat requires a private current-user ACL"));
+        // Keep failures specific to the object and check, without logging SIDs.
+        // SAFETY: the descriptor owns the pointers until it is dropped. Validate
+        // the ACL, type and variable-sized entry before accessing the SID.
+        unsafe {
+            if owner.is_null() || EqualSid(self.sid(), owner) == 0 {
+                return Err(rejected("owner mismatch"));
+            }
+            if acl.is_null() || IsValidAcl(acl) == 0 {
+                return Err(rejected("missing or invalid DACL"));
+            }
+            if (*acl).AceCount != 1 {
+                return Err(rejected("expected exactly one access entry"));
+            }
+            if GetSecurityDescriptorControl(descriptor.0, &mut control, &mut revision) == 0 {
+                return Err(rejected("invalid descriptor control"));
+            }
+            if directory && control & SE_DACL_PROTECTED == 0 {
+                return Err(rejected("directory DACL is unprotected"));
+            }
+            if GetAce(acl, 0, &mut ace) == 0 || ace.is_null() {
+                return Err(rejected("unreadable access entry"));
+            }
+            let header = *ace.cast::<ACE_HEADER>();
+            let offset = offset_of!(ACCESS_ALLOWED_ACE, SidStart);
+            if u32::from(header.AceType) != ACCESS_ALLOWED_ACE_TYPE
+                || usize::from(header.AceSize) != offset + GetLengthSid(self.sid()) as usize
+            {
+                return Err(rejected("expected a simple user allow entry"));
+            }
+            if directory
+                && u32::from(header.AceFlags) != (OBJECT_INHERIT_ACE | CONTAINER_INHERIT_ACE)
+            {
+                return Err(rejected("expected directory inheritance flags OI and CI"));
+            }
+            if (*ace.cast::<ACCESS_ALLOWED_ACE>()).Mask != FILE_ALL_ACCESS {
+                return Err(rejected("expected full control"));
+            }
+            if EqualSid(self.sid(), ace.byte_add(offset)) == 0 {
+                return Err(rejected("access entry user mismatch"));
+            }
         }
         Ok(descriptor)
     }
@@ -279,7 +298,7 @@ fn directories(dir: &Path, user: &User) -> io::Result<(Vec<File>, Private)> {
         verify_object(&file, true)?;
         held.push(file);
     }
-    let descriptor = user.private(held.last().ok_or_else(invalid)?, true)?;
+    let descriptor = user.private(held.last().ok_or_else(invalid)?, true, "state directory")?;
     Ok((held, descriptor))
 }
 
@@ -295,7 +314,7 @@ fn commit(
     let mut file =
         tempfile::Builder::new().make_in(dir, |path| descriptor.exclusive(path, true))?;
     verify_object(file.as_file(), false)?;
-    user.private(file.as_file(), false)?;
+    user.private(file.as_file(), false, "temporary file")?;
     file.write_all(&bytes)?;
     file.as_file().sync_all()?;
     // Close the exclusive temp handle before the same-directory NTFS rename.
@@ -324,7 +343,7 @@ pub(super) fn locked(
     let name = dir.join(format!("station-{call}.json"));
     let lock = descriptor.exclusive(&dir.join(format!("station-{call}.lock")), false)?;
     verify_object(&lock, false)?;
-    user.private(&lock, false)?;
+    user.private(&lock, false, "lock file")?;
     let saved = match File::options()
         .read(true)
         .share_mode(FILE_SHARE_READ)
@@ -333,7 +352,7 @@ pub(super) fn locked(
     {
         Ok(file) => {
             verify_object(&file, false)?;
-            user.private(&file, false)?;
+            user.private(&file, false, "state file")?;
             Some(Record::read(file, call)?)
         }
         Err(e) if e.raw_os_error() == Some(ERROR_FILE_NOT_FOUND as i32) => None,

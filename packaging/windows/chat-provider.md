@@ -18,6 +18,30 @@ LLVM on PATH. Set `LIBCLANG_PATH` to the directory containing the native
 `clang-cl`. See the [AWS-LC Windows requirements](https://aws.github.io/aws-lc-rs/requirements/windows.html).
 The preview workflow uses Inno Setup 6.7.3.
 
+On ARM64 only, use PowerShell 7.3 or newer, a native ARM64 host and
+target shell, native LLVM, Perl, Windows tar and an empty build directory.
+Use a trusted, disposable worker with a short TEMP path, network access
+to GitHub and crates.io, and no inherited compiler or provider overrides.
+Prepare the provider once per clean checkout, before running the packager.
+
+~~~powershell
+pwsh -NoProfile -File tools/build-windows-arm64-provider.ps1
+if ($LASTEXITCODE -ne 0) { throw 'Provider build failed' }
+~~~
+
+The [builder](../../tools/build-windows-arm64-provider.ps1) verifies the size
+and SHA-256 of the [AWS-LC v5.17.0](https://github.com/aws/aws-lc/releases/tag/v5.17.0)
+source archive and installs locked bindgen-cli 0.73.2 in its own temporary
+directory. It builds a shared Release library with FIPS enabled, generates
+Rust bindings, checks the ARM64 PE header and runs the upstream test_fips
+program with the installed DLL. A successful run writes the revision marker,
+license and notices inside `rust/target/linkwise-aws-lc-arm64`. The packager
+checks this prefix, the module version, startup check, import and bindings.
+The build trusts the worker, its tools and its files. Discard the temporary
+directory and worker after the build. After an interrupted build, start in
+a fresh checkout. A missing prerequisite, upstream archive change or failed
+test stops the build. Do not substitute a DLL from PATH.
+
 From the repository root, adjust the compiler path for your installation.
 
 ```powershell
@@ -40,12 +64,20 @@ A different module layout or mismatched import stops packaging. Signed
 builds sign and verify both programs and the DLL before the staged
 capability check. The check uses only System32 on PATH.
 
-Setup installs one versioned `aws_lc_fips_*_crypto.dll` beside
-`linkwise.exe` in Program Files. The installed `docs\chat-provider.json`
+Setup installs one provider beside `linkwise.exe` in Program Files.
+x64 uses the locked crate’s versioned `aws_lc_fips_*_crypto.dll`. ARM64 uses
+`crypto.dll` from the private build and records its source revision.
+The installed `docs\chat-provider.json`
 records SHA-256 hashes of the final CLI, DLL and build checkout's
 `rust\Cargo.lock`. This detects mismatched files during qualification.
 The manifest shares the installer's trust boundary. Authenticate the
 installer separately and keep the DLL with its corresponding CLI.
+
+Inspect the provider dependencies in the build log and test on a
+clean Windows image. A hosted build worker may already have the Visual
+C++ runtime. If the provider imports VCRUNTIME140 or MSVCP140, use the
+[Microsoft Visual C++ Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist)
+for the corresponding architecture and record the version tested.
 
 ## Verify and remove the installed copy
 

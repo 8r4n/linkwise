@@ -23,6 +23,7 @@ on:
       - 'rust/**'
       - 'rust-toolchain.toml'
       - 'tools/package-modem.py'
+      - 'tools/build-windows-arm64-provider.ps1'
       - 'tools/modem_licenses.py'
       - 'tools/smoke-test-package.py'
       - 'tools/test-modem-cli.py'
@@ -133,12 +134,15 @@ jobs:
           $env:LINKWISE_TEST_PQ_FIXTURE = Join-Path $env:RUNNER_TEMP 'pq-fixture'
           python -B tools/test-pq-windows.py --prepare
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ($arch -eq 'arm64') {
+            pwsh -NoProfile -File tools/build-windows-arm64-provider.ps1
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
           python tools/package-modem.py exe --output-dir installer-artifacts --iscc (Join-Path $inno 'ISCC.exe')
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $packages = @(Get-ChildItem installer-artifacts -Filter '*.exe')
           if ($packages.Count -ne 1) { throw 'Expected one Linkwise installer' }
-          python tools/smoke-test-package.py $packages[0].FullName
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $oldPath = $env:PATH
           # Exercise the native trust store with the same release flags and provider.
           $env:RUSTFLAGS = '-C target-feature=+crt-static'
           $env:CMAKE_GENERATOR = 'Ninja'
@@ -146,13 +150,22 @@ jobs:
           $env:AWS_LC_FIPS_SYS_STATIC = '0'
           $target = 'x86_64-pc-windows-msvc'
           if ($arch -eq 'arm64') {
-            $env:CC = $env:CXX = 'clang-cl'
             $target = 'aarch64-pc-windows-msvc'
+            $prefix = Join-Path $env:GITHUB_WORKSPACE 'rust/target/linkwise-aws-lc-arm64'
+            $env:AWS_LC_FIPS_SYS_USE_SYSTEM = '1'
+            $env:AWS_LC_FIPS_SYS_SYSTEM_DIR = $prefix
+            $env:AWS_LC_FIPS_SYS_SYSTEM_BINDINGS = Join-Path $prefix 'share/rust/aws_lc_bindings.rs'
+            $env:PATH = "$prefix\bin;$env:PATH"
+          } else {
+            $dll = @(Get-ChildItem "rust/target/$target/release/build/aws-lc-fips-sys-*/out" -Recurse -Filter 'aws_lc_fips_*_crypto.dll')
+            if (!$dll.Count) { throw 'No provider for the native storage tests' }
+            $env:PATH = "$($dll[0].DirectoryName);$env:PATH"
           }
-          $dll = @(Get-ChildItem "rust/target/$target/release/build/aws-lc-fips-sys-*/out" -Recurse -Filter 'aws_lc_fips_*_crypto.dll')
-          if (!$dll.Count) { throw 'No provider for the native storage tests' }
-          $env:PATH = "$($dll[0].DirectoryName);$env:PATH"
           cargo test --release --locked --manifest-path rust/Cargo.toml --target $target --features audio-device,experimental-pq-chat --bin linkwise pki::trust::windows
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $env:PATH = $oldPath
+          python tools/smoke-test-package.py $packages[0].FullName
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: linkwise-${{ matrix.os }}-${{ matrix.arch }}

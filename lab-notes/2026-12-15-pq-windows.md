@@ -10,7 +10,7 @@ x64 and ARM64 Windows installers. No second installer, profile, key or
 trust decision is provisioned. Ordinary chat starts unencrypted. A
 deliberately selected enrolled strict profile demands encryption even
 without the redundant flag. A failed handshake cannot opt out.
-The service executable stays independent of the CLI’s versioned provider.
+The service executable stays independent of the CLI’s provider.
 
 The [provider guide](../packaging/windows/chat-provider.md) documents
 the release build, DLL inventory, signing order and checks after
@@ -34,7 +34,7 @@ proof rejection after revocation. The revocation check runs after hangup.
 
 ## Verified locally
 
-On the Linux ARM64 bench, ten Windows installer unit tests and four
+On the Linux ARM64 bench, thirteen Windows installer unit tests and four
 package tests passed. Both Windows architectures produced dependency
 notices from the locked graph. These tests cover the staged guide links,
 provider selection, signing order and refusal of inconsistent artifacts.
@@ -45,6 +45,25 @@ shared `--plain-only` check. The relay saw the clear probe and v2 in both
 directions with no v3 records. Mocked Win32 calls checked structure
 sizes, Unicode input, screen reads and balanced console attachment.
 No station identity, physical modem or radio was involved.
+
+## First native run
+
+The [ARM64 job](https://github.com/8r4n/linkwise/actions/runs/49467685112/job/152281892604)
+stopped at the staged capability probe. The provider failed its integrity
+test. The [upstream fix](https://github.com/aws/aws-lc/pull/3013) describes
+a Windows ARM64 two-link failure that could account for this symptom.
+The job did not isolate the precise cause. The next build tests a pinned
+AWS-LC 5.17.0 installation with its own DLL self-test, the Rust startup
+check and the same staged and installed probes. Local stand-ins verify
+the new provenance, binding and architecture gates.
+
+The [x64 job](https://github.com/8r4n/linkwise/actions/runs/49467685112/job/152281892678)
+reached the installed enrollment test, where strict storage rejected the
+fixture’s access control list. The log did not identify the rejected
+object. The retest creates a fresh test directory atomically with the
+token user as owner and a protected, user-only access list. A missing
+enrollment must now return the precise expected diagnostic. The native
+tests run before the installer test. Both builds still require retests.
 
 ## Native evidence still required
 

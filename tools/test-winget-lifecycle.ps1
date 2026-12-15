@@ -310,8 +310,19 @@ function Test-InstalledCandidate([string]$CaseName,[string]$State) {
         throw 'Installed chat must have a provider and leave encryption off by default'
     }
     $manifest = Get-Content -Raw (Join-Path $appDirectory 'docs\chat-provider.json') | ConvertFrom-Json
-    $dlls = @(Get-ChildItem -LiteralPath $appDirectory -Filter 'aws_lc_fips_*_crypto.dll' -File)
-    if ($dlls.Count -ne 1 -or $dlls[0].Name -cne $manifest.provider -or
+    $dlls = @(Get-ChildItem -LiteralPath $appDirectory -File | Where-Object {
+        $_.Name -eq 'crypto.dll' -or $_.Name -like 'aws_lc_fips_*_crypto.dll'
+    })
+    if ($arch -eq 'arm64') {
+        if ($manifest.provider -cne 'crypto.dll' -or
+            $manifest.aws_lc_revision -cne '3368c472b359e47089b28c3d66937eb55bcbe75e') {
+            throw 'Expected the pinned ARM64 provider'
+        }
+    } elseif ($manifest.provider -cnotmatch '^aws_lc_fips_\d+_\d+_\d+_crypto\.dll$') {
+        throw 'Expected the versioned x64 provider'
+    }
+    $installerArchitecture = if ($arch -eq 'arm64') { 'arm64' } else { 'x64os' }
+    if ($manifest.architecture -ne $installerArchitecture -or $dlls.Count -ne 1 -or $dlls[0].Name -cne $manifest.provider -or
         (Get-NativeImageMachine $dlls[0].FullName) -ne $arch -or
         (Get-FileHash -Algorithm SHA256 $dlls[0].FullName).Hash -ne $manifest.provider_sha256 -or
         (Get-FileHash -Algorithm SHA256 $cli).Hash -ne $manifest.cli_sha256) {

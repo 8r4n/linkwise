@@ -165,7 +165,13 @@ fn rejects_substituted_oversized_and_exposed_records() {
     fs::write(&name, bytes).unwrap();
     locked(dir, "AA1AA", |_| Ok(None)).unwrap();
     provision(&name, true);
-    assert!(locked(dir, "AA1AA", |_| panic!("file with extra ACE accepted")).is_err());
+    let error = locked(dir, "AA1AA", |_| panic!("file with extra ACE accepted")).unwrap_err();
+    assert!(
+        error
+            .to_string()
+            .contains("state file requires a private current-user ACL")
+    );
+    assert!(error.to_string().contains("exactly one access entry"));
 }
 
 #[test]
@@ -175,9 +181,18 @@ fn rejects_foreign_owner_extra_access_and_nonlocal_paths() {
     provision(dir, false);
     let user = User::current().unwrap();
     directories(dir, &user).unwrap();
-    assert!(directories(dir, &world()).is_err());
+    let error = directories(dir, &world())
+        .err()
+        .expect("wrong owner accepted");
+    assert!(error.to_string().contains("owner mismatch"));
     provision(dir, true);
-    assert!(locked(dir, "AA1AA", |_| panic!("extra ACE accepted")).is_err());
+    let error = locked(dir, "AA1AA", |_| panic!("extra ACE accepted")).unwrap_err();
+    assert!(
+        error
+            .to_string()
+            .contains("state directory requires a private current-user ACL")
+    );
+    assert!(error.to_string().contains("exactly one access entry"));
     for path in [
         r"\\host\share\foo",
         r"\\?\C:\private",

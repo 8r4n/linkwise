@@ -20,6 +20,8 @@ ROOT = Path(__file__).resolve().parents[1]
 PACKAGE_ID = "io.github.8r4n.linkwise.modem"
 PROGRAMS = ("linkwise", "linkwise-modemd")
 MAC_RPATH = "@executable_path/../lib/linkwise"
+ARM64_AWSLC = ROOT / "rust/target/linkwise-aws-lc-arm64"
+ARM64_AWSLC_REVISION = "3368c472b359e47089b28c3d66937eb55bcbe75e"
 CHAT_GUIDES = (
     "docs/install/encrypted-chat.md",
     "docs/architecture/experimental-pq-chat.md",
@@ -292,10 +294,60 @@ def build_pkg(work, binary_dir, version, architecture, output, identity, applica
     )
 
 
+def windows_arm64_prefix():
+    """Accept only the local installation prepared from the pinned AWS-LC release."""
+    prefix = ARM64_AWSLC
+    for name in ("aws-lc-revision.txt", "aws-lc-LICENSE", "bin/crypto.dll", "lib/crypto.lib",
+                 "include/openssl/base.h", "share/rust/aws_lc_bindings.rs"):
+        path = prefix / name
+        if not path.is_file() or not path.stat().st_size or path.resolve(strict=True) != path:
+            raise ValueError(f"missing or redirected ARM64 provider artifact: {name}")
+    revision = (prefix / "aws-lc-revision.txt").read_text(encoding="ascii").strip()
+    header = (prefix / "include/openssl/base.h").read_text(encoding="utf-8").splitlines()
+    if (revision != ARM64_AWSLC_REVISION or '#define AWSLC_VERSION_NUMBER_STRING "5.17.0"' not in header
+            or "#define AWSLC_FIPS_VERSION_NUMBER 5" not in header):
+        raise ValueError("expected the pinned ARM64 AWS-LC v5.17.0 FIPS build")
+    return prefix
+
+
+def configure_windows_arm64(env):
+    prefix = windows_arm64_prefix()
+    # Target-specific crate overrides take precedence over the generic settings.
+    # Discard inherited overrides, including alternate prefixes and binding files.
+    for key in list(env):
+        if key.upper().startswith("AWS_LC_FIPS_SYS_"):
+            del env[key]
+    env.update(
+        AWS_LC_FIPS_SYS_USE_SYSTEM="1",
+        AWS_LC_FIPS_SYS_STATIC="0",
+        AWS_LC_FIPS_SYS_SYSTEM_DIR=str(prefix),
+        AWS_LC_FIPS_SYS_SYSTEM_BINDINGS=str(prefix / "share/rust/aws_lc_bindings.rs"),
+    )
+    # The build-time FIPS probe is a native executable in Cargo's OUT_DIR.
+    # Only the build needs this search path. Staging uses the adjacent DLL.
+    env["PATH"] = str(prefix / "bin") + os.pathsep + env["PATH"]
+    return ("\n\nAWS-LC v5.17.0 (Windows ARM64)\n"
+            + (prefix / "aws-lc-LICENSE").read_text(encoding="utf-8") + "\n")
+
+
+def windows_arm64_provider(item):
+    prefix = windows_arm64_prefix()
+    out = Path(item["out_dir"]).resolve(strict=True)
+    # aws-lc-fips-sys links its startup FIPS_mode check from OUT_DIR and
+    # imports the unprefixed shared library from the explicit installation.
+    required = ["static:+whole-archive=aws_lc_fips_runtime_check", "dylib=crypto"]
+    paths = [Path(p[7:]).resolve(strict=True) for p in item["linked_paths"] if p.startswith("native=")]
+    if (sorted(item["linked_libs"]) != sorted(required) or paths != [out, prefix / "lib"]
+            or (out / "crypto.lib").exists()):
+        raise ValueError("expected the pinned ARM64 import library and FIPS startup check")
+    if ((out / "bindings.rs").read_bytes() != (prefix / "share/rust/aws_lc_bindings.rs").read_bytes()
+            or (out / "fips_version.rs").read_text(encoding="ascii").strip() != "5"):
+        raise ValueError("ARM64 provider bindings or FIPS module version mismatch")
+    return prefix / "bin/crypto.dll"
+
+
 def windows_provider(cli, messages, architecture):
-    """Find the exact native DLL produced and imported by this Cargo release."""
-    # The locked MSVC build emits one prefixed crypto DLL and its import library.
-    # Refuse any new provider layout until its dependencies have been reviewed.
+    """Find the exact native DLL imported by this Cargo release."""
     lock = (ROOT / "rust/Cargo.lock").read_text(encoding="utf-8")
     (version, source), = re.findall(
         r'^name = "aws-lc-fips-sys"\s+version = "(\d+\.\d+\.\d+)"\s+source = "([^"]+)"',
@@ -312,6 +364,9 @@ def windows_provider(cli, messages, architecture):
             clients.append(Path(item["executable"]).resolve(strict=True))
         if (item["reason"] != "build-script-executed"
                 or item["package_id"] != f"{source}#aws-lc-fips-sys@{version}"):
+            continue
+        if architecture == "arm64":
+            candidates.append(windows_arm64_provider(item))
             continue
         if f"dylib={name}" not in item["linked_libs"]:
             raise ValueError("expected a dynamic AWS-LC build")
@@ -368,6 +423,8 @@ def build_exe(work, binary_dir, version, architecture, output, compiler, thumbpr
         "cli_sha256": hashlib.sha256(cli.read_bytes()).hexdigest(),
         "cargo_lock_sha256": hashlib.sha256((ROOT / "rust/Cargo.lock").read_bytes()).hexdigest(),
     }
+    if architecture == "arm64":
+        manifest["aws_lc_revision"] = ARM64_AWSLC_REVISION
     (work / "chat-provider.json").write_text(
         json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     run(
@@ -441,13 +498,12 @@ def main():
             build_env["CARGO_ENCODED_RUSTFLAGS"] = "\x1f".join(
                 flag for flag in (encoded, "-C", "target-feature=+crt-static") if flag
             )
-        # The FIPS build uses Ninja even on MSVC. The ARM64 assembly
-        # requires clang-cl. Do not offer a fallback to a non-FIPS build.
         build_env["CMAKE_GENERATOR"] = "Ninja"
-        if architecture == "arm64":
-            build_env["CC"] = build_env["CXX"] = "clang-cl"
-    build_env["AWS_LC_FIPS_SYS_USE_SYSTEM"] = "0"
-    build_env["AWS_LC_FIPS_SYS_STATIC"] = "1" if system == "Linux" else "0"
+    if system == "Windows" and architecture == "arm64":
+        third_party += configure_windows_arm64(build_env)
+    else:
+        build_env["AWS_LC_FIPS_SYS_USE_SYSTEM"] = "0"
+        build_env["AWS_LC_FIPS_SYS_STATIC"] = "1" if system == "Linux" else "0"
     common = ("--locked", "--release", "--target", target, "--manifest-path", cargo_manifest)
     if system in ("Darwin", "Windows"):
         # Keep the service executable independent of the private CLI provider.

@@ -60,19 +60,24 @@ def windows_chat_provider(binaries, docs):
     lock = (Path(__file__).resolve().parents[1] / "rust/Cargo.lock").read_bytes()
     version, = re.findall(r'^name = "aws-lc-fips-sys"\s+version = "(\d+\.\d+\.\d+)"',
                           lock.decode("utf-8"), re.MULTILINE)
-    module = binaries / ("aws_lc_fips_" + version.replace(".", "_") + "_crypto.dll")
+    architecture = {"amd64": "x64os", "x86_64": "x64os",
+                    "aarch64": "arm64", "arm64": "arm64"}[platform.machine().lower()]
+    name = "crypto.dll" if architecture == "arm64" else (
+        "aws_lc_fips_" + version.replace(".", "_") + "_crypto.dll")
+    module = binaries / name
     if (tuple(binaries.glob("*.dll")) != (module,) or module.is_symlink()
             or not module.is_file()):
         raise RuntimeError("Expected only the locked private crypto DLL beside the CLI")
     metadata = json.loads((docs / "chat-provider.json").read_text(encoding="utf-8"))
-    architecture = {"amd64": "x64os", "x86_64": "x64os",
-                    "aarch64": "arm64", "arm64": "arm64"}[platform.machine().lower()]
-    if metadata != {
+    expected = {
         "version": 1, "architecture": architecture, "provider": module.name,
         "provider_sha256": hashlib.sha256(module.read_bytes()).hexdigest(),
         "cli_sha256": hashlib.sha256((binaries / "linkwise.exe").read_bytes()).hexdigest(),
         "cargo_lock_sha256": hashlib.sha256(lock).hexdigest(),
-    }:
+    }
+    if architecture == "arm64":
+        expected["aws_lc_revision"] = "3368c472b359e47089b28c3d66937eb55bcbe75e"
+    if metadata != expected:
         raise RuntimeError("Installed CLI, crypto DLL or dependency lock does not match the build")
     return module
 

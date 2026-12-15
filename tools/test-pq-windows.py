@@ -3,11 +3,14 @@
 
 import argparse
 import csv
+import ctypes as c
+from ctypes import wintypes as w
 import hashlib
 import io
 import os
 from pathlib import Path
 import platform
+import re
 import runpy
 import subprocess
 import sys
@@ -45,18 +48,57 @@ def prepare(folder):
                 dest.write(source.read())
 
 
+def create_private_state(path):
+    """Create a new protected directory with the token user as owner, even when elevated."""
+    class SecurityAttributes(c.Structure):
+        _fields_ = [("length", w.DWORD), ("descriptor", w.LPVOID), ("inherit", w.BOOL)]
+
+    whoami = Path(os.environ["SystemRoot"]) / "System32" / "whoami.exe"
+    row = subprocess.check_output([whoami, "/user", "/fo", "csv", "/nh"],
+                                  encoding="ascii", errors="replace", timeout=20)
+    sid = next(csv.reader(row.splitlines()))[1]
+    if not re.fullmatch(r"S-1-(?:[0-9]+-){1,15}[0-9]+", sid):
+        raise ValueError("invalid Windows user SID")
+
+    kernel = c.WinDLL("kernel32", use_last_error=True)
+    security = c.WinDLL("advapi32", use_last_error=True)
+    convert = security.ConvertStringSecurityDescriptorToSecurityDescriptorW
+    convert.argtypes = [w.LPCWSTR, w.DWORD, c.POINTER(w.LPVOID), w.LPDWORD]
+    convert.restype = w.BOOL
+    create = kernel.CreateDirectoryW
+    create.argtypes = [w.LPCWSTR, c.POINTER(SecurityAttributes)]
+    create.restype = w.BOOL
+    free = kernel.LocalFree
+    free.argtypes = [w.HLOCAL]
+    free.restype = w.HLOCAL
+
+    # Protected DACL with one full-control entry for this user and its children.
+    descriptor = w.LPVOID()
+    if not convert(f"O:{sid}D:P(A;OICI;FA;;;{sid})", 1, c.byref(descriptor), None):
+        raise c.WinError(c.get_last_error())
+    try:
+        attrs = SecurityAttributes(c.sizeof(SecurityAttributes), descriptor, False)
+        if not create(os.fspath(path), c.byref(attrs)):
+            raise c.WinError(c.get_last_error())
+    finally:
+        free(descriptor)
+
+
+def require_unenrolled(cli, profile):
+    result = subprocess.run([cli, "pki", "check", profile], capture_output=True, timeout=20)
+    expected = b"linkwise: strict chat requires explicit pq-enroll"
+    if result.returncode != 1 or result.stdout or result.stderr.strip() != expected:
+        raise AssertionError(("unexpected pre-enrollment result", result.returncode, result.stderr))
+
+
 def check(cli, folder):
     bench = runpy.run_path(str(Path(__file__).with_name("test-pq-chat.py")))
     bench["plain_default"](cli)
     binary = folder / "openssl.exe"
-    sid = next(csv.reader(subprocess.check_output(
-        ["whoami.exe", "/user", "/fo", "csv", "/nh"], text=True).splitlines()))[1]
     with tempfile.TemporaryDirectory(dir=folder) as temporary:
         base = Path(temporary)
         state = base / "state"
-        state.mkdir()
-        for flags in (["/setowner", "*" + sid], ["/inheritance:r", "/grant:r", f"*{sid}:(OI)(CI)F"]):
-            subprocess.run(["icacls.exe", state, *flags], check=True, timeout=20)
+        create_private_state(state)
         os.environ["LINKWISE_PQ_STATE"] = str(state)
         profiles = base / "profiles"
         bench["issue"](profiles, binary)
@@ -64,7 +106,7 @@ def check(cli, folder):
         calls = bench["CALLS"]
         for call in calls:
             profile = profiles / (call + ".json")
-            pki(cli, "check", profile, reject=True)
+            require_unenrolled(cli, profile)
             pin = bench["pin"](cli, profile)
             pki(cli, "pq-enroll", profile, "0" * 64, reject=True)
             pki(cli, "pq-enroll", profile, pin)

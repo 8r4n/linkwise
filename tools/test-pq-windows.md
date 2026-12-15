@@ -1,7 +1,7 @@
 # Installed Windows chat and trust checks
 
 Use an isolated Windows 11 x64 or ARM64 runner with native Python 3.14,
-a local NTFS temporary directory, `whoami.exe` and `icacls.exe`. Use the
+a local NTFS temporary directory and `whoami.exe`. Use the
 matching source checkout and installed Linkwise preview. The runner must
 allow hidden console windows, loopback sockets and the standard Win32
 console APIs. Run without Python optimization. Leave the radio disconnected
@@ -37,9 +37,10 @@ loopback. Both clients handle their own protocol and cryptography.
 1. With no profile or trust state selected, send ordinary text. The peer
    must display it. The caller’s DATA must contain the probe in clear
    text. Both directions must carry `LW2` records and neither may carry `LW3`.
-2. Issue two disposable identities, reject missing enrollment and a wrong
-   pin, then enroll, restart and reject duplicate enrollment. The bench
-   simulates fingerprint approval only for these test identities.
+2. Issue two disposable identities. For each identity, require `pki check`
+   to report `strict chat requires explicit pq-enroll` before enrollment.
+   Reject a wrong pin, then enroll, restart and reject duplicate enrollment.
+   The bench simulates fingerprint approval only for these test identities.
 3. Select the strict profiles with `--pki`, omitting `--encrypt`. Exchange
    messages and a receipt, export their proofs, verify signatures and
    reject altered proofs. Require only `LW3` records and no literal message
@@ -54,6 +55,15 @@ directions and the final revocation check. Any failure stops qualification.
 Temporary credentials are removed on normal exit. Discard the runner
 after testing, including any artifacts left by interruption. Never
 upload the fixture directory.
+
+The controller reads the current user SID with `whoami` and passes a
+security descriptor to `CreateDirectoryW` when creating the fresh state
+directory. The user owns the directory even on elevated runners. Its
+protected DACL grants full control to that user alone, with inheritance
+for files and subdirectories. An existing directory fails the test.
+If Linkwise rejects an ACL, the error identifies the directory, lock,
+temporary file or saved record and the failed check. Any such error
+stops the test, including during the initial check for missing enrollment.
 
 The driver matches distinct visible notices and checks raw input mode.
 It does not exercise scrolling, resize, terminal mode restoration, live
