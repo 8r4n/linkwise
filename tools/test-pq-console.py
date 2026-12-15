@@ -88,9 +88,17 @@ class Chat:
                 attach(self.process.pid)
                 break
             except OSError as exc:
-                if exc.winerror != 6 or time.monotonic() >= deadline:  # still starting
+                # A live child can transiently report ERROR_INVALID_FUNCTION
+                # or ERROR_INVALID_HANDLE, including between screen polls.
+                # Retry only the attachment, never the operation after yield.
+                if exc.winerror not in (1, 6):
                     raise
-                time.sleep(0.05)
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise
+                time.sleep(min(0.05, remaining))
+                if time.monotonic() >= deadline:
+                    raise
         else:
             raise AssertionError(f"chat exited early ({self.process.returncode})")
         try:

@@ -1,4 +1,5 @@
-"""Exercise Windows packager command construction without a signing key."""
+"""Exercise Windows packaging and console checks without a signing key or live console."""
+import ctypes
 from importlib.util import module_from_spec, spec_from_file_location
 import hashlib
 import json
@@ -7,7 +8,7 @@ from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, call, patch
 
 import modem_licenses
 
@@ -299,6 +300,75 @@ class WindowsInstallerTests(unittest.TestCase):
             self.build("not a SHA1 thumbprint")
         self.run.assert_not_called()
         self.assertFalse(self.stage.exists())
+
+
+class ConsoleAttachmentTests(unittest.TestCase):
+    def setUp(self):
+        spec = spec_from_file_location("pq_console", Path(__file__).with_name("test-pq-console.py"))
+        driver = self.driver = module_from_spec(spec)
+        with patch.dict(sys.modules, msvcrt=Mock()), patch.object(ctypes, "WinDLL", create=True):
+            spec.loader.exec_module(driver)
+        driver.time, driver.os = Mock(), Mock()
+        driver.time.monotonic.return_value = 0
+        driver.attach, driver.detach, driver.snapshot = Mock(), Mock(), Mock()
+        driver.mode, driver.write = Mock(), Mock()
+        self.chat = driver.Chat.__new__(driver.Chat)
+        self.chat.process = Mock(pid=123, returncode=17)
+        self.chat.process.poll.return_value = None
+
+    @staticmethod
+    def error(code):
+        exc = OSError()
+        exc.winerror = code
+        return exc
+
+    def test_reattach_for_reply_does_not_resend_input(self):
+        def written(handle, events, length, count):
+            count._obj.value = length
+
+        self.driver.write.side_effect = written
+        self.driver.attach.side_effect = [None, self.error(1), self.error(6), None]
+        self.driver.snapshot.return_value = "received"
+        self.chat.enter("probe")
+        self.chat.expect("received")
+        self.assertEqual(self.driver.attach.call_args_list, [call(123)] * 4)
+        self.assertEqual(self.driver.time.sleep.call_args_list, [call(0.05)] * 2)
+        self.assertEqual(self.driver.detach.call_count, 2)
+        self.driver.write.assert_called_once()
+
+    def test_access_denied_stops_immediately(self):
+        self.driver.attach.side_effect = self.error(5)
+        with self.assertRaises(OSError):
+            self.chat.enter("probe")
+        self.driver.attach.assert_called_once_with(123)
+        self.driver.time.sleep.assert_not_called()
+        self.driver.detach.assert_not_called()
+        self.driver.write.assert_not_called()
+
+    def test_child_exit_stops_retry(self):
+        self.chat.process.poll.side_effect = [None, 17]
+        self.driver.attach.side_effect = self.error(1)
+        with self.assertRaisesRegex(AssertionError, "chat exited early"):
+            self.chat.enter("probe")
+        self.driver.attach.assert_called_once_with(123)
+        self.driver.write.assert_not_called()
+
+    def test_no_retry_at_deadline(self):
+        self.driver.attach.side_effect = self.error(6)
+        self.driver.time.monotonic.side_effect = [0, 4.99, 5]
+        with self.assertRaises(OSError):
+            self.chat.enter("probe")
+        self.driver.attach.assert_called_once_with(123)
+        self.assertAlmostEqual(self.driver.time.sleep.call_args.args[0], 0.01)
+        self.driver.write.assert_not_called()
+
+    def test_write_failure_is_never_retried(self):
+        self.driver.write.side_effect = self.error(1)
+        with self.assertRaises(OSError):
+            self.chat.enter("probe")
+        self.driver.write.assert_called_once()
+        self.driver.attach.assert_called_once_with(123)
+        self.driver.detach.assert_called_once()
 
 
 class FileNoticeTests(unittest.TestCase):

@@ -34,6 +34,14 @@ detaches after each operation. The [shared bench](test-pq-chat.py)
 simulates modem control notices and relays DATA between the clients over
 loopback. Both clients handle their own protocol and cryptography.
 
+If `AttachConsole` returns Windows error 1 (incorrect function) or 6
+(invalid handle), the controller checks that its own child is still
+running before retrying. Each attachment has a five-second retry limit.
+Access denied and all other errors stop the test immediately. A retry
+cannot repeat a key write, submit a command again or restart the chat.
+Run `python -B tools/test_windows_installer.py` on any host to check
+these cases with simulated console calls.
+
 1. With no profile or trust state selected, send ordinary text. The peer
    must display it. The caller’s DATA must contain the probe in clear
    text. Both directions must carry `LW2` records and neither may carry `LW3`.

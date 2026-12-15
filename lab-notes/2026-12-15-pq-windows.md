@@ -116,6 +116,23 @@ the junction type and verifies that both the link and its nested child
 resolve to the intended private directories. MSVC cross-checks and
 Clippy passed on both architectures. Native evidence is pending.
 
+## x64 junction and console retest
+
+The [native x64 run](https://github.com/8r4n/linkwise/actions/runs/49476292670/job/152310169868)
+passed all four NTFS tests including the direct and nested junctions.
+The installed plaintext control also passed. During strict chat, the
+test controller failed to reattach to its own live console with Windows
+error 1 while waiting for the receipt queue. An
+[earlier x64 run](https://github.com/8r4n/linkwise/actions/runs/49474468570/job/152304143120)
+had the same attachment failure while waiting for a reply acknowledgment.
+Neither trial earns a successful exchange.
+
+The driver now retries only attachment errors 1 and 6 within the
+original five seconds. It checks liveness before each attempt. Five
+mocked tests cover reattachment, denial, process exit, deadline and
+a failed input write. None repeats an input operation. All 19 installer,
+four package and 14 WinGet unit tests passed on the Linux host.
+
 ## Native evidence still required
 
 Run the release builds, installation and removal checks, NTFS tests and
