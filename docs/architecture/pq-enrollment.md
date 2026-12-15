@@ -27,7 +27,7 @@ sha256sum AA1AA.manifest
 
 The manifest is a public commitment to a validated bundle. It includes
 the fixed profile and format, generation, local station, root key and
-certificate SHA-256, local and sorted peer certificate SHA-256 values,
+certificate SHA-256, local and sorted peer certificate and key SHA-256 values,
 and SHA-256 of the signed CRL body. File paths and secrets are excluded.
 The input profile is capped at 64 KiB and each PEM file at 1 MiB.
 The command verifies local key possession, every certificate and the
@@ -72,7 +72,7 @@ state directory at the credential staging tree or an untrusted share.
    learn an undistributed revocation.
 3. Stage new profiles with a new leaf and key for the affected station
    and generation advanced by exactly one on each affected installation.
-   After issuer compromise provision a new independently verified root,
+   Each changed certificate requires a fresh key. After issuer compromise provision a new independently verified root,
    all-new station keys and a new CRL. Never authorize recovery with the
    compromised issuer. The new root starts its own CRL sequence.
 4. Authenticate each new manifest independently as above. Run

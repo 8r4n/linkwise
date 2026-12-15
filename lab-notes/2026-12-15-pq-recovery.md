@@ -64,3 +64,14 @@ used by this build remains a draft. The repeated paced matrix and
 independent review in [#141](https://github.com/8r4n/linkwise/issues/141)
 are release conditions. There is no approval for production or formal
 validation claim.
+
+## Review follow-up
+
+A review of the initial change found that a replacement leaf with a new
+serial could retain the old key if the operator approved its fingerprint.
+Rotation now requires fresh key material for any changed certificate.
+The approval manifest shows station public key identifiers in addition
+to certificate digests. The regression stages a new issuer-signed leaf
+with the original key, first at the station and then at its peer. It
+also attempts to rotate with a rolled-back CRL and corrupts just the
+saved checksum. The measurements above describe the first build.

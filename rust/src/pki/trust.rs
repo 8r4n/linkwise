@@ -23,6 +23,16 @@ struct Policy {
 }
 
 impl Policy {
+    fn certificate(&self, name: &str) -> Option<&String> {
+        if name.is_empty() {
+            Some(&self.issuer_cert_sha256)
+        } else if name == self.station {
+            Some(&self.local_cert_sha256)
+        } else {
+            self.peers_cert_sha256.get(name)
+        }
+    }
+
     fn new(profile: &Profile, issuer: &Authority) -> io::Result<Self> {
         let root = issuer
             .strict
@@ -89,10 +99,16 @@ impl State {
         #[derive(Serialize)]
         struct Manifest<'a> {
             policy: &'a Policy,
+            station_spki_sha256: BTreeMap<&'a String, &'a String>,
             crl_tbs_sha256: String,
         }
         let mut bytes = serde_json::to_vec(&Manifest {
             policy: &self.policy,
+            station_spki_sha256: self
+                .keys
+                .iter()
+                .filter(|(name, _)| !name.is_empty())
+                .collect(),
             crl_tbs_sha256: display_fingerprint(&self.crl.digest),
         })?;
         bytes.push(b'\n');
@@ -114,7 +130,9 @@ impl State {
         }
         self.retired = previous.retired;
         for (name, key) in previous.keys {
-            if rekey || self.keys.get(&name) != Some(&key) {
+            // Reissuing under the same public key does not recover from
+            // compromise, even with a new serial number and fresh CRL.
+            if rekey || self.policy.certificate(&name) != previous.policy.certificate(&name) {
                 self.retired.insert(key);
             }
         }

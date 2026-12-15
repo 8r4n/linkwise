@@ -58,7 +58,7 @@ explains how to supply an independent digest.
   and peer use of the affected credential.
 * An unenrolled, damaged, nonprivate or linked state file fails closed.
   The bench checks mismatched approval digests, skipped generations,
-  retired keys, planned renewal, key loss and a separately provisioned
+  same-key reissue, retired keys, planned renewal, key loss and a separately provisioned
   replacement issuer. Restoring an older CRL after revocation fails in
   a fresh process. An explicitly pinned public archive verifies a message
   and receipt after key rotation without conferring current trust.

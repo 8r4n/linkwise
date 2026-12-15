@@ -121,6 +121,7 @@ def pin(cli, profile):
     manifest = pki(cli, "pq-manifest", profile)
     doc = json.loads(manifest)
     assert doc["policy"]["station"] == json.loads(profile.read_bytes())["callsign"]
+    assert set(doc["station_spki_sha256"]) == set(CALLS)
     assert len(manifest) < 65536 and b"private" not in manifest
     return hashlib.sha256(manifest).hexdigest()
 
@@ -614,7 +615,9 @@ def state_checks(cli, folder):
     pki(cli, "check", profile, reject=True)
     pki(cli, "pq-enroll", profile, manifest_pin, reject=True)
     assert state.read_bytes() == previous[:-1]
-    state.write_bytes(previous.replace(b'"generation":1', b'"generation":2'))
+    checksum = json.loads(previous)["checksum"].encode()
+    flipped = (b"0" if checksum[:1] != b"0" else b"1") + checksum[1:]
+    state.write_bytes(previous.replace(checksum, flipped))
     pki(cli, "check", profile, reject=True)
     (root / "saved").replace(state)
     root.chmod(0o755)
@@ -645,6 +648,25 @@ def recovery(cli, folder, binary, had_chat):
 
         def ssl(*args):
             return openssl(binary, folder, *args)
+
+        # A new, correctly signed cert under a compromised key cannot
+        # recover either the station or its peer, even with a new pin.
+        ssl("req", "-new", "-config", "ca.conf", "-key", local + ".key",
+            "-subj", "/CN=Reissued", "-out", "reuse.csr")
+        ssl("ca", "-batch", "-notext", "-config", "ca.conf", "-extfile", local + ".conf",
+            "-extensions", "leaf", "-in", "reuse.csr", "-out", "reuse.pem")
+        reused = hashlib.sha256(ssl("x509", "-in", "reuse.pem", "-outform", "DER")).hexdigest()
+        for profile in profiles:
+            doc = json.loads(profile.read_bytes())
+            doc["trust_generation"] = 2
+            if profile.stem == local:
+                doc["signing"].update(certificate="reuse.pem", sha256=reused)
+            else:
+                doc["peers"][local].update(signing_certificate="reuse.pem", signing_sha256=reused)
+            path = folder / ("reuse-" + profile.name)
+            path.write_text(json.dumps(doc))
+            pki(cli, "pq-rotate", path, pin(cli, path), reject=True)
+            pki(cli, "check", profile)
 
         ssl("genpkey", "-algorithm", "ML-DSA-65", "-provparam",
             "ml-dsa.output_formats=seed-only", "-out", "new.key")
@@ -748,7 +770,11 @@ def revoke(cli, folder, binary, had_chat, live):
     for profile in profiles:
         pki(cli, "check", profile, reject=True)
         # The older list is valid by itself. Only the saved CRL floor blocks it.
-        pki(cli, "pq-manifest", profile)
+        doc = json.loads(profile.read_bytes())
+        doc["trust_generation"] = 2
+        staged = folder / ("stale-" + profile.name)
+        staged.write_text(json.dumps(doc))
+        pki(cli, "pq-rotate", staged, pin(cli, staged), reject=True)
     print("PASS local and peer revocation persists after restart and CRL rollback", flush=True)
 
 
