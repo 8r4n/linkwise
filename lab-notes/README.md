@@ -119,3 +119,10 @@ cover the existing hybrid trials, an isolated ML-DSA-65 check and
 a [compression comparison](evidence/2026-12-15-compression/README.md).
 The [implementation plan](../docs/architecture/post-quantum-chat-plan.md)
 defines the remaining identity, timing and release tests.
+
+## Native chat preview, 15 December 2026
+
+The [0.1.1 release record](2026-12-15-native-chat-release.md) links the
+public installers, extracted program hashes, platform tests, enrollment
+and rollback trials. It distinguishes the preview’s
+[late reply loss](2026-12-15-pq-late-loss.md) from the subsequent modem fix.

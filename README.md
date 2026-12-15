@@ -63,10 +63,11 @@ Explore the [offline Cesium RF globe](globe/README.md) to replay simulated netwo
 
 ## Install the modem preview
 
-Check [Downloads](https://8r4n.github.io/linkwise/downloads/) or the
-[machine-readable release manifest](https://8r4n.github.io/linkwise/releases.json)
-for current installer availability. If installers are pending, use the hosted
-simulator or the pinned source quickstart above.
+[Download v0.1.1-preview and its SHA-256 checksums](https://github.com/8r4n/linkwise/releases/tag/v0.1.1-preview)
+for x64 or ARM64. The preview lacks publisher signing. Check the
+[platform tests and known limitations](lab-notes/2026-12-15-native-chat-release.md)
+before using it. The [downloads page](https://8r4n.github.io/linkwise/downloads/)
+and [release manifest](https://8r4n.github.io/linkwise/releases.json) list the latest complete set.
 
 Follow the installation guide for
 [macOS](docs/install/macos.md), [Windows](docs/install/windows.md),
@@ -101,7 +102,8 @@ for live TLS 1.3 chat.
 The standard Windows, Ubuntu, Fedora and macOS modem preview builds include
 [experimental encrypted chat](docs/install/encrypted-chat.md).
 **Encryption is off by default.** `linkwise chat LOCAL` starts plain chat.
-For a virtual test, enroll both clients and run
+Use only isolated virtual links and disposable identities for the preview.
+Enroll both clients with the strict profile and run
 `linkwise chat --pki FILE --encrypt LOCAL`. Selecting a strict profile
 requires encryption even if you omit `--encrypt`.
 

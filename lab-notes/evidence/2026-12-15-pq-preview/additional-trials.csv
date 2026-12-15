@@ -1,0 +1,17 @@
+width_hz,impairment,caller,result,mutual_s,receipt_s,end_s,phase,waveform_s,bursts,modem_acks,delivered,bytes_pending,max_cli_kib,max_modem_kib
+2300,clean,AA1AA,passed,111.869,182.287,182.414,data_audit,184.721,117,3,3,0,9052,23196
+2300,clean,BB2BB,passed,111.884,182.463,182.588,data_audit,184.721,117,3,3,0,11156,22040
+2750,clean,AA1AA,passed,112.34,182.868,182.982,data_audit,185.046,117,3,3,0,11156,24528
+2750,clean,BB2BB,passed,112.086,182.425,182.528,data_audit,185.046,117,3,3,0,9808,25052
+2300,replies,AA1AA,client disconnected,,,34.755,handshake,27.079,19,0,0,1439,9116,23284
+2300,replies,BB2BB,client disconnected,,,34.794,handshake,27.079,19,0,0,1439,11156,23280
+2750,replies,AA1AA,client disconnected,,,34.784,handshake,27.079,19,0,0,1439,9180,24052
+2750,replies,BB2BB,client disconnected,,,34.739,handshake,27.079,19,0,0,1439,11220,24048
+500,replies,AA1AA,client disconnected,,,34.877,handshake,27.088,19,0,0,1439,9116,15048
+500,replies,BB2BB,client disconnected,,,34.897,handshake,27.088,19,0,0,1439,11284,15048
+2300,pause,AA1AA,passed,113.51,183.824,183.978,data_audit,184.721,117,3,3,0,9084,24016
+2300,pause,BB2BB,passed,113.503,183.814,183.918,data_audit,184.721,117,3,3,0,9040,24168
+2750,pause,AA1AA,passed,114.053,184.451,184.613,data_audit,185.046,117,3,3,0,11888,25324
+2750,pause,BB2BB,passed,114.272,185.901,186.027,data_audit,185.772,118,3,3,0,9808,25432
+500,pause,AA1AA,passed,163.048,292.644,292.747,data_audit,287.545,165,3,3,0,11284,15052
+500,pause,BB2BB,passed,163.471,292.715,292.845,data_audit,287.545,165,3,3,0,9824,15116

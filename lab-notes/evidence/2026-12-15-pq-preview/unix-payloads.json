@@ -1,0 +1,235 @@
+{
+  "packages": {
+    "linkwise-modem-0.1.1-1.aarch64.rpm": {
+      "objects": {
+        "/usr/bin/linkwise": {
+          "build_id": "2761846c93746cb07632b41334d824532a00c0b7",
+          "cpu": "aarch64",
+          "format": "ELF64",
+          "imports": [
+            "libasound.so.2",
+            "libgcc_s.so.1",
+            "libm.so.6",
+            "libc.so.6"
+          ],
+          "search_paths": [],
+          "sha256": "1fab9fcead1de4b30482113c587b751bbf8dde7434a0ce7b4493ad08e02ba086",
+          "size": 17449576
+        },
+        "/usr/bin/linkwise-modemd": {
+          "build_id": "b279d0b01edb028242f4860870055252bf010e09",
+          "cpu": "aarch64",
+          "format": "ELF64",
+          "imports": [
+            "libasound.so.2",
+            "libgcc_s.so.1",
+            "libm.so.6",
+            "libc.so.6"
+          ],
+          "search_paths": [],
+          "sha256": "640f729a152851813018c1a959144d259ea30905fabdd40745750ef7951b6762",
+          "size": 4490544
+        }
+      },
+      "sha256": "1989bfb69ebc63c6be3acb5ca08d6471fa3f487ffa5f540bdbd2ee2b08055b3d"
+    },
+    "linkwise-modem-0.1.1-1.x86_64.rpm": {
+      "objects": {
+        "/usr/bin/linkwise": {
+          "build_id": "a8e88cad2a1bc534180d029ad080a064de222d66",
+          "cpu": "x86_64",
+          "format": "ELF64",
+          "imports": [
+            "libasound.so.2",
+            "libgcc_s.so.1",
+            "libm.so.6",
+            "libc.so.6",
+            "ld-linux-x86-64.so.2"
+          ],
+          "search_paths": [],
+          "sha256": "10a3519f1f02aef14ab4da2f97681bd3e9f5d6492e4a0f6573441b5a0448f27f",
+          "size": 19791168
+        },
+        "/usr/bin/linkwise-modemd": {
+          "build_id": "4ce780bf02e076b0963f34599edad2092119aa99",
+          "cpu": "x86_64",
+          "format": "ELF64",
+          "imports": [
+            "libasound.so.2",
+            "libgcc_s.so.1",
+            "libm.so.6",
+            "libc.so.6",
+            "ld-linux-x86-64.so.2"
+          ],
+          "search_paths": [],
+          "sha256": "e402ae895a24b6459825ea9dccaeacc7f82e262ceae0a1d634e9bfddc23e7ffe",
+          "size": 5730152
+        }
+      },
+      "sha256": "11b80f1276e3d62d999017b177a6718067776dd6bebf9c2f08ab12fab1d85576"
+    },
+    "linkwise-modem-0.1.1-macos-arm64.pkg": {
+      "objects": {
+        "/usr/local/bin/linkwise": {
+          "cpu": "aarch64",
+          "format": "Mach-O 64",
+          "imports": [
+            "/System/Library/Frameworks/AudioUnit.framework/Versions/A/AudioUnit",
+            "/System/Library/Frameworks/CoreAudio.framework/Versions/A/CoreAudio",
+            "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+            "@rpath/libaws_lc_fips_0_14_4_crypto.dylib",
+            "/usr/lib/libiconv.2.dylib",
+            "/usr/lib/libSystem.B.dylib"
+          ],
+          "search_paths": [
+            "@executable_path/../lib/linkwise"
+          ],
+          "sha256": "3196b9cad29210f15d9082798ed24e5deffb102d2e9ecedd2296142106f91d21",
+          "size": 13706768
+        },
+        "/usr/local/bin/linkwise-modemd": {
+          "cpu": "aarch64",
+          "format": "Mach-O 64",
+          "imports": [
+            "/usr/lib/libiconv.2.dylib",
+            "/System/Library/Frameworks/AudioUnit.framework/Versions/A/AudioUnit",
+            "/System/Library/Frameworks/CoreAudio.framework/Versions/A/CoreAudio",
+            "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+            "/usr/lib/libSystem.B.dylib"
+          ],
+          "search_paths": [],
+          "sha256": "6f00f756f567a447c425e7128951d946e38c09bb2d0912492b63f55bebb8d89c",
+          "size": 4076864
+        },
+        "/usr/local/lib/linkwise/libaws_lc_fips_0_14_4_crypto.dylib": {
+          "cpu": "aarch64",
+          "format": "Mach-O 64",
+          "imports": [
+            "/usr/lib/libSystem.B.dylib"
+          ],
+          "search_paths": [],
+          "sha256": "1764802acf7ba5ba7ba876f5c4a7c3d5cbcb9de28687b6b3de7121c18f48e96e",
+          "size": 3246304
+        }
+      },
+      "sha256": "26ebdea94a80cc6b922050f5a67e731179dc43e7307ffef1e62bba266765e2fa"
+    },
+    "linkwise-modem-0.1.1-macos-x86_64.pkg": {
+      "objects": {
+        "/usr/local/bin/linkwise": {
+          "cpu": "x86_64",
+          "format": "Mach-O 64",
+          "imports": [
+            "/System/Library/Frameworks/AudioUnit.framework/Versions/A/AudioUnit",
+            "/System/Library/Frameworks/CoreAudio.framework/Versions/A/CoreAudio",
+            "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+            "@rpath/libaws_lc_fips_0_14_4_crypto.dylib",
+            "/usr/lib/libiconv.2.dylib",
+            "/usr/lib/libSystem.B.dylib"
+          ],
+          "search_paths": [
+            "@executable_path/../lib/linkwise"
+          ],
+          "sha256": "a248369d056ac9afc10f2676c1a648f3f98fee59dcf9b11ad6e44a2078243ded",
+          "size": 15073024
+        },
+        "/usr/local/bin/linkwise-modemd": {
+          "cpu": "x86_64",
+          "format": "Mach-O 64",
+          "imports": [
+            "/usr/lib/libiconv.2.dylib",
+            "/System/Library/Frameworks/AudioUnit.framework/Versions/A/AudioUnit",
+            "/System/Library/Frameworks/CoreAudio.framework/Versions/A/CoreAudio",
+            "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+            "/usr/lib/libSystem.B.dylib"
+          ],
+          "search_paths": [],
+          "sha256": "0ae458ca46ae6c67b9dd0c6e8962548a497f6f05e45bd112fae7de2994e72e07",
+          "size": 4890704
+        },
+        "/usr/local/lib/linkwise/libaws_lc_fips_0_14_4_crypto.dylib": {
+          "cpu": "x86_64",
+          "format": "Mach-O 64",
+          "imports": [
+            "/usr/lib/libSystem.B.dylib"
+          ],
+          "search_paths": [],
+          "sha256": "240a087c75876001ad2e0d22010c6221342e724f1f63713d23b48620e6971e20",
+          "size": 4155840
+        }
+      },
+      "sha256": "7766232a03bfcfc9b5a33a447114f0b2ff577bc3b3ff9ecbed36299833c1ab95"
+    },
+    "linkwise-modem_0.1.1_amd64.deb": {
+      "objects": {
+        "/usr/bin/linkwise": {
+          "build_id": "ee0cc518671da3bd685decbb31ba434e9921d2cb",
+          "cpu": "x86_64",
+          "format": "ELF64",
+          "imports": [
+            "libasound.so.2",
+            "libgcc_s.so.1",
+            "libm.so.6",
+            "libc.so.6",
+            "ld-linux-x86-64.so.2"
+          ],
+          "search_paths": [],
+          "sha256": "f00bfa0805fe4ebb3ab349b25ae7f5db2e6017a46c859ffdb343f8a7a0f86d82",
+          "size": 20131168
+        },
+        "/usr/bin/linkwise-modemd": {
+          "build_id": "46a40131316d17d984f558718114ebd6222631f5",
+          "cpu": "x86_64",
+          "format": "ELF64",
+          "imports": [
+            "libasound.so.2",
+            "libgcc_s.so.1",
+            "libm.so.6",
+            "libc.so.6",
+            "ld-linux-x86-64.so.2"
+          ],
+          "search_paths": [],
+          "sha256": "65cbfcb6b51ba30699bb51d29355b681766be969b9ff6cc7c210013ae3f662af",
+          "size": 5990640
+        }
+      },
+      "sha256": "46ede64c1322ffbddcea4a024716cc9e832beb46ba1a035d0c97d9f6391954e0"
+    },
+    "linkwise-modem_0.1.1_arm64.deb": {
+      "objects": {
+        "/usr/bin/linkwise": {
+          "build_id": "68c1aa444dd7bbe0e72ac5c1d0a103c01711caca",
+          "cpu": "aarch64",
+          "format": "ELF64",
+          "imports": [
+            "libasound.so.2",
+            "libgcc_s.so.1",
+            "libm.so.6",
+            "libc.so.6",
+            "ld-linux-aarch64.so.1"
+          ],
+          "search_paths": [],
+          "sha256": "255a1c2470bbced7898dc3776e95aec107b3fa17ca188be2d360b9925a5237a9",
+          "size": 17477200
+        },
+        "/usr/bin/linkwise-modemd": {
+          "build_id": "a30821e0df083627ec9ad0a07b9a51f7a5ef6df0",
+          "cpu": "aarch64",
+          "format": "ELF64",
+          "imports": [
+            "libasound.so.2",
+            "libgcc_s.so.1",
+            "libm.so.6",
+            "libc.so.6"
+          ],
+          "search_paths": [],
+          "sha256": "6399c4094eace55a4dbaf9790859172309b8be2b0e387d37cdc734e4f9dc4463",
+          "size": 4502240
+        }
+      },
+      "sha256": "1646ffe3e1387551e2fba8375d70ae971179d2ea9584a53e2d7442d0ffbbfb15"
+    }
+  },
+  "source_sha": "908b250e99cceac95949fa8ee08c069fba464545",
+  "tag": "v0.1.1-preview"
+}
