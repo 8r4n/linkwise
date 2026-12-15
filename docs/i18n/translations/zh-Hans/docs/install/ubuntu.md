@@ -2,14 +2,15 @@
 
 Linkwise 提供双向软件调制解调器、台站诊断和本地模拟。音频布线及发射设置请参阅 Station Setup。
 
-预览安装包不含 `secure-transfer`。gzip/SHA-256 文件传输、共享 PKI、受保护的聊天和邮件以及证书 QSL 卡片需要从源代码构建。配置方法和混合聊天的要求见 [PKI 指南](../../../../../../rust/docs/pki.md)。
+当前安装包提供[可选的加密聊天功能](../../../../../../docs/install/encrypted-chat.md)，仅供在隔离环境中进行纯软件测试。聊天默认不加密。注册一次性测试身份之前，请运行 `linkwise pki capabilities` 检查已安装的版本。旧版安装包可能不含此实验性功能。
 
 ## 安装或更新
 
 运行 `dpkg --print-architecture` 确认架构。在下载目录执行以下命令，将示例文件名替换为对应软件包的实际文件名。
 
 ```sh
-sudo apt install ./linkwise-modem_0.1.0_arm64.deb
+sudo apt install ./linkwise-modem_0.1.1_arm64.deb
+linkwise pki capabilities
 linkwise-modemd --version
 linkwise-modemd --simulate
 ```

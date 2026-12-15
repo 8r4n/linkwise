@@ -2,7 +2,7 @@
 
 Linkwise fournit un modem logiciel bidirectionnel, des diagnostics de station et des simulations locales. Consultez Station Setup pour le routage audio et les réglages d’émission.
 
-Le paquet de préversion omet `secure-transfer`. Compilez les sources pour utiliser le transfert gzip/SHA-256, la PKI partagée, le chat et le courrier protégés et les cartes QSL de certificats. Le [guide PKI](../../../../../../rust/docs/pki.md) décrit la configuration et le chat hybride.
+Le programme d’installation actuel inclut le [chiffrement facultatif des conversations](../../../../../../docs/install/encrypted-chat.md) pour des essais privés sur logiciel uniquement. Le chiffrement est désactivé par défaut. Avant d’enregistrer des identités de test à usage unique, vérifiez la version installée avec `linkwise pki capabilities`. Cette fonction expérimentale peut manquer dans les anciens paquets.
 
 ## Installer ou mettre à jour
 
@@ -11,9 +11,12 @@ Le paquet de préversion omet `secure-transfer`. Compilez les sources pour utili
 3. Ouvrez Terminal et exécutez les commandes suivantes.
 
    ```sh
+   /usr/local/bin/linkwise pki capabilities
    /usr/local/bin/linkwise-modemd --version
    /usr/local/bin/linkwise-modemd --simulate
    ```
+
+Mettez à jour `/usr/local/bin/linkwise` en même temps que la bibliothèque correspondante dans `/usr/local/lib/linkwise`. Si vous déplacez uniquement l’exécutable, son chemin relatif risque de ne plus mener à la bibliothèque.
 
 La simulation s’exécute localement sans radio. Les paquets de développement peuvent être non signés. Si macOS refuse le paquet, demandez au distributeur une version signée et notarisée.
 
@@ -41,10 +44,21 @@ sudo rm -f /usr/local/bin/linkwise /usr/local/bin/linkwise-modemd \
   /usr/local/share/doc/linkwise-modem/LICENSE \
   /usr/local/share/doc/linkwise-modem/THIRD-PARTY-NOTICES.txt \
   /usr/local/share/doc/linkwise-modem/Station-setup.md \
+  /usr/local/share/doc/linkwise-modem/encrypted-chat.md \
+  /usr/local/share/doc/linkwise-modem/experimental-pq-chat.md \
+  /usr/local/share/doc/linkwise-modem/pq-enrollment.md \
+  /usr/local/share/doc/linkwise-modem/pq-proof-history.md \
+  /usr/local/share/doc/linkwise-modem/chat.md \
+  /usr/local/share/doc/linkwise-modem/pki.md \
+  /usr/local/share/doc/linkwise-modem/secure-transfer.md \
   /usr/local/share/man/man1/linkwise.1 \
   /usr/local/share/man/man8/linkwise-modemd.8 \
   /usr/local/share/man/man5/linkwise-station.5
 sudo rm -rf "/Applications/Linkwise Station.app"
+if [ -d /usr/local/lib/linkwise ] && [ ! -L /usr/local/lib/linkwise ]; then
+  sudo rm -f /usr/local/lib/linkwise/libaws_lc_fips_*_crypto.dylib
+  sudo rmdir /usr/local/lib/linkwise
+fi
 sudo pkgutil --forget io.github.8r4n.linkwise.modem
 ```
 

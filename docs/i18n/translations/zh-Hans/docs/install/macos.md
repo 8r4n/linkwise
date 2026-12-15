@@ -2,7 +2,7 @@
 
 Linkwise 提供双向软件调制解调器、台站诊断和本地模拟。音频布线及发射设置请参阅 Station Setup。
 
-预览安装包不含 `secure-transfer`。gzip/SHA-256 文件传输、共享 PKI、受保护的聊天和邮件以及证书 QSL 卡片需要从源代码构建。配置方法和混合聊天的要求见 [PKI 指南](../../../../../../rust/docs/pki.md)。
+当前安装包提供[可选的加密聊天功能](../../../../../../docs/install/encrypted-chat.md)，仅供在隔离环境中进行纯软件测试。聊天默认不加密。注册一次性测试身份之前，请运行 `linkwise pki capabilities` 检查已安装的版本。旧版安装包可能不含此实验性功能。
 
 ## 安装或更新
 
@@ -11,9 +11,12 @@ Linkwise 提供双向软件调制解调器、台站诊断和本地模拟。音�
 3. 打开“终端”并运行以下命令。
 
    ```sh
+   /usr/local/bin/linkwise pki capabilities
    /usr/local/bin/linkwise-modemd --version
    /usr/local/bin/linkwise-modemd --simulate
    ```
+
+请同时更新 `/usr/local/bin/linkwise` 和 `/usr/local/lib/linkwise` 中与之配套的库。若只移动命令行程序，它可能无法通过相对路径找到库。
 
 模拟在本机运行，无需无线电台。开发软件包可能未签名。如果 macOS 拒绝该软件包，请向分发方索要已签名且通过公证的版本。
 
@@ -41,10 +44,21 @@ sudo rm -f /usr/local/bin/linkwise /usr/local/bin/linkwise-modemd \
   /usr/local/share/doc/linkwise-modem/LICENSE \
   /usr/local/share/doc/linkwise-modem/THIRD-PARTY-NOTICES.txt \
   /usr/local/share/doc/linkwise-modem/Station-setup.md \
+  /usr/local/share/doc/linkwise-modem/encrypted-chat.md \
+  /usr/local/share/doc/linkwise-modem/experimental-pq-chat.md \
+  /usr/local/share/doc/linkwise-modem/pq-enrollment.md \
+  /usr/local/share/doc/linkwise-modem/pq-proof-history.md \
+  /usr/local/share/doc/linkwise-modem/chat.md \
+  /usr/local/share/doc/linkwise-modem/pki.md \
+  /usr/local/share/doc/linkwise-modem/secure-transfer.md \
   /usr/local/share/man/man1/linkwise.1 \
   /usr/local/share/man/man8/linkwise-modemd.8 \
   /usr/local/share/man/man5/linkwise-station.5
 sudo rm -rf "/Applications/Linkwise Station.app"
+if [ -d /usr/local/lib/linkwise ] && [ ! -L /usr/local/lib/linkwise ]; then
+  sudo rm -f /usr/local/lib/linkwise/libaws_lc_fips_*_crypto.dylib
+  sudo rmdir /usr/local/lib/linkwise
+fi
 sudo pkgutil --forget io.github.8r4n.linkwise.modem
 ```
 

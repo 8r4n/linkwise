@@ -82,8 +82,12 @@ def exchange(args, folder, local_caller, case):
         notice = f"CONNECTED {calls[0]} {calls[1]} 500\r".encode()
         assert exact(cmd, len(notice)) == notice
 
+        listening = "off" if local_caller else "on"
         if case == "binding":
-            chat.expect("Connected at BW500", seconds=10)
+            # The caller can still be waiting for the modem to accept its
+            # first handshake flight. Exercise the verification guard only
+            # once the queue is clear. The peer has not started TLS yet.
+            chat.expect(f"listen {listening} | verifying peer", seconds=10)
             chat.enter(line)
             chat.expect("wait for peer verification", seconds=10)
 
@@ -103,6 +107,7 @@ def exchange(args, folder, local_caller, case):
             sid = exact(control, 32)
             chat.expect(f"Verified peer: {PEER}", seconds=10)
             chat.expect(bench["NOTICE"], seconds=10)
+            chat.expect(f"listen {listening} | verified, encrypted", seconds=10)
             chat.enter(line)
             chat.expect("Modem acknowledged queued text #1", seconds=10)
             first = statement(control, args, folder, sid, local_caller, line, bytes(32))
