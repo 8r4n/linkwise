@@ -83,6 +83,10 @@ impl Profile {
         #[cfg(feature = "experimental-pq-chat")]
         if self.strict_chat() {
             if self.version != 2
+                || self.trust_generation == Some(0)
+                || self.peers.len() > 32
+                || self.authorities.len() != 1
+                || self.revocation_lists.len() != 1
                 || !self.allow_chat_encryption
                 || self.encryption.is_some()
                 || self.peers.is_empty()
@@ -102,7 +106,8 @@ impl Profile {
                 self.leaf_pin(call)?;
             }
             return Ok(());
-        } else if self.signing.sha256.is_some()
+        } else if self.trust_generation.is_some()
+            || self.signing.sha256.is_some()
             || self
                 .encryption
                 .as_ref()
@@ -136,6 +141,8 @@ impl Pki {
 
 #[cfg(feature = "experimental-pq-chat")]
 use strict::SIGNATURE_SIZE;
+#[cfg(feature = "experimental-pq-chat")]
+pub(crate) use strict::validate_chat_archive;
 #[cfg(feature = "experimental-pq-chat")]
 pub(super) use strict::{CrlVersion, StrictRoot, validate_crl, validate_root};
 
@@ -174,6 +181,7 @@ mod strict {
     }
 
     pub(in crate::pki) struct StrictRoot {
+        pub(in crate::pki) der: Vec<u8>,
         subject: x509_cert::name::Name,
         spki: Vec<u8>,
         expires: u64,
@@ -182,13 +190,26 @@ mod strict {
     // webpki trust anchors omit root validity, self-signature and key usage.
     pub(in crate::pki) fn validate_root(der: &CertificateDer<'_>) -> io::Result<StrictRoot> {
         let cert = Certificate::from_der(der.as_ref()).map_err(other)?;
-        validate_algorithms(&cert)?;
         let tbs = &cert.tbs_certificate;
         let now = UnixTime::now().as_secs();
         let expires = tbs.validity.not_after.to_unix_duration().as_secs();
+        if now < tbs.validity.not_before.to_unix_duration().as_secs() || now >= expires {
+            return Err(other("invalid or expired strict chat authority"));
+        }
+        Ok(StrictRoot {
+            der: der.as_ref().to_vec(),
+            subject: tbs.subject.clone(),
+            spki: authority_signing_key(&cert)?,
+            expires,
+        })
+    }
+
+    // Shared signature and role checks. Only validate_root can construct a
+    // live trust anchor and additionally requires current validity.
+    fn authority_signing_key(cert: &Certificate) -> io::Result<Vec<u8>> {
+        validate_algorithms(cert)?;
+        let tbs = &cert.tbs_certificate;
         if tbs.subject != tbs.issuer
-            || now < tbs.validity.not_before.to_unix_duration().as_secs()
-            || now >= expires
             || !tbs
                 .get::<BasicConstraints>()
                 .map_err(other)?
@@ -209,20 +230,16 @@ mod strict {
                     .ok_or_else(|| other("invalid authority signature"))?,
             )
             .map_err(|_| other("invalid strict chat authority self-signature"))?;
-        Ok(StrictRoot {
-            subject: tbs.subject.clone(),
-            spki,
-            expires,
-        })
+        Ok(spki)
     }
 
-    /// Monotonic within a loaded profile. Persisting this across restarts needs
-    /// an independently protected trust store.
-    #[derive(Clone, Copy, Eq, PartialEq)]
+    /// Persisted only after validation against the enrolled issuer.
+    #[derive(Clone, Copy, Eq, PartialEq, Serialize, Deserialize)]
+    #[serde(deny_unknown_fields)]
     pub(in crate::pki) struct CrlVersion {
         number: [u8; 20],
         issued: u64,
-        digest: [u8; 32],
+        pub(in crate::pki) digest: [u8; 32],
     }
 
     impl CrlVersion {
@@ -273,6 +290,7 @@ mod strict {
         let key = PqdsaKeyPair::generate(&ML_DSA_65_SIGNING).unwrap();
         let now = UnixTime::now().as_secs();
         let root = StrictRoot {
+            der: Vec::new(),
             subject: "CN=Test".parse().unwrap(),
             spki: key.public_key().as_der().unwrap().as_ref().to_vec(),
             expires: now + 3600,
@@ -400,7 +418,7 @@ mod strict {
     }
 
     impl Profile {
-        pub(super) fn leaf_pin(&self, call: &str) -> io::Result<[u8; 32]> {
+        pub(in crate::pki) fn leaf_pin(&self, call: &str) -> io::Result<[u8; 32]> {
             let pin = if call == self.callsign {
                 self.signing.sha256.as_deref()
             } else {
@@ -412,6 +430,69 @@ mod strict {
                 pin.ok_or_else(|| other(format!("missing certificate pin for {call}")))?,
             )
         }
+    }
+
+    fn station_role(cert: &Certificate, call: &str) -> io::Result<()> {
+        validate_algorithms(cert)?;
+        let tbs = &cert.tbs_certificate;
+        let expected_name = format!("{}.radio.linkwise.invalid", call.to_ascii_lowercase());
+        let expected_san = tbs.get::<SubjectAltName>().map_err(other)?.is_some_and(|(_, names)| {
+            matches!(names.0.as_slice(), [GeneralName::DnsName(dns)] if dns.as_str().eq_ignore_ascii_case(&expected_name))
+        });
+        if !expected_san
+            || tbs.get::<ExtendedKeyUsage>().map_err(other)?.is_some()
+            || tbs
+                .get::<BasicConstraints>()
+                .map_err(other)?
+                .is_some_and(|(_, constraints)| constraints.ca)
+            || !tbs
+                .get::<CertificateKeyUsage>()
+                .map_err(other)?
+                .is_some_and(|(_, usage)| {
+                    usage.digital_signature() && usage.0.bits().count_ones() == 1
+                })
+        {
+            return Err(other(format!(
+                "invalid strict chat signing certificate for {call}"
+            )));
+        }
+        Ok(())
+    }
+
+    // Detached signatures only. Never construct a live anchor here. A proof
+    // has no authenticated signing time for validity or revocation decisions.
+    pub(crate) fn validate_chat_archive(
+        root: &[u8],
+        sender: (&str, &[u8]),
+        recipient: (&str, &[u8]),
+    ) -> io::Result<()> {
+        if !valid_call(sender.0) || !valid_call(recipient.0) || sender.0 == recipient.0 {
+            return Err(other("invalid archived stations"));
+        }
+        let root = Certificate::from_der(root).map_err(other)?;
+        let issuer = authority_signing_key(&root)?;
+        let mut seen = std::collections::BTreeSet::from([sha256(&issuer)]);
+        for (call, der) in [sender, recipient] {
+            let leaf = Certificate::from_der(der).map_err(other)?;
+            station_role(&leaf, call)?;
+            let tbs = &leaf.tbs_certificate;
+            if tbs.issuer != root.tbs_certificate.subject
+                || !seen.insert(sha256(
+                    &tbs.subject_public_key_info.to_der().map_err(other)?,
+                ))
+            {
+                return Err(other("wrong archived issuer or reused key"));
+            }
+            UnparsedPublicKey::new(&ML_DSA_65, &issuer)
+                .verify(
+                    &tbs.to_der().map_err(other)?,
+                    leaf.signature
+                        .as_bytes()
+                        .ok_or_else(|| other("invalid archived signature"))?,
+                )
+                .map_err(|_| other("invalid archived station certificate signature"))?;
+        }
+        Ok(())
     }
 
     impl Pki {
@@ -444,15 +525,7 @@ mod strict {
             call: &str,
             signing: bool,
         ) -> io::Result<()> {
-            validate_algorithms(cert)?;
-            let tbs = &cert.tbs_certificate;
-            // A station acts as either TLS endpoint and signs chat statements.
-            // The pinned profile excludes leaves restricted to other purposes.
-            if tbs.get::<ExtendedKeyUsage>().map_err(other)?.is_some() {
-                return Err(other(
-                    "strict chat requires a leaf without extended key usage",
-                ));
-            }
+            station_role(cert, call)?;
             if !signing
                 || !intermediates.is_empty()
                 || self.anchors[0]
@@ -460,22 +533,25 @@ mod strict {
                     .as_ref()
                     .is_none_or(|root| root.expires <= UnixTime::now().as_secs())
                 || self.profile.leaf_pin(call)? != sha256(leaf.as_ref())
-                || !tbs
-                    .get::<SubjectAltName>()
-                    .map_err(other)?
-                    .is_some_and(|(_, names)| names.0.len() == 1)
-                || !tbs
-                    .get::<CertificateKeyUsage>()
-                    .map_err(other)?
-                    .is_some_and(|(_, usage)| {
-                        usage.digital_signature() && usage.0.bits().count_ones() == 1
-                    })
             {
                 return Err(other(format!(
                     "invalid strict chat certificate, issuer or pin for {call}"
                 )));
             }
             Ok(())
+        }
+
+        pub(crate) fn chat_archive_certs(&self, peer: &str) -> io::Result<[Vec<u8>; 3]> {
+            let (local, remote) = self.strict_certificates(peer)?;
+            let root = self.anchors[0]
+                .strict
+                .as_ref()
+                .ok_or_else(|| other("missing chat issuer"))?;
+            Ok([
+                root.der.clone(),
+                remote.as_ref().to_vec(),
+                local.as_ref().to_vec(),
+            ])
         }
 
         fn strict_certificates(
@@ -485,6 +561,7 @@ mod strict {
             if !self.strict_chat() {
                 return Err(other("a strict version 2 chat identity is required"));
             }
+            self.check_trust_state()?;
             let local = self.validated_certificate(
                 &self.profile.signing.certificate,
                 self.callsign(),

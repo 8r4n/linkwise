@@ -4,6 +4,7 @@
 import argparse
 import base64
 from contextlib import ExitStack
+from unittest.mock import patch
 import hashlib
 import json
 import os
@@ -95,7 +96,7 @@ def issue(folder, binary):
     for local, peer in (CALLS, CALLS[::-1]):
         ssl("verify", "-check_ss_sig", "-crl_check", "-CAfile", "ca.pem", "-CRLfile",
             "ca.crl", "-verify_hostname", local.lower() + ".radio.linkwise.invalid", local + ".pem")
-        doc = dict(version=2, callsign=local, chat_key_exchange=GROUP, allow_chat_encryption=True,
+        doc = dict(version=2, trust_generation=1, callsign=local, chat_key_exchange=GROUP, allow_chat_encryption=True,
                    signing=dict(certificate=local + ".pem", private_key=local + ".key",
                                 sha256=leaf[local]),
                    authorities=["ca.pem"], peer_authorities={peer: ca_pin},
@@ -113,6 +114,26 @@ def pki(cli, *args, reject=False):
     elif result.returncode:
         raise AssertionError((args, result.stderr))
     return result.stdout
+
+
+def pin(cli, profile):
+    """Simulate out-of-band provisioning only for disposable test credentials."""
+    manifest = pki(cli, "pq-manifest", profile)
+    doc = json.loads(manifest)
+    assert doc["policy"]["station"] == json.loads(profile.read_bytes())["callsign"]
+    assert set(doc["station_spki_sha256"]) == set(CALLS)
+    assert len(manifest) < 65536 and b"private" not in manifest
+    return hashlib.sha256(manifest).hexdigest()
+
+
+def enroll(cli, folder):
+    state = folder.parent / "state"
+    state.mkdir(mode=0o700)
+    os.environ["LINKWISE_PQ_STATE"] = str(state)
+    for call in CALLS:
+        profile = folder / (call + ".json")
+        pki(cli, "check", profile, reject=True)
+        pki(cli, "pq-enroll", profile, pin(cli, profile))
 
 
 def check_profiles(cli, folder, binary):
@@ -134,6 +155,8 @@ def check_profiles(cli, folder, binary):
         candidate = folder / f"{reason}.json"
         candidate.write_text(json.dumps(profile))
         pki(cli, "check", candidate, reject=True)
+        # Exercise validation independently of an already installed profile.
+        pki(cli, "pq-manifest", candidate, reject=True)
 
     invalid("version", ["version"], 1)
     invalid("downgrade", ["chat_key_exchange"], "p256_mlkem768")
@@ -384,6 +407,8 @@ def proof(cli, binary, recipient, profile, sender, caller, text, commitment):
     verified = json.loads(pki(cli, "verify-chat", profile, dest))
     assert verified["verified_sender"] == sender and verified["recipient"] == profile.stem
     assert verified["version"] == 3 and verified["profile"] == GROUP and verified["kind"] == kind
+    assert verified["trust"] == "current_profile"
+    assert verified["signature_algorithm"] == "ML-DSA-65"
     assert verified["sender_is_caller"] is (sender == caller)
     assert verified["message"] == dict(text=text, sequence=int(text is not None),
                                        through=int(commitment != bytes(32)),
@@ -514,6 +539,9 @@ def reject_options(cli, folder):
             sock = stack.enter_context(socket.socket())
             sock.bind(("127.0.0.1", 0))
             ports.append(str(sock.getsockname()[1]))
+        plain = subprocess.run([cli, "chat", CALLS[0], *ports], stdin=slave, stdout=slave,
+                               stderr=subprocess.PIPE, start_new_session=True, timeout=10)
+        assert plain.returncode and b"LINKWISE_PQ_STATE requires strict" in plain.stderr, plain
         for extra, error in (
             (["--enroll"], b"strict chat cannot use enrollment"),
             (["--secure-config", profile], b"strict chat cannot use enrollment"),
@@ -533,6 +561,12 @@ def reject_session(cli, folder, binary):
         source = folder if downgrade else other
         profiles = [source / (CALLS[0] + ".json"), folder / (CALLS[1] + ".json")]
         with ExitStack() as stack:
+            if not downgrade:
+                mismatched = folder / "unrelated-state"
+                mismatched.mkdir(mode=0o700)
+                stack.enter_context(patch.dict(os.environ, LINKWISE_PQ_STATE=str(mismatched)))
+                for profile in profiles:
+                    pki(cli, "pq-enroll", profile, pin(cli, profile))
             a, b, relay = dial(stack, cli, CALLS, profiles, downgrade=downgrade)
             if downgrade:
                 draft = "Keep this local draft"
@@ -559,7 +593,150 @@ def reject_session(cli, folder, binary):
           flush=True)
 
 
+def state_checks(cli, folder):
+    local = CALLS[0]
+    profile = folder / (local + ".json")
+    root = Path(os.environ["LINKWISE_PQ_STATE"])
+    state = root / profile.name
+    previous = state.read_bytes()
+    manifest_pin = pin(cli, profile)
+    pki(cli, "pq-enroll", profile, manifest_pin, reject=True)
+    pki(cli, "pq-rotate", profile, manifest_pin, reject=True)
+    assert state.read_bytes() == previous
+    state.rename(root / "saved")
+    pki(cli, "check", profile, reject=True)
+    pki(cli, "pq-enroll", profile, "00" * 32, reject=True)
+    pki(cli, "pq-rotate", profile, manifest_pin, reject=True)
+    assert not state.exists()
+    state.symlink_to(root / "saved")
+    pki(cli, "check", profile, reject=True)
+    state.unlink()
+    state.write_bytes(previous[:-1])
+    pki(cli, "check", profile, reject=True)
+    pki(cli, "pq-enroll", profile, manifest_pin, reject=True)
+    assert state.read_bytes() == previous[:-1]
+    checksum = json.loads(previous)["checksum"].encode()
+    flipped = (b"0" if checksum[:1] != b"0" else b"1") + checksum[1:]
+    state.write_bytes(previous.replace(checksum, flipped))
+    pki(cli, "check", profile, reject=True)
+    (root / "saved").replace(state)
+    root.chmod(0o755)
+    pki(cli, "check", profile, reject=True)
+    root.chmod(0o700)
+    with patch.dict(os.environ, LINKWISE_PQ_STATE="relative"):
+        pki(cli, "check", profile, reject=True)
+    pki(cli, "check", profile)
+    print("PASS enrollment requires an independent pin and intact private state", flush=True)
+
+
+def recovery(cli, folder, binary, had_chat):
+    """Exercise planned renewal, key loss and independent issuer replacement."""
+    local, peer = CALLS
+    profiles = [folder / (call + ".json") for call in CALLS]
+    active = Path(os.environ["LINKWISE_PQ_STATE"])
+    with patch.dict(os.environ, LINKWISE_PQ_STATE=str(folder / "renewal-state")):
+        # A second disposable installation allows the main one to test
+        # revocation of the original keys, including on a live session.
+        state = Path(os.environ["LINKWISE_PQ_STATE"])
+        state.mkdir(mode=0o700)
+        for profile in profiles:
+            pki(cli, "pq-enroll", profile, pin(cli, profile))
+        history = folder / "archive.json"
+        history.write_bytes(pki(cli, "archive-chat", profiles[1], local))
+        fingerprint = hashlib.sha256(history.read_bytes()).hexdigest()
+        proof = profiles[1].with_suffix(f".{local}.message")
+
+        def ssl(*args):
+            return openssl(binary, folder, *args)
+
+        # A new, correctly signed cert under a compromised key cannot
+        # recover either the station or its peer, even with a new pin.
+        ssl("req", "-new", "-config", "ca.conf", "-key", local + ".key",
+            "-subj", "/CN=Reissued", "-out", "reuse.csr")
+        ssl("ca", "-batch", "-notext", "-config", "ca.conf", "-extfile", local + ".conf",
+            "-extensions", "leaf", "-in", "reuse.csr", "-out", "reuse.pem")
+        reused = hashlib.sha256(ssl("x509", "-in", "reuse.pem", "-outform", "DER")).hexdigest()
+        for profile in profiles:
+            doc = json.loads(profile.read_bytes())
+            doc["trust_generation"] = 2
+            if profile.stem == local:
+                doc["signing"].update(certificate="reuse.pem", sha256=reused)
+            else:
+                doc["peers"][local].update(signing_certificate="reuse.pem", signing_sha256=reused)
+            path = folder / ("reuse-" + profile.name)
+            path.write_text(json.dumps(doc))
+            pki(cli, "pq-rotate", path, pin(cli, path), reject=True)
+            pki(cli, "check", profile)
+
+        ssl("genpkey", "-algorithm", "ML-DSA-65", "-provparam",
+            "ml-dsa.output_formats=seed-only", "-out", "new.key")
+        ssl("req", "-new", "-config", "ca.conf", "-key", "new.key",
+            "-subj", "/CN=Renewed", "-out", "new.csr")
+        ssl("ca", "-batch", "-notext", "-config", "ca.conf", "-extfile", local + ".conf",
+            "-extensions", "leaf", "-in", "new.csr", "-out", "new.pem")
+        leaf = hashlib.sha256(ssl("x509", "-in", "new.pem", "-outform", "DER")).hexdigest()
+        renewed = []
+        for profile in profiles:
+            doc = json.loads(profile.read_bytes())
+            doc["trust_generation"] = 2
+            if profile.stem == local:
+                doc["signing"] = dict(certificate="new.pem", private_key="new.key", sha256=leaf)
+            else:
+                doc["peers"][local].update(signing_certificate="new.pem", signing_sha256=leaf)
+            path = folder / ("new-" + profile.name)
+            path.write_text(json.dumps(doc))
+            digest = pin(cli, path)
+            saved = (state / profile.name).read_bytes()
+            pki(cli, "check", path, reject=True)
+            pki(cli, "pq-rotate", path, pin(cli, profile), reject=True)
+            assert (state / profile.name).read_bytes() == saved
+            pki(cli, "check", profile)
+            pki(cli, "pq-rotate", path, digest)
+            pki(cli, "check", path)
+            pki(cli, "check", profile, reject=True)
+            old = json.loads(profile.read_bytes())
+            old["trust_generation"] = 3
+            retired = folder / ("retired-" + profile.name)
+            retired.write_text(json.dumps(old))
+            pki(cli, "pq-rotate", retired, pin(cli, retired), reject=True)
+            pki(cli, "check", path)
+            renewed.append(path)
+
+        # A separately authenticated replacement CA and fresh keys must
+        # work without access to the lost signing key or the old issuer.
+        replacement = folder / "replacement"
+        issue(replacement, binary)
+        (folder / "new.key").unlink()
+        pki(cli, "check", renewed[0], reject=True)
+        for path, old in zip(renewed, profiles):
+            fresh = replacement / old.name
+            doc = json.loads(fresh.read_bytes())
+            for generation in (4, 3):
+                doc["trust_generation"] = generation
+                fresh.write_text(json.dumps(doc))
+                pki(cli, "pq-rotate", fresh, pin(cli, fresh), reject=generation == 4)
+            pki(cli, "check", fresh)
+            pki(cli, "check", path, reject=True)
+            pki(cli, "check", old, reject=True)
+        if had_chat:
+            current = replacement / profiles[1].name
+            pki(cli, "verify-chat", current, proof, reject=True)
+            pki(cli, "verify-chat-history", history, "00" * 32, proof, reject=True)
+            for kind in ("message", "receipt"):
+                item = profiles[1].with_suffix(f".{local}.{kind}")
+                result = json.loads(pki(cli, "verify-chat-history", history, fingerprint, item))
+                assert result["trust"] == "pinned_archive_only"
+                assert result["kind"] == kind and result["verified_sender"] == local
+                for field in ("historical_trust", "signing_time", "revocation"):
+                    assert result[field] == "unknown"
+            print("PASS retired proofs and receipts verify only as pinned historical evidence",
+                  flush=True)
+    assert Path(os.environ["LINKWISE_PQ_STATE"]) == active
+    print("PASS generation control, key retirement, lost key and replacement CA", flush=True)
+
+
 def revoke(cli, folder, binary, had_chat, live):
+    old = (folder / "ca.crl").read_bytes()
     profiles = [folder / (call + ".json") for call in CALLS]
     with ExitStack() as stack:
         if live:
@@ -589,7 +766,16 @@ def revoke(cli, folder, binary, had_chat, live):
         proof_path = profile.with_suffix(f".{CALLS[0]}.message")
         assert proof_path.is_file()
         pki(cli, "verify-chat", profile, proof_path, reject=True)
-    print("PASS revoked local and peer credentials rejected", flush=True)
+    (folder / "ca.crl").write_bytes(old)
+    for profile in profiles:
+        pki(cli, "check", profile, reject=True)
+        # The older list is valid by itself. Only the saved CRL floor blocks it.
+        doc = json.loads(profile.read_bytes())
+        doc["trust_generation"] = 2
+        staged = folder / ("stale-" + profile.name)
+        staged.write_text(json.dumps(doc))
+        pki(cli, "pq-rotate", staged, pin(cli, staged), reject=True)
+    print("PASS local and peer revocation persists after restart and CRL rollback", flush=True)
 
 
 def main():
@@ -623,6 +809,8 @@ def main():
     with tempfile.TemporaryDirectory(prefix="lw-pq-") as scratch:
         folder = Path(scratch).resolve() / "bench"
         issue(folder, binary)
+        enroll(args.cli, folder)
+        state_checks(args.cli, folder)
         check_profiles(args.cli, folder, binary)
         if not args.pki_only:
             reject_options(args.cli, folder)
@@ -632,6 +820,7 @@ def main():
             proof_limit(args.cli, folder)
             interrupted_line(args.cli, folder)
             reject_session(args.cli, folder, binary)
+        recovery(args.cli, folder, binary, not args.pki_only)
         revoke(args.cli, folder, binary, not args.pki_only, args.live_revocation)
 
 

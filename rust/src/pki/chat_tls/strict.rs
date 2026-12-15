@@ -240,6 +240,9 @@ impl WireTls for StrictTls {
 }
 
 #[cfg(test)]
+mod acvp;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use aws_lc_rs::{

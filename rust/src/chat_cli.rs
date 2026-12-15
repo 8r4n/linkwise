@@ -1356,6 +1356,17 @@ async fn chat(
     } else {
         None
     };
+    // A station launched with an explicit strict trust store may not
+    // silently switch native chat to a legacy profile or plain mode.
+    #[cfg(feature = "experimental-pq-chat")]
+    let strict_selected = station.as_ref().is_some_and(pki_chat::Session::strict_chat);
+    #[cfg(not(feature = "experimental-pq-chat"))]
+    let strict_selected = false;
+    if !varac && !strict_selected && std::env::var_os("LINKWISE_PQ_STATE").is_some() {
+        return Err(io::Error::other(
+            "LINKWISE_PQ_STATE requires strict native chat",
+        ));
+    }
     let (command_port, data_port) = ports;
     let (control, data) = timeout(HOST_WAIT, async {
         tokio::try_join!(

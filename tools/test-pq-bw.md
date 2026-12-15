@@ -5,6 +5,9 @@ It runs two Linkwise terminals on pseudo-terminals, two real software
 modems and a loopback cable carrying 48 kHz waveforms. It opens no
 radio, audio device or station profile. The modem profile inputs contain
 waveform tables. All keys and callsigns are disposable fixtures.
+The bench enrolls both stations in private temporary trust state. It
+authenticates its own test files, so it cannot establish the provenance
+of a real enrollment fingerprint.
 
 ## Run the bench
 
@@ -39,6 +42,39 @@ basic modem configuration. The grid argument is ignored on wide modes.
 With the tone profile the modems can negotiate through level 13 on
 BW500 or 14 on the two wide modes.
 
+## Exercise the virtual cable
+
+Select a schedule with `--impairment`. Use `--paced` with
+`--tone` for timing comparisons. A new call starts each transmitter's
+counter at one. The counter includes every waveform, even during call
+setup. The intervention happens after the ordinary pacing wait.
+
+| Option | Action |
+| --- | --- |
+| `clean` (default) | Forward every burst unchanged. |
+| `loss` | Drop the caller's fifth burst. |
+| `burst` | Drop the responder's fifth and sixth bursts. |
+| `replies` | Drop the responder's eighth and ninth bursts. |
+| `pause` | Delay the caller's fifth burst by two extra seconds. |
+
+For example, set `grid` and `tone` as above and run the later erasure pair.
+
+~~~sh
+python3 -B tools/test-pq-bw.py rust/target/debug/linkwise \
+  rust/target/debug/linkwise-modemd "$grid" --tone "$tone" \
+  --width 500 --paced --reverse --impairment replies
+~~~
+
+The schedule fixes direction and ordinal. Protocol timing or retries
+can change which frame occupies that position. `--reverse` swaps the
+callsigns while keeping the schedule tied to the same roles. Each
+`impairment` event reports the transmitter, ordinal, action and sample
+count. A link can fail before all scheduled events. An incomplete
+schedule or a disconnect before the requested result fails the run.
+The bench never substitutes a clean retry. These are deterministic
+whole-burst interventions on a local cable. They approximate neither
+a particular radio path nor a packet error distribution.
+
 ## Interpret the output
 
 The script prints fixture checks followed by JSON lines. Save stdout and
@@ -47,29 +83,50 @@ or unexpected terminal output exits nonzero. The normal sequence is
 mutual verification, a 24-byte line, a 12-byte reply, a 1,024-byte line,
 then an explicit signed receipt for the second caller message. Each
 recipient exports its proof for exact text and sequence verification.
-The reply and maximum line carry acknowledgments. The final receipt
-must reach the caller. Setup begins at the connect command. Timings are
+The reply and maximum line carry acknowledgments. The caller exports
+the final receipt and verifies that it covers sequence two in the same
+session. The bench records `confirmed` on receipt before that extra
+offline check. Setup begins at the connect command. Timings are
 cumulative through each milestone and include modem call setup. The
 bench stops after the requested check and terminates the disposable
 processes. Use the separate terminal bench to check normal shutdown.
 
 * `samples` lists burst samples sent by the caller and responder in that
   order. `waveform_s` is their sum divided by 48,000. Bursts include modem
-  control messages and acknowledgments. A burst is counted at relay
-  time. A receiver can still be processing the last burst.
+  control messages, acknowledgments and bursts discarded by the relay.
+  Each counts when the relay acts. A receiver can still be processing
+  the last burst.
 * `elapsed_s` measures monotonic time, including processing and pauses.
   Paced mode waits for the duration of each burst before forwarding it.
-  It does not simulate propagation, noise, fading or a physical sound
-  card. The two relay directions are independent. Concurrent runs can
+  The two relay directions are independent. Concurrent runs can
   contend for CPU. Use isolated repetitions for a performance decision.
+* `data_sent` counts bytes from each CLI to its own virtual modem.
+  `data_received` counts bytes returned to each CLI. These arrays use
+  caller first. The loopback proxies retain up to 65,536 bytes per
+  stream in memory and fail closed on overflow. `data_checked` means
+  each transmitted stream matched the opposite receive stream byte for
+  byte, contained only bounded strict chat frames and contained none of
+  the three literal test lines. On failure, `literal_text_seen` covers
+  only complete test lines in captures up to that point. A test that
+  stops before verification has submitted no chat text. These checks
+  alone cannot establish confidentiality.
+* `client_peak_kib` and `modem_peak_kib` sample the Linux `VmHWM`
+  process high-water marks in KiB. `client_cpu_s` and `modem_cpu_s`
+  sum user and kernel ticks for each process, converted to seconds.
+  Entries use caller first, accumulate from process startup and exclude
+  separate proof verifiers. Unavailable readings appear as null. Compare
+  snapshots at `mutual_verification` and `confirmed` for the timed stages.
 * `peak_logged_levels` records the highest observed send and acceptance
   levels per endpoint. A zero indicates no matching log entry.
+  `modem_failures` retains the latest logged delivery error per station.
   `child_maxrss` uses getrusage for terminated children. On Linux it is
   the largest individual child peak in KiB, including fixture tools.
   It cannot measure the simultaneous memory of all processes.
 
 Keep logs in a private directory. A normal exit removes temporary
 credentials. An abrupt process kill can leave a private temporary
-directory. Never reuse a bench identity. These runs cover a clean local
-cable only. Record failed attempts separately. Neither a single pass nor
-an accelerated run qualifies the deadlines, RF operation or a release.
+directory. Never reuse a bench identity. Record failed attempts separately.
+Compare the elapsed time with a predeclared target in addition to
+checking exit status. A single pass or an accelerated run cannot qualify
+the deadlines, RF operation or a release. See the
+[initial impairment results](../lab-notes/2026-12-15-pq-impairment.md).

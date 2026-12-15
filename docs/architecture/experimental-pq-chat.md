@@ -20,7 +20,8 @@ cargo build --locked --manifest-path rust/Cargo.toml \
 python3 -B tools/test-pq-chat.py --cli rust/target/debug/linkwise --live-revocation
 ~~~
 
-For an existing isolated virtual bench the client syntax remains
+For an existing isolated virtual bench, first [enroll the station](pq-enrollment.md)
+and retain `LINKWISE_PQ_STATE` in the launcher. The client syntax remains
 `linkwise chat --pki AA1AA.json --encrypt AA1AA COMMAND_PORT DATA_PORT`.
 Replace the port names with the two loopback ports. Use a separate modem
 and profile for each terminal. The default is 500 Hz. On this build only,
@@ -49,10 +50,10 @@ credentials. A strict station requires all of the following.
   includes the profile, paths, key files, clock and host.
 * The [generator](../../tools/test-pq-chat.py) demonstrates the full
   schema. Its test CA and private keys share one temporary directory.
-  Do not distribute that directory. It models pre-provisioned trust.
-  It provides no trusted bootstrap, persistent rollback defense or
-  production secret storage. Out-of-band trust installation, backup and
-  recovery remain in [#138](https://github.com/8r4n/linkwise/issues/138).
+  Do not distribute that directory. For the bench only, the test runner
+  simulates approval of the manifest. Real approval requires independently
+  authenticated public fingerprints. See [installation, backup and
+  recovery](pq-enrollment.md) for trust assumptions and remaining risks.
 
 A strict call has no cleartext phase or in-call upgrade. In-band
 enrollment, QR offers, mail, dedicated file credentials and VarAC are
@@ -123,7 +124,9 @@ The client rechecks revocation before publishing received statements,
 before releasing a queued fragment and on the active-call timer. A
 replacement list must have a valid signature and issuer and cannot
 decrease the CRL number or change the contents at the same number.
-The monotonic check lasts only for the lifetime of the loaded profile.
+The station also enforces its enrolled generation and persists each
+authenticated CRL advance separately from the credentials. It rejects
+older profiles or lists across restarts with intact local state.
 
 ## What an exported proof establishes
 
@@ -142,6 +145,7 @@ ordered signed messages from the opposite direction. A modem buffer
 update only reports transport progress. An application receipt says
 nothing about human attention. A detached proof cannot attest a TLS
 negotiation or prove historical trust after rotation. No raw exporter
-value or private key belongs in a proof. Historical evidence, independent
+value or private key belongs in a proof. See [pinned public archives](pq-proof-history.md)
+for detached verification after rotation. Historical trust, independent
 review and release qualification remain tracked in [#140](https://github.com/8r4n/linkwise/issues/140)
 and [#141](https://github.com/8r4n/linkwise/issues/141).

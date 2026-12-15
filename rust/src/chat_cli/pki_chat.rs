@@ -3,7 +3,7 @@
 mod strict;
 use std::{collections::VecDeque, io, path::Path};
 #[cfg(feature = "experimental-pq-chat")]
-pub(crate) use strict::verify_proof as verify_strict_proof;
+pub(crate) use strict::{archive_chat, verify_chat_history, verify_proof as verify_strict_proof};
 
 use base64::{Engine, engine::general_purpose::STANDARD};
 use serde::{Deserialize, Serialize};
