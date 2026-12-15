@@ -44,11 +44,9 @@ permissions:
 jobs:
   macos-arm64-bench:
     runs-on: macos-15
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        scenario: [file, stdio, pin, dns, untrusted, limit, collision]
+    # Share one toolchain and build. Each process creates fresh keys,
+    # modems and working directories. Run all seven cases even on failure.
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -57,26 +55,29 @@ jobs:
         with:
           go-version: '1.27.4'
           cache: false
-      - if: matrix.scenario == 'file'
-        run: cargo test --locked --manifest-path rust/Cargo.toml --features audio-device,secure-transfer
+      - run: cargo test --locked --manifest-path rust/Cargo.toml --features audio-device,secure-transfer
       - run: cargo build --locked --manifest-path rust/Cargo.toml --features audio-device,secure-transfer --bins
-      - env:
-          SCENARIO: ${{ matrix.scenario }}
+      - name: Exercise seven independent transfer scenarios
         run: |
           module=$(find "$PWD/rust/target/debug/build" -name "libaws_lc_fips_*_crypto.dylib" -print -quit)
           test -n "$module"
           cargo rustc --locked --manifest-path rust/Cargo.toml --features audio-device,secure-transfer --bin linkwise -- -C "link-arg=-Wl,-rpath,$(dirname "$module")"
           python3 tools/fetch-modem-profile.py
-          python3 tools/test-secure-transfer.py rust/target/debug/linkwise rust/target/debug/linkwise-modemd reference/vara/fixtures/level4/bw500-level4.json "$SCENARIO"
+          failed=0
+          for scenario in file stdio pin dns untrusted limit collision; do
+            echo "::group::Secure transfer $scenario"
+            python3 tools/test-secure-transfer.py rust/target/debug/linkwise rust/target/debug/linkwise-modemd \
+              reference/vara/fixtures/level4/bw500-level4.json "$scenario" || failed=1
+            echo "::endgroup::"
+          done
+          exit "$failed"
       - name: Check file consent and SHA-256 receipt through the BW500 chat profile
-        if: matrix.scenario == 'file'
         run: |
           python3 tools/test-varac-file-transfer.py rust/target/debug/linkwise \
             rust/target/debug/linkwise-modemd reference/vara/fixtures/level4/bw500-level4.json \
             --host-profile varac-v1 plain
 
       - name: Check native text, signed receipts and encrypted disconnect
-        if: matrix.scenario == 'file'
         run: |
           profile=reference/vara/fixtures/level4/bw500-level4.json
           python3 tools/test-varac-chat.py rust/target/debug/linkwise rust/target/debug/linkwise-modemd "$profile"
