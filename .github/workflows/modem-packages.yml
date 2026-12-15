@@ -23,11 +23,14 @@ on:
       - 'rust/**'
       - 'rust-toolchain.toml'
       - 'tools/package-modem.py'
+      - 'tools/build-windows-arm64-provider.ps1'
       - 'tools/modem_licenses.py'
       - 'tools/smoke-test-package.py'
       - 'tools/test-modem-cli.py'
       - 'tools/test_pq_packages.py'
       - 'tools/test-pq-chat.py'
+      - 'tools/test-pq-windows.py'
+      - 'tools/test-pq-console.py'
       - 'tools/test-varac-chat.py'
       - 'docs/architecture/pq-*.md'
       - 'docs/architecture/experimental-pq-chat.md'
@@ -77,10 +80,9 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
-          python-version: '3.13'
+          python-version: ${{ matrix.os == 'windows' && '3.14' || '3.13' }}
           architecture: ${{ matrix.arch }}
       - uses: actions/setup-go@7a3fe6cf4cb3a834922a1244abfce67bcef6a0c5 # v6.2.0
-        if: matrix.os != 'windows'
         with:
           go-version: '1.27.4'
           cache: false
@@ -114,11 +116,55 @@ jobs:
             '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=`"$inno`""
           ) -Wait -PassThru
           if ($installer.ExitCode -ne 0) { throw "Inno Setup failed: $($installer.ExitCode)" }
-          python tools/package-modem.py exe --output-dir installer-artifacts --iscc (Join-Path $inno 'ISCC.exe')
+          $arch = '${{ matrix.arch }}'
+          if ($arch -eq 'x64') {
+            choco install nasm --no-progress --yes
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            $env:PATH = "$env:ProgramFiles\NASM;$env:PATH"
+            Get-Command nasm.exe
+          }
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+          $vs = & $vswhere -latest -products '*' -property installationPath
+          Import-Module (Join-Path $vs 'Common7\Tools\Microsoft.VisualStudio.DevShell.dll')
+          Enter-VsDevShell -VsInstallPath $vs -SkipAutomaticLocation -DevCmdArguments "-arch=$arch -host_arch=$arch"
+          $env:PATH = "$vs\Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja;$env:ProgramFiles\LLVM\bin;$env:PATH"
+          $env:LIBCLANG_PATH = Split-Path (Get-Command clang.exe).Source
+          if (!(Test-Path "$env:LIBCLANG_PATH\libclang.dll")) { throw 'Missing libclang.dll' }
+          Get-Command cl.exe, dumpbin.exe, cmake.exe, ninja.exe, perl.exe, go.exe, clang-cl.exe
+          $env:LINKWISE_TEST_PQ_FIXTURE = Join-Path $env:RUNNER_TEMP 'pq-fixture'
+          python -B tools/test-pq-windows.py --prepare
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ($arch -eq 'arm64') {
+            pwsh -NoProfile -File tools/build-windows-arm64-provider.ps1
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          $testBin = Join-Path $env:RUNNER_TEMP 'native-test-provider'
+          python tools/package-modem.py exe --windows-test-provider-dir $testBin --output-dir installer-artifacts --iscc (Join-Path $inno 'ISCC.exe')
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $packages = @(Get-ChildItem installer-artifacts -Filter '*.exe')
           if ($packages.Count -ne 1) { throw 'Expected one Linkwise installer' }
+          $oldPath = $env:PATH
+          # Exercise the native trust store with the same release flags and provider.
+          $env:RUSTFLAGS = '-C target-feature=+crt-static'
+          $env:CMAKE_GENERATOR = 'Ninja'
+          $env:AWS_LC_FIPS_SYS_USE_SYSTEM = '0'
+          $env:AWS_LC_FIPS_SYS_STATIC = '0'
+          $target = 'x86_64-pc-windows-msvc'
+          if ($arch -eq 'arm64') {
+            $target = 'aarch64-pc-windows-msvc'
+            $prefix = Join-Path $env:GITHUB_WORKSPACE 'rust/target/linkwise-aws-lc-arm64'
+            $env:AWS_LC_FIPS_SYS_USE_SYSTEM = '1'
+            $env:AWS_LC_FIPS_SYS_SYSTEM_DIR = $prefix
+            $env:AWS_LC_FIPS_SYS_SYSTEM_BINDINGS = Join-Path $prefix 'share/rust/aws_lc_bindings.rs'
+          }
+          $env:PATH = "$testBin;$env:PATH"
+          cargo test --release --locked --manifest-path rust/Cargo.toml --target $target --features audio-device,experimental-pq-chat --bin linkwise pki::trust::windows
+          # Collect both results on the disposable host. Either failure blocks upload.
+          $storageExit = $LASTEXITCODE
+          $env:PATH = $oldPath
           python tools/smoke-test-package.py $packages[0].FullName
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ($storageExit -ne 0) { exit $storageExit }
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: linkwise-${{ matrix.os }}-${{ matrix.arch }}
@@ -302,7 +348,7 @@ jobs:
           # Publish only after every asset is attached to the draft.
           gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --verify-tag \
             --draft --prerelease --title "Linkwise modem $version preview" \
-            --notes "Preview installers for Windows, macOS, Ubuntu and Fedora. The hosted Windows installers are unsigned and require administrator elevation. Compare the SHA-256 with the supplied checksum. Linux and macOS bundle experimental native encrypted chat. Encryption is off by default. Windows omits secure transfer. See the Linkwise site for setup and compatibility." \
+            --notes "Preview installers for Windows, macOS, Ubuntu and Fedora. The hosted Windows installers are unsigned and require administrator elevation. Compare the SHA-256 with the supplied checksum. Standard installers include experimental native encrypted chat. Encryption is off by default. Use disposable identities and isolated virtual links only. See the Linkwise site for setup and compatibility." \
             "${assets[@]}"
           gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --draft=false
 

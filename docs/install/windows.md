@@ -6,10 +6,25 @@ modem simulations. See Station Setup for audio routing and transmit settings.
 For the Rocky Linux development image, see the
 [Windows WSL 2 guide](windows-wsl.md).
 
-This preview installer omits the `secure-transfer` feature. Use a source
-build for gzip/SHA-256 file transfer, shared PKI, protected chat and mail,
-and QSL certificate postcards. See the [PKI guide](../../rust/docs/pki.md)
-for setup and hybrid chat requirements.
+The standard installer includes [optional encrypted chat](encrypted-chat.md).
+**Encryption is off by default.** Setup does not enroll an identity or
+create credentials. The strict profile requires deliberate enrollment and
+selection. Keep experimental sessions on an isolated virtual bench.
+After installing, open Linkwise Modem PowerShell and check the client.
+
+~~~powershell
+& "$env:ProgramFiles\Linkwise Modem\linkwise.exe" pki capabilities
+~~~
+
+Expect `experimental_pq_chat` and `strict_profile_requires_encryption` to
+be true and `encryption_default` to be false. Preserve the provider DLL
+alongside the client. The installer records both file hashes in
+`docs\chat-provider.json`.
+
+The ARM64 preview provider imports `VCRUNTIME140.dll`. On a clean
+machine, install the matching [Microsoft Visual C++ Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist)
+if the runtime is absent. Keep the Microsoft runtime separate from
+the Linkwise provider DLL.
 
 ## Install or update
 

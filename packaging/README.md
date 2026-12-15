@@ -8,7 +8,7 @@ For Windows, follow the [WinGet release instructions](windows/winget-release.md)
 Build on the target OS and architecture with Python 3.9 or newer and the
 repository's Rust toolchain. The packager compiles the locked release build
 with native audio support and bundles the installation and station guides.
-For Ubuntu, Fedora and macOS, also provide CMake, Perl, libclang and
+For all four platforms, also provide CMake, Perl, libclang and
 Go for the AWS-LC build. Run these commands from the repository root.
 
 | Build host | Prerequisites | Command |
@@ -20,13 +20,17 @@ Go for the AWS-LC build. Run these commands from the repository root.
 
 ## Encrypted chat in the standard installer
 
-The DEB, RPM and PKG preview builds include `experimental-pq-chat`,
+The DEB, RPM, PKG and EXE preview builds include `experimental-pq-chat`,
 which enables `secure-transfer`. The installed `linkwise` client supports
 the [strict native chat bench](../docs/install/encrypted-chat.md) with
 hybrid key agreement and ML-DSA-65 identities. The separate OpenSSL
 `pqc-chat` profile uses classical authentication and requires a different
-build. Windows support for strict chat is pending. Distribution source
+build. Distribution source
 packages have their own feature selections.
+
+For [Windows provider build and test requirements](windows/chat-provider.md),
+use an MSVC developer shell with Ninja and LLVM. The provider DLL stays
+beside the installed CLI. The station service is built separately.
 
 The macOS package includes its private AWS-LC dynamic library under
 `/usr/local/lib/linkwise`. Keep it with the matching binaries through
@@ -52,7 +56,7 @@ The macOS packager accepts `--macos-application-identity` and
 `--macos-installer-identity` for Developer ID signing. Submit signed packages
 by passing `--macos-notary-profile`. The packager waits for notarization and
 validates the stapled ticket. On Windows, use `--windows-signing-thumbprint`
-with SignTool available to sign and verify both binaries and the installer.
+with SignTool available to sign and verify the executables, provider DLL and installer.
 Regenerate the checksum after any signing or notarization step that changes
 the file. Packages include the Apache-2.0 license and dependency notices for the
 locked target build.

@@ -1,7 +1,7 @@
 # Offline enrollment and recovery for strict native chat
 
 This is a bench procedure for [experimental chat](experimental-pq-chat.md).
-It requires the feature build, a supported Unix station with a trusted launcher,
+It requires the feature build, a supported Unix or Windows station with a trusted launcher,
 a correct clock, a local filesystem with advisory locking and durable
 rename, and an offline provisioning authority. The CLI never transfers
 a private key or fetches missing trust. Do not use the test CA for a real
@@ -24,6 +24,33 @@ mkdir -p -m 700 "$LINKWISE_PQ_STATE"
 linkwise pki pq-manifest AA1AA.json > AA1AA.manifest
 sha256sum AA1AA.manifest   # On macOS use shasum -a 256 AA1AA.manifest
 ~~~
+
+For a Windows bench, use a trusted local fixed NTFS volume and an
+ordinary user account. Use a private parent under the account’s local
+application data. Create a fresh directory once per station. Avoid
+network drives, junctions and symlinks through the entire path. Keep
+the parent hierarchy under trusted control. The client checks ownership
+and requires a protected directory DACL with just one inheritable full
+control entry for this user. Run in PowerShell 7.4 or later so redirection
+preserves native program output bytes for the manifest digest.
+
+~~~powershell
+$env:LINKWISE_PQ_STATE = Join-Path $env:LOCALAPPDATA 'Linkwise-Bench-AA1AA'
+$dir = (New-Item -ItemType Directory -Path $env:LINKWISE_PQ_STATE -ErrorAction Stop).FullName
+$sid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+icacls.exe $dir /setowner "*$sid"
+if ($LASTEXITCODE) { throw 'Owner setup failed' }
+icacls.exe $dir /inheritance:r /grant:r "*$($sid):(OI)(CI)F"
+if ($LASTEXITCODE) { throw 'ACL setup failed' }
+$cli = "$env:ProgramFiles\Linkwise Modem\linkwise.exe"
+& $cli pki pq-manifest AA1AA.json > AA1AA.manifest
+if ($LASTEXITCODE) { throw 'Manifest check failed' }
+Get-FileHash -Algorithm SHA256 AA1AA.manifest
+~~~
+
+Use `& $cli` in place of `linkwise` for subsequent commands. Retain
+this directory and its ACL across restarts. A local administrator or
+a rollback of the entire volume is outside this protection model.
 
 The manifest is a public commitment to a validated bundle. It includes
 the fixed profile and format, generation, local station, root key and

@@ -74,9 +74,9 @@ def windows_file_notice(crate, directory):
 
 def package_features(target):
     """Match the opt-in chat capability to the native installer platform."""
-    if target.endswith(("-apple-darwin", "-unknown-linux-gnu")):
-        return "audio-device,experimental-pq-chat"
-    return "audio-device"
+    if target not in TARGETS:
+        raise ValueError(f"unsupported installer target: {target}")
+    return "audio-device,experimental-pq-chat"
 
 
 def notices(cargo, target, features="audio-device"):

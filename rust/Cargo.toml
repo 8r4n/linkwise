@@ -95,7 +95,12 @@ station-evaluation = ["tokio/test-util"]
 audio-device = ["dep:cpal", "dep:windows-service", "dep:windows-sys"]
 demo = ["dep:axum", "dep:tokio-stream"]
 rocky-mail-tls = ["dep:openssl", "dep:tokio-openssl"]
-experimental-pq-chat = ["secure-transfer", "dep:rustix", "rustix/process"]
+experimental-pq-chat = [
+    "secure-transfer", "dep:rustix", "rustix/process", "dep:windows-sys",
+    "windows-sys/Win32_Foundation", "windows-sys/Win32_Security_Authorization",
+    "windows-sys/Win32_Storage_FileSystem", "windows-sys/Win32_System_SystemServices",
+    "windows-sys/Win32_System_Threading", "windows-sys/Win32_System_WindowsProgramming",
+]
 pqc-chat = ["secure-transfer", "dep:openssl", "dep:openssl-sys", "dep:foreign-types"]
 mail-tls = ["dep:rustls", "rustls/ring", "rustls/tls12", "dep:tokio-rustls"]
 secure-transfer = ["dep:aws-lc-rs", "dep:rustls", "rustls/fips", "dep:tokio-rustls", "dep:webpki", "dep:x509-cert", "dep:cms", "dep:der", "dep:image", "dep:pdf-writer", "dep:qrcode", "dep:rqrr", "tokio/fs", "tokio/io-std"]

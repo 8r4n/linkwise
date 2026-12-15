@@ -9,7 +9,6 @@ import hashlib
 import json
 import os
 from pathlib import Path
-import pty
 import runpy
 import select
 import shutil
@@ -17,6 +16,9 @@ import socket
 import subprocess
 import tempfile
 import threading
+
+if os.name == "posix":
+    import pty
 
 CALLS = ("AA1AA", "BB2BB")
 GROUP = "p256_mlkem768_mldsa65"
@@ -256,6 +258,9 @@ class Loopback:
             with ExitStack() as stack:
                 endpoints = {}
                 while not self.done.is_set():
+                    # Windows rejects select() with no sockets after both exits.
+                    if not self.sockets:
+                        return
                     ready, _, _ = select.select(list(self.sockets), [], [], 0.1)
                     for sock in ready:
                         key = self.sockets[sock]
@@ -328,9 +333,14 @@ class Loopback:
             endpoints[endpoint, "command"].sendall(notice)
 
 
+def terminal_driver():
+    script = "test-pq-console.py" if os.name == "nt" else "test-varac-chat.py"
+    return runpy.run_path(str(Path(__file__).with_name(script)))["Chat"]
+
+
 def dial(stack, cli, calls, profiles, downgrade=False):
     relay = Loopback(stack, calls, downgrade)
-    Chat = runpy.run_path(str(Path(__file__).with_name("test-varac-chat.py")))["Chat"]
+    Chat = terminal_driver()
     # Deliberately omit --encrypt. Strict policy alone must require the secure channel.
     a, b = [Chat(stack, cli, call, relay.ports[i], ["--pki", str(profiles[i])])
             for i, call in enumerate(calls)]
@@ -784,7 +794,7 @@ def plain_default(cli):
         stack.enter_context(patch.dict(os.environ))
         os.environ.pop("LINKWISE_PQ_STATE", None)
         relay = Loopback(stack, CALLS, False)
-        chat_type = runpy.run_path(str(Path(__file__).with_name("test-varac-chat.py")))["Chat"]
+        chat_type = terminal_driver()
         a, b = [chat_type(stack, cli, call, relay.ports[i]) for i, call in enumerate(CALLS)]
         b.enter("/listen on")
         b.expect("Listening enabled")
@@ -794,8 +804,10 @@ def plain_default(cli):
         text = "Plain default probe 0847"
         a.enter(text)
         b.expect(f"<{CALLS[0]:9}   > {text}", seconds=15)
-        assert all(b"\0LW3" not in wire for wire in relay.wire)
         disconnect(a, b, CALLS)
+    assert text.encode() in relay.wire[0], "plain probe absent from caller DATA"
+    for wire in relay.wire:
+        assert b"\0LW2" in wire and b"\0LW3" not in wire, "unexpected default chat protocol"
     print("PASS default chat between two fresh terminals uses unencrypted v2", flush=True)
 
 

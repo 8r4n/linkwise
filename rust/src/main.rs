@@ -108,7 +108,7 @@ async fn main() {
             if let Err(error) = aws_lc_rs::try_fips_mode() {
                 fail(1, error.into());
             }
-            let strict = cfg!(all(unix, feature = "experimental-pq-chat"));
+            let strict = cfg!(all(any(unix, windows), feature = "experimental-pq-chat"));
             let report = serde_json::json!({
                 "experimental_pq_chat": strict,
                 "encryption_default": false,

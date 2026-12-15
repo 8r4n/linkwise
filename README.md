@@ -71,7 +71,9 @@ simulator or the pinned source quickstart above.
 Follow the installation guide for
 [macOS](docs/install/macos.md), [Windows](docs/install/windows.md),
 [Ubuntu](docs/install/ubuntu.md), or [Fedora](docs/install/fedora.md).
-Each installer includes the station setup guide. The preview supports
+The standard preview builds include the station setup guide and
+[optional encrypted chat](docs/install/encrypted-chat.md). Encryption
+is off by default. Setup creates no station keys. The preview supports
 station checks and local simulations. Live Winlink message transfer and
 radio PTT remain under development. See the
 [packaging instructions](packaging/README.md) to build installers.

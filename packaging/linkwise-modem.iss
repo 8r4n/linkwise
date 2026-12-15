@@ -24,6 +24,15 @@ WizardStyle=modern
 InfoBeforeFile={#StageDir}\Install.md
 
 [Files]
+Source: "{#StageDir}\{#ProviderDLL}"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#StageDir}\chat-provider.json"; DestDir: "{app}\docs"; Flags: ignoreversion
+Source: "{#StageDir}\encrypted-chat.md"; DestDir: "{app}\docs"; Flags: ignoreversion
+Source: "{#StageDir}\experimental-pq-chat.md"; DestDir: "{app}\docs"; Flags: ignoreversion
+Source: "{#StageDir}\pq-enrollment.md"; DestDir: "{app}\docs"; Flags: ignoreversion
+Source: "{#StageDir}\pq-proof-history.md"; DestDir: "{app}\docs"; Flags: ignoreversion
+Source: "{#StageDir}\chat.md"; DestDir: "{app}\docs"; Flags: ignoreversion
+Source: "{#StageDir}\pki.md"; DestDir: "{app}\docs"; Flags: ignoreversion
+Source: "{#StageDir}\secure-transfer.md"; DestDir: "{app}\docs"; Flags: ignoreversion
 Source: "{#StageDir}\linkwise.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#StageDir}\linkwise-modemd.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#StageDir}\LICENSE"; DestDir: "{app}\docs"; Flags: ignoreversion

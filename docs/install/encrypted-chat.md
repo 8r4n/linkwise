@@ -1,6 +1,6 @@
 # Optional encrypted chat in the modem preview
 
-**Encryption is off by default.** The standard Ubuntu, Fedora and macOS
+**Encryption is off by default.** The standard Ubuntu, Fedora, macOS and Windows
 preview installers include the client. Installing or updating the modem
 leaves ordinary chat unchanged. No separate chat package is needed.
 
@@ -14,15 +14,26 @@ mail and files have separate protocols.
 ## Check the installed client
 
 Choose the matching ARM64 or x64 installer for
-[Ubuntu 24.04](ubuntu.md), [Fedora 45](fedora.md) or [macOS](macos.md).
-Windows support for strict chat is pending. Obtain the installer and
+[Ubuntu 24.04](ubuntu.md), [Fedora 45](fedora.md), [macOS](macos.md) or [Windows](windows.md).
+Obtain the installer and
 checksum from a trusted build. In the download directory, replace
 `FILE` with the installer’s complete filename. Use `sha256sum -c FILE.sha256`
-on Linux or `shasum -a 256 -c FILE.sha256` on macOS. Stop on a mismatch.
+on Linux or `shasum -a 256 -c FILE.sha256` on macOS. In PowerShell compare
+`(Get-FileHash -Algorithm SHA256 FILE).Hash` with the published digest.
+Stop on a mismatch.
 A checksum alone cannot authenticate the publisher.
 
 Follow your platform guide through installation. Leave station services
 off for this test. In a regular user terminal, check the installed copy.
+For Windows, open PowerShell and run the following commands.
+
+~~~powershell
+$cli = "$env:ProgramFiles\Linkwise Modem\linkwise.exe"
+& $cli --version
+& $cli pki capabilities
+~~~
+
+For Linux or macOS, use a shell.
 
 ~~~sh
 cli=/usr/bin/linkwise
@@ -55,9 +66,15 @@ native chat.
 
 ## Try both roles without a modem
 
-The [terminal bench](../../tools/test-pq-chat.md) runs the installed
-client twice on local loopback, with temporary identities and trust
-state. From a source checkout matching your installer, use Python 3.8
+On Windows, use the [installed client checks](../../tools/test-pq-windows.md)
+on a disposable runner with native Python 3.14. Two hidden consoles
+exchange ordinary text and then encrypted messages and signed receipts
+over loopback. The checks reverse the calling roles and test enrollment,
+restart and revocation after disconnect.
+
+On Linux and macOS the [terminal bench](../../tools/test-pq-chat.md)
+runs two installed clients on local loopback with temporary identities
+and trust state. From a source checkout matching your installer, use Python 3.8
 or newer and set `FIXTURE_OPENSSL` to the absolute path of an OpenSSL
 3.5 tool with ML-DSA support. This tool only generates and checks test
 material. No system OpenSSL replacement is needed.
@@ -73,7 +90,7 @@ The bench simulates approval of its own temporary fixtures.
 
 ## Run an attended virtual session
 
-For a manual test, prepare two virtual modems linked by a waveform cable with distinct
+For this Unix shell example, prepare two virtual modems linked by a waveform cable with distinct
 loopback port pairs. In each terminal set `cli` as above, `local_call` to
 `AA1AA` or `BB2BB`, and `profile` to that station’s absolute profile
 path. Use a different private signing key and separate trust directory
