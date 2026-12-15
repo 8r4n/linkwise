@@ -75,6 +75,44 @@ The bench never substitutes a clean retry. These are deterministic
 whole-burst interventions on a local cable. They approximate neither
 a particular radio path nor a packet error distribution.
 
+## Diagnose a missed acknowledgment
+
+Add `--trace-bursts` to either command above for timing records. Use
+`python3 -B tools/test_pq_ack.py` to run the offline regression tests.
+They need Python and the Unix terminal helpers in this checkout.
+
+The bench checks both terminals, the modem delivery logs and the two
+relays during each wait. A modem failure or disconnect stops the run
+even if the expected terminal stays quiet. The poll interval is at most
+100 ms before scheduling delays. Existing success deadlines still apply.
+Failures record the harness `phase`, original `phase_sender` and
+`phase_sequence` where applicable. These describe the check in progress.
+The virtual modem does not expose its internal timer phase on this port.
+
+| Event | Evidence |
+| --- | --- |
+| `delivered` | The receiving terminal displayed the expected prefix. The offline proof check follows. |
+| `modem_ack` | The sending terminal reported that its modem acknowledged the queued message. |
+| `receipt_queued` | After verifying the third message proof, the peer accepted the explicit receipt command. |
+| `confirmed` | The caller reported a receipt through sequence two. Its proof still needs verification. |
+
+For example, a failure in `modem_ack` after `delivered` can occur even
+when every byte reached the opposite DATA tap. Without `receipt_queued`
+there is no evidence that a signed receipt was queued. Failure reasons
+omit terminal tails, raw child diagnostics, credentials and message text.
+The fixture hashes remain available for comparing runs.
+
+With tracing enabled each `burst` includes its source, one-based
+directional ordinal, action and sample count. `ready_s` records when the
+relay finished reading the burst. `dispatch_s` records when it began
+forwarding or discarding it. Both use the monotonic run clock.
+`delay_s` sums the requested pacing and hold intervals. `late_s` is the
+nonnegative excess over this delay, including scheduler and logging
+overhead. `send_s` measures the loopback write and is null for a drop.
+These observations cannot establish the modem's decode time, the cause
+of a missed reply or RF timing. Tracing adds overhead and omits the
+per-process resource sampling used at ordinary milestones.
+
 ## Interpret the output
 
 The script prints fixture checks followed by JSON lines. Save stdout and
@@ -101,8 +139,9 @@ processes. Use the separate terminal bench to check normal shutdown.
   The two relay directions are independent. Concurrent runs can
   contend for CPU. Use isolated repetitions for a performance decision.
 * `data_sent` counts bytes from each CLI to its own virtual modem.
-  `data_received` counts bytes returned to each CLI. These arrays use
-  caller first. The loopback proxies retain up to 65,536 bytes per
+  `data_received` counts bytes returned to each CLI. `data_unreceived`
+  subtracts the opposite receive offset from each send offset. A temporary
+  gap can include bytes still in transit. All three arrays use caller first. The loopback proxies retain up to 65,536 bytes per
   stream in memory and fail closed on overflow. `data_checked` means
   each transmitted stream matched the opposite receive stream byte for
   byte, contained only bounded strict chat frames and contained none of

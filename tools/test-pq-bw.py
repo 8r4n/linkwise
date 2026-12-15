@@ -33,6 +33,77 @@ SCHEDULES = {
 }
 
 
+class BenchFailure(RuntimeError):
+    """A controlled reason safe to log without terminal contents or credentials."""
+
+
+class Progress:
+    """Report the harness wait separately from the modem's delivery verdict."""
+
+    def __init__(self):
+        self.phase = "handshake"
+        self.sender = None
+        self.sequence = None
+        self.terminals = ()
+        self.taps = ()
+        self.failures = {}
+        self.relay_closed = threading.Event()
+
+    def modem_failure(self, name, line):
+        # Never copy arbitrary modem diagnostics or terminal output to the log.
+        reasons = ("virtual DATA delivery was not acknowledged",
+                   "peer did not grant the transmit turn",
+                   "peer refused the negotiated DATA retries")
+        prefix, _, reason = line.strip().partition(" delivery failed: ")
+        if re.fullmatch(r"Virtual BW(500|2300|2750)", prefix) and reason in reasons:
+            self.failures[name] = line.strip()
+        else:
+            self.failures[name] = "other delivery failure"
+
+    def check(self):
+        if self.failures:
+            raise BenchFailure("modem delivery failed")
+        if self.relay_closed.is_set():
+            raise BenchFailure("waveform relay closed")
+        if any(tap.error is not None for tap in self.taps):
+            raise BenchFailure("DATA relay failed")
+        for term in self.terminals:
+            with term.changed:
+                if term.eof or term.process.poll() is not None:
+                    raise BenchFailure("client exited")
+                if any(marker in term.output for marker in
+                       (b"Disconnected", b" disconnected", b"Delivery unconfirmed")):
+                    raise BenchFailure("client disconnected")
+                if any(marker in term.output for marker in
+                       (b"Verification failed", b"Encryption failed", b"timed out")):
+                    raise BenchFailure("client verification or delivery failed")
+
+    def expect(self, terminal, text, phase, seconds=45):
+        self.phase = phase
+        deadline = time.monotonic() + seconds
+        marker = text.encode()
+        while True:
+            # The other client, modem or relay may fail while this PTY is quiet.
+            self.check()
+            with terminal.changed:
+                index = terminal.output.find(marker)
+                if index >= 0:
+                    del terminal.output[:index + len(marker)]
+                    return
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise BenchFailure("terminal deadline expired")
+                terminal.changed.wait(min(remaining, 0.1))
+
+
+def data_offsets(taps):
+    """Count bytes at the stream taps. Positive gaps do not imply data loss."""
+    received = [len(tap.received) for tap in taps]
+    sent = [len(tap.sent) for tap in taps]
+    return dict(data_sent=sent, data_received=received,
+                data_unreceived=[n - r for n, r in zip(sent, reversed(received))])
+
+
 def high_water_kib(child):
     """Read Linux's process lifetime RSS high-water mark up to this milestone."""
     try:
@@ -79,6 +150,7 @@ class DataTap:
                     for source in select.select([cli, modem], [], [])[0]:
                         data = source.recv(4096)
                         if not data:
+                            self.error = EOFError("DATA closed")
                             return
                         capture, dest = ((self.sent, modem) if source is cli
                                          else (self.received, cli))
@@ -104,7 +176,7 @@ def sha(path):
         return digest.hexdigest()
 
 
-def station(stack, args, name, levels, failures):
+def station(stack, args, name, levels, progress):
     mode = (["--serve-virtual-wide", name, str(args.width)] if args.width != 500
             else ["--serve-virtual-bw500", name, str(args.profile)])
     if args.tone:
@@ -125,7 +197,7 @@ def station(stack, args, name, levels, failures):
     def monitor():
         for line in child.stderr:
             if " delivery failed: " in line:
-                failures[name] = line.strip()[:120]
+                progress.modem_failure(name, line)
             match = re.search(r"(sent|accepted) DATA level (\d+)", line)
             if match:
                 levels[name][match[1]] = max(levels[name][match[1]], int(match[2]))
@@ -133,7 +205,7 @@ def station(stack, args, name, levels, failures):
     stack.callback(stop)
     ports = re.findall(r"127\.0\.0\.1:(\d+)", child.stdout.readline())
     if len(ports) != 3:
-        raise RuntimeError(f"virtual BW{args.width} failed to start: {child.stderr.readline()}")
+        raise BenchFailure("virtual modem failed to start")
     threading.Thread(target=monitor, daemon=True).start()
     return list(map(int, ports)), child
 
@@ -143,8 +215,8 @@ def execute(args, stack, folder):
     levels = {name: {"sent": 0, "accepted": 0} for name in calls}
     schedule = SCHEDULES[args.impairment]
     applied = set()
-    failures = {}
-    ports, modems = zip(*(station(stack, args, name, levels, failures) for name in calls))
+    progress = Progress()
+    ports, modems = zip(*(station(stack, args, name, levels, progress) for name in calls))
     sockets = [stack.enter_context(socket.create_connection(("127.0.0.1", port[2])))
                for port in ports]
     bursts = []
@@ -153,31 +225,40 @@ def execute(args, stack, folder):
 
     def log(event, **extra):
         with lock:
+            if stopping.is_set() and event not in ("failed", "end"):
+                return
             totals = [sum(count for src, count in bursts if src == i) for i in (0, 1)]
-            print(json.dumps(dict(event=event, elapsed_s=round(time.monotonic() - start, 3),
-                                  bursts=len(bursts), samples=totals, peak_logged_levels=levels,
-                                  modem_failures=failures,
-                                  data_sent=[len(t.sent) for t in taps],
-                                  data_received=[len(t.received) for t in taps],
-                                  client_peak_kib=[high_water_kib(t.process) for t in (a, b)],
-                                  modem_peak_kib=[high_water_kib(m) for m in modems],
-                                  client_cpu_s=[cpu_seconds(t.process) for t in (a, b)],
-                                  modem_cpu_s=[cpu_seconds(m) for m in modems],
-                                  waveform_s=round(sum(totals) / RATE, 3), **extra)), flush=True)
+            record = dict(event=event, elapsed_s=round(time.monotonic() - start, 3),
+                          bursts=len(bursts), samples=totals, peak_logged_levels=levels,
+                          phase=progress.phase, phase_sender=progress.sender,
+                          phase_sequence=progress.sequence, modem_failures=progress.failures.copy(),
+                          waveform_s=round(sum(totals) / RATE, 3), **data_offsets(taps), **extra)
+            if event != "burst":  # Avoid extra /proc reads in the timed relay.
+                record.update(client_peak_kib=[high_water_kib(t.process) for t in (a, b)],
+                              modem_peak_kib=[high_water_kib(m) for m in modems],
+                              client_cpu_s=[cpu_seconds(t.process) for t in (a, b)],
+                              modem_cpu_s=[cpu_seconds(m) for m in modems])
+            print(json.dumps(record), flush=True)
 
     def relay(i):
         ordinal = 0
         try:
             while not stopping.is_set():
                 wave = CHAT["bench"].waveform(sockets[i])
+                ready = time.monotonic()
                 count = (len(wave) - 4) // 4
-                if args.paced and stopping.wait(count / RATE):
+                delay = count / RATE if args.paced else 0
+                if delay and stopping.wait(delay):
                     return
                 ordinal += 1
                 action = schedule.get((i, ordinal))
-                if action == "hold" and stopping.wait(2.0):
-                    return
+                if action == "hold":
+                    delay += 2.0
+                    if stopping.wait(2.0):
+                        return
                 with lock:
+                    if stopping.is_set():
+                        return
                     bursts.append((i, count))
                     report = len(bursts) % 20 == 0
                 if action:
@@ -185,79 +266,91 @@ def execute(args, stack, folder):
                         burst_samples=count)
                     with lock:
                         applied.add((i, ordinal))
-                    if action == "drop":
-                        continue
-                sockets[1 - i].sendall(wave)
-                if report:
+                dispatch = time.monotonic()
+                if action != "drop":
+                    sockets[1 - i].sendall(wave)
+                if args.trace_bursts:
+                    done = time.monotonic()
+                    log("burst", source=calls[i], ordinal=ordinal, action=action or "forward",
+                        burst_samples=count, ready_s=round(ready - start, 6),
+                        dispatch_s=round(dispatch - start, 6), delay_s=round(delay, 6),
+                        late_s=round(max(0, dispatch - ready - delay), 6),
+                        send_s=round(done - dispatch, 6) if action != "drop" else None)
+                if report and action != "drop":
                     log("progress")
         except (EOFError, OSError):
             if not stopping.is_set():
+                progress.relay_closed.set()
                 log("relay_closed", source=calls[i])
 
     taps = [DataTap(stack, port) for port in ports]
     a, b = [CHAT["Chat"](stack, str(args.cli), name, tap.ports,
                          ["--pki", str(folder / (name + ".json")), "--bandwidth", str(args.width)])
             for name, tap in zip(calls, taps)]
+    progress.terminals = (a, b)
+    progress.taps = taps
     b.enter("/listen on")
-    b.expect("Listening enabled")
+    progress.expect(b, "Listening enabled", "listen")
+    progress.phase = "handshake"
     start = time.monotonic()
     stack.callback(stopping.set)
     for index in (0, 1):
         threading.Thread(target=relay, args=(index,), daemon=True).start()
     log("start", caller=calls[0], width=args.width, paced=args.paced, rate=RATE,
-        impairment=args.impairment)
+        impairment=args.impairment, trace_bursts=args.trace_bursts)
     a.enter("/connect " + calls[1])
     try:
+        deadline = start + (1920 if args.paced else 450)
         for terminal, peer in ((a, calls[1]), (b, calls[0])):
-            with terminal.changed:
-                markers = [PQ["NOTICE"].encode(), b"authentication timed out",
-                           b"Disconnected", b"Verification failed", b"Encryption failed", b"timed out ("]
-                terminal.changed.wait_for(
-                    lambda: terminal.eof or any(m in terminal.output for m in markers),
-                    timeout=max(0, start + (1920 if args.paced else 450) - time.monotonic()))
-                if markers[0] not in terminal.output:
-                    reason = next((m.decode() for m in markers[1:] if m in terminal.output),
-                                  "test deadline or client exited")
-                    raise RuntimeError(reason)
-            terminal.expect("Verified peer: " + peer)
-            terminal.expect(PQ["NOTICE"])
+            for marker in ("Verified peer: " + peer, PQ["NOTICE"]):
+                progress.expect(terminal, marker, "handshake", deadline - time.monotonic())
         log("mutual_verification")
         if not args.handshake_only:
-            exchange(args, folder, a, b, calls, log)
+            exchange(args, folder, a, b, calls, log, progress)
+        progress.phase, progress.sender, progress.sequence = "data_audit", None, None
+        progress.check()
         for tap, peer in zip(taps, taps[::-1]):
             tap.audit(peer)
         log("data_checked")
         with lock:
             if applied != set(schedule):
-                raise RuntimeError("requested impairment schedule incomplete")
+                raise BenchFailure("requested impairment schedule incomplete")
     except BaseException as error:
+        stopping.set()
         exposed = any(line.encode() in data for tap in taps for data in (tap.sent, tap.received)
                       for line in LINES)
-        log("failed", reason=str(error)[:100], literal_text_seen=exposed)
+        reason = str(error) if isinstance(error, BenchFailure) else type(error).__name__
+        log("failed", reason=reason, literal_text_seen=exposed)
         raise
     finally:
+        stopping.set()
         log("end")
 
 
-def exchange(args, folder, a, b, calls, log):
+def exchange(args, folder, a, b, calls, log, progress):
     timeout = 1000 if args.paced else 300
-    a.expect(f"connected {calls[1]} | listen off | verified, encrypted", seconds=timeout)
+    expect = progress.expect
+    expect(a, f"connected {calls[1]} | listen off | verified, encrypted", "connected", timeout)
     session = None
     for sender, receiver, name, line in (
             (a, b, calls[0], LINES[0]),
             (b, a, calls[1], LINES[1]),
             (a, b, calls[0], LINES[2])):
-        sender.enter(line)
         seq = 2 if len(line) == 1024 else 1
-        receiver.expect(f"<{name:9} |E> {line[:12]}", seconds=timeout)
+        progress.sender, progress.sequence = name, seq
+        progress.phase = "delivery"
+        progress.check()
+        sender.enter(line)
+        expect(receiver, f"<{name:9} |E> {line[:12]}", "delivery", timeout)
         log("delivered", sender=name, length=len(line))
-        sender.expect(f"Modem acknowledged queued text #{seq}", seconds=timeout)
+        expect(sender, f"Modem acknowledged queued text #{seq}", "modem_ack", timeout)
+        log("modem_ack", sender=name, sequence=seq)
         if name == calls[1] or seq == 2:
-            receiver.expect("Peer received through #1", seconds=timeout)
+            expect(receiver, "Peer received through #1", "piggyback_ack", timeout)
         recipient = calls[1] if name == calls[0] else calls[0]
         proof = folder / f"{name}-{seq}.proof"
         receiver.enter("/proof " + str(proof))
-        receiver.expect("Saved signed message")
+        expect(receiver, "Saved signed message", "message_proof")
         verified = json.loads(PQ["pki"](args.cli, "verify-chat", folder / (recipient + ".json"), proof))
         if session is None:
             session = verified["session"]
@@ -270,12 +363,13 @@ def exchange(args, folder, a, b, calls, log):
             assert verified["message"]["through"] == 1
         if seq == 2:
             receiver.enter("/ack")
-            receiver.expect("Receipt queued")
-            sender.expect("Peer received through #2", seconds=timeout)
+            expect(receiver, "Receipt queued", "queue_receipt")
+            log("receipt_queued", sender=recipient, sequence=seq)
+            expect(sender, "Peer received through #2", "signed_receipt", timeout)
             log("confirmed", sender=name, sequence=seq)
             receipt = folder / "final.receipt"
             sender.enter("/receipt-proof " + str(receipt))
-            sender.expect("Saved signed receipt")
+            expect(sender, "Saved signed receipt", "receipt_proof")
             ack = json.loads(PQ["pki"](args.cli, "verify-chat", folder / (name + ".json"), receipt))
             assert ack["session"] == session and ack["kind"] == "receipt"
             assert ack["verified_sender"] == recipient and ack["recipient"] == name
@@ -294,6 +388,8 @@ def main():
     parser.add_argument("--impairment", choices=SCHEDULES, default="clean",
                         help="fixed virtual cable intervention (see test-pq-bw.md)")
     parser.add_argument("--handshake-only", action="store_true")
+    parser.add_argument("--trace-bursts", action="store_true",
+                        help="record per-burst relay and scheduling timings without payloads")
     args = parser.parse_args()
     binary = shutil.which(args.openssl)
     if not __debug__ or not binary:
@@ -316,4 +412,8 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except Exception as error:
+        # Shared PTY and fixture helpers can include message bytes or paths in errors.
+        raise SystemExit(f"Virtual chat bench failed ({type(error).__name__})") from None
