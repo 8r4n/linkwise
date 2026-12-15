@@ -7,6 +7,7 @@ on:
       - 'rust/**'
       - 'tools/test-secure-transfer.py'
       - 'tools/test-pki.py'
+      - 'tools/check-pq-vectors.py'
       - 'tools/test-pq-chat.py'
       - 'tools/test-pq-bw.py'
       - 'tools/test-varac-chat.py'
@@ -19,6 +20,7 @@ on:
       - 'rust/**'
       - 'tools/test-secure-transfer.py'
       - 'tools/test-pki.py'
+      - 'tools/check-pq-vectors.py'
       - 'tools/test-pq-chat.py'
       - 'tools/test-pq-bw.py'
       - 'tools/test-varac-chat.py'
@@ -105,5 +107,7 @@ jobs:
           make -j"$(nproc)" build_sw
           ./apps/openssl version
           echo "FIXTURE_OPENSSL=$PWD/apps/openssl" >> "$GITHUB_ENV"
+      - name: Verify published post-quantum vectors with OpenSSL
+        run: python3 tools/check-pq-vectors.py --openssl "$FIXTURE_OPENSSL"
       - name: Verify strict identities, both chat directions, proofs and downgrade refusal
-        run: python3 tools/test-pq-chat.py --cli rust/target/debug/linkwise --openssl "$FIXTURE_OPENSSL"
+        run: python3 tools/test-pq-chat.py --cli rust/target/debug/linkwise --openssl "$FIXTURE_OPENSSL" --live-revocation

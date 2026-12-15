@@ -1,8 +1,10 @@
 //! Experimental TLS-first chat. The modem conveys binary TLS fragments.
 //! A statement is independently verifiable with the two provisioned certificates.
+mod history;
 use super::{ChatTls, Failure, Pki, Receipts, Session, State, codec, invalid};
 use aws_lc_rs::digest::{Context, SHA256};
 use base64::{Engine, engine::general_purpose::STANDARD};
+pub(crate) use history::{archive_chat, verify_chat_history};
 use serde::{Deserialize, Serialize};
 use std::{collections::VecDeque, io, path::Path};
 
@@ -144,29 +146,45 @@ struct Proof {
     record: String,
 }
 
+const PROFILE: &str = "p256_mlkem768_mldsa65";
+
+fn decode(value: &str) -> io::Result<Vec<u8>> {
+    STANDARD
+        .decode(value)
+        .map_err(|_| invalid("invalid proof encoding"))
+}
+
+impl Proof {
+    fn contents(&self) -> io::Result<(Hash, Vec<u8>)> {
+        if self.version != 3 {
+            return Err(invalid("wrong proof version"));
+        }
+        let session = decode(&self.session)?
+            .try_into()
+            .map_err(|_| invalid("invalid proof session"))?;
+        Ok((session, decode(&self.record)?))
+    }
+
+    fn report(&self, verified: &Statement<'_>, trust: &str) -> serde_json::Value {
+        serde_json::json!({
+            "version": 3, "verified_sender": self.sender, "recipient": self.recipient,
+            "sender_is_caller": self.sender_is_caller, "session": self.session,
+            "profile": PROFILE, "signature_algorithm": "ML-DSA-65", "trust": trust,
+            "kind": if verified.text.is_some() { "message" } else { "receipt" },
+            "message": { "sequence": verified.sequence, "text": verified.text,
+                "through": verified.through, "commitment": STANDARD.encode(verified.commitment) }
+        })
+    }
+}
+
 pub(crate) fn verify_proof(pki: &Pki, data: &[u8]) -> io::Result<serde_json::Value> {
     let proof: Proof = serde_json::from_slice(data)?;
-    if proof.version != 3 || proof.recipient != pki.callsign() || !pki.has_peer(&proof.sender) {
-        return Err(invalid("wrong proof version or stations"));
+    if proof.recipient != pki.callsign() || !pki.has_peer(&proof.sender) {
+        return Err(invalid("wrong proof stations"));
     }
-    let decode = |s: &str| {
-        STANDARD
-            .decode(s)
-            .map_err(|_| invalid("invalid proof encoding"))
-    };
-    let session = decode(&proof.session)?
-        .try_into()
-        .map_err(|_| invalid("invalid proof session"))?;
-    let record = decode(&proof.record)?;
+    let (session, record) = proof.contents()?;
     let verified = verify(pki, &proof.sender, proof.sender_is_caller, session, &record)?;
-    Ok(serde_json::json!({
-        "version": 3, "verified_sender": proof.sender, "recipient": proof.recipient,
-        "sender_is_caller": proof.sender_is_caller, "session": proof.session,
-        "profile": "p256_mlkem768_mldsa65",
-        "kind": if verified.text.is_some() { "message" } else { "receipt" },
-        "message": { "sequence": verified.sequence, "text": verified.text,
-            "through": verified.through, "commitment": STANDARD.encode(verified.commitment) }
-    }))
+    Ok(proof.report(&verified, "current_profile"))
 }
 
 #[derive(Default)]

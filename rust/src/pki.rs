@@ -2,9 +2,15 @@
 mod chat_tls;
 mod enrollment;
 mod identity;
+#[cfg(feature = "experimental-pq-chat")]
+mod trust;
 pub(crate) use chat_tls::ChatTls;
 pub(crate) use enrollment::{CertificateOffer, InspectedOffer};
 use identity::StationKey;
+#[cfg(feature = "experimental-pq-chat")]
+pub(crate) use identity::validate_chat_archive;
+#[cfg(feature = "experimental-pq-chat")]
+pub(crate) use trust::pq_command;
 
 use std::{
     collections::BTreeMap,
@@ -38,6 +44,9 @@ pub const MAIL_CONTEXT: &str = "linkwise/mail/1";
 #[serde(deny_unknown_fields)]
 struct Profile {
     version: u8,
+    #[cfg(feature = "experimental-pq-chat")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    trust_generation: Option<u64>,
     callsign: String,
     signing: Credential,
     authorities: Vec<PathBuf>,
@@ -235,7 +244,7 @@ pub fn nonce() -> io::Result<[u8; 32]> {
     Ok(value)
 }
 
-fn signed_bytes(context: &str, from: &str, to: &str, payload: &[u8]) -> Vec<u8> {
+pub(crate) fn signed_bytes(context: &str, from: &str, to: &str, payload: &[u8]) -> Vec<u8> {
     let mut out = b"LINKWISE-PKI\0".to_vec();
     for field in [context.as_bytes(), from.as_bytes(), to.as_bytes(), payload] {
         out.extend_from_slice(&(field.len() as u64).to_be_bytes());
@@ -244,12 +253,27 @@ fn signed_bytes(context: &str, from: &str, to: &str, payload: &[u8]) -> Vec<u8> 
     out
 }
 
+#[derive(Clone, Copy, PartialEq)]
+enum Use {
+    Active,
+    #[cfg(feature = "experimental-pq-chat")]
+    Candidate,
+}
+
 impl Pki {
     pub fn load(path: &Path) -> io::Result<Self> {
+        Self::load_for(path, Use::Active)
+    }
+
+    fn load_for(path: &Path, _purpose: Use) -> io::Result<Self> {
         aws_lc_rs::try_fips_mode().map_err(other)?;
         let profile_path = std::path::absolute(path)?;
         let profile: Profile = serde_json::from_slice(&read_bounded(&profile_path, CONFIG_LIMIT)?)?;
         profile.validate_identity_policy()?;
+        #[cfg(feature = "experimental-pq-chat")]
+        if _purpose == Use::Candidate && !profile.strict_chat() {
+            return Err(other("only strict chat profiles can be enrolled"));
+        }
         if !valid_call(&profile.callsign)
             || profile.peers.contains_key(&profile.callsign)
             || profile.peers.keys().any(|call| !valid_call(call))
@@ -297,6 +321,12 @@ impl Pki {
             #[cfg(feature = "experimental-pq-chat")]
             anchors[0].strict.as_ref(),
         )?;
+        // Save an authenticated newer list even if it revokes a pinned
+        // station. A restart with the older list must not undo revocation.
+        #[cfg(feature = "experimental-pq-chat")]
+        if profile.strict_chat() && _purpose == Use::Active {
+            trust::observe(&profile, &anchors[0], &revocation)?;
+        }
         let key_bytes = read_bounded(&directory.join(&profile.signing.private_key), PEM_LIMIT)?;
         let key = identity::private_key(profile.strict_chat(), &key_bytes)?;
         let signing = StationKey::load(profile.strict_chat(), key.secret_pkcs8_der())?;
@@ -338,6 +368,8 @@ impl Pki {
             #[cfg(feature = "experimental-pq-chat")]
             self.anchors[0].strict.as_ref(),
         )?;
+        #[cfg(feature = "experimental-pq-chat")]
+        self.check_trust_state()?;
         self.validated_certificate(&self.profile.signing.certificate, self.callsign(), true)?;
         if let Some(peer) = peer {
             self.peer_certificate(&self.peer(peer)?.signing_certificate, peer, true)?;
@@ -908,6 +940,8 @@ pub fn verify_chat_proof(config: &Path, proof: &Path) -> io::Result<()> {
     let message: serde_json::Value = serde_json::from_slice(&data)?;
     let result = serde_json::json!({
         "verified_sender": signed.from,
+        "signature_algorithm": "ECDSA-P256-SHA256",
+        "trust": "current_profile",
         "recipient": signed.to,
         "message": message,
     });

@@ -37,6 +37,12 @@ A successful run prints a series of `PASS` lines and exits with status zero. A t
 assertion failure or timeout exits nonzero. Both modes use a temporary
 directory and remove it on normal exit or a handled error.
 
+During a CLI run the bench sets `LINKWISE_PQ_STATE` to a private temporary
+directory. It trusts the test manifests it creates solely to exercise
+the enrollment mechanism. It cannot test a real operator's approval
+channel. [The recovery guide](../docs/architecture/pq-enrollment.md)
+explains how to supply an independent digest.
+
 ## What the bench checks
 
 * OpenSSL generates an ML-DSA-65 self-signed root, two directly issued
@@ -50,6 +56,12 @@ directory and remove it on normal exit or a handled error.
   usage and a damaged root signature. A missing, duplicated, expired,
   future-dated or damaged CRL must fail. Revocation must block both local
   and peer use of the affected credential.
+* An unenrolled, damaged, nonprivate or linked state file fails closed.
+  The bench checks mismatched approval digests, skipped generations,
+  retired keys, planned renewal, key loss and a separately provisioned
+  replacement issuer. Restoring an older CRL after revocation fails in
+  a fresh process. An explicitly pinned public archive verifies a message
+  and receipt after key rotation without conferring current trust.
 * Both call directions complete verification without passing `--encrypt`.
   Each side sends one message. The bench checks fresh session identifiers,
   the receipt carried in the reply, a separate `/ack`, and clean exit with
@@ -93,7 +105,9 @@ python3 -B tools/test-pq-chat.py --generate-only "$scratch/bench"
 ls "$scratch/bench/AA1AA.json" "$scratch/bench/BB2BB.json"
 ~~~
 
-The directory has mode 0700. It contains unencrypted test keys for both
+Generation alone never enrolls a profile. Before using either profile
+with the experimental CLI follow the enrollment guide above. The
+directory has mode 0700. It contains unencrypted test keys for both
 stations **and the CA**, the issuance database, public certificates and a
 CRL. The certificates last two days and the CRL lasts one day. Generate
 fresh credentials for a later run. Never deploy, publish or commit this

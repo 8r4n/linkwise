@@ -27,6 +27,11 @@ Usage:
   linkwise pki check FILE     Validate a shared station identity and trust profile
   linkwise pki verify-chat FILE PROOF  Verify an exported signed chat message
   linkwise pki fingerprint ca|cert FILE  Display a SHA-256 fingerprint
+  Experimental PQ chat builds also support
+  linkwise pki pq-manifest FILE  Inspect public enrollment data without installing
+  linkwise pki pq-enroll|pq-rotate FILE SHA256  Install an independently verified manifest
+  linkwise pki archive-chat FILE PEER  Export current public chat certificates
+  linkwise pki verify-chat-history ARCHIVE SHA256 PROOF  Check a historical signature
   linkwise qsl card|inspect|import|receive  Public certificate postcards (see qsl --help)
   linkwise                 Start the MCP server on stdio
   linkwise analyze-wav PATH  Report bench burst candidates as JSON
@@ -99,6 +104,13 @@ async fn main() {
     if args.first().is_some_and(|arg| arg == "pki") {
         #[cfg(feature = "secure-transfer")]
         {
+            #[cfg(feature = "experimental-pq-chat")]
+            if let Some(result) = pki::pq_command(&args[1..]) {
+                if let Err(error) = result {
+                    fail(1, error.into());
+                }
+                return;
+            }
             if let [_, check, config] = args.as_slice()
                 && check == "check"
             {

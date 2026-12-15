@@ -73,6 +73,9 @@ foreign-types = { version = "0.3", optional = true }
 [target.'cfg(target_os = "macos")'.dependencies]
 libc = "0.2"
 
+[target.'cfg(all(unix, not(target_os = "android")))'.dependencies]
+rustix = { version = "1.1", features = ["fs", "process"], optional = true }
+
 [target.'cfg(target_os = "android")'.dependencies]
 rustix = { version = "1.1", features = ["fs"] }
 
@@ -92,7 +95,7 @@ station-evaluation = ["tokio/test-util"]
 audio-device = ["dep:cpal", "dep:windows-service", "dep:windows-sys"]
 demo = ["dep:axum", "dep:tokio-stream"]
 rocky-mail-tls = ["dep:openssl", "dep:tokio-openssl"]
-experimental-pq-chat = ["secure-transfer"]
+experimental-pq-chat = ["secure-transfer", "dep:rustix", "rustix/process"]
 pqc-chat = ["secure-transfer", "dep:openssl", "dep:openssl-sys", "dep:foreign-types"]
 mail-tls = ["dep:rustls", "rustls/ring", "rustls/tls12", "dep:tokio-rustls"]
 secure-transfer = ["dep:aws-lc-rs", "dep:rustls", "rustls/fips", "dep:tokio-rustls", "dep:webpki", "dep:x509-cert", "dep:cms", "dep:der", "dep:image", "dep:pdf-writer", "dep:qrcode", "dep:rqrr", "tokio/fs", "tokio/io-std"]
