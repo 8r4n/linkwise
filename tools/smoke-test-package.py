@@ -82,7 +82,7 @@ def smoke_windows_chat(cli):
     if not fixture:
         if os.environ.get("GITHUB_ACTIONS") == "true":
             raise RuntimeError("Windows CI requires a disposable chat fixture")
-        print("No disposable fixture supplied. Skipping the Windows trust storage test.")
+        print("No disposable fixture supplied. Skipping Windows chat and trust checks.")
         return
     folder = Path(fixture)
     runner_temp = Path(os.environ["RUNNER_TEMP"]).resolve(strict=True)
@@ -90,7 +90,7 @@ def smoke_windows_chat(cli):
             or folder.resolve(strict=True).parent != runner_temp):
         raise RuntimeError("Use a disposable chat fixture directory immediately under RUNNER_TEMP")
     run(sys.executable, "-B", Path(__file__).with_name("test-pq-windows.py"),
-        "--cli", cli, timeout=180)
+        "--cli", cli, timeout=420)
 
 
 def verify_installed_guide_links(docs):

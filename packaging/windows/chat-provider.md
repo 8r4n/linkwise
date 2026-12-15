@@ -51,11 +51,12 @@ installer separately and keep the DLL with its corresponding CLI.
 
 Use an elevated shell on a disposable Windows machine with the same
 architecture and source checkout, no existing Linkwise installation and
-no radio attached. Use native Python 3.14 for the optional Windows trust
-test. Its preparation command downloads a hash-pinned OpenSSL fixture to
-a new directory immediately beneath `RUNNER_TEMP`. This fixture stays out
-of the installer. GitHub Actions requires the fixture. A local run without
-`LINKWISE_TEST_PQ_FIXTURE` skips the trust test and reports the omission.
+no radio attached. Use native Python 3.14 for the
+[installed chat and trust checks](../../tools/test-pq-windows.md).
+The preparation command downloads a hash-pinned OpenSSL fixture to a new
+directory immediately beneath `RUNNER_TEMP`. This fixture stays outside
+the installer. GitHub Actions requires the fixture. A local run without
+`LINKWISE_TEST_PQ_FIXTURE` skips those checks and reports the omission.
 
 ```powershell
 if (-not $env:RUNNER_TEMP) { $env:RUNNER_TEMP = $env:TEMP }
@@ -69,9 +70,10 @@ python -B tools/smoke-test-package.py $package.FullName
 The test checks the package checksum, installs it, recomputes the manifest
 hashes and verifies the installed CLI reports experimental chat available,
 encryption off by default and strict profiles requiring encryption. With a
-fixture it checks enrollment and revocation against the installed CLI.
-This does not exercise a two-terminal encrypted exchange. The test
-also checks the station simulation and removes the installation,
+fixture it launches two installed clients in separate Windows consoles.
+The test checks plaintext by default, strict encrypted exchanges with both
+calling roles, signed receipts, enrollment and revocation after disconnect.
+It also checks the station simulation and removes the installation,
 including its provider. The unit tests use stand-ins for the installer
 compiler, signer and Dumpbin. They cannot establish that a native build,
 signature, installation or encrypted session succeeded. See the

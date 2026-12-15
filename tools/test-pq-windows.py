@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Test installed Windows trust storage with temporary identities. See test-pq-windows.md."""
+"""Test installed Windows chat and trust storage with temporary identities. See test-pq-windows.md."""
 
 import argparse
 import csv
@@ -10,6 +10,7 @@ from pathlib import Path
 import platform
 import runpy
 import subprocess
+import sys
 import tarfile
 import tempfile
 from urllib.request import urlopen
@@ -46,6 +47,7 @@ def prepare(folder):
 
 def check(cli, folder):
     bench = runpy.run_path(str(Path(__file__).with_name("test-pq-chat.py")))
+    bench["plain_default"](cli)
     binary = folder / "openssl.exe"
     sid = next(csv.reader(subprocess.check_output(
         ["whoami.exe", "/user", "/fo", "csv", "/nh"], text=True).splitlines()))[1]
@@ -59,7 +61,8 @@ def check(cli, folder):
         profiles = base / "profiles"
         bench["issue"](profiles, binary)
         pki = bench["pki"]
-        for call in bench["CALLS"]:
+        calls = bench["CALLS"]
+        for call in calls:
             profile = profiles / (call + ".json")
             pki(cli, "check", profile, reject=True)
             pin = bench["pin"](cli, profile)
@@ -67,7 +70,10 @@ def check(cli, folder):
             pki(cli, "pq-enroll", profile, pin)
             pki(cli, "check", profile)
             pki(cli, "pq-enroll", profile, pin, reject=True)
-        bench["revoke"](cli, profiles, binary, False, False)
+        outgoing = bench["chat"](cli, binary, profiles, calls)
+        incoming = bench["chat"](cli, binary, profiles, calls[::-1])
+        assert outgoing != incoming, "strict sessions reused an identifier"
+        bench["revoke"](cli, profiles, binary, True, False)
 
 
 def main():
@@ -77,6 +83,7 @@ def main():
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--prepare", action="store_true")
     mode.add_argument("--cli", type=Path)
+    mode.add_argument("--detached", type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args()
     root = Path(os.environ["RUNNER_TEMP"]).resolve(strict=True)
     folder = Path(os.environ["LINKWISE_TEST_PQ_FIXTURE"])
@@ -87,7 +94,17 @@ def main():
     else:
         if folder.resolve(strict=True).parent != root or folder.is_junction():
             parser.error("unsafe fixture directory")
-        check(args.cli.resolve(strict=True), folder)
+        if args.detached:
+            check(args.detached.resolve(strict=True), folder)
+            return
+        # AttachConsole needs an unattached process. Keep the caller's
+        # console and standard handles intact, including on test failure.
+        result = subprocess.run(
+            [sys.executable, "-B", __file__, "--detached", args.cli.resolve(strict=True)],
+            creationflags=subprocess.DETACHED_PROCESS, stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=360)
+        sys.stdout.buffer.write(result.stdout)
+        result.check_returncode()
 
 
 if __name__ == "__main__":

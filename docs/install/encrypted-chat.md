@@ -66,13 +66,15 @@ native chat.
 
 ## Try both roles without a modem
 
-On Windows, use the [native storage bench](../../tools/test-pq-windows.md)
-to verify enrollment, restart and revocation. It does not simulate a
-terminal exchange. For a two-terminal test use Linux or macOS.
+On Windows, use the [installed client checks](../../tools/test-pq-windows.md)
+on a disposable runner with native Python 3.14. Two hidden consoles
+exchange ordinary text and then encrypted messages and signed receipts
+over loopback. The checks reverse the calling roles and test enrollment,
+restart and revocation after disconnect.
 
-The [terminal bench](../../tools/test-pq-chat.md) runs the installed
-client twice on local loopback, with temporary identities and trust
-state. From a source checkout matching your installer, use Python 3.8
+On Linux and macOS the [terminal bench](../../tools/test-pq-chat.md)
+runs two installed clients on local loopback with temporary identities
+and trust state. From a source checkout matching your installer, use Python 3.8
 or newer and set `FIXTURE_OPENSSL` to the absolute path of an OpenSSL
 3.5 tool with ML-DSA support. This tool only generates and checks test
 material. No system OpenSSL replacement is needed.
