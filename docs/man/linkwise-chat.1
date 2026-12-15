@@ -334,15 +334,18 @@ A version 1 profile normally signs readable text.
 A peer with
 .B require_encryption
 set to true requires encryption.
-Encrypted chat also needs
+For encrypted chat, enable either
 .B allow_chat_encryption
-enabled for that transport.
+or
+.BR encryption.allow_chat .
 The standard encrypted v2 path uses mutual TLS 1.3 with P\-256.
 The separate
 .B pqc\-chat
 build feature supports
 .B p256_mlkem768
-with OpenSSL and classical station identities.
+with classical station identities.
+This option requires version 3.5.9 of both the OpenSSL library
+and its FIPS provider.
 Selecting that group alone does not require confidentiality.
 .TP
 .B /encrypt
@@ -461,6 +464,8 @@ Set
 .B encryption.enabled
 to true in the separate transfer configuration.
 Supply mutual TLS credentials, the peer certificate and a size limit.
+Relative paths in the transfer settings start at the process working
+directory. Relative paths in a PKI profile start beside that profile.
 The client checks the configuration when the transfer is requested.
 Use a named path on each endpoint.
 The chat commands reject a lone hyphen as a path.
@@ -475,12 +480,13 @@ Prepare the destination on the receiving station first.
 Start the authenticated file session at the sender.
 .PP
 The transfer uses its own TLS 1.3 connection.
-The receiver verifies the SHA\-256 digest and enforces the configured
-size limit after gzip expansion.
+The receiver verifies SHA\-256 over the gzip data and enforces the
+configured size limit on the expanded file.
 It never overwrites a destination.
 Failure never retries in plaintext.
-Ctrl\-C interrupts a running transfer.
-When chat resumes, listening is off.
+During this separate transfer, a Ctrl\-C signal exits the client
+with status 130.
+On a normal return to chat, listening is off.
 Reconnect to continue a conversation.
 .SH VARAC TEXT
 Run
