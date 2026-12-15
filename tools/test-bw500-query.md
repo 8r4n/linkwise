@@ -1,7 +1,7 @@
 # Replay a BW500 DATA query race
 
 Use [test-bw500-query.py](test-bw500-query.py) to check issue #152
-with two real software modems. A Python relay decides when each
+and issue #145 with two real software modems. A Python relay decides when each
 complete waveform reaches its peer. Both daemons use ephemeral
 loopback sockets and synthetic callsigns. The test opens no station,
 audio device or credential profile.
@@ -20,7 +20,7 @@ python3 -B tools/fetch-modem-profile.py --bw500-tone
 grid=reference/vara/fixtures/level4/bw500-level4.json
 tone=reference/vara/fixtures/tone/bw500-tone.json
 modem=rust/target/debug/linkwise-modemd
-for scenario in crossed late duplicate missing rising recover long double-loss
+for scenario in crossed late duplicate missing rising recover long double-loss paced-long
 do
   python3 -B tools/test-bw500-query.py "$modem" "$grid" "$tone" "$scenario" || exit 1
   python3 -B tools/test-bw500-query.py "$modem" "$grid" "$tone" "$scenario" --reverse || exit 1
@@ -45,12 +45,17 @@ about unacknowledged DATA and a bounded disconnect.
 | `rising` | Repeat `late` after a level-5 answer. Erase the level-6 DATA. | Keep 367 bytes outstanding. |
 | `recover` | Drop direct ACKs for both full overs and the closing over. | Deliver 87 bytes once and drain the sender. |
 | `long` | Drop the direct ACK and the short-query answer for full over two. | Recover on the alternate long query and deliver 87 bytes once. |
+| `paced-long` | Drop the direct reply and the short-query answer on full over two. Pace the recovery and the next full over at 48 kHz. | Keep receiving until over three arrives, deliver 130 bytes once and drain the sender. |
 | `double-loss` | Lose both replies on each of two consecutive full overs. | Disconnect before crediting the ambiguous second over. |
 
 The fixture pins level 4 except for `rising`, which negotiates through
 level 13. Assertions include waveform lengths for these specific
-profiles. The relay uses real query timers but forwards waveforms
-without waiting for sound-card playback. CPU starvation can cause
+profiles. All cases use real query timers. Only `paced-long` delays
+forwarding. It sleeps for the sample duration of the second full DATA
+burst, both queries, the surviving long answer and the third full DATA
+burst. Setup, the first over and the final one-byte close use immediate
+forwarding. The discarded replies never reach the sender. The other
+cases forward all surviving waveforms immediately. CPU starvation can cause
 unrelated setup timeouts. Run serially on an idle machine before
 attributing a failure to the protocol.
 

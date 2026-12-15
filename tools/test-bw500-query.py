@@ -8,10 +8,11 @@ import re
 import runpy
 from select import select
 import subprocess
+import time
 
 bench = runpy.run_path(str(Path(__file__).with_name("test-virtual-bw500.py")))
 waveform, line, read_exact = (bench[k] for k in ("waveform", "read_line", "read_exact"))
-CASES = ("crossed", "late", "duplicate", "missing", "rising", "recover", "long", "double-loss")
+CASES = ("crossed", "late", "duplicate", "missing", "rising", "recover", "long", "double-loss", "paced-long")
 
 
 def station(stack, args, call):
@@ -115,6 +116,39 @@ def recover(sender, peer, case, payload):
     assert not select([peer[1]], [], [], 0.3)[0], "duplicate host delivery"
 
 
+def paced_long(sender, peer, payload):
+    # Keep setup and the first and last overs fast. Play the second and
+    # third full DATA bursts and the two query round trips at 48 kHz.
+    def play(source, destination, samples):
+        frame = read_wave(source, samples)
+        time.sleep(samples / 48000)
+        if select([destination[0]], [], [], 0)[0]:
+            raise AssertionError(f"early host event before {samples} samples: {line(destination[0])!r}")
+        destination[2].sendall(frame)
+
+    peer[2].sendall(read_wave(sender, 205825))
+    sender[2].sendall(read_wave(peer, 16416))
+    buffer_size(sender, 87)
+
+    play(sender, peer, 205825)
+    read_wave(peer, 16416)  # Lose the direct verdict.
+    play(sender, peer, 32800)
+    read_wave(peer, 65568)  # Lose the answer to the short query.
+    play(sender, peer, 65568)
+    play(peer, sender, 65568)
+    buffer_size(sender, 44)
+
+    # The old 12 s receive timer expired while this over was in flight.
+    play(sender, peer, 205825)
+    sender[2].sendall(read_wave(peer, 16416))
+    buffer_size(sender, 1)
+    peer[2].sendall(waveform(sender[2]))
+    sender[2].sendall(read_wave(peer, 22560))
+    buffer_size(sender, 0)
+    assert read_exact(peer[1], len(payload)) == payload
+    assert not select([peer[1]], [], [], 0.3)[0], "duplicate host delivery"
+
+
 def run(stack, args):
     a, b = (station(stack, args, name) for name in ("AA1AA", "BB2BB"))
     bench["establish_bw500"](a, b, "BB2BB", "AA1AA")
@@ -129,7 +163,9 @@ def run(stack, args):
     size = 87 if recovery else 500 if args.case == "rising" else 130
     payload = bytes(i % 251 for i in range(size))
     begin(a, b, payload, not args.reverse)
-    if recovery:
+    if args.case == "paced-long":
+        paced_long(a, b, payload)
+    elif recovery:
         recover(a, b, args.case, payload)
     else:
         withhold(a, b, args.case)
