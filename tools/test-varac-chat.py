@@ -5,9 +5,10 @@ from contextlib import ExitStack
 import errno
 import fcntl
 import importlib.util
+import os
 from pathlib import Path
 import pty
-import os
+import re
 import signal
 import socket
 import struct
@@ -118,6 +119,18 @@ class Chat:
                 raise AssertionError(f"Missing {text!r} in terminal tail {self.output[-2000:]!r}")
             del self.output[:index + len(needle)]
 
+    def rows(self, *texts):
+        """Match in order within one redraw, so old notices cannot confirm new text."""
+        pattern = re.compile(b".*?".join(re.escape(t.encode()) for t in texts), re.DOTALL)
+
+        def ready():
+            start = self.output.rfind(b"\x1b[2J")
+            return self.eof or pattern.search(self.output, max(0, start))
+
+        with self.changed:
+            if not self.changed.wait_for(ready, 75) or self.eof:
+                raise AssertionError(f"missing {texts!r} in terminal tail {self.output[-1500:]!r}")
+
     def quit(self):
         self.enter("/quit")
         assert self.process.wait(timeout=10) == 0
@@ -168,17 +181,26 @@ def main():
         b.expect("Connected at BW500")
         a.expect(f"{peer} joined the chat")
         b.expect(f"{local} joined the chat")
+        for terminal in (a, b):
+            terminal.expect("Chat v2 ready")
         a.enter("/who")
         a.expect(f"You: {local}")
         a.expect(f"Peer: {peer} (connected)")
 
-        a.enter("Linkwise first message")
-        b.expect(f"<{local:9}   > Linkwise first message")
-        a.expect("Modem acknowledged queued text")
+        # Each former control string must arrive as one ordinary line.
+        # Check each modem acknowledgment after its own message, in one redraw.
+        lines = ("&IT&", "<SFAB>", "Linkwise first message quoting &IT& and <SFAB>")
+        for seq, text in enumerate(lines, 1):
+            a.enter(text)
+            b.expect(f"<{local:9}   > {text}")
+            a.rows(f"<{local:9}   > {text}", f"Modem acknowledged queued text #{seq}")
         b.enter("A longer reply " + "radio " * 40 + "END-OF-REPLY")
+        a.rows("Peer received through #3")
         a.expect(f"<{peer:9}   > A longer reply")
         a.expect("END-OF-REPLY")
-        b.expect("Modem acknowledged queued text")
+        b.rows("END-OF-REPLY", "Modem acknowledged queued text #1")
+        a.enter("/ack")
+        b.expect("Peer received through #1")
         for columns, first_row in [
             (120, "A longer reply" + " radio" * 15),
             (40, "A longer reply radio"),
@@ -203,15 +225,16 @@ def main():
         a.enter("/listen on")
         a.expect(" | listen on | ")
         b.enter(f"/connect {local}")
-        # Scrollback redraws the previous call's joined messages during
-        # dialing. Wait for both current status lines before submitting.
-        b.expect(f" | connected {local} | listen on")
-        a.expect(f" | connected {peer} | listen on")
+        # A ready notice in the old scrollback cannot prove a fresh handshake.
+        b.rows(f"{local} disconnected", "Chat v2 ready", f" | connected {local} | listen on")
+        a.rows(f"{peer} left the chat", "Chat v2 ready", f" | connected {peer} | listen on")
         b.enter("Text after reconnect")
         b.expect(f"<{peer:9}   > Text after reconnect")
         b.enter("/disconnect")
         a.expect(f"<{peer:9}   > Text after reconnect")
-        b.expect(f"{local} left the chat")
+        # The peer displayed the text but had no opportunity to answer or /ack.
+        b.rows(f"<{peer:9}   > Text after reconnect", "Modem acknowledged queued text #1",
+               f"{local} left the chat", "Delivery unconfirmed. Nothing will be resent.")
         a.expect(f"{peer} disconnected")
         for terminal in (a, b):
             terminal.quit()

@@ -1,5 +1,6 @@
 mod codec;
 mod file;
+mod native;
 #[cfg(feature = "secure-transfer")]
 pub(crate) mod pki_chat;
 mod terminal;
@@ -33,6 +34,7 @@ Listening starts off. Use linkwise chat --varac LOCAL for VarAC text mode.
 
   /connect CALL      Start a direct call
   /listen on|off     Enable or disable incoming calls while idle
+  /ack               Confirm received text without sending a reply
   /disconnect        Drain and end the current call
   /encrypt           Request or accept encryption on the current verified call
   /cert offer [--encrypt]      Send public certificates during enrollment
@@ -62,6 +64,34 @@ const CLOSE_WAIT: Duration = Duration::from_secs(30);
 const DATA_TAIL_WAIT: Duration = Duration::from_millis(250);
 #[cfg(feature = "secure-transfer")]
 const REVOCATION_REFRESH: Duration = Duration::from_secs(30);
+
+// A paced BW500 proof can span many DATA frames. Bound both an idle
+// exchange and the total time a peer can occupy a handshake.
+#[cfg(feature = "secure-transfer")]
+struct VerificationTimer {
+    idle: Instant,
+    limit: Instant,
+}
+
+#[cfg(feature = "secure-transfer")]
+impl VerificationTimer {
+    fn new(now: Instant) -> Self {
+        Self {
+            idle: now + SEND_WAIT,
+            limit: now + Duration::from_secs(30 * 60),
+        }
+    }
+
+    fn expired(&self, now: Instant) -> bool {
+        now >= self.idle || now >= self.limit
+    }
+
+    fn progress(&mut self, now: Instant) {
+        if !self.expired(now) {
+            self.idle = now + SEND_WAIT;
+        }
+    }
+}
 
 pub async fn run(args: &[OsString]) -> Result<(), Failure> {
     if args.len() == 1 && (args[0] == "--help" || args[0] == "-h") {
@@ -178,6 +208,14 @@ enum Departure {
     TimedOut(&'static str),
 }
 
+#[derive(Default)]
+enum Payload {
+    #[default]
+    Control,
+    File,
+    Text(Option<u64>),
+}
+
 struct Chat {
     link: Link,
     peer_present: bool,
@@ -185,12 +223,14 @@ struct Chat {
     listening: bool,
     listen_change: Option<(bool, Instant)>,
     pending: Option<(usize, usize, Instant)>,
-    pending_file: bool,
+    payload: Payload,
     files: file::Transfer,
     quitting: bool,
     view: View,
     decoder: codec::Decoder,
     varac: Option<varac::Peer>,
+    native: Option<native::Session>,
+    native_rejected: bool,
     early_data: Vec<u8>,
     history: VecDeque<String>,
     recall: Option<usize>,
@@ -201,7 +241,7 @@ struct Chat {
     #[cfg(feature = "secure-transfer")]
     pki: Option<pki_chat::Session>,
     #[cfg(feature = "secure-transfer")]
-    pki_deadline: Option<Instant>,
+    pki_deadline: Option<VerificationTimer>,
     #[cfg(feature = "secure-transfer")]
     pki_recheck_at: Option<Instant>,
     #[cfg(feature = "secure-transfer")]
@@ -217,12 +257,14 @@ impl Chat {
             listening: false,
             listen_change: None,
             pending: None,
-            pending_file: false,
+            payload: Payload::Control,
             files: file::Transfer::default(),
             quitting: false,
             view: View::new(),
             decoder: codec::Decoder::default(),
             varac: None,
+            native: None,
+            native_rejected: false,
             early_data: Vec::new(),
             history: VecDeque::new(),
             recall: None,
@@ -274,7 +316,40 @@ impl Chat {
             };
             return format!("{status} | {protection}");
         }
-        status
+        format!("Chat v2 | {status}")
+    }
+
+    fn receipt(&mut self, index: usize) {
+        if !matches!(self.link, Link::Connected(active) if active == index) || !self.peer_present {
+            self.view
+                .log(index, "Select the connected chat peer first.");
+            return;
+        }
+        if self.files.busy() || self.pending.is_some() {
+            self.view
+                .log(index, "Wait for the transmit queue before /ack.");
+            return;
+        }
+        let result = self
+            .native
+            .as_mut()
+            .filter(|s| s.receipt_due())
+            .map(native::Session::queue_receipt);
+        #[cfg(feature = "secure-transfer")]
+        let result = result.or_else(|| {
+            self.pki
+                .as_mut()
+                .filter(|pki| pki.receipt_due())
+                .map(pki_chat::Session::queue_receipt)
+        });
+        self.view.log(
+            index,
+            match result {
+                None => "No receipt due".to_owned(),
+                Some(Ok(())) => "Receipt queued".to_owned(),
+                Some(Err(error)) => format!("Receipt failed: {error}"),
+            },
+        );
     }
 
     fn presence_notice(&mut self, index: usize, message: &str) {
@@ -315,6 +390,8 @@ impl Chat {
                 {
                     "connected"
                 }
+            } else if self.native.is_some() {
+                "chat negotiation pending"
             } else {
                 "verification pending"
             };
@@ -381,11 +458,13 @@ impl Chat {
                     self.reject_pki(index, error);
                     return Ok(());
                 }
-                self.pki_deadline = Some(Instant::now() + LINK_WAIT);
+                self.pki_deadline = Some(VerificationTimer::new(Instant::now()));
                 self.pki_recheck_at = Some(Instant::now() + REVOCATION_REFRESH);
             }
-            if !self.signed_chat() {
+            if self.varac.is_some() {
                 self.peer_joined(index);
+            } else if !self.signed_chat() {
+                self.native = Some(native::Session::new(*caller == local));
             }
             let early = std::mem::take(&mut self.early_data);
             self.inbound(&early)?;
@@ -430,28 +509,58 @@ impl Chat {
             if acknowledged > 0 {
                 *remaining = remaining.saturating_sub(acknowledged);
                 *deadline = Instant::now() + SEND_WAIT;
-                if self.pending_file {
+                #[cfg(feature = "secure-transfer")]
+                if let Some(timer) = &mut self.pki_deadline {
+                    timer.progress(Instant::now());
+                }
+                if matches!(self.payload, Payload::File) {
                     self.files.progress();
                 }
             }
             *previous = current;
             if current == 0 && *remaining == 0 {
                 self.pending = None;
-                if std::mem::take(&mut self.pending_file) {
-                    self.files.acknowledged();
-                } else {
-                    self.view.log(
-                        self.link.window().unwrap_or(0),
-                        "Modem acknowledged queued text",
-                    );
+                match std::mem::take(&mut self.payload) {
+                    Payload::File => self.files.acknowledged(),
+                    Payload::Control => (),
+                    Payload::Text(sequence) => {
+                        let label = sequence.map_or_else(String::new, |seq| format!(" #{seq}"));
+                        self.view.log(
+                            self.link.window().unwrap_or(0),
+                            format!("Modem acknowledged queued text{label}"),
+                        );
+                    }
                 }
             }
         }
         Ok(())
     }
 
+    const INCOMPLETE: &str = "Incomplete incoming record discarded.";
+
+    fn incomplete(&self) -> bool {
+        #[cfg(feature = "secure-transfer")]
+        if self.pki.as_ref().is_some_and(|pki| pki.incomplete()) {
+            return true;
+        }
+        self.decoder.incomplete()
+    }
+
+    fn delivery_unconfirmed(&self) -> bool {
+        #[cfg(feature = "secure-transfer")]
+        if let Some(pki) = &self.pki {
+            return pki.unconfirmed();
+        }
+        self.native
+            .as_ref()
+            .map_or_else(|| self.pending.is_some(), native::Session::unconfirmed)
+    }
+
     fn finish_disconnect(&mut self) {
         let index = self.link.window().unwrap_or(0);
+        if self.incomplete() {
+            self.view.log(index, Self::INCOMPLETE);
+        }
         #[cfg(feature = "secure-transfer")]
         if !self.pki_rejected && self.pki.as_ref().is_some_and(|pki| pki.upgrading()) {
             self.reject_pki(
@@ -469,7 +578,10 @@ impl Chat {
             _ => None,
         };
         self.peer_present = false;
-        let delivery_unconfirmed = self.pending.take().is_some();
+        let delivery_unconfirmed = self.delivery_unconfirmed();
+        self.pending = None;
+        self.native = None;
+        self.native_rejected = false;
         if let Some(event) = event {
             self.presence_notice(index, &event);
         } else if !matches!(self.link, Link::Idle) {
@@ -486,7 +598,7 @@ impl Chat {
             );
         }
         self.files = file::Transfer::default();
-        self.pending_file = false;
+        self.payload = Payload::Control;
         self.link = Link::Idle;
         self.decoder = codec::Decoder::default();
         if let Some(peer) = &mut self.varac {
@@ -512,8 +624,7 @@ impl Chat {
     }
 
     fn inbound(&mut self, bytes: &[u8]) -> io::Result<()> {
-        #[cfg(feature = "secure-transfer")]
-        if self.pki_rejected {
+        if self.native_rejected || self.verification_rejected() {
             return Ok(());
         }
         if let Some(index) = self.link.window() {
@@ -523,27 +634,38 @@ impl Chat {
             let peer = self.view.windows[index].peer.clone();
             #[cfg(feature = "secure-transfer")]
             if let Some(pki) = &mut self.pki {
+                if !bytes.is_empty()
+                    && let Some(timer) = &mut self.pki_deadline
+                {
+                    timer.progress(Instant::now());
+                }
                 let mut error = None;
-                self.decoder.push(bytes, |record| {
+                let decoded = self.decoder.push(bytes, |record| {
                     if error.is_none() {
                         match pki.receive(record) {
                             Ok(messages) => {
                                 for message in messages {
                                     self.view.log(index, message);
                                 }
+                                pki.delivered();
+                                if let Some(seq) = pki.take_receipt() {
+                                    self.view
+                                        .log(index, format!("Peer received through #{seq}"));
+                                }
                             }
                             Err(failure) => error = Some(failure),
                         }
                     }
-                })?;
-                if let Some(error) = error {
+                });
+                if let Some(error) = error.or_else(|| decoded.err().map(Into::into)) {
+                    self.decoder = codec::Decoder::default();
                     self.reject_pki(index, error);
                     return Ok(());
                 }
                 let verified = pki.verified();
                 if pki.upgrading() {
                     self.pki_deadline
-                        .get_or_insert_with(|| Instant::now() + LINK_WAIT);
+                        .get_or_insert_with(|| VerificationTimer::new(Instant::now()));
                 } else if verified || pki.enrollment_ready() {
                     self.pki_deadline = None;
                 }
@@ -557,27 +679,55 @@ impl Chat {
                 }
                 return Ok(());
             }
-            self.decoder.push(bytes, |record| {
+            let mut failure = None;
+            let decoded = self.decoder.push(bytes, |record| {
                 if let Some(mode) = &mut self.varac {
                     if let Some(message) = mode.receive(&peer, record) {
                         self.view.log(index, message);
                     }
-                } else if let Some(result) = self.files.receive(record) {
-                    self.view.log(
-                        index,
-                        result.unwrap_or_else(|error| format!("File transfer: {error}")),
-                    );
-                } else if record != b"&IT&" {
-                    self.view.log(
-                        index,
-                        terminal::format_message(
-                            &peer,
-                            terminal::MessageProtection::Plain,
-                            &codec::display(record),
-                        ),
-                    );
+                } else if let Some(session) = &mut self.native
+                    && failure.is_none()
+                {
+                    if let Some(body) = session.file_body(record) {
+                        let result = self
+                            .files
+                            .receive(body)
+                            .unwrap_or_else(|| Err(io::Error::other("unknown file record")));
+                        self.view.log(
+                            index,
+                            result.unwrap_or_else(|error| format!("File transfer: {error}")),
+                        );
+                        return;
+                    }
+                    match session.receive(record) {
+                        Ok(update) => {
+                            if let Some(text) = update.text {
+                                self.view.log(
+                                    index,
+                                    terminal::format_message(
+                                        &peer,
+                                        terminal::MessageProtection::Plain,
+                                        &text,
+                                    ),
+                                );
+                            }
+                            if let Some(seq) = update.confirmed {
+                                self.view
+                                    .log(index, format!("Peer received through #{seq}"));
+                            }
+                        }
+                        Err(error) => failure = Some(error),
+                    }
                 }
-            })?;
+            });
+            if let Some(error) = failure.or_else(|| decoded.err()) {
+                if self.native.is_none() {
+                    return Err(error);
+                }
+                self.view.log(index, format!("Chat v2 rejected: {error}"));
+                self.native_rejected = true;
+                self.decoder = codec::Decoder::default();
+            }
             if let Link::ReceivingTail(_, deadline) = &mut self.link
                 && !bytes.is_empty()
             {
@@ -597,6 +747,14 @@ impl Chat {
         Ok(())
     }
 
+    fn drained(&self) -> bool {
+        #[cfg(feature = "secure-transfer")]
+        if !self.pki_rejected && self.pki.as_ref().is_some_and(|pki| pki.has_outbound()) {
+            return false;
+        }
+        self.pending.is_none()
+    }
+
     async fn close(&mut self, control: &mut Control) -> io::Result<()> {
         if matches!(self.link, Link::Connected(_)) && self.files.busy() {
             return self.abort_file(control).await;
@@ -606,7 +764,7 @@ impl Chat {
             Link::Dialing(..) => ("ABORT", None),
             Link::Connected(index) => ("DISCONNECT", Some(index)),
         };
-        let deadline = if self.pending.is_none() {
+        let deadline = if self.drained() {
             request(control, command).await?;
             Some(Instant::now() + CLOSE_WAIT)
         } else {
@@ -634,8 +792,19 @@ impl Chat {
         Ok(())
     }
 
-    async fn pump_file(&mut self, data: &mut tokio::net::tcp::OwnedWriteHalf) -> io::Result<bool> {
-        if self.pending.is_some() || !matches!(self.link, Link::Connected(_)) {
+    async fn pump_outbound(
+        &mut self,
+        data: &mut tokio::net::tcp::OwnedWriteHalf,
+    ) -> io::Result<bool> {
+        if self.pending.is_some()
+            || !matches!(
+                self.link,
+                Link::Connected(_) | Link::Closing { deadline: None, .. }
+            )
+        {
+            return Ok(false);
+        }
+        if self.verification_rejected() || self.native_rejected {
             return Ok(false);
         }
         #[cfg(feature = "secure-transfer")]
@@ -650,15 +819,27 @@ impl Chat {
             };
             timeout(HOST_WAIT, data.write_all(&record)).await??;
             self.pending = Some((record.len(), 0, Instant::now() + SEND_WAIT));
-            self.pending_file = true;
+            self.payload = match pki.last_text_sequence() {
+                Some(seq) => Payload::Text(Some(seq)),
+                None => Payload::Control,
+            };
             return Ok(true);
         }
-        let Some(chunk) = self.files.next_chunk() else {
+        if let Some(record) = self.native.as_mut().and_then(native::Session::next) {
+            timeout(HOST_WAIT, data.write_all(&record)).await??;
+            self.pending = Some((record.len(), 0, Instant::now() + SEND_WAIT));
+            self.payload = Payload::Control;
+            return Ok(true);
+        }
+        let Some(tag) = self.native.as_ref().and_then(native::Session::tx_tag) else {
+            return Ok(false);
+        };
+        let Some(chunk) = self.files.next_chunk(tag)? else {
             return Ok(false);
         };
         timeout(HOST_WAIT, data.write_all(chunk)).await??;
         self.pending = Some((chunk.len(), 0, Instant::now() + SEND_WAIT));
-        self.pending_file = true;
+        self.payload = Payload::File;
         Ok(true)
     }
 
@@ -723,7 +904,11 @@ impl Chat {
                     "use /sendfile PATH or /sendfile --encrypt PATH",
                 ))
             } else if matches!(self.link, Link::Connected(active) if index == active) {
-                self.files.offer(Path::new(path))
+                if self.peer_present {
+                    self.files.offer(Path::new(path))
+                } else {
+                    Err(io::Error::other("wait for Chat v2 ready"))
+                }
             } else {
                 Err(io::Error::other("select the connected peer to send a file"))
             };
@@ -760,11 +945,16 @@ impl Chat {
                 }
                 ["/status"] => self.view.log(index, self.status()),
                 ["/who"] => self.who(local, index),
+                ["/ack"] => self.receipt(index),
                 ["/encrypt"] => self.request_chat_encryption(index),
                 ["/cert", arguments @ ..] => self.certificate_command(index, arguments),
                 ["/transfers"] => {
                     let status = self.files.status();
-                    let status = match self.decoder.partial_file_body() {
+                    let status = match self
+                        .native
+                        .as_ref()
+                        .and_then(|session| self.decoder.partial_file_body(session))
+                    {
                         Some((received, length)) => {
                             format!("{status} | {received} / {length} Base64 bytes received")
                         }
@@ -859,12 +1049,20 @@ impl Chat {
                 let encoded = if self.varac.is_some() {
                     varac::encode(text)
                 } else {
-                    codec::encode(text)
+                    self.native
+                        .as_mut()
+                        .filter(|_| self.peer_present)
+                        .ok_or_else(|| {
+                            io::Error::other("Text kept as draft. Wait for Chat v2 ready.")
+                        })
+                        .and_then(|session| session.send_text(text))
                 };
                 match encoded {
                     Ok(bytes) => {
                         timeout(HOST_WAIT, data.write_all(&bytes)).await??;
                         self.pending = Some((bytes.len(), 0, Instant::now() + SEND_WAIT));
+                        self.payload =
+                            Payload::Text(self.native.as_ref().map(native::Session::sent));
                         self.view.log(
                             index,
                             terminal::format_message(
@@ -1022,7 +1220,7 @@ impl Chat {
             match pki.request_encryption() {
                 Ok(message) => {
                     self.pki_deadline
-                        .get_or_insert_with(|| Instant::now() + LINK_WAIT);
+                        .get_or_insert_with(|| VerificationTimer::new(Instant::now()));
                     self.view.log(index, message);
                 }
                 Err(error @ pki_chat::Failure::Input(_)) => {
@@ -1155,6 +1353,23 @@ async fn attached(
     control: &mut Control,
     data: TcpStream,
 ) -> io::Result<TcpStream> {
+    // A lost host socket can end the terminal without any DISCONNECTED notice.
+    match terminal_session(local, ports, chat, control, data).await {
+        Err(error) if chat.incomplete() => Err(io::Error::new(
+            error.kind(),
+            format!("{error}. {}", Chat::INCOMPLETE),
+        )),
+        result => result,
+    }
+}
+
+async fn terminal_session(
+    local: &str,
+    ports: (u16, u16),
+    chat: &mut Chat,
+    control: &mut Control,
+    data: TcpStream,
+) -> io::Result<TcpStream> {
     timeout(HOST_WAIT, async {
         for command in [format!("MYCALL {local}"), "P2P SESSION".into(), "BW500".into(), "LISTEN OFF".into()] {
             control.command(&command).await?;
@@ -1188,7 +1403,7 @@ async fn attached(
             biased;
             line = control.line() => {
                 let line = line.map_err(|error| {
-                    if chat.pending.is_some() {
+                    if chat.delivery_unconfirmed() {
                         io::Error::other(format!("{error}; delivery unconfirmed"))
                     } else {
                         error
@@ -1220,7 +1435,7 @@ async fn attached(
                     }
                 }
                 #[cfg(feature = "secure-transfer")]
-                if chat.pki_deadline.is_some_and(|deadline| now >= deadline)
+                if chat.pki_deadline.as_ref().is_some_and(|timer| timer.expired(now))
                     && let Some(index) = chat.link.window()
                 {
                     let upgrading = chat.pki.as_ref().is_some_and(|pki| pki.upgrading());
@@ -1231,6 +1446,13 @@ async fn attached(
                     };
                     chat.departure = Departure::TimedOut(reason);
                     chat.reject_pki(index, error);
+                    redraw = true;
+                }
+                if let Link::Connected(index) = chat.link
+                    && chat.native.as_ref().is_some_and(|s| s.expired(now))
+                {
+                    chat.view.log(index, "Chat v2 negotiation timed out.");
+                    chat.native_rejected = true;
                     redraw = true;
                 }
                 if chat.expired_call(now) {
@@ -1245,8 +1467,8 @@ async fn attached(
                     let _ = request(control, "ABORT").await;
                     return Err(io::Error::other("disconnect timed out; delivery may be unconfirmed"));
                 }
-                if let Link::Closing { ref mut deadline, .. } = chat.link
-                    && deadline.is_none() && chat.pending.is_none()
+                if chat.drained() && let Link::Closing { ref mut deadline, .. } = chat.link
+                    && deadline.is_none()
                 {
                     request(control, "DISCONNECT").await?;
                     *deadline = Some(Instant::now() + CLOSE_WAIT);
@@ -1337,8 +1559,7 @@ async fn attached(
         if chat.detach_when_idle() {
             return read.reunite(write).map_err(io::Error::other);
         }
-        #[cfg(feature = "secure-transfer")]
-        if chat.pki_rejected
+        if (chat.native_rejected || chat.verification_rejected())
             && let Link::Connected(index) = chat.link
         {
             let command = if chat.pending.is_none() {
@@ -1355,7 +1576,15 @@ async fn attached(
         if chat.files.needs_abort() && matches!(chat.link, Link::Connected(_)) {
             chat.abort_file(control).await?;
         }
-        let pumped = chat.pump_file(&mut write).await?;
+        let pumped = chat.pump_outbound(&mut write).await?;
+        if let Link::Connected(index) = chat.link
+            && !chat.peer_present
+            && chat.pending.is_none()
+            && chat.native.as_ref().is_some_and(|s| s.ready())
+        {
+            chat.peer_joined(index);
+            chat.view.log(index, "Chat v2 ready");
+        }
         if redraw || pumped {
             chat.view.draw(local, &chat.status())?;
         }
@@ -1366,10 +1595,41 @@ async fn attached(
 mod tests {
     use super::*;
 
+    #[cfg(feature = "secure-transfer")]
+    #[test]
+    fn paced_verification_needs_real_progress_and_keeps_an_absolute_deadline() {
+        let start = Instant::now();
+        let at = |seconds| start + Duration::from_secs(seconds);
+        let mut timer = VerificationTimer::new(start);
+        assert!(!timer.expired(at(91)));
+        timer.progress(at(60));
+        timer.progress(at(150));
+        assert!(!timer.expired(at(207)));
+        assert!(timer.expired(at(270)));
+        timer.progress(at(271));
+        assert!(timer.expired(at(271)));
+
+        let mut timer = VerificationTimer::new(start);
+        for t in (60..=1800).step_by(60) {
+            timer.progress(at(t));
+        }
+        assert!(!timer.expired(at(1799)));
+        assert!(timer.expired(at(1800)));
+
+        let mut chat = Chat::new();
+        chat.pki_deadline = Some(VerificationTimer::new(start));
+        chat.pending = Some((8, 8, at(120)));
+        chat.notice("AA1AA", "BUFFER 8").unwrap();
+        assert_eq!(chat.pki_deadline.as_ref().unwrap().idle, at(120));
+        chat.notice("AA1AA", "BUFFER 4").unwrap();
+        assert!(chat.pki_deadline.as_ref().unwrap().idle >= at(120));
+    }
+
     #[test]
     fn final_data_after_disconnect_stays_with_the_old_peer() {
         let mut chat = Chat::new();
         chat.listening = true;
+        chat.varac = Some(varac::Peer::default());
         chat.notice("KN6MQS", "CONNECTED BB2BB KN6MQS 500").unwrap();
         chat.inbound(b"5 he").unwrap();
         chat.notice("KN6MQS", "DISCONNECTED").unwrap();
@@ -1386,6 +1646,7 @@ mod tests {
     fn who_labels_an_unsigned_peer_as_connected() {
         let mut chat = Chat::new();
         chat.listening = true;
+        chat.varac = Some(varac::Peer::default());
         chat.notice("KN6MQS", "CONNECTED BB2BB KN6MQS 500").unwrap();
         chat.who("KN6MQS", 0);
         assert_eq!(
@@ -1414,6 +1675,7 @@ mod tests {
     fn presence_distinguishes_idle_time_from_transmit_timeout() {
         let mut chat = Chat::new();
         chat.listening = true;
+        chat.varac = Some(varac::Peer::default());
         chat.notice("KN6MQS", "CONNECTED BB2BB KN6MQS 500").unwrap();
         let now = Instant::now();
         assert!(!chat.transmit_timed_out(now + SEND_WAIT));

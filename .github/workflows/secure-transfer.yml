@@ -6,6 +6,7 @@ on:
     paths:
       - 'rust/**'
       - 'tools/test-secure-transfer.py'
+      - 'tools/test-pki.py'
       - 'tools/test-varac-chat.py'
       - 'tools/test-varac-file-transfer.py'
       - 'tools/test-virtual-bw500.py'
@@ -15,6 +16,7 @@ on:
     paths:
       - 'rust/**'
       - 'tools/test-secure-transfer.py'
+      - 'tools/test-pki.py'
       - 'tools/test-varac-chat.py'
       - 'tools/test-varac-file-transfer.py'
       - 'tools/test-virtual-bw500.py'
@@ -58,3 +60,10 @@ jobs:
           python3 tools/test-varac-file-transfer.py rust/target/debug/linkwise \
             rust/target/debug/linkwise-modemd reference/vara/fixtures/level4/bw500-level4.json \
             --host-profile varac-v1 plain
+
+      - name: Check native text, signed receipts and encrypted disconnect
+        if: matrix.scenario == 'file'
+        run: |
+          profile=reference/vara/fixtures/level4/bw500-level4.json
+          python3 tools/test-varac-chat.py rust/target/debug/linkwise rust/target/debug/linkwise-modemd "$profile"
+          python3 tools/test-pki.py rust/target/debug/linkwise rust/target/debug/linkwise-modemd "$profile" --receipts-only

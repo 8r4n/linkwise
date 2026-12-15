@@ -41,9 +41,14 @@ fn classify(body: &[u8]) -> Record<'_> {
         b"&IT&" => Record::Typing,
         b"<Q>" => Record::Qsy,
         b"<SFRD>" | b"<SFOK>" | b"<SFAB>" => Record::Service,
-        _ if [b"<SF:".as_slice(), b"<SFB>", b"~LWP1~"]
-            .iter()
-            .any(|prefix| body.starts_with(prefix)) =>
+        _ if [
+            b"<SF:".as_slice(),
+            b"<SFB>",
+            b"~LWP1~",
+            super::native::PREFIX,
+        ]
+        .iter()
+        .any(|prefix| body.starts_with(prefix)) =>
         {
             Record::Service
         }
@@ -72,6 +77,7 @@ pub(super) fn unsupported(command: &str) -> bool {
             | "/cancel"
             | "/proof"
             | "/cert"
+            | "/ack"
             | "/encrypt"
     )
 }
@@ -221,10 +227,12 @@ mod tests {
             "<SFAB>",
             "<SFOK>",
             "~LWP1~key",
+            "\0LW2H",
         ] {
-            chat.inbound(&codec::encode(body).unwrap()).unwrap();
+            chat.inbound(&codec::encode_record(body.as_bytes()).unwrap())
+                .unwrap();
             assert!(!chat.files.busy());
-            assert!(chat.files.next_chunk().is_none());
+            assert!(chat.files.next_chunk([0; 8]).unwrap().is_none());
             assert!(chat.pending.is_none());
             assert!(
                 chat.view.windows[1]

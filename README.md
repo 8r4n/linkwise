@@ -87,8 +87,9 @@ covers station setup and the results of mixed-peer amateur radio chat tests.
 For plain BW500 text with a VarAC operator, use
 [`linkwise chat --varac YOURCALL`](rust/docs/chat.md#chat-with-a-varac-operator).
 Mixed-client qualification remains in progress.
-The [chat guide](rust/docs/chat.md) covers presence notices,
-word wrapping, file offers, and the in-call `/encrypt` upgrade.
+Native Linkwise chat requires v2 at both ends. A reply or `/ack` confirms
+which messages reached the peer application. The [chat guide](rust/docs/chat.md)
+covers receipts, file offers, and the in-call `/encrypt` upgrade.
 The optional `secure-transfer` build adds gzip/SHA-256 file transfer,
 shared PKI for signed chat and protected mail, certificate enrollment,
 message proofs, and vector QSL cards for exchanging public certificates.
