@@ -12,6 +12,7 @@ import signal
 import socket
 import struct
 import subprocess
+import sys
 import termios
 import threading
 
@@ -22,6 +23,30 @@ bench = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(bench)
 
 
+def terminal_settings(fd, baseline, endpoint):
+    """Observe terminal settings without reading input or writing attributes."""
+    attrs = termios.tcgetattr(fd)
+    # XNU sets PENDIN on return to canonical mode. FIONREAD asks the line
+    # discipline to process pending input, including an empty queue. Never
+    # mask that flag or any other difference in the final comparison.
+    if (sys.platform == "darwin" and attrs[3] & termios.PENDIN
+            and not baseline[3] & termios.PENDIN and attrs[3] & termios.ICANON):
+        print(f"{endpoint}: Darwin PENDIN after canonical restore, querying input count",
+              flush=True)
+        fcntl.ioctl(fd, termios.FIONREAD, struct.pack("i", 0))
+        attrs = termios.tcgetattr(fd)
+    return attrs
+
+
+def check_restored(actual, baseline, endpoint):
+    if actual != baseline:
+        names = ("iflag", "oflag", "cflag", "lflag", "ispeed", "ospeed")
+        fields = [f"{name} xor {a ^ b:#x}" for name, a, b in zip(names, actual, baseline)
+                  if a != b]
+        cc = [i for i, (a, b) in enumerate(zip(actual[6], baseline[6])) if a != b]
+        raise AssertionError(f"{endpoint} terminal mismatch: {fields}, cc indices {cc}")
+
+
 class Chat:
     def __init__(self, stack, cli, callsign, ports, options=()):
         self.pty, slave = pty.openpty()
@@ -29,6 +54,7 @@ class Chat:
         stack.callback(os.close, slave)
         fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 24, 85, 0, 0))
         self.baseline = termios.tcgetattr(slave)
+        self.master_baseline = termios.tcgetattr(self.pty)
         self.slave = slave
         self.process = subprocess.Popen(
             [cli, "chat", *options, callsign, *map(str, ports[:2])],
@@ -44,6 +70,17 @@ class Chat:
         self.eof = False
         threading.Thread(target=self.read, daemon=True).start()
         self.expect("Attached to Linkwise modem")
+        # Negative control on the actual raw terminal. An unchanged or
+        # accidentally disabled comparison must fail before any chat input.
+        raw = terminal_settings(slave, self.baseline, "active slave")
+        if raw[3] & termios.ICANON:
+            raise AssertionError("chat did not enter raw mode")
+        try:
+            check_restored(raw, self.baseline, "active slave")
+        except AssertionError:
+            pass
+        else:
+            raise AssertionError("restoration check accepted a raw terminal")
 
     def stop(self):
         if self.process.poll() is None:
@@ -85,14 +122,16 @@ class Chat:
         self.enter("/quit")
         assert self.process.wait(timeout=10) == 0
         try:
-            restored = termios.tcgetattr(self.slave)
+            restored = terminal_settings(self.slave, self.baseline, "slave")
         except termios.error as error:
             # Darwin can revoke the slave on session exit. The master still
             # exposes the terminal settings shared by both descriptors.
             if error.args[0] != errno.ENOTTY:
                 raise
-            restored = termios.tcgetattr(self.pty)
-        assert restored == self.baseline
+            restored = terminal_settings(self.pty, self.master_baseline, "master")
+            check_restored(restored, self.master_baseline, "master")
+        else:
+            check_restored(restored, self.baseline, "slave")
 
 
 def relay(source, destination):
@@ -164,10 +203,10 @@ def main():
         a.enter("/listen on")
         a.expect(" | listen on | ")
         b.enter(f"/connect {local}")
-        b.expect("Connected at BW500")
-        a.expect("Connected at BW500")
-        a.expect(f"{peer} joined the chat")
-        b.expect(f"{local} joined the chat")
+        # Scrollback redraws the previous call's joined messages during
+        # dialing. Wait for both current status lines before submitting.
+        b.expect(f" | connected {local} | listen on")
+        a.expect(f" | connected {peer} | listen on")
         b.enter("Text after reconnect")
         b.expect(f"<{peer:9}   > Text after reconnect")
         b.enter("/disconnect")

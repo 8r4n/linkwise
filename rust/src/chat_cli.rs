@@ -3,6 +3,7 @@ mod file;
 #[cfg(feature = "secure-transfer")]
 pub(crate) mod pki_chat;
 mod terminal;
+mod varac;
 
 use std::{
     collections::VecDeque,
@@ -28,7 +29,7 @@ use terminal::{Terminal, View};
 
 const HELP: &str = "Usage: linkwise chat [--pki FILE [--encrypt | --enroll]] [--secure-config FILE] LOCAL [COMMAND_PORT DATA_PORT]
 Direct VARA HF BW500 terminal chat via local linkwise-modemd (ports 8300/8301).
-Listening starts off. Scrollback and input history are held in memory.
+Listening starts off. Use linkwise chat --varac LOCAL for VarAC text mode.
 
   /connect CALL      Start a direct call
   /listen on|off     Enable or disable incoming calls while idle
@@ -66,6 +67,10 @@ pub async fn run(args: &[OsString]) -> Result<(), Failure> {
     if args.len() == 1 && (args[0] == "--help" || args[0] == "-h") {
         return writeln!(io::stdout().lock(), "{HELP}").map_err(Failure::operation);
     }
+    if matches!(args, [mode, help] if mode == "--varac" && (help == "-h" || help == "--help")) {
+        return writeln!(io::stdout().lock(), "{}", varac::HELP).map_err(Failure::operation);
+    }
+    let mut varac = false;
     let mut args = args;
     let mut secure_config = None;
     let mut pki_config = None;
@@ -73,6 +78,17 @@ pub async fn run(args: &[OsString]) -> Result<(), Failure> {
     let mut enroll = false;
     loop {
         match args {
+            [flag, rest @ ..] if flag == "--varac" && !varac => {
+                varac = true;
+                args = rest;
+            }
+            [flag, path, ..]
+                if (flag == "--pki" || flag == "--secure-config") && path == "--varac" =>
+            {
+                return Err(Failure::usage(
+                    "expected a configuration filename before --varac",
+                ));
+            }
             [flag, path, rest @ ..] if flag == "--secure-config" && secure_config.is_none() => {
                 secure_config = Some(path.clone());
                 args = rest;
@@ -89,8 +105,18 @@ pub async fn run(args: &[OsString]) -> Result<(), Failure> {
                 enroll = true;
                 args = rest;
             }
+            [flag, ..] if flag != "--" && flag.as_encoded_bytes().starts_with(b"-") => {
+                return Err(Failure::usage(
+                    "unknown, repeated or incomplete chat option. See linkwise chat --help",
+                ));
+            }
             _ => break,
         }
+    }
+    if varac && (secure_config.is_some() || pki_config.is_some() || encrypt || enroll) {
+        return Err(Failure::usage(
+            "VarAC text mode cannot use Linkwise PKI, enrollment or encrypted transfers",
+        ));
     }
     if (secure_config.is_some() || pki_config.is_some()) && !cfg!(feature = "secure-transfer") {
         return Err(Failure::usage(
@@ -119,7 +145,7 @@ pub async fn run(args: &[OsString]) -> Result<(), Failure> {
     tokio::select! {
         biased;
         event = linkwise::signals::stop() => Err(interruption(event, "chat interrupted; delivery may be unconfirmed")),
-        result = chat(&local, (command_port, data_port), secure_config, pki_config, encrypt, enroll) => result.map_err(Failure::operation),
+        result = chat(&local, (command_port, data_port), secure_config, pki_config, encrypt, enroll, varac) => result.map_err(Failure::operation),
     }
 }
 
@@ -164,6 +190,7 @@ struct Chat {
     quitting: bool,
     view: View,
     decoder: codec::Decoder,
+    varac: Option<varac::Peer>,
     early_data: Vec<u8>,
     history: VecDeque<String>,
     recall: Option<usize>,
@@ -195,6 +222,7 @@ impl Chat {
             quitting: false,
             view: View::new(),
             decoder: codec::Decoder::default(),
+            varac: None,
             early_data: Vec::new(),
             history: VecDeque::new(),
             recall: None,
@@ -233,6 +261,10 @@ impl Chat {
         };
         let file = if self.files.busy() { " | file 1" } else { "" };
         let status = format!("{link} | {listening}{pending}{file}");
+        if let Some(mode) = &self.varac {
+            let typing = if mode.typing() { " | peer typing" } else { "" };
+            return format!("VarAC text mode | {status}{typing}");
+        }
         #[cfg(feature = "secure-transfer")]
         if let Some(pki) = &self.pki {
             let protection = if self.pki_rejected {
@@ -457,6 +489,9 @@ impl Chat {
         self.pending_file = false;
         self.link = Link::Idle;
         self.decoder = codec::Decoder::default();
+        if let Some(peer) = &mut self.varac {
+            *peer = varac::Peer::default();
+        }
         self.early_data.clear();
         #[cfg(feature = "secure-transfer")]
         if let Some(pki) = &mut self.pki {
@@ -523,7 +558,11 @@ impl Chat {
                 return Ok(());
             }
             self.decoder.push(bytes, |record| {
-                if let Some(result) = self.files.receive(record) {
+                if let Some(mode) = &mut self.varac {
+                    if let Some(message) = mode.receive(&peer, record) {
+                        self.view.log(index, message);
+                    }
+                } else if let Some(result) = self.files.receive(record) {
                     self.view.log(
                         index,
                         result.unwrap_or_else(|error| format!("File transfer: {error}")),
@@ -648,7 +687,12 @@ impl Chat {
             ("/receivefile", "--encrypt") => Some((false, value)),
             _ => None,
         };
-        if let Some((send, path)) = encrypted {
+        if self.varac.is_some() && varac::unsupported(command) {
+            self.view.log(
+                index,
+                "Unavailable in VarAC text mode. Use /help for text commands.",
+            );
+        } else if let Some((send, path)) = encrypted {
             self.encrypted_file(local, ports, control, index, send, path)
                 .await?;
         } else if command == "/proof" {
@@ -705,7 +749,12 @@ impl Chat {
             let args: Vec<_> = line.split_ascii_whitespace().collect();
             match args.as_slice() {
                 ["/help"] => {
-                    for line in HELP.lines().skip(4) {
+                    let help = if self.varac.is_some() {
+                        varac::HELP
+                    } else {
+                        HELP
+                    };
+                    for line in help.lines().skip(4) {
                         self.view.log(index, line);
                     }
                 }
@@ -807,7 +856,12 @@ impl Chat {
             #[cfg(not(feature = "secure-transfer"))]
             let signed = false;
             if !signed {
-                match codec::encode(text) {
+                let encoded = if self.varac.is_some() {
+                    varac::encode(text)
+                } else {
+                    codec::encode(text)
+                };
+                match encoded {
                     Ok(bytes) => {
                         timeout(HOST_WAIT, data.write_all(&bytes)).await??;
                         self.pending = Some((bytes.len(), 0, Instant::now() + SEND_WAIT));
@@ -1032,6 +1086,7 @@ async fn chat(
     _pki_config: Option<OsString>,
     _encrypt: bool,
     _enroll: bool,
+    varac: bool,
 ) -> io::Result<()> {
     let (command_port, data_port) = ports;
     let (control, data) = timeout(HOST_WAIT, async {
@@ -1044,6 +1099,9 @@ async fn chat(
     .map_err(|error| io::Error::other(format!("cannot attach to local modem: {error}")))?;
     let mut control = Control::new(control);
     let mut state = Chat::new();
+    if varac {
+        state.varac = Some(varac::Peer::default());
+    }
     #[cfg(feature = "secure-transfer")]
     {
         state.secure_config = _secure_config;
@@ -1114,6 +1172,16 @@ async fn attached(
         0,
         "Attached to Linkwise modem. Use /connect CALL or /listen on.",
     );
+    if chat.varac.is_some() {
+        chat.view.log(
+            0,
+            "VarAC text mode. Use a regular BW500 channel. No automatic QSY.",
+        );
+        chat.view.log(
+            0,
+            "Call with /connect CALL or allow incoming calls with /listen on.",
+        );
+    }
     chat.view.draw(local, &chat.status())?;
     loop {
         let redraw = tokio::select! {
@@ -1139,7 +1207,7 @@ async fn attached(
             }
             _ = tick.tick() => {
                 let now = Instant::now();
-                let mut redraw = false;
+                let mut redraw = chat.varac.as_mut().is_some_and(|mode| mode.expire(now));
                 #[cfg(feature = "secure-transfer")]
                 if chat.pki_recheck_at.is_some_and(|deadline| now >= deadline)
                     && let Link::Connected(index) = chat.link
@@ -1201,14 +1269,22 @@ async fn attached(
                     chat.abort_file(control).await?;
                     redraw = true;
                 }
-                if event::poll(Duration::ZERO)? {
+                // The Unix level-triggered reader needs a positive timeout.
+                // Bound each batch so modem traffic still gets a turn during
+                // a long paste. Never batch past a submitted line or exit.
+                for _ in 0..64 {
+                    if !event::poll(Duration::from_millis(1))? {
+                        break;
+                    }
                     match event::read()? {
                         Event::Key(key) if key.kind != KeyEventKind::Release => {
+                            redraw = true;
                             let window = &mut chat.view.windows[chat.view.selected];
                             match key.code {
                                 KeyCode::Char('c') if key.modifiers.contains(KeyModifiers::CONTROL) => {
                                     chat.quitting = true;
                                     chat.close(control).await?;
+                                    break;
                                 }
                                 KeyCode::Char('u') if key.modifiers.contains(KeyModifiers::CONTROL) => {
                                     window.draft.clear();
@@ -1244,17 +1320,18 @@ async fn attached(
                                         chat.recall = None;
                                     }
                                 }
-                                KeyCode::Enter if !chat.quitting => chat.submit(local, control, &mut write, ports).await?,
+                                KeyCode::Enter if !chat.quitting => {
+                                    chat.submit(local, control, &mut write, ports).await?;
+                                    break;
+                                }
                                 _ => {}
                             }
-                            true
                         }
-                        Event::Resize(..) => true,
-                        _ => redraw,
+                        Event::Resize(..) => redraw = true,
+                        _ => {}
                     }
-                } else {
-                    redraw
                 }
+                redraw
             }
         };
         if chat.detach_when_idle() {

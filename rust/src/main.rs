@@ -40,6 +40,7 @@ Usage:
   linkwise decode-frame INPUT  Write one decoded payload as raw bytes
   linkwise transmit-frame LEVEL CONTROL INPUT  Play one BW500 frame
   linkwise send SOURCE DESTINATION INPUT [COMMAND_PORT DATA_PORT]  Send via local P2P modem
+  linkwise chat --varac LOCAL [COMMAND_PORT DATA_PORT]  Direct plain text with a VarAC peer
   linkwise chat [--pki FILE [--encrypt | --enroll]] [--secure-config FILE] LOCAL [COMMAND_PORT DATA_PORT]  Direct BW500 terminal chat
   linkwise mail queue [--pki FILE [--encrypt]] MAILBOX ENVELOPE
   linkwise mail import [--pki FILE [--encrypt]] MAILBOX MESSAGE.eml

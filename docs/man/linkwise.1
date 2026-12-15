@@ -19,6 +19,10 @@ linkwise \- operate the Linkwise modem
 .I source destination input
 .RI [ "command-port data-port" ]
 .br
+.B linkwise chat \-\-varac
+.I local
+.RI [ "command-port data-port" ]
+.br
 .B linkwise chat
 .RI [ "\-\-pki file [\-\-encrypt | \-\-enroll]" ]
 .RI [ "\-\-secure-config file" ]
@@ -157,6 +161,21 @@ Open an interactive direct text client for a local Linkwise modem in
 VARA HF BW500 mode. The callsign must match the station configuration.
 The command and DATA ports default to 8300 and 8301.
 Supply both custom ports together. Only one RF client can own the modem.
+.TP
+.B "Chat with a VarAC peer"
+Use
+.B linkwise chat \-\-varac
+with your local callsign and the normal Linkwise BW500 modem.
+The other station runs VarAC and its own supported modem.
+Coordinate a regular operating channel before connecting.
+Use /connect CALL and send the first line, or /listen on to receive a call.
+The peer mode sends one record per submitted line of up to 1024 printable
+ASCII bytes. It shows sign-on, typing and manual frequency-change notices.
+No automatic replies, frequency changes, file transfers or PKI are enabled.
+A modem acknowledgment cannot establish peer display.
+Use
+.B linkwise chat \-\-varac \-\-help
+for available commands.
 .TP
 .B "Chat commands"
 Use

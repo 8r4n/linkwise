@@ -27,6 +27,56 @@ VarAC, use BW500 and select a regular operating frequency in VarAC to avoid
 its calling-frequency QSY exchange. Use virtual audio with CAT, PTT, CQ,
 beacons, and reporting disabled during a radio-free test.
 
+## Chat with a VarAC operator
+
+Use the normal Linkwise modem on your station. The other operator uses
+VarAC with their own supported VARA HF modem. Agree on a regular operating
+channel and BW500 at both ends. The local modem needs the same callsign
+you pass to the terminal. A receive-only diagnostic socket cannot host a
+two-way call.
+
+~~~sh
+linkwise chat --varac YOURCALL
+~~~
+
+Replace `YOURCALL` with your station callsign. If your ordinary Linkwise
+command and DATA ports differ from 8300 and 8301, append both numbers in
+that order. This option selects the application behavior for the terminal.
+It needs no special modem profile or second pair of ports.
+
+1. To call, enter `/connect PEERCALL`. Wait for the peer window and
+   `Connected at BW500`, then type a short line and press Enter.
+2. To take a call, enter `/listen on` and have the VarAC operator call
+   your station. Let the caller send the first line. Listening starts off.
+3. Watch the queue indicator. An acknowledgment records modem progress.
+   Ask the peer to confirm receipt if the message matters. Use
+   `/disconnect` to drain and leave, or `/quit` to exit.
+
+**Peer mode is experimental.** The [earlier VarAC 16.1.8 trial](../../docs/testing/varac-chat.md#observed-text-round-trip)
+demonstrated two text round trips with Linkwise calling. Each needed
+another caller line to release a queued reply. With the other end calling,
+only the connection was confirmed. The [current automated test](../../tools/test-varac-peer.md)
+uses a synthetic peer. [Issue 127](https://github.com/8r4n/linkwise/issues/127)
+tracks fresh tests of real keyboard delivery, idle replies and reconnects.
+
+### What the terminal sends
+
+Enter submits one length-prefixed text record, up to 1,024 printable ASCII
+bytes. An invalid line stays in the draft. Edit it or clear it with Ctrl-U.
+Use `//` for a literal leading slash. No sign-on, typing, automatic reply
+or filler text is generated. The mode blocks Linkwise file transfers,
+certificates and encryption. Start ordinary chat without `--varac` for
+those Linkwise features and UTF-8 transmission.
+
+### What the terminal displays
+
+A matching sign-on appears as an unverified notice. A different callsign
+cannot change the active peer. The typing indicator clears on another
+record, after eight seconds or at disconnect. A frequency-change request
+is shown for manual coordination. The terminal cannot change the dial.
+File and PKI records are ignored with a local notice. Incoming text uses
+the ordinary bounded decoder and terminal display protections.
+
 ## Verify a station identity
 
 Start both Linkwise clients with `--pki FILE` for certificate-authenticated
