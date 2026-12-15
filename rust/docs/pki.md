@@ -361,6 +361,14 @@ installed certificates. It needs the secure-transfer build, OpenSSL,
 Poppler's `pdftoppm` and `pdfinfo`, and the FIPS provider configuration
 required for the protected mail test.
 
+To test signing cards independently, run
+`python3 -B tools/test-qsl.py rust/target/debug/linkwise --signing-only`.
+This mode uses the system OpenSSL executable for disposable credentials
+and Poppler for both 300 dpi JPEGs. It checks the signed recipient, CA
+pin, fingerprint, automatic receipt, repeat import and reverse exchange.
+It skips mail encryption and requires no CMS provider configuration.
+Leave Python assertions enabled. A nonzero exit fails the trial.
+
 ~~~sh
 python3 tools/test-qsl.py rust/target/debug/linkwise \
   --openssl /path/to/openssl --openssl-config /path/to/openssl-fips.cnf
