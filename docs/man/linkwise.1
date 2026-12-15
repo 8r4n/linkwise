@@ -12,6 +12,9 @@ linkwise \- run the Linkwise MCP server, process modem audio or connect to a sta
 .B linkwise chat
 .RI [ options ] " local " [ "command-port data-port" ]
 .br
+.B linkwise pki setup
+.RB [ \-h | \-\-help ]
+.br
 .B linkwise pki
 .I command
 .RI [ operands ]
@@ -97,8 +100,15 @@ for flags, bandwidth, commands, receipt states and recovery.
 .B pki
 Inspect capabilities, validate credentials, inspect fingerprints,
 enroll or rotate a strict identity, archive public evidence and verify
-proofs. See
-.BR linkwise-pki (1).
+proofs.
+On builds after the 0.1.1 preview, use
+.B linkwise pki setup
+in a terminal to prepare an experimental station identity, or
+.B linkwise pki setup demo
+for two temporary peers in memory without a modem.
+See
+.BR linkwise-pki (1)
+for the offline issuer handoff, approval and recovery procedures.
 .TP
 .B qsl
 Print a public certificate card, inspect a photograph, import a
@@ -440,6 +450,14 @@ linkwise \-\-version
 linkwise pki capabilities
 linkwise chat \-\-help
 linkwise chat \-\-varac \-\-help
+.EE
+.SS Try strict chat without persistent credentials
+On a build with setup support, run as an ordinary user.
+The demo verifies signed text and receipts in both directions using
+temporary keys. It leaves station credentials and trust state alone.
+.EX
+linkwise pki setup \-\-help
+linkwise pki setup demo
 .EE
 .SS Start chat on an isolated virtual pair
 Use one terminal per station with private test credentials. Replace the

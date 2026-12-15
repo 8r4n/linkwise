@@ -1,6 +1,10 @@
 # First-time encryption setup for Linkwise chat
 
-**Proposed in [#171](https://github.com/8r4n/linkwise/issues/171).**
+**Design tracked in [#171](https://github.com/8r4n/linkwise/issues/171).**
+For the implemented command, see [guided setup](../install/encrypted-chat.md#guided-setup)
+and [the implementation record](../../lab-notes/2026-12-15-pki-setup.md).
+The local demo directly pins ephemeral public keys in memory. Issuance and
+approval are tested separately with the offline issuer.
 The 0.1.1 preview includes the provider and leaves encryption off. It
 does not have a setup command. For that version, follow the
 [current instructions](../install/encrypted-chat.md) with credentials

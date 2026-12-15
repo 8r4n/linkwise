@@ -7,7 +7,7 @@ For the Rocky Linux development image, see the
 [Windows WSL 2 guide](windows-wsl.md).
 
 The standard installer includes [optional encrypted chat](encrypted-chat.md).
-**Encryption is off by default.** Setup does not enroll an identity or
+**Encryption is off by default.** Installation does not enroll an identity or
 create credentials. The strict profile requires deliberate enrollment and
 selection. Keep experimental sessions on an isolated virtual bench.
 After installing, open Linkwise Modem PowerShell and check the client.
@@ -20,6 +20,16 @@ Expect `experimental_pq_chat` and `strict_profile_requires_encryption` to
 be true and `encryption_default` to be false. Preserve the provider DLL
 alongside the client. The installer records both file hashes in
 `docs\chat-provider.json`.
+
+The tagged `v0.1.1-preview` predates [guided setup](encrypted-chat.md#guided-setup).
+On a build that supports it, try the in-memory demo in an ordinary
+PowerShell window. Omit `demo` to open the station setup menu.
+
+~~~powershell
+$cli = "$env:ProgramFiles\Linkwise Modem\linkwise.exe"
+& $cli pki setup --help
+& $cli pki setup demo
+~~~
 
 The ARM64 preview provider imports `VCRUNTIME140.dll`. On a clean
 machine, install the matching [Microsoft Visual C++ Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist)

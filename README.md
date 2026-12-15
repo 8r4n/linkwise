@@ -74,7 +74,10 @@ Follow the installation guide for
 [Ubuntu](docs/install/ubuntu.md), or [Fedora](docs/install/fedora.md).
 The standard preview builds include the station setup guide and
 [optional encrypted chat](docs/install/encrypted-chat.md). Encryption
-is off by default. Setup creates no station keys. The preview supports
+is off by default. Installation creates no station keys. On builds
+after the 0.1.1 preview, run [`linkwise pki setup`](docs/install/encrypted-chat.md#guided-setup)
+to try a local demo or prepare an identity for isolated native chat.
+The preview supports
 station checks and local simulations. Live Winlink message transfer and
 radio PTT remain under development. See the
 [packaging instructions](packaging/README.md) to build installers.
@@ -126,6 +129,13 @@ Use only isolated virtual links and disposable identities for the preview.
 Enroll both clients with the strict profile and run
 `linkwise chat --pki FILE --encrypt LOCAL`. Selecting a strict profile
 requires encryption even if you omit `--encrypt`.
+
+For signatures with readable content, see the worked examples for
+[signed chat and message proofs](rust/docs/chat.md#exchange-a-signed-line)
+and [signed mail with recipient verification](rust/docs/pki.md#radio-email).
+Both use version 1 profiles. For confidentiality follow the separate
+encryption steps for each application. Strict chat setup creates a
+version 2 chat identity and leaves mail configuration unchanged.
 
 Use the [shared PKI guide](rust/docs/pki.md) for CA pins, out-of-band
 fingerprint checks, QSL printing and automatic photo import, and mail

@@ -9,6 +9,11 @@ by default. Use `linkwise pki capabilities` to check your installed
 build before enrolling disposable test identities. Older packages
 may lack the experimental feature.
 
+The tagged `v0.1.1-preview` predates [guided setup](encrypted-chat.md#guided-setup).
+On builds with `linkwise pki setup --help`, run `linkwise pki setup demo`
+as your regular user to test encrypted text and signed receipts in memory.
+Use `linkwise pki setup` to prepare a separate station request.
+
 ## Install or update
 
 Run `uname -m` to find your architecture. In the directory where you

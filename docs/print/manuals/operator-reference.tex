@@ -1,13 +1,13 @@
 % Linkwise operator reference. Fine-press technical profile B, US Letter.
 % Compile this file twice in a writable directory with LuaLaTeX.
-%   lualatex -no-shell-escape -halt-on-error Linkwise-operator-reference.tex
+%   lualatex -no-shell-escape -halt-on-error operator-reference.tex
 % Requires KOMA-Script, geometry, fontspec, microtype, booktabs, graphicx,
 % xcolor, marginnote, mdframed, hyperref, Libertinus Serif and Fira Sans.
 % JetBrains Mono is preferred. Fira Code and Libertinus Mono are fallbacks.
 % No images, external data files or network access are required to compile.
 % Straight quotes, hyphens and backslashes in terminal blocks are literal.
-% Sources: https://github.com/8r4n/linkwise/tree/a8fddd96f045533540f3d61e1ddbbe681f833d36/docs/man and
-% https://github.com/8r4n/linkwise/blob/a8fddd96f045533540f3d61e1ddbbe681f833d36/tools/test-pq-chat.md
+% Sources: https://github.com/8r4n/linkwise/tree/main/docs/man and
+% https://github.com/8r4n/linkwise/blob/main/docs/install/encrypted-chat.md
 \providecommand{\DoNotLoadEpstopdf}{}
 \providecommand{\languagename}{english}
 \RequirePackage{fix-cm}
@@ -53,7 +53,7 @@
   \fontsize{8.6}{11.35}\selectfont\color{slate}\setlength{\parskip}{0pt}%
   \textcolor{wine}{\bfseries #1}\par\vspace{2.7pt}#2}}
 \newcommand{\manual}[2]{\href{https://8r4n.github.io/linkwise/reference/en/docs/man/#1.#2/}{\texttt{#1(#2)}}}
-\newcommand{\source}[2]{\href{https://github.com/8r4n/linkwise/blob/a8fddd96f045533540f3d61e1ddbbe681f833d36/#1}{#2}}
+\newcommand{\source}[2]{\href{https://github.com/8r4n/linkwise/blob/main/#1}{#2}}
 \newcommand{\datafont}{\rmfamily\fontsize{10.9}{13}\selectfont\addfontfeatures{Numbers={Lining,Monospaced}}}
 \newcommand{\runlabel}{}
 \newcommand{\topic}[2]{\clearpage\renewcommand{\runlabel}{#1}\section{#2}}
@@ -65,8 +65,8 @@
   \color{slate}\hrule height .4pt}}%
  \def\@oddfoot{\sffamily\fontsize{8.6}{10}\selectfont\color{slate}%
   \href{https://github.com/8r4n/linkwise}{github.com/8r4n/linkwise}\hfill
-  Preview 0.1.1\enspace\textperiodcentered\enspace 15 December 2026
-  \hfill\textcolor{wine}{\bfseries\thepage}\enspace/\enspace 4}}
+  English edition\enspace\textperiodcentered\enspace 15 December 2026
+  \hfill\textcolor{wine}{\bfseries\thepage}\enspace/\enspace 6}}
 \makeatother
 \pagestyle{guide}
 \setkomafont{section}{\sffamily\bfseries\color{slate}\fontsize{23}{26}\selectfont}
@@ -108,7 +108,7 @@ linkwise-modemd --version
 linkwise-modemd --simulate
 \end{verbatim}
 \end{terminal}
-\aside{Expected result}{Both programs report \num{0.1.1}. The simulation exits after the test. Checked on the \href{https://github.com/8r4n/linkwise/actions/runs/49541118200}{Ubuntu ARM64 build}.}%
+\aside{Expected result}{Check that the client and modem come from the same trusted package. The simulation exits after the test.}%
 The simulator recovers a lost answer. Look for \num{256} bytes acknowledged, with zero pending, unresolved or discarded.
 
 \subsection{Recover a binary frame}
@@ -125,8 +125,8 @@ cmp payload.bin received.bin
 The payload has a zero byte and eight digits. The control byte \cmd{0xa5} is separate. If \cmd{cmp} exits silently with status zero, the bytes match. The decoder needs one valid frame in a \num{48\,kHz} mono WAV.
 
 \subsection{Find the right manual}
-\aside{Online edition}{Preview \num{0.1.1} predates the separate chat, PKI and mail pages. See the \href{https://8r4n.github.io/linkwise/docs/\#manuals}{online manual index}.}%
-Open a manual by section, as in \cmd{man 5 linkwise-station}. The table links to online editions. This guide follows \href{https://github.com/8r4n/linkwise/tree/a8fddd96f045533540f3d61e1ddbbe681f833d36/docs/man}{revision \cmd{a8fddd9}}.
+\aside{Online edition}{Use the \href{https://8r4n.github.io/linkwise/docs/\#manuals}{online manual index} if your installer predates the separate chat, PKI and mail pages.}%
+Open a manual by section, as in \cmd{man 5 linkwise-station}. See pages \num{5} and \num{6} for signed chat and email. This guide follows the \href{https://github.com/8r4n/linkwise/tree/main/docs/man}{English man pages}.
 
 {\datafont
 \begin{tabular*}{\linewidth}{@{}l@{\extracolsep{\fill}}l@{}}
@@ -144,7 +144,7 @@ Open a manual by section, as in \cmd{man 5 linkwise-station}. The table links to
 
 % Page 2. All addresses refer to isolated host simulators or virtual modems.
 \topic{TERMINALS}{Connect two virtual peers}
-\aside{Other test options}{Page \num{3} simulates the host. The \source{tools/test-pq-bw.md}{waveform bench} runs two software modems and supplies the cable.}%
+\aside{Other test options}{Page \num{3} tests two peers in memory. The \source{tools/test-pq-bw.md}{waveform bench} runs two software modems and supplies the cable.}%
 Link two virtual \num{BW500} modems with a software waveform cable. Open a terminal for each modem on the same trusted host.
 
 \subsection{Match each terminal to its modem}
@@ -181,15 +181,16 @@ Enter \cmd{/connect BB2BB}. At “Chat \num{v2} ready”, send one line. Reply o
 \aside{File transfers}{Encrypted files need a separate \cmd{--secure-config} and their own session. Strict chat and VarAC text exclude file transfer.}%
 Use \mbox{\cmd{linkwise chat --varac LOCAL}} for experimental \num{BW500} text. The caller starts after “Connected at \num{BW500}”. Each line allows \num{1,024} bytes of UTF-8 in native chat or printable ASCII in VarAC mode. VarAC mode lacks PKI, encryption and native receipts. Ask for a reply.
 
-% Page 3. The POSIX bench uses real local clients and a loopback relay.
-\topic{STRICT CHAT}{Test encrypted chat locally}
-\aside{Scope}{Strict chat is experimental. Keep it on an isolated virtual bench. No production approval or FIPS validation is claimed.}%
-\labeltxt{Encryption is off by default.} The \mbox{macOS}, Ubuntu, Fedora and Windows installers bundle the feature. Supply your own test keys.
+% Page 3. Setup uses a local in-memory check or an offline issuer.
+\topic{STRICT CHAT}{Set up encrypted chat}
+\aside{Scope}{Strict chat is experimental. Use isolated virtual links. The tagged \num{0.1.1} preview predates guided setup.}%
+\labeltxt{Encryption is off by default.} The local demo runs without a modem, station profile or certificate authority.
 
 \subsection{Read the capability report}
 \begin{terminal}
 \begin{verbatim}
 linkwise pki capabilities
+linkwise pki setup --help
 \end{verbatim}
 \end{terminal}
 {\datafont
@@ -202,46 +203,48 @@ linkwise pki capabilities
 \cmd{strict_profile_requires_encryption} & \cmd{true}\\
 \bottomrule
 \end{tabular*}\par}
-\aside{Profile selection}{\cmd{--encrypt} requests encryption. The profile selects the algorithms. Strict chat enforces encryption even without the flag.}%
-Version \num{1} profiles sign \num{v2} chat. Encryption is optional unless required by policy. Enrolled version \num{2} profiles enforce encrypted \num{v3} chat.
+\aside{Profile selection}{A strict version \num{2} profile always requires encrypted \num{v3} chat, even if you omit \cmd{--encrypt}.}%
+If setup help is unavailable, check the installed build before continuing.
 
-\subsection{Run both roles without a modem}
-In a matching checkout on Linux or \mbox{macOS}, use Python \num{3.8} or later with assertions on. Set \cmd{FIXTURE_OPENSSL} to the full path of an OpenSSL \num{3.5} tool with ML-DSA support.
+\subsection{Try the demo or request a certificate}
 \begin{terminal}
 \begin{verbatim}
-cli=$(command -v linkwise)
-python3 -B tools/test-pq-chat.py --cli "$cli" \
-  --openssl "$FIXTURE_OPENSSL" --live-revocation
+linkwise pki setup demo
+linkwise pki setup
 \end{verbatim}
 \end{terminal}
-\aside{Test material}{The \source{tools/test-pq-chat.md}{bench} generates temporary keys and simulates approval. Tested with OpenSSL \num{3.5.10}. Windows has a \source{tools/test-pq-windows.md}{separate procedure}.}%
-Expect exit status zero and \cmd{PASS} for plaintext, both encrypted directions, receipts and unsigned traffic rejection. Revocation should end a call within about \num{30} seconds and persist across restarts.
+\aside{Private key}{The signing key is an unencrypted PKCS\#8 file. Keep it local in a private directory. Protect backups with offline encryption.}%
+The demo verifies signed text and receipts in both directions using temporary keys in memory. The second command opens the \source{docs/install/encrypted-chat.md}{setup menu}. Choose \num{2} to create or resume a request, \num{3} to import the issuer’s response or \num{4} to inspect a profile. See page~\num{4}.
 
 \subsection{Confirm a session at both ends}
 \aside{Strict suite}{TLS \num{1.3} uses \num{P-256} plus \num{ML-KEM-768}, \num{ML-DSA-65} identity signatures and \num{AES-256-GCM} with \num{SHA-384}.}%
-Use each virtual station’s enrolled profile (page \num{4}) in its own shell.
+Use the launch command from setup, with the same private state.
 \begin{terminal}
 \begin{verbatim}
-linkwise chat --pki FILE --encrypt LOCAL CMD DATA
+LINKWISE_PQ_STATE=STATE \
+  linkwise chat --pki FILE --encrypt LOCAL CMD DATA
 \end{verbatim}
 \end{terminal}
-Use the callsigns, ports and call sequence on page \num{2}. Check “Chat \num{v3}”, the expected peer and “verified, encrypted” at both ends.
+Use the virtual ports and call sequence on page \num{2}. Check “Chat \num{v3}”, the expected peer and “verified, encrypted” at both ends.
 
 % Page 4. Placeholder operands refer only to caller-supplied test material.
-\topic{TRUST AND MAIL}{Protect state and evidence}
-\aside{Provisioning}{The \source{docs/architecture/pq-enrollment.md}{enrollment guide} covers issuer checks and file permissions. Replace capitalized operands with your own test values.}%
-Give each station its own profile. Set \cmd{LINKWISE_PQ_STATE} to the absolute path of a private directory per station. Keep it separate from staged files. On Unix create it with mode \num{0700}.
+\topic{TRUST AND RECEIPTS}{Enroll a station safely}
+\aside{Offline issuer}{Use the \source{docs/install/pki-issuer.md}{issuer walkthrough} with disposable keys. Protect the separate state and credential directories and keep their paths unchanged.}%
+In each station’s launcher set \cmd{LINKWISE_PQ_STATE} to the absolute path of its private trust directory.
 
-\subsection{Enroll and rotate deliberately}
-Run \cmd{linkwise pki pq-manifest FILE}. The authority checks the roster, generation, certificates and revocation list. Obtain its \num{SHA-256} of the exact output, final newline included, by an independent authenticated channel.
+\subsection{Finish guided setup}
+\aside{Independent approval}{Obtain the issuer’s full \num{SHA-256} of the exact public manifest, including its final newline. Never rely on a hash sent with the files.}%
+Send only \cmd{CALL.csr} to the issuer. Confirm the station and request fingerprint independently. Import the root, station and peer certificates and current revocation list. Check the roster before enrollment.
+
+Leave approval blank to pause. Return with option \num{4}. Once enrolled, check the selected profile before starting chat.
 \begin{terminal}
 \begin{verbatim}
-linkwise pki pq-enroll FILE SHA256
+linkwise pki setup inspect FILE STATE
 linkwise pki check FILE
 \end{verbatim}
 \end{terminal}
-\aside{If a check fails}{Stop. Check time, pins, provider and revocation data. Never clear trust state or restore an older revocation list to get past a failure.}%
-Enroll once and keep the state. Approve the next generation before \cmd{linkwise pki pq-rotate FILE SHA256}. Each changed certificate needs a fresh key. Revoke lost keys. Restore only verified current backups.
+\aside{If a check fails}{Stop. Never clear trust state to resume. Follow the \source{docs/architecture/pq-enrollment.md}{recovery guide} for rotation, revocation or lost state.}%
+Replace \cmd{FILE} with the profile and \cmd{STATE} with the trust directory. For planned changes use \cmd{pq-rotate} with fresh independent approval.
 
 \subsection{Keep verifiable records}
 \aside{Private evidence}{Either proof may reveal plaintext. A receipt can include a reply. Keep the ordered messages for each direction. A signature cannot prove a person read a message.}%
@@ -252,16 +255,90 @@ linkwise pki verify-chat FILE PROOF
 linkwise pki archive-chat FILE PEER >archive.json
 \end{verbatim}
 \end{terminal}
-Choose a new archive path. Keep its \num{SHA-256} separately in an authenticated log for \source{docs/architecture/pq-proof-history.md}{historical verification}.
+Use a new archive path. Keep its \num{SHA-256} separately in an authenticated log for \source{docs/architecture/pq-proof-history.md}{historical verification}.
 
-\subsection{Handle mail separately}
-\aside{Local clients}{Loopback defaults are \num{2525} for SMTP and \num{1143} for IMAP. Keep mailboxes private. Back up the finished message history.}%
-Import queues MIME mail. Export a received message to a new path using its original \num{B2F} identifier.
+\subsection{Confirm a strict receipt}
+\aside{Meaning}{A receipt confirms application acceptance. Keep the signed messages in order to establish what a given receipt covers.}%
+After \cmd{BB2BB} enters \cmd{/ack}, wait for the confirmation at \cmd{AA1AA}. In that peer window enter \cmd{/receipt-proof receipt.json}. At \cmd{AA1AA}, check the saved receipt with the same strict profile and state.
 \begin{terminal}
 \begin{verbatim}
-linkwise mail import ./mailbox outgoing.eml
-linkwise mail export ./mailbox MESSAGE_ID >received.eml
+linkwise pki verify-chat FILE receipt.json
 \end{verbatim}
 \end{terminal}
-Forward with \cmd{mail listen} and \cmd{mail exchange}. Protected mail uses version~\num{1} credentials for one recipient. Check both mailboxes before retrying.
+Check the sender, recipient, session and acknowledged sequence.
+
+% Page 5. A distinct, issuer-provisioned version 1 station profile.
+\topic{SIGNED CHAT}{Sign and verify a chat}
+\aside{Two distinct profiles}{Guided setup produces a strict version \num{2} profile. For signed plaintext, use separate \source{rust/docs/pki.md}{version \num{1} profiles} that both permit it. Keep \cmd{LINKWISE_PQ_STATE} confined to the strict launcher.}%
+A signature lets the receiver verify the sender’s key and the content. A signed line can still be readable on the link. Encryption adds confidentiality.
+
+\subsection{Connect the two stations}
+Use a separate shell for each virtual station on page~\num{2}, outside the strict launcher. At \cmd{BB2BB}, run the following and enter \cmd{/listen on}.
+\begin{terminal}
+\begin{verbatim}
+linkwise pki check BB2BB-v1.json &&
+  linkwise chat --pki BB2BB-v1.json BB2BB 18310 18311
+\end{verbatim}
+\end{terminal}
+At \cmd{AA1AA}, start the caller and enter \cmd{/connect BB2BB}.
+\begin{terminal}
+\begin{verbatim}
+linkwise pki check AA1AA-v1.json &&
+  linkwise chat --pki AA1AA-v1.json AA1AA 18300 18301
+\end{verbatim}
+\end{terminal}
+
+\subsection{Read the protection indicator}
+\aside{Failure}{A blank field marks ordinary chat. Stop on \cmd{|X} for failed verification or \cmd{|F} for an encryption or decryption failure.}%
+Check the expected peer and “verified, signed” on both terminals. Send \cmd{Test log 042} at \cmd{AA1AA}. Look for \cmd{|V} at \cmd{BB2BB}.
+
+\subsection{Verify the received line}
+\aside{Proof limits}{A saved signature alone cannot establish encryption, signing time or who was at the keyboard. Proof files can expose readable text.}%
+At \cmd{BB2BB}, enter \cmd{/proof message.json} then \cmd{/ack}. In the same private directory use the recipient’s profile.
+\begin{terminal}
+\begin{verbatim}
+linkwise pki verify-chat BB2BB-v1.json message.json
+\end{verbatim}
+\end{terminal}
+Require success. Check \cmd{verified_sender} is \cmd{AA1AA}, the recipient is \cmd{BB2BB} and the text matches exactly.
+
+\subsection{Require encryption from the first line}
+If both profiles permit encryption, disconnect. Start a fresh call with \cmd{--encrypt} immediately after the profile at both ends. Check “verified, encrypted” and \cmd{|E}. Earlier plaintext stays readable.
+
+% Page 6. Keep email profile, transport and content protection separate.
+\topic{SIGNED MAIL}{Sign and verify email}
+\aside{Credentials}{Use trusted version \num{1} station profiles with peer certificates and current revocation lists. Strict chat keys cannot protect email.}%
+Use two private mailboxes on a virtual link. Check both profiles as on page~\num{5}. For this signing test, each peer’s policy must allow signed plaintext.
+
+\subsection{Sign one outgoing message}
+\aside{What is signed}{The sender signs the inner B2F message, including its attachments. The outer routing information remains visible.}%
+At \cmd{AA1AA}, prepare a MIME file named \cmd{outgoing.eml}. Use one sender, \cmd{AA1AA@winlink.org}, and one recipient, \cmd{BB2BB@winlink.org}. Omit Cc and Bcc. Add a subject and a plain text body.
+\begin{terminal}
+\begin{verbatim}
+linkwise mail import --pki AA1AA-v1.json ./a outgoing.eml
+\end{verbatim}
+\end{terminal}
+Import places a protected envelope in the sender’s outbox. To forward it, start the listener at \cmd{BB2BB}, then the caller at \cmd{AA1AA}.
+\begin{terminal}
+\begin{verbatim}
+linkwise mail listen ./b BB2BB AA1AA 18310 18311
+linkwise mail exchange ./a AA1AA BB2BB 18300 18301
+\end{verbatim}
+\end{terminal}
+
+\subsection{Verify during export}
+\aside{Output safety}{Use a fresh private output path. Shell redirection can create an empty file on failure. Protect the exported plaintext.}%
+At \cmd{BB2BB}, replace \cmd{MID} with the B2F identifier from the inbox message’s \cmd{Mid} header. Keep standard error separate from the MIME output.
+\begin{terminal}
+\begin{verbatim}
+umask 077
+set -C
+linkwise mail export --pki BB2BB-v1.json ./b MID >verified.eml
+\end{verbatim}
+\end{terminal}
+Require exit status zero and “Verified radio email sender: AA1AA” on standard error. Check the verified message before acting on it.
+
+\subsection{Require encrypted content}
+\aside{Requirements}{CMS encryption needs separate key agreement credentials, mail permission and an OpenSSL \num{3} installation with the FIPS and base providers.}%
+Insert \cmd{--encrypt} after the profile on both import and export. This rejects signed plaintext on export. The \cmd{mail submit} command always signs and encrypts. Local SMTP and IMAP transport security alone cannot verify these messages.
 \end{document}

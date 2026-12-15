@@ -6,11 +6,11 @@ use identity::CrlVersion;
 use std::{collections::BTreeSet, ffi::OsString, io::Write};
 
 #[cfg(windows)]
-mod windows;
+pub(super) mod windows;
 #[cfg(windows)]
 use windows::locked;
 
-const STATE_LIMIT: u64 = 256 * 1024;
+pub(super) const STATE_LIMIT: u64 = 256 * 1024;
 const RETIREMENT_LIMIT: usize = 1024;
 
 // Only public, normalized, authenticated fields. Paths are local deployment
@@ -186,12 +186,69 @@ pub(super) fn observe(
     })
 }
 
-fn install(path: &Path, pin: &str, rotate: bool) -> io::Result<()> {
+fn approved(path: &Path, pin: &str) -> io::Result<State> {
     let expected = parse_fingerprint(pin)?;
-    let mut next = State::candidate(path)?;
+    let next = State::candidate(path)?;
     if sha256(&next.manifest()?) != expected {
         return Err(other("strict chat enrollment fingerprint mismatch"));
     }
+    Ok(next)
+}
+
+#[cfg(any(unix, windows))]
+impl State {
+    fn matches_current(&self, current: &Self) -> io::Result<()> {
+        if self.policy != current.policy || self.keys != current.keys {
+            return Err(other(
+                "different enrolled identity or generation, check the store and use pq-rotate for planned changes",
+            ));
+        }
+        if !current.crl.accepts(&self.crl) {
+            return Err(other("strict chat CRL rollback or conflicting version"));
+        }
+        Ok(())
+    }
+}
+
+// Inspection must not take the write lock, create a file or advance the CRL floor.
+#[cfg(any(unix, windows))]
+pub(super) fn preview(path: &Path, record: Option<&[u8]>) -> io::Result<Vec<u8>> {
+    let candidate = State::candidate(path)?;
+    if let Some(bytes) = record {
+        candidate.matches_current(&Record::decode(bytes, &candidate.policy.station)?)?;
+    }
+    candidate.manifest()
+}
+
+// Use the caller-selected directory directly. The process environment is shared
+// with the runtime and must never be changed by a setup command.
+#[cfg(any(unix, windows))]
+pub(super) fn setup_install(path: &Path, dir: &Path, pin: &str) -> io::Result<bool> {
+    let next = approved(path, pin)?;
+    let call = next.policy.station.clone();
+    let mut fresh = false;
+    locked(dir, &call, |saved| {
+        if let Some(mut current) = saved {
+            next.matches_current(&current)?;
+            if current.crl == next.crl {
+                return Ok(None);
+            }
+            current.crl = next.crl;
+            return Ok(Some(current));
+        }
+        if next.policy.generation != 1 {
+            return Err(other(
+                "missing previous trust state, recover the current record before continuing",
+            ));
+        }
+        fresh = true;
+        Ok(Some(next))
+    })?;
+    Ok(fresh)
+}
+
+fn install(path: &Path, pin: &str, rotate: bool) -> io::Result<()> {
+    let mut next = approved(path, pin)?;
     let station = next.policy.station.clone();
     transaction(&station, |saved| {
         match (rotate, saved) {
@@ -288,7 +345,11 @@ impl Record {
         }
         let mut bytes = Vec::new();
         file.take(STATE_LIMIT + 1).read_to_end(&mut bytes)?;
-        let record: Record = serde_json::from_slice(&bytes)?;
+        Self::decode(&bytes, call)
+    }
+
+    fn decode(bytes: &[u8], call: &str) -> io::Result<State> {
+        let record: Record = serde_json::from_slice(bytes)?;
         if record.state.policy.station != call || Self::encode(&record.state)? != bytes {
             return Err(other("damaged or noncanonical strict chat state"));
         }

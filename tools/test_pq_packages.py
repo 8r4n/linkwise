@@ -47,7 +47,7 @@ class PackageTests(unittest.TestCase):
                                             "--cli", cli, "--openssl", fixture, "--live-revocation"))
                     self.assertEqual(run.call_args.args, (*prefix, sys.executable, "-B",
                                       Path(__file__).resolve().with_name("test-pq-separated.py"),
-                                      "--cli", cli, "--openssl", fixture))
+                                      "--cli", cli, "--openssl", fixture, "--setup"))
                     env = run.call_args.kwargs["env"]
                     self.assertFalse({"LINKWISE_PQ_STATE", "DYLD_LIBRARY_PATH", "LD_PRELOAD"} & env.keys())
             run.reset_mock()

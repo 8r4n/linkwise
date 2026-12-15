@@ -9,6 +9,10 @@ station. Each station installs its own policy.
 
 ## Check the enrollment before installing
 
+For new identities on builds with `pki setup`, follow
+[guided setup](../install/encrypted-chat.md#guided-setup). The steps below
+also work with separately provisioned profiles. Enroll a station once.
+
 Stage a new version 2 profile and its material outside the trust directory.
 Use a dedicated local signing key, one directly issuing ML-DSA-65 root,
 one current numbered CRL and 1–32 distinct pinned peers. Set the positive

@@ -231,9 +231,54 @@ fn verify_object(file: &File, directory: bool) -> io::Result<()> {
     Ok(())
 }
 
+// Create with the owner-only ACL already present. An existing path is
+// checked below without changing its ownership or inherited permissions.
+fn create_private_directory(path: &Path, user: &User) -> io::Result<()> {
+    use windows_sys::Win32::{
+        Security::Authorization::{
+            ConvertSidToStringSidA, ConvertStringSecurityDescriptorToSecurityDescriptorA,
+            SDDL_REVISION_1,
+        },
+        Storage::FileSystem::CreateDirectoryW,
+    };
+    let mut text = null_mut();
+    // SAFETY: the SID is valid, Windows returns a NUL-terminated ASCII
+    // representation. Copy its contents before releasing the allocation.
+    let sid = unsafe {
+        check(ConvertSidToStringSidA(user.sid(), &mut text))?;
+        let copy = std::ffi::CStr::from_ptr(text.cast()).to_owned();
+        LocalFree(text.cast());
+        copy
+    };
+    let sid = sid.to_str().map_err(other)?;
+    let sddl = format!("O:{sid}D:P(A;OICI;FA;;;{sid})\0");
+    let mut descriptor = null_mut();
+    // SAFETY: the SDDL contains only a Windows SID and fixed ASCII.
+    // Private frees the resulting LocalAlloc buffer after CreateDirectoryW.
+    unsafe {
+        check(ConvertStringSecurityDescriptorToSecurityDescriptorA(
+            sddl.as_ptr(),
+            SDDL_REVISION_1,
+            &mut descriptor,
+            null_mut(),
+        ))?;
+    }
+    let descriptor = Private(descriptor);
+    let attrs = SECURITY_ATTRIBUTES {
+        nLength: size_of::<SECURITY_ATTRIBUTES>() as u32,
+        lpSecurityDescriptor: descriptor.0,
+        bInheritHandle: 0,
+    };
+    // SAFETY: path, attributes and descriptor live through the call.
+    match check(unsafe { CreateDirectoryW(wide(path).as_ptr(), &attrs) }) {
+        Err(e) if e.kind() == io::ErrorKind::AlreadyExists => Ok(()),
+        result => result,
+    }
+}
+
 // OPEN_REPARSE_POINT covers only the last component. Walk the hierarchy,
 // keeping each handle without delete sharing until after the commit.
-fn directories(dir: &Path, user: &User) -> io::Result<(Vec<File>, Private)> {
+fn walk(dir: &Path, create: Option<&User>, private: bool) -> io::Result<Vec<File>> {
     let invalid = || other("strict chat requires a private local NTFS directory");
     let mut parts = dir.components();
     let Some(Component::Prefix(prefix)) = parts.next() else {
@@ -284,8 +329,13 @@ fn directories(dir: &Path, user: &User) -> io::Result<(Vec<File>, Private)> {
             return Err(invalid());
         }
         path.push(name);
+        if parts.peek().is_none()
+            && let Some(user) = create
+        {
+            create_private_directory(&path, user)?;
+        }
         let access = FILE_READ_ATTRIBUTES
-            | if parts.peek().is_none() {
+            | if parts.peek().is_none() && private {
                 READ_CONTROL
             } else {
                 0
@@ -298,24 +348,33 @@ fn directories(dir: &Path, user: &User) -> io::Result<(Vec<File>, Private)> {
         verify_object(&file, true)?;
         held.push(file);
     }
-    let descriptor = user.private(held.last().ok_or_else(invalid)?, true, "state directory")?;
+    Ok(held)
+}
+
+fn directories(dir: &Path, user: &User) -> io::Result<(Vec<File>, Private)> {
+    let held = walk(dir, None, true)?;
+    let descriptor = user.private(
+        held.last()
+            .ok_or_else(|| other("invalid state directory"))?,
+        true,
+        "state directory",
+    )?;
     Ok((held, descriptor))
 }
 
 fn commit(
     dir: &Path,
     name: &Path,
-    state: &State,
+    bytes: &[u8],
     user: &User,
     descriptor: &Private,
     replace: bool,
 ) -> io::Result<()> {
-    let bytes = Record::encode(state)?;
     let mut file =
         tempfile::Builder::new().make_in(dir, |path| descriptor.exclusive(path, true))?;
     verify_object(file.as_file(), false)?;
     user.private(file.as_file(), false, "temporary file")?;
-    file.write_all(&bytes)?;
+    file.write_all(bytes)?;
     file.as_file().sync_all()?;
     // Close the exclusive temp handle before the same-directory NTFS rename.
     // Never request a copy/delete fallback, or overwrite on initial install.
@@ -330,6 +389,68 @@ fn commit(
     check(unsafe { MoveFileExW(wide(&temporary).as_ptr(), wide(name).as_ptr(), flags) })?;
     temporary.disable_cleanup(true);
     Ok(())
+}
+
+// Keep the station setup and enrollment checks aligned. Setup writes use
+// the same NTFS publication path, always without replacement.
+pub(in crate::pki) mod setup {
+    use super::*;
+
+    pub(in crate::pki) fn check_dir(dir: &Path, create: bool) -> io::Result<()> {
+        let user = User::current()?;
+        let held = walk(dir, create.then_some(&user), true)?;
+        user.private(
+            held.last()
+                .ok_or_else(|| other("invalid setup directory"))?,
+            true,
+            "setup directory",
+        )?;
+        Ok(())
+    }
+
+    pub(in crate::pki) fn open_file(path: &Path, private: bool) -> io::Result<File> {
+        let dir = path
+            .parent()
+            .ok_or_else(|| other("missing setup directory"))?;
+        let held = walk(dir, None, private)?;
+        let user = private.then(User::current).transpose()?;
+        if let Some(user) = &user {
+            user.private(
+                held.last()
+                    .ok_or_else(|| other("invalid setup directory"))?,
+                true,
+                "setup directory",
+            )?;
+        }
+        let file = File::options()
+            .read(true)
+            .share_mode(FILE_SHARE_READ)
+            .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
+            .open(path)?;
+        verify_object(&file, false)?;
+        if let Some(user) = user {
+            user.private(&file, false, "setup file")?;
+        }
+        Ok(file)
+    }
+
+    pub(in crate::pki) fn lock(dir: &Path, name: &str) -> io::Result<File> {
+        let user = User::current()?;
+        let (_parents, descriptor) = directories(dir, &user)?;
+        let lock = descriptor.exclusive(&dir.join(name), false)?;
+        verify_object(&lock, false)?;
+        user.private(&lock, false, "setup lock")?;
+        Ok(lock)
+    }
+
+    pub(in crate::pki) fn write_new(path: &Path, data: &[u8]) -> io::Result<()> {
+        let dir = path
+            .parent()
+            .ok_or_else(|| other("missing setup directory"))?;
+        let user = User::current()?;
+        let (_parents, descriptor) = directories(dir, &user)?;
+        commit(dir, path, data, &user, &descriptor, false)
+    }
 }
 
 pub(super) fn locked(
@@ -360,7 +481,14 @@ pub(super) fn locked(
     };
     let replace = saved.is_some();
     if let Some(next) = change(saved)? {
-        commit(dir, &name, &next, &user, &descriptor, replace)?;
+        commit(
+            dir,
+            &name,
+            &Record::encode(&next)?,
+            &user,
+            &descriptor,
+            replace,
+        )?;
     }
     Ok(())
 }

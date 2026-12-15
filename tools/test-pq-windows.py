@@ -97,6 +97,8 @@ def check(cli, folder):
     binary = folder / "openssl.exe"
     with tempfile.TemporaryDirectory(dir=folder) as temporary:
         base = Path(temporary)
+        separate = runpy.run_path(str(Path(__file__).with_name("test-pq-separated.py")))
+        separate["setup_trial"](cli, base / "setup", binary)
         state = base / "state"
         create_private_state(state)
         os.environ["LINKWISE_PQ_STATE"] = str(state)

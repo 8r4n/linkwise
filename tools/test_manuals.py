@@ -139,13 +139,37 @@ class ManualTests(unittest.TestCase):
                 self.assertEqual(synopsis_commands(page, prefix), expected)
         self.assertRegex(section(PKI, "SYNOPSIS"), r"fingerprint\s+\.BR ca \| cert\b")
 
+    def test_setup_actions(self):
+        prefix = "linkwise pki setup"
+        actions = synopsis_commands(PKI, prefix)
+        self.assertLessEqual({"demo", "request", "import", "inspect", "enroll"}, actions)
+        dispatch = set(re.findall(r'^\s*\["([a-z][\w-]*)"(?:,|\])', rust("pki/setup.rs"), re.M))
+        self.assertEqual(actions, dispatch)
+        # Check complete operand lists, including optional and repeated parameters.
+        usage = set()
+        for line in help_text("pki/setup.rs").splitlines():
+            command = re.split(r" {2,}", line.strip(), maxsplit=1)[0]
+            if re.match(prefix + r" [a-z]", command):
+                usage.add(command)
+        manual = set()
+        for entry in re.split(r"^\.(?:br|PP)$", section(PKI, "SYNOPSIS"), flags=re.M):
+            plain = re.sub(r"^\.[A-Z]+\s+", "", entry, flags=re.M).replace('"', "")
+            form = " ".join(plain.split()).replace("[ ", "[").replace(" ]", "]")
+            if re.match(prefix + r" [a-z]", form):
+                manual.add(form)
+        self.assertEqual(manual, usage)
+        self.assertIn(prefix, section(CLI, "SYNOPSIS"))
+        self.assertIn(prefix, section(CHAT, "AUTHENTICATED CHAT"))
+        for os_name in ("ubuntu", "fedora", "macos", "windows"):
+            self.assertIn("encrypted-chat.md#guided-setup", read(f"docs/install/{os_name}.md"))
+
     def test_options(self):
         # Include parser-only options such as strict bandwidth and Windows service.
         files = {
             CLI: ("main.rs", "session_cli.rs", "frame_cli.rs", "secure_cli.rs"),
             CHAT: ("chat_cli.rs", "chat_cli/varac.rs"),
             MAIL: ("mail_cli.rs", "pki_mail.rs"),
-            PKI: ("qsl.rs",),
+            PKI: ("qsl.rs", "pki/setup.rs"),
             MODEM: ("bin/linkwise-modemd.rs", "bin/linkwise-modemd/virtual_host.rs"),
         }
         for page, paths in files.items():

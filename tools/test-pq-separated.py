@@ -26,7 +26,7 @@ authorityKeyIdentifier=keyid:always
 """
 
 
-def issue(root, binary):
+def issue(root, binary, request=None):
     """Each key originates and stays at its owner. Copy only CSRs and public objects."""
     issuer = root / "issuer"
     issuer.mkdir()
@@ -48,12 +48,15 @@ def issue(root, binary):
         "-subj", "/CN=Linkwise separate station trial", "-extensions", "root", "-out", "ca.pem")
     for call in CALLS:
         station = root / call
-        station.mkdir()
-        (station / "state").mkdir()
-        generate(station, call)
-        # No issuer configuration or key is needed at the station.
-        ssl(station, "req", "-new", "-key", call + ".key", "-subj", "/CN=" + call,
-            "-out", call + ".csr")
+        if request is None:
+            station.mkdir()
+            (station / "state").mkdir()
+            generate(station, call)
+            # No issuer configuration or key is needed at the station.
+            ssl(station, "req", "-new", "-key", call + ".key", "-subj", "/CN=" + call,
+                "-out", call + ".csr")
+        else:
+            request(call, station)
         shutil.copyfile(station / (call + ".csr"), issuer / (call + ".csr"))
         ssl(issuer, "req", "-verify", "-noout", "-in", call + ".csr")
         (issuer / "leaf.conf").write_text(LEAF.format(name=call.lower()))
@@ -67,8 +70,9 @@ def issue(root, binary):
     public.mkdir()
     for name in ("ca.crl", "ca.pem", *(call + ".pem" for call in CALLS)):
         shutil.copyfile(issuer / name, public / name)
-        for call in CALLS:
-            shutil.copyfile(public / name, root / call / name)
+        if request is None:
+            for call in CALLS:
+                shutil.copyfile(public / name, root / call / name)
     # Require independent private files and take the issuer out of the trial.
     assert set(root.rglob("*.key")) == {issuer / "ca.key", *(root / c / (c + ".key") for c in CALLS)}
     shutil.rmtree(issuer)
@@ -131,10 +135,10 @@ def public_approvals(binary, public):
     return approvals, certs, keys["ca"]
 
 
-def environment(profile):
+def environment(profile, states=None):
     # The CLI inherits these values when spawned. The relay does not start processes.
-    return patch.dict(os.environ, HOME=str(profile.parent),
-                      LINKWISE_PQ_STATE=str(profile.parent / "state"))
+    state = profile.parent / "state" if states is None else states[profile.stem]
+    return patch.dict(os.environ, HOME=str(profile.parent), LINKWISE_PQ_STATE=str(state))
 
 
 def refuse(reason, cli, *args):
@@ -167,7 +171,7 @@ def enroll(cli, root, local, peer, approvals, certs, issuer):
     return profile
 
 
-def exchange(binary, stations, calls):
+def exchange(binary, stations, calls, states=None):
     first, reply = "Separate origin 18763", "Separate reply 92057"
     with ExitStack() as stack:
         relay = bench["Loopback"](stack, calls, False)
@@ -178,13 +182,13 @@ def exchange(binary, stations, calls):
             options = ["--pki", str(profile)]
             if index == 0:
                 options.append("--encrypt")
-            with environment(profile):
+            with environment(profile, states):
                 terminals.append(chat(stack, cli, call, relay.ports[index], options))
         a, b = terminals
 
         def proof(index, text, commitment):
             cli, profile = stations[calls[index]]
-            with environment(profile):
+            with environment(profile, states):
                 return bench["proof"](cli, binary, terminals[index], profile, calls[1 - index],
                                       calls[0], text, commitment)
 
@@ -214,11 +218,128 @@ def exchange(binary, stations, calls):
     return session
 
 
+def setup_trial(cli, root, binary, cli_b=None):
+    """Exercise native setup in a new scratch directory, without a selected store."""
+    root.mkdir(mode=0o700)
+    with patch.dict(os.environ, HOME=str(root)):
+        os.environ.pop("LINKWISE_PQ_STATE", None)
+        provision(dict(zip(CALLS, (cli, cli_b or cli))), root, binary)
+
+
+def provision(clients, root, binary):
+    # Keep command output out of assertion diagnostics, even on a secret leak.
+    probes = {b"PRIVATE KEY"}
+
+    def public_only(data):
+        assert not any(fragment in data for fragment in probes), "private material disclosed"
+
+    def setup(cli, *args, status=0, reason=None):
+        proc = subprocess.run([cli, "pki", "setup", *args], cwd=root,
+                              stdin=subprocess.DEVNULL, capture_output=True, timeout=20)
+        if args and args[0] == "request" and status == 0:
+            key = (args[2] / (args[1] + ".key")).read_bytes()
+            assert key.startswith(b"-----BEGIN PRIVATE KEY-----")
+            probes.add(key.splitlines()[1])
+        public_only(proc.stdout + proc.stderr)
+        action = args[0] if args else "guided"
+        assert proc.returncode == status, (action, "unexpected exit", proc.returncode)
+        if status:
+            assert not proc.stdout and proc.stderr, action
+            assert reason is None or reason in proc.stderr, (action, "unexpected rejection")
+        return proc.stdout
+
+    for cli in set(clients.values()):
+        assert b"setup enroll" in setup(cli, "--help")
+        setup(cli, status=2, reason=b"terminal")
+        demo = setup(cli, "demo")
+        assert b"TLS 1.3 with P-256 + ML-KEM-768, ML-DSA-65" in demo
+        assert b"Signed text and receipts verified both ways" in demo
+        assert json.loads(bench["pki"](cli, "capabilities"))["encryption_default"] is False
+    assert not list(root.iterdir())
+
+    def request(call, station):
+        key, csr = (station / (call + ext) for ext in (".key", ".csr"))
+        args = clients[call], "request", call, station
+        first = setup(*args)
+        original = key.read_bytes()
+        if call == CALLS[0]:
+            # Simulate interruption between the two exclusive writes.
+            csr.unlink()
+            first = setup(*args)
+        assert setup(*args) == first and key.read_bytes() == original
+        report = json.loads(first)
+        assert report["station"] == call and report["status"] == "waiting_for_issuer"
+        assert report["csr_sha256"] == fingerprint(csr.read_bytes())
+        public_only(csr.read_bytes())
+
+    public = issue(root, binary, request)
+    approvals, _, _ = public_approvals(binary, public)
+    states = {c: root / (c + "-state") for c in CALLS}
+    stations = {}
+    for call, peer in (CALLS, CALLS[::-1]):
+        cli, station, state = clients[call], root / call, states[call]
+        profile = station / (call + ".json")
+        manifest = approvals[call]
+        pin = fingerprint(manifest)
+        original = (station / (call + ".key")).read_bytes()
+        args = cli, "import", call, station, public, peer
+        alias = public / "alias"
+        os.link(public / (peer + ".pem"), alias)
+        setup(*args, status=1)
+        assert not profile.exists()
+        alias.unlink()
+        assert setup(*args) == manifest
+        assert setup(*args) == manifest  # Resuming must preserve identical bytes.
+        assert (station / (call + ".key")).read_bytes() == original
+        assert bench["pki"](cli, "pq-manifest", profile) == manifest
+        for suffix, status in [((), "profile_valid"), ((state,), "approval_required")]:
+            info = json.loads(setup(cli, "inspect", profile, *suffix))
+            assert info["status"] == status and info["station"] == call
+            assert info["manifest"] == json.loads(manifest) and info["manifest_sha256"] == pin
+        setup(cli, "enroll", profile, station, pin, status=1, reason=b"separate")
+        setup(cli, "enroll", profile, state, pin[:-1], status=2)
+        setup(cli, "enroll", profile, state, fingerprint(approvals[peer]),
+              status=1, reason=b"fingerprint mismatch")
+        with patch.dict(os.environ, LINKWISE_PQ_STATE=str(states[peer])):
+            setup(cli, "enroll", profile, state, pin, status=1, reason=b"LINKWISE_PQ_STATE")
+        assert not state.exists(), "inspection or failed approval created trust state"
+        args = cli, "enroll", profile, state, pin
+        result = json.loads(setup(*args))
+        assert result["status"] == "enrolled" and result["profile_check"] == "passed"
+        assert "--encrypt" in result["launch"] and "LINKWISE_PQ_STATE" in result["launch"]
+        record, = state.glob("*.json")
+        saved = record.read_bytes()
+        assert json.loads(setup(cli, "inspect", profile, state))["status"] == "already_enrolled"
+        assert json.loads(setup(cli, "inspect", profile, str(state) + os.sep))["status"] == "already_enrolled"
+        assert json.loads(setup(*args))["status"] == "already_enrolled"
+        wrong = root / "wrong-state"
+        setup(cli, "enroll", profile, wrong, pin, status=1, reason=b"recover")
+        assert not wrong.exists()
+        held = record.rename(state / "held")
+        setup(*args, status=1, reason=b"recover")
+        assert not record.exists(), "missing trust record was silently replaced"
+        held.rename(record)
+        assert record.read_bytes() == saved
+        with environment(profile, states):
+            bench["pki"](cli, "check", profile)
+        stations[call] = cli, profile
+
+    for file in root.rglob("*"):
+        if file.is_file() and file.suffix != ".key":
+            public_only(file.read_bytes())
+    assert {p.relative_to(root) for p in root.rglob("*.key")} == {
+        Path(c) / (c + ".key") for c in CALLS}
+    print("PASS native setup demo, request recovery, exact imports, approvals and restart", flush=True)
+    exchange(binary, stations, CALLS, states)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cli", required=True, help="strict Linkwise executable")
     parser.add_argument("--cli-b", help="optional second executable for BB2BB")
     parser.add_argument("--openssl", default="openssl", help="OpenSSL 3.5+ executable")
+    parser.add_argument("--setup", action="store_true",
+                        help="also provision two fresh stations with native pki setup")
     args = parser.parse_args()
     if os.name != "posix" or not __debug__:
         parser.error("this test requires POSIX and enabled Python assertions")
@@ -252,6 +373,8 @@ def main():
         second = exchange(binary, stations, CALLS[::-1])
         assert first != second
         print("PASS separate state directories and distinct session IDs", flush=True)
+        if args.setup:
+            setup_trial(clients[0], root / "setup", binary, clients[1])
 
 
 if __name__ == "__main__":
