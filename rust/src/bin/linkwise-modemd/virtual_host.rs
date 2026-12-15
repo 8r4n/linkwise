@@ -438,6 +438,23 @@ impl<'a> Engine<'a> {
         self.rates.is_some() && matches!(cable.route, AudioRoute::Virtual(_))
     }
 
+    // The short and long query round trips can leave less than one full
+    // waveform in the original receive window. Allow one extra query interval
+    // per accepted over, never a sliding timeout on repeated controls.
+    fn extend_receive_for_query(&mut self, virtual_rates: bool) {
+        if virtual_rates
+            && self.phase == Phase::Receiving
+            && !self.rejected_over
+            && let Some(rates) = &mut self.rates
+            && rates.last_reply.is_some()
+            && !rates.query_grace_used
+            && let Some(deadline) = &mut self.deadline
+        {
+            *deadline += FINAL_QUERY_DELAY;
+            rates.query_grace_used = true;
+        }
+    }
+
     fn retry_turn(&self, cable: &Audio) -> bool {
         self.mode.bandwidth() == Hz500 || self.virtual_rates(cable)
     }
@@ -504,6 +521,7 @@ impl<'a> Engine<'a> {
                             transfer: None,
                             last_reply: None,
                             last_full_audio: None,
+                            query_grace_used: false,
                         });
                     }
                     self.first_responder_level3 =
@@ -1123,7 +1141,8 @@ impl<'a> Engine<'a> {
                     // Repeat the actual verdict. A generic same-rate query answer
                     // would lose a gear change if the original reply dropped.
                     let last = self.rates.as_ref().and_then(|r| r.last_reply);
-                    if self.virtual_rates(cable) && !self.rejected_over {
+                    let virtual_rates = self.virtual_rates(cable);
+                    if virtual_rates && !self.rejected_over {
                         // After a lost full DATA burst the peer asks for the
                         // other parity. Our cached verdict belongs to the
                         // previous over. A closing ACK is never alternate.
@@ -1151,6 +1170,7 @@ impl<'a> Engine<'a> {
                         control::synthesize_connected_ack(bandwidth, &link.caller)
                     };
                     cable.send(answer).await?;
+                    self.extend_receive_for_query(virtual_rates);
                 }
                 Phase::TurnGrant | Phase::Collecting
                     if self.rates.is_some()
@@ -2973,6 +2993,121 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn virtual_queries_extend_the_receive_deadline_once_per_full_over() {
+        timeout(Duration::from_secs(15), async {
+            for mode in [narrow_mode(), wide_mode()] {
+                let identity = Identity {
+                    owner: uuid::Uuid::new_v4(),
+                    epoch: uuid::Uuid::new_v4(),
+                };
+                let mut ledger = SessionLedger::memory();
+                ledger.begin(identity, MAX_RATE_PAYLOAD).unwrap();
+                let owner = SessionOwner {
+                    identity,
+                    ledger: Arc::new(Mutex::new(ledger)),
+                };
+                let (notices, mut events) = mpsc::channel(8);
+                let (received, mut data) = mpsc::channel(1);
+                let mut engine = Engine::new(
+                    owner.clone(),
+                    "W9SSJ",
+                    &mode,
+                    Admission::Consumed,
+                    false,
+                    notices,
+                    received,
+                )
+                .unwrap();
+                let width = mode.bandwidth();
+                engine.session = Some(Established {
+                    caller: "W1AW".into(),
+                    called: "W9SSJ".into(),
+                    responder_first_level: 4,
+                    caller_high_speed: true,
+                });
+                let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+                let peer = TcpStream::connect(listener.local_addr().unwrap())
+                    .await
+                    .unwrap();
+                let (stream, _) = listener.accept().await.unwrap();
+                let mut audio = Audio::virtual_cable(Cable::new(stream));
+                audio.owner = Some(owner);
+                let mut peer = Cable::new(peer);
+                let step = Bw500IntermediateReply::IncreaseOne;
+                engine.rates = Some(rates::Session {
+                    lead: Lead::station(width, "W1AW", true).unwrap(),
+                    next_transmit: 4,
+                    next_receive: 6,
+                    max: 7,
+                    transfer: None,
+                    last_reply: Some((step, true)),
+                    last_full_audio: None,
+                    query_grace_used: false,
+                });
+                engine.last_received = Some((
+                    5,
+                    bw500::Frame {
+                        payload: vec![1],
+                        control: 0,
+                    },
+                ));
+                engine.receive_bytes.extend(b"prefix");
+                engine.transition(Phase::Receiving);
+                let original = engine.deadline.unwrap();
+                let burst = |query: Message| {
+                    let mut samples = vec![0.0; 4800];
+                    samples.extend(query.synthesize_on("W9SSJ", width).unwrap());
+                    samples.resize(samples.len() + 4800, 0.0);
+                    samples
+                };
+
+                // No grace on a nonvirtual route, a NAK or an unrelated timer.
+                engine.extend_receive_for_query(false);
+                engine.rejected_over = true;
+                engine.extend_receive_for_query(true);
+                engine.rejected_over = false;
+                engine.phase = Phase::TurnGrant;
+                engine.extend_receive_for_query(true);
+                engine.phase = Phase::Receiving;
+                assert_eq!(engine.deadline, Some(original));
+
+                // A stale query cannot consume this over's allowance.
+                engine
+                    .audio(&burst(Message::Bw500FinalQuery), &mut audio)
+                    .await
+                    .unwrap();
+                assert_eq!(engine.deadline, Some(original));
+                let expected = Message::DataReply {
+                    responder: true,
+                    step,
+                }
+                .synthesize_on("W9SSJ", width)
+                .unwrap();
+                for query in [
+                    Message::Bw500AlternateQueryShort,
+                    Message::Bw500AlternateQuery,
+                    Message::Bw500AlternateQuery,
+                ] {
+                    let samples = burst(query);
+                    let (result, answer) =
+                        tokio::join!(engine.audio(&samples, &mut audio), peer.read());
+                    result.unwrap();
+                    assert!(answer.unwrap() == expected);
+                    assert_eq!(engine.deadline, Some(original + FINAL_QUERY_DELAY));
+                    assert!(engine.phase == Phase::Receiving);
+                    assert_eq!(engine.receive_bytes, b"prefix");
+                    assert!(events.try_recv().is_err() && data.try_recv().is_err());
+                }
+                engine.expire(&mut audio).await.unwrap();
+                assert_eq!(events.try_recv().unwrap(), b"DISCONNECTED\r");
+                assert!(engine.session.is_none() && data.try_recv().is_err());
+            }
+        })
+        .await
+        .unwrap();
+    }
+
+    #[tokio::test]
     async fn opening_control_retries_leave_data_unresolved_until_a_real_answer() {
         timeout(Duration::from_secs(15), async {
             for mode in [narrow_mode(), wide_mode()] {
@@ -3023,6 +3158,7 @@ mod tests {
                         transfer: None,
                         last_reply: None,
                         last_full_audio: None,
+                        query_grace_used: false,
                     });
                     let mut peer = Cable::new(peer);
                     let payload = b"pending";

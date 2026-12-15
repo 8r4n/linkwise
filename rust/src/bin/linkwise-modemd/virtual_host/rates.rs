@@ -11,6 +11,7 @@ pub(super) struct Session {
     // The second field selects the alternate query for even numbered full overs.
     pub last_reply: Option<(Bw500IntermediateReply, bool)>,
     pub last_full_audio: Option<[u8; 32]>,
+    pub query_grace_used: bool,
 }
 
 impl Session {
@@ -388,6 +389,7 @@ impl Engine<'_> {
             Reply::SameLevel
         };
         rates.last_reply = Some((step, alternate));
+        rates.query_grace_used = false;
         rates.next_receive = (level + 1).min(rates.max);
         let answer = if self.phase == Phase::ConfirmAck && !responder {
             Message::DataReply {
