@@ -59,6 +59,28 @@ pages under `usr/share/man`. The RPM builder stages plain pages there
 before distribution processing. macOS stages plain pages under
 `usr/local/share/man`.
 
+## Reproduce a distribution source archive
+
+The project preview installers and the distribution review recipes are
+versioned separately. Both historical 0.1.0 review snapshots have three
+manuals. A checkout with the complete companion set exports six. A partial
+set is an error. To inspect the committed source with Python 3.11 or later,
+Git and tar, use a fresh output directory for each revision.
+
+~~~sh
+out=$(mktemp -d)
+python3 tools/distro-source.py --revision HEAD --output-dir "$out"
+tar -tzf "$out"/linkwise-*.tar.gz | grep '/docs/man/'
+~~~
+
+The exporter reads the selected Git tree, ignoring uncommitted files.
+To reproduce the older archives use the first field of
+[the Debian pin](../../debian/upstream/snapshot) or the commit macro in
+[the Fedora spec](../../packaging/fedora/linkwise-modem.spec) in place of
+`HEAD`. Fetch the commit first in a shallow checkout. Compare the printed
+digest with the Debian pin or the corresponding entry in
+[Fedora's checksum file](../../packaging/fedora/sources.sha256).
+
 ## Limits
 
 The source checks recognize the current literal Rust dispatch and roff

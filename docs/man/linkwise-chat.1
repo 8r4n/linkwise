@@ -382,6 +382,9 @@ It does not encrypt the call.
 .TP
 .B /cert inspect
 Inspect the pending offer, validation results and fingerprints.
+Inspect each new offer before accepting it.
+A call allows up to four incoming offers.
+A new offer clears the previous inspection and a fifth ends the call.
 .TP
 .B /cert accept \fR[\fBreplace\fR] \fISIGNING \fR[\fIENCRYPTION\fR]
 Confirm the complete SHA\-256 leaf fingerprints obtained independently,

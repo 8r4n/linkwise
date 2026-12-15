@@ -117,9 +117,6 @@ target/rpm/linkwise-modemd --simulate
 %{_unitdir}/linkwise-modem.service
 %{_userunitdir}/linkwise-modem.service
 %{_mandir}/man1/linkwise.1*
-%{_mandir}/man1/linkwise-chat.1*
-%{_mandir}/man1/linkwise-mail.1*
-%{_mandir}/man1/linkwise-pki.1*
 %{_mandir}/man5/linkwise-station.5*
 %{_mandir}/man8/linkwise-modemd.8*
 

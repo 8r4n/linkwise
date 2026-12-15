@@ -33,6 +33,18 @@ disposable identities, local software peers and simulations.
 | [Station file](../docs/man/linkwise-station.5) and [daemon](../docs/man/linkwise-modemd.8) | The manual covers all 20 long options advertised by the package. Six station configurations or variations passed `--check-config` with local fixtures. `--simulate` and `--simulate-audio` passed. The latter reported 79 and 70 bytes, two queries and two suppressed duplicates. |
 | [Manual checks](../docs/testing/manuals.md) | The coverage, staging and rendering suite passed with both groff and mandoc. Both plain and compressed copies matched the six sources. Local links resolved in staged guides for all four systems. All 78 Python tests discovered under `tools` and 28 default-feature Rust client tests passed. |
 
+## Source packaging correction
+
+The first CI run tried to read the three new manuals from the independent
+0.1.0 Debian and Fedora source snapshots. Both exports failed. The
+[exporter](../tools/distro-source.py) now selects the manual set from the
+requested commit. Rebuilding the two archives locally reproduced both
+pinned SHA-256 digests exactly, with three manuals in each. The same
+exporter included six pages from the new documentation revision. The
+local check used Python 3.8 with the Tomli 2.2.1 parser supplied in place
+of the standard library module. The normal exporter requires Python 3.11
+or later. The pinned recipes and checksum files remain unchanged.
+
 ## Limits and open questions
 
 These results do not establish over-the-air delivery, interoperability

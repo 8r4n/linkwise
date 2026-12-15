@@ -50,9 +50,6 @@ The native arm64 Linkwise build passed 178 tests, with 21 optional tests ignored
 ```sh
 sudo tee /etc/dpkg/dpkg.cfg.d/zz-linkwise-documentation >/dev/null <<'EOF'
 path-include=/usr/share/man/man1/linkwise.1.gz
-path-include=/usr/share/man/man1/linkwise-chat.1.gz
-path-include=/usr/share/man/man1/linkwise-mail.1.gz
-path-include=/usr/share/man/man1/linkwise-pki.1.gz
 path-include=/usr/share/man/man5/linkwise-station.5.gz
 path-include=/usr/share/man/man8/linkwise-modemd.8.gz
 path-include=/usr/share/doc/linkwise-modem/*

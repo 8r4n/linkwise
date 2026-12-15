@@ -15,8 +15,7 @@ import tomllib
 ROOT = Path(__file__).resolve().parents[1]
 FILES = (
     "LICENSE", "README.md", "rust/README.md", "rust/Cargo.toml", "rust/Cargo.lock",
-    "docs/man/linkwise.1", "docs/man/linkwise-chat.1", "docs/man/linkwise-mail.1",
-    "docs/man/linkwise-pki.1", "docs/man/linkwise-station.5", "docs/man/linkwise-modemd.8",
+    "docs/man/linkwise.1", "docs/man/linkwise-station.5", "docs/man/linkwise-modemd.8",
     "docs/install/fedora.md", "docs/install/ubuntu.md",
     "rust/docs/modem-setup.md", "rust/docs/modem-runtime.md", "rust/docs/pki.md",
     "packaging/systemd/linkwise-modem.service",
@@ -26,6 +25,11 @@ FILES = (
     "packaging/selinux/linkwise_modem_ports.cil",
     "tools/test-modem-cli.py", "tools/modem_licenses.py",
     "packaging/licenses/dasp_sample-0.11.0.txt",
+)
+
+# The independent 0.1.0 distribution snapshots predate the three section 1 additions.
+COMPANION_PAGES = (
+    "docs/man/linkwise-chat.1", "docs/man/linkwise-mail.1", "docs/man/linkwise-pki.1",
 )
 
 
@@ -63,8 +67,12 @@ def main():
     paths = git("ls-tree", "-r", "-z", "--name-only", commit, "--",
                 "rust/src", "rust/tests", "rust/examples").decode().split("\0")
     sources = sorted(path for path in paths if path.endswith(".rs"))
+    # Match the requested revision, even when the working tree is newer.
+    companions = git("ls-tree", "--name-only", commit, "--", *COMPANION_PAGES).decode().splitlines()
+    if companions and set(companions) != set(COMPANION_PAGES):
+        parser.error("incomplete set of companion manual pages in the selected revision")
     archive = git("-c", "tar.umask=0022", "archive", "--format=tar", f"--prefix={name}/",
-                  commit, "--", *FILES, *sources)
+                  commit, "--", *FILES, *companions, *sources)
     compressed = io.BytesIO()
     with gzip.GzipFile(fileobj=compressed, mode="wb", compresslevel=9, mtime=0, filename="") as stream:
         stream.write(archive)

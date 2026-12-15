@@ -225,9 +225,12 @@ to true for every peer.
 Start
 .B trust_generation
 at 1, the default when omitted. It must be positive.
-Use one self\-signed ML\-DSA\-65 root, one current numbered CRL,
-and distinct directly issued ML\-DSA\-65 signing certificates for the local station
-and 1 to 32 peers.
+Use one currently valid self\-signed ML\-DSA\-65 root.
+Its basic constraints must mark it as a CA and its key usage must
+include keyCertSign and cRLSign.
+Supply one current numbered CRL from that issuer with a future nextUpdate.
+Use distinct directly issued ML\-DSA\-65 signing certificates for the
+local station and 1 to 32 peers.
 Each leaf has only digitalSignature usage, one exact DNS name and no
 explicit extended key usage.
 Supply exactly one matching local PKCS#8 private key.
@@ -364,7 +367,10 @@ plaintext even after encrypted chat.
 .BI "verify\-chat " "FILE PROOF"
 Check an exported proof of at most 8192 bytes against the recipient's
 current profile, including its local credentials.
-Version 1 accepts a chat version 2 ECDSA message.
+Version 1 authenticates the sender, recipient and ECDSA signature on
+a JSON message payload of up to 4096 decoded bytes.
+The offline verifier does not enforce the live chat version,
+transcript or sequence checks.
 Version 2 accepts a chat version 3 signed message or receipt.
 Print the verified sender, recipient and signed content as JSON.
 .TP
@@ -414,6 +420,11 @@ Use
 .I SIGNING
 .RI [ ENCRYPTION ]
 to store the peer inline in the profile.
+An offered or inline chain contains one to eight certificates.
+Use a regular profile file in a writable directory.
+The update refuses a symbolic link and preserves the existing peer's
+.B require_encryption
+policy on replacement.
 Disconnect and relaunch for normal chat.
 .PP
 The separate
