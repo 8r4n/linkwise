@@ -46,7 +46,7 @@ flate2 = "1"
 image = { version = "0.25.9", default-features = false, features = ["jpeg", "png"], optional = true }
 pdf-writer = { version = "0.14", optional = true }
 qrcode = { version = "0.14", default-features = false, optional = true }
-rqrr = { version = "0.10.1", optional = true }
+rqrr = { version = "0.11.0", optional = true }
 axum = { version = "0.8", features = ["json"], optional = true }
 chrono = { version = "0.4", default-features = false, features = ["clock", "serde"] }
 cpal = { version = "0.15", optional = true }
