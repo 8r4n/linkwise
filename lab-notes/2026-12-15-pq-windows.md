@@ -82,6 +82,17 @@ recreate a test record with exactly one extra access entry. No existing
 object needs an ownership change. Isolated MSVC checks and Clippy passed
 for both targets. The production storage policy is unchanged.
 
+## Native test DLL lookup
+
+The [x64 job](https://github.com/8r4n/linkwise/actions/runs/49471938829/job/152297490629)
+built Setup and included `aws_lc_fips_0_14_4_crypto.dll`. The subsequent
+PowerShell wildcard lookup found no DLL for the Rust test binary.
+The revised native test uses an explicit copy of the final staged module
+after validating its hash against the package manifest. A regression
+changes the original build output and verifies that only the staged
+bytes are copied. It also rejects a changed stage and a pre-existing
+test directory.
+
 ## Native evidence still required
 
 Run the release builds, installation and removal checks, NTFS tests and

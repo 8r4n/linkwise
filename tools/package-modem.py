@@ -394,6 +394,18 @@ def windows_provider(cli, messages, architecture):
     return provider
 
 
+def copy_test_provider(work, provider, directory):
+    """Give native tests only the final module that was staged for Setup."""
+    manifest = json.loads((work / "chat-provider.json").read_text(encoding="utf-8"))
+    data = (work / provider.name).read_bytes()
+    if (manifest["provider"] != provider.name
+            or hashlib.sha256(data).hexdigest() != manifest["provider_sha256"]):
+        raise ValueError("staged provider changed before native storage checks")
+    directory.mkdir(mode=0o700)
+    with (directory / provider.name).open("xb") as copy:
+        copy.write(data)
+
+
 def build_exe(work, binary_dir, version, architecture, output, compiler, thumbprint, third_party,
               provider):
     sign_options = ()
@@ -453,9 +465,13 @@ def main():
     parser.add_argument("--iscc", default="ISCC.exe", help="path to the Inno Setup 6 compiler")
     parser.add_argument("--macos-installer-identity", help="Developer ID Installer certificate")
     parser.add_argument("--macos-application-identity", help="Developer ID Application certificate")
+    parser.add_argument("--windows-test-provider-dir", type=Path,
+                        help="copy the final provider into a new private directory for native tests")
     parser.add_argument("--windows-signing-thumbprint", help="Authenticode certificate thumbprint")
     parser.add_argument("--macos-notary-profile", help="notarytool keychain profile")
     args = parser.parse_args()
+    if args.windows_test_provider_dir and args.format != "exe":
+        parser.error("--windows-test-provider-dir requires exe")
     if (args.mail_tls or args.full) and args.format != "rpm":
         parser.error("--mail-tls and --full are supported for RPM builds")
     if args.macos_notary_profile and not (args.macos_application_identity and args.macos_installer_identity):
@@ -488,7 +504,7 @@ def main():
     third_party = notices(args.cargo, target, features)
     build_env = os.environ.copy()
     if system == "Windows":
-        # Keep the installer independent of a separately installed VC runtime.
+        # Statically link the Rust executables’ CRT. The ARM64 provider imports VCRUNTIME140.
         encoded = build_env.get("CARGO_ENCODED_RUSTFLAGS")
         if encoded is None:
             build_env["RUSTFLAGS"] = (
@@ -549,6 +565,8 @@ def main():
             provider = windows_provider(binary_dir / "linkwise.exe", messages, windows_arch)
             build_exe(work, binary_dir, version, windows_arch, output, args.iscc,
                       args.windows_signing_thumbprint, third_party, provider)
+            if args.windows_test_provider_dir:
+                copy_test_provider(work, provider, args.windows_test_provider_dir)
         if args.format == "pkg" and args.macos_notary_profile:
             run("xcrun", "notarytool", "submit", output, "--keychain-profile", args.macos_notary_profile, "--wait")
             run("xcrun", "stapler", "staple", output)

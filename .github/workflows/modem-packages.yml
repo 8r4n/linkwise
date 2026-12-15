@@ -138,7 +138,8 @@ jobs:
             pwsh -NoProfile -File tools/build-windows-arm64-provider.ps1
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
-          python tools/package-modem.py exe --output-dir installer-artifacts --iscc (Join-Path $inno 'ISCC.exe')
+          $testBin = Join-Path $env:RUNNER_TEMP 'native-test-provider'
+          python tools/package-modem.py exe --windows-test-provider-dir $testBin --output-dir installer-artifacts --iscc (Join-Path $inno 'ISCC.exe')
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $packages = @(Get-ChildItem installer-artifacts -Filter '*.exe')
           if ($packages.Count -ne 1) { throw 'Expected one Linkwise installer' }
@@ -155,12 +156,8 @@ jobs:
             $env:AWS_LC_FIPS_SYS_USE_SYSTEM = '1'
             $env:AWS_LC_FIPS_SYS_SYSTEM_DIR = $prefix
             $env:AWS_LC_FIPS_SYS_SYSTEM_BINDINGS = Join-Path $prefix 'share/rust/aws_lc_bindings.rs'
-            $env:PATH = "$prefix\bin;$env:PATH"
-          } else {
-            $dll = @(Get-ChildItem "rust/target/$target/release/build/aws-lc-fips-sys-*/out" -Recurse -Filter 'aws_lc_fips_*_crypto.dll')
-            if (!$dll.Count) { throw 'No provider for the native storage tests' }
-            $env:PATH = "$($dll[0].DirectoryName);$env:PATH"
           }
+          $env:PATH = "$testBin;$env:PATH"
           cargo test --release --locked --manifest-path rust/Cargo.toml --target $target --features audio-device,experimental-pq-chat --bin linkwise pki::trust::windows
           # Collect both results on the disposable host. Either failure blocks upload.
           $storageExit = $LASTEXITCODE

@@ -79,6 +79,15 @@ C++ runtime. If the provider imports VCRUNTIME140 or MSVCP140, use the
 [Microsoft Visual C++ Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist)
 for the corresponding architecture and record the version tested.
 
+For native storage tests only, pass `--windows-test-provider-dir DIR`
+to `tools/package-modem.py exe`. Choose a new directory under a trusted
+private parent outside the artifact directory. After Setup builds, the
+packager compares the staged module with the final manifest and writes
+only that DLL to DIR. Existing directories and hash mismatches fail.
+Prepend DIR to PATH only while running the test binary. Restore PATH
+before testing the installed client and discard DIR with the worker.
+The normal installer build does not export this extra copy.
+
 ## Verify and remove the installed copy
 
 Use an elevated shell on a disposable Windows machine with the same

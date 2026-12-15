@@ -80,6 +80,20 @@ class WindowsInstallerTests(unittest.TestCase):
         self.assertFalse(any(str(arg).startswith(("/DLinkwiseSigning", "/SLinkwiseRelease"))
                              for arg in self.run.call_args.args))
 
+    def test_storage_checks_use_the_exact_staged_provider(self):
+        self.build(None)
+        test_dir = self.work / "test-provider"
+        self.dll.write_bytes(b"unrelated build output")
+        packager.copy_test_provider(self.stage, self.dll, test_dir)
+        self.assertEqual(list(test_dir.iterdir()), [test_dir / PROVIDER])
+        self.assertEqual((test_dir / PROVIDER).read_bytes(), b"test crypto module")
+        with self.assertRaises(FileExistsError):
+            packager.copy_test_provider(self.stage, self.dll, test_dir)
+        (self.stage / PROVIDER).write_bytes(b"replacement")
+        with self.assertRaisesRegex(ValueError, "provider changed"):
+            packager.copy_test_provider(self.stage, self.dll, self.work / "tampered")
+        self.assertFalse((self.work / "tampered").exists())
+
     def test_capability_mismatch_stops_before_compiler(self):
         self.run.return_value = json.dumps(dict(CAPABILITIES, encryption_default=True))
         with self.assertRaisesRegex(ValueError, "opt-in"):
