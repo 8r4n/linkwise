@@ -24,6 +24,14 @@ before starting either terminal. Strict chat combines P-256 and ML-KEM-768
 key agreement with ML-DSA-65 signatures. This experiment carries no
 production approval or validation claim.
 
+On a build that lists `linkwise pki setup --help`, follow the
+[guided setup](../../docs/install/encrypted-chat.md#guided-setup) to
+generate a station request or inspect an existing profile. The
+[offline issuer](../../docs/install/pki-issuer.md) needs only the public
+request. Never share the station key. The original 0.1.1 preview and
+operators who already have profiles can use the commands below.
+Skip first enrollment if the profile is already enrolled.
+
 1. Create a private, absolute `LINKWISE_PQ_STATE` directory for each
    station. Keep it separate from staged credentials. Set this variable
    in the station launcher. Its presence blocks ordinary and version 1
@@ -294,29 +302,102 @@ a trusted timestamp. See [chat delivery](chat.md#how-to-confirm-delivery).
 
 ## Radio email
 
+Use one **version 1 P-256 profile** at each station. Each needs its own
+signing key, the other station’s trusted signing certificate and current
+revocation lists. The strict version 2 profiles created by `pki setup`
+cannot protect mail. Use disposable messages and isolated virtual modems
+for these examples.
+
+### Sign at AA1AA
+
+This example assumes both profiles permit signed mail without encryption.
+A signature leaves the message readable. In a fresh private directory,
+check the sender’s profile, compose a MIME message and queue it.
+
 ~~~sh
-linkwise mail import --pki station-pki.json mailbox message.eml
-linkwise mail import --pki station-pki.json --encrypt mailbox message.eml
-linkwise mail export --pki station-pki.json mailbox MESSAGE_ID > verified.eml
+umask 077
+linkwise pki check AA1AA.json
+printf '%s\n' 'From: AA1AA@winlink.org' \
+  'To: BB2BB@winlink.org' 'Subject: Local test' '' \
+  'Test message' >outgoing.eml
+linkwise mail import --pki AA1AA.json ./a outgoing.eml
 ~~~
 
-Use `mail queue` with the same switches for an existing B2F envelope.
-Protected mail addresses exactly one callsign with no Cc. It signs the
-inner envelope, including the MIME content and attachments after B2F
-conversion. The final B2F envelope must fit the 1 MiB mailbox limit.
-`mail exchange` and `mail listen` transfer it through the normal queue.
-The outer callsigns and message ID remain visible for routing. Export
-checks the protection before writing any MIME output. Add `--encrypt`
-to export when you require encryption for that message. The local SMTP
-and IMAP listeners do not use this profile.
+Stop at the first error. Use one From address matching the profile and one
+To address with no Cc or Bcc. For an existing B2F file, replace import
+with `linkwise mail queue --pki AA1AA.json ./a message.b2f`. Choose
+one method per message. The signature covers the inner B2F message
+after conversion, including its ID, sender, recipient, subject, body
+and attachments. Allow space for protection overhead within the 1 MiB
+B2F limit.
+
+### Forward and verify at BB2BB
+
+Queuing is local. With two connected virtual modems, start the first
+command at BB2BB and the second at AA1AA. Adjust the two port pairs
+to match your bench.
+
+~~~sh
+linkwise mail listen ./b BB2BB AA1AA 18300 18301
+linkwise mail exchange ./a AA1AA BB2BB 8300 8301
+~~~
+
+At BB2BB read the first line of the received envelope. Replace the
+sample value with the exact ID after `Mid:`, preserving case. Choose
+a new output filename in a private directory.
+
+~~~sh
+head -n 1 ./b/inbox/*.b2f
+mid=123456abcdef
+umask 077
+linkwise pki check BB2BB.json &&
+  linkwise mail export --pki BB2BB.json ./b "$mid" >verified.eml
+~~~
+
+Require exit status zero and `Verified radio email sender: AA1AA` on
+standard error. Discard any output after a failure. Without `--pki`,
+export returns the outer envelope and performs no signature check.
+A relay can rewrite its subject. Keep the original protected B2F file
+for rechecking. The exported MIME contains readable content.
+
+### Sign and encrypt
+
+Both stations need the version 1 `encryption` configuration above with
+`allow_mail` set to true, separate P-256 key-agreement credentials and
+the peer’s encryption certificate. Test each profile with `pki check`.
+CMS requires the configured OpenSSL 3 tool with FIPS and base providers.
+Enabling chat encryption alone cannot provide it.
+
+For an encrypted exchange substitute these commands for the import and
+export above. Forward the message between them and read its new ID.
+
+~~~sh
+linkwise mail import --pki AA1AA.json --encrypt ./a outgoing.eml
+linkwise mail export --pki BB2BB.json --encrypt ./b "$mid" >decrypted.eml
+~~~
+
+Protected export automatically decrypts encrypted input. Adding
+`--encrypt` also rejects a message carrying only a signature.
+Setting `require_encryption` for the peer enforces this policy on
+outgoing and incoming protected mail even without the flag. The outer
+callsigns and message ID remain visible.
+
+### Submit from a mail application
+
+SMTP and IMAP do not sign or verify Linkwise mail. TLS protects the
+connection to the listener. For signing alone, save a draft and use
+the import example. For a client that pipes MIME directly to a command,
+`submit` always signs and encrypts. The recipient must match the To header.
+
+~~~sh
+linkwise mail submit --pki AA1AA.json ./a BB2BB@winlink.org <outgoing.eml
+~~~
 
 On the hardened Rocky Live USB, start Mutt with
-`linkwise-mutt --pki station-pki.json YOURCALL`. Press `m` to compose
-and `y` to send to one `PEERCALL@winlink.org` recipient. Mutt sends the
-message directly to `linkwise mail submit --pki FILE MAILBOX RECIPIENT`
-on standard input. This command always signs and encrypts before queuing.
-Mutt displays a send error if the profile or recipient certificate cannot
-be used. Run the normal B2F exchange from another console.
+`linkwise-mutt --pki AA1AA.json AA1AA`. Press `m` to compose and
+`y` to send to `BB2BB@winlink.org`. Mutt uses this submission path.
+Check for a send error before starting the normal B2F exchange from
+another console.
 
 ## Cryptographic profile
 

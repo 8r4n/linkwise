@@ -29,6 +29,7 @@ Usage:
   linkwise pki verify-chat FILE PROOF  Verify an exported signed chat message
   linkwise pki fingerprint ca|cert FILE  Display a SHA-256 fingerprint
   Experimental PQ chat builds also support
+  linkwise pki setup          Set up isolated encrypted chat (see pki setup --help)
   linkwise pki pq-manifest FILE  Inspect public enrollment data without installing
   linkwise pki pq-enroll|pq-rotate FILE SHA256  Install an independently verified manifest
   linkwise pki archive-chat FILE PEER  Export current public chat certificates
@@ -113,6 +114,25 @@ async fn main() {
         );
     }
     if args.first().is_some_and(|arg| arg == "pki") {
+        if args.len() >= 2 && args[1] == "setup" {
+            #[cfg(all(feature = "experimental-pq-chat", any(unix, windows)))]
+            {
+                if let Err(error) = pki::setup::run(&args[2..]) {
+                    let status = if error.kind() == std::io::ErrorKind::InvalidInput {
+                        2
+                    } else {
+                        1
+                    };
+                    fail(status, error.into());
+                }
+                return;
+            }
+            #[cfg(not(all(feature = "experimental-pq-chat", any(unix, windows))))]
+            fail(
+                2,
+                "PKI setup requires an experimental-pq-chat build on Unix or Windows".into(),
+            );
+        }
         if args.len() == 2 && args[1] == "capabilities" {
             #[cfg(feature = "experimental-pq-chat")]
             if let Err(error) = aws_lc_rs::try_fips_mode() {

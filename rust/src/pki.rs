@@ -2,6 +2,8 @@
 mod chat_tls;
 mod enrollment;
 mod identity;
+#[cfg(all(feature = "experimental-pq-chat", any(unix, windows)))]
+pub(crate) mod setup;
 #[cfg(feature = "experimental-pq-chat")]
 mod trust;
 pub(crate) use chat_tls::ChatTls;

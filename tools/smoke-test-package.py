@@ -18,7 +18,7 @@ PACKAGE = "linkwise-modem"
 INSTALLER_ID = "io.github.8r4n.linkwise.modem"
 GUIDES = (
     "Install.md", "Station-setup.md", "LICENSE", "THIRD-PARTY-NOTICES.txt",
-    "encrypted-chat.md", "experimental-pq-chat.md", "pq-enrollment.md",
+    "encrypted-chat.md", "pki-issuer.md", "experimental-pq-chat.md", "pq-enrollment.md",
     "pq-proof-history.md", "chat.md", "pki.md", "secure-transfer.md",
 )
 ROCKY_SERVICE_FILES = tuple(map(Path, (
@@ -113,7 +113,7 @@ def smoke_unix_chat(cli, openssl):
         python = ["sudo", "-n", "-H", "-u", "nobody", "--", *python]
     options = ["--cli", cli, "--openssl", openssl]
     run(*python, tools / "test-pq-chat.py", *options, "--live-revocation", env=env, timeout=420)
-    run(*python, tools / "test-pq-separated.py", *options, env=env, timeout=180)
+    run(*python, tools / "test-pq-separated.py", *options, "--setup", env=env, timeout=300)
 
 
 def verify_installed_guide_links(docs):

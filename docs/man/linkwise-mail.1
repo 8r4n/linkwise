@@ -48,7 +48,11 @@ For optional PKI operations, put
 and the profile immediately after the subcommand, then
 .B \-\-encrypt
 when applicable, before the mailbox.
-Use the shared signing and mail profile. Strict chat identities have a different purpose.
+Use a version 1 P-256 station profile with a trusted peer signing
+certificate and current revocation lists at each end.
+The version 2 keys created by
+.B linkwise pki setup
+cannot sign or decrypt mail.
 Use disposable data on an isolated bench for protected tests.
 .SH LOCAL MESSAGES
 .TP
@@ -71,7 +75,9 @@ B2F ID independent of the Internet Message-ID.
 Pass
 .B "\-\-pki FILE"
 to mail queue, import, or export to use the shared station profile.
-Protected mail supports one recipient and covers the content and attachments.
+Linkwise signs the inner B2F envelope after conversion, including its
+message ID, sender, single recipient, subject, body and attachments.
+A signature alone leaves the content readable.
 Add
 .B \-\-encrypt
 to encrypt on import or queue, or require encrypted input on export.
@@ -79,7 +85,9 @@ If the profile sets
 .B require_encryption
 for this peer, both requirements apply even without
 .BR \-\-encrypt .
-Outer routing fields remain visible.
+Outer routing fields remain visible even with encryption.
+On receipt, use the sender verified from the inner message.
+The outer subject can change in transit.
 Exchange and listen forward the protected envelope through the usual queue.
 .TP
 .B mail submit
@@ -92,7 +100,10 @@ trusted encryption certificate for the recipient.
 For queue, import and export, supply real paths or a message ID.
 Only submit reads MIME from standard input.
 Use shell redirection to save an export and check the exit status before
-using the file. Signed export reports the verified sender on standard error.
+using the file. Protected export decrypts encrypted input automatically
+and verifies the signature before writing MIME. Without
+.B \-\-pki
+export returns the outer envelope without verification.
 .PP
 The B2F envelope limit is 1 MiB including headers and attachments.
 An imported MIME file can be larger, but must fit after conversion.
@@ -172,6 +183,11 @@ or Linux
 for TLS. The experimental chat feature does not enable these flags.
 TLS on the mail client connection does not protect a stored message or
 a later modem exchange.
+Neither listener uses a station PKI profile.
+For signing, save the draft as MIME and use
+.BR "mail import \-\-pki" .
+To verify received mail, use
+.BR "mail export \-\-pki" .
 .SH PEER FORWARDING
 .TP
 .B mail exchange, mail listen
@@ -241,11 +257,50 @@ linkwise mail listen ./b BB2BB AA1AA 18300 18301
 linkwise mail queue ./a message.b2f
 linkwise mail exchange ./a AA1AA BB2BB 8300 8301
 .EE
-.SS Protected submission
-The MIME headers must name the enrolled sender and the single recipient.
+.SS Sign at AA1AA
+Use the outgoing.eml example above with a fresh mailbox.
+Choose one sending method per message. Both profiles in this example
+permit signed mail without encryption.
 .EX
-linkwise mail submit \-\-pki mail.json ./a \e
-  BB2BB@winlink.org <message.eml
+linkwise pki check AA1AA.json &&
+  linkwise mail import \-\-pki AA1AA.json ./a outgoing.eml
+.EE
+For an existing B2F file, replace the import command with
+.EX
+linkwise mail queue \-\-pki AA1AA.json ./a message.b2f
+.EE
+Forward the queued message using the listen and exchange commands
+above. Skip the plain queue command.
+.SS Verify at BB2BB
+Read the Mid field on the first line of the received file.
+Use the ID alone, preserving case. Replace the example value below.
+Use a fresh output filename in a private directory.
+.EX
+head \-n 1 ./b/inbox/*.b2f
+mid=123456abcdef
+umask 077
+linkwise pki check BB2BB.json &&
+  linkwise mail export \-\-pki BB2BB.json ./b "$mid" >verified.eml
+.EE
+Require success and
+.B "Verified radio email sender: AA1AA"
+on standard error. Discard any output after a failure.
+The signature authenticates the station key and signed message.
+It cannot confirm a human sender or delivery.
+.SS Require encryption as well
+With mail encryption configured at both ends, substitute these
+commands for the import and export above, forwarding between them.
+.EX
+linkwise mail import \-\-pki AA1AA.json \-\-encrypt ./a outgoing.eml
+linkwise mail export \-\-pki BB2BB.json \-\-encrypt ./b "$mid" \e
+  >decrypted.eml
+.EE
+The second command refuses a signed-only message.
+For a mail application that pipes MIME directly to a command,
+the following alternative to import always signs and encrypts.
+.EX
+linkwise mail submit \-\-pki AA1AA.json ./a \e
+  BB2BB@winlink.org <outgoing.eml
 .EE
 .SH DIAGNOSTICS
 A nonzero exit can indicate a malformed envelope, a duplicate ID,

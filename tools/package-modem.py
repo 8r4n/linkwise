@@ -24,6 +24,7 @@ ARM64_AWSLC = ROOT / "rust/target/linkwise-aws-lc-arm64"
 ARM64_AWSLC_REVISION = "3368c472b359e47089b28c3d66937eb55bcbe75e"
 CHAT_GUIDES = (
     "docs/install/encrypted-chat.md",
+    "docs/install/pki-issuer.md",
     "docs/architecture/experimental-pq-chat.md",
     "docs/architecture/pq-enrollment.md",
     "docs/architecture/pq-proof-history.md",

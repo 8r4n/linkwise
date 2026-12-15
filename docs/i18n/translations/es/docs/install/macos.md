@@ -4,6 +4,8 @@ Linkwise ofrece un módem bidireccional, diagnósticos de estación y simulacion
 
 El instalador actual incluye [chat con cifrado opcional](../../../../../../docs/install/encrypted-chat.md) para pruebas privadas solo con software. El cifrado está desactivado de forma predeterminada. Antes de registrar identidades de prueba desechables, comprueba la versión instalada con `linkwise pki capabilities`. Los paquetes antiguos pueden carecer de esta función experimental.
 
+La [configuración guiada](../../../../../../docs/install/encrypted-chat.md#guided-setup) se incorporó después de `v0.1.1-preview`. Si funciona `linkwise pki setup --help`, ejecuta `linkwise pki setup demo` con tu cuenta habitual para probar el chat cifrado y los acuses de recibo firmados en memoria. Usa `linkwise pki setup` para crear la solicitud de certificado de tu estación.
+
 ## Instalar o actualizar
 
 1. En Menú Apple → Acerca de este Mac, comprueba el chip o procesador. Elige `macos-arm64.pkg` para Apple silicon o `macos-x86_64.pkg` para Intel.
@@ -45,6 +47,7 @@ sudo rm -f /usr/local/bin/linkwise /usr/local/bin/linkwise-modemd \
   /usr/local/share/doc/linkwise-modem/THIRD-PARTY-NOTICES.txt \
   /usr/local/share/doc/linkwise-modem/Station-setup.md \
   /usr/local/share/doc/linkwise-modem/encrypted-chat.md \
+  /usr/local/share/doc/linkwise-modem/pki-issuer.md \
   /usr/local/share/doc/linkwise-modem/experimental-pq-chat.md \
   /usr/local/share/doc/linkwise-modem/pq-enrollment.md \
   /usr/local/share/doc/linkwise-modem/pq-proof-history.md \

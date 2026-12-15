@@ -42,6 +42,10 @@ const chatGuide = await readFile(dist + "/install/encrypted-chat.md", "utf8");
 assert.ok(chatGuide.includes(repository + "/blob/main/docs/architecture/pq-enrollment.md"));
 assert.ok(chatGuide.includes(repository + "/blob/main/tools/test-pq-chat.md"));
 assert.ok(chatGuide.includes("pki capabilities"));
+assert.ok(chatGuide.includes("(pki-issuer.md)"));
+const issuerGuide = await readFile(dist + "/install/pki-issuer.md", "utf8");
+assert.ok(issuerGuide.includes("pki setup request"));
+assert.ok(issuerGuide.includes("pki setup enroll"));
 for (const [source, output] of projectMedia) {
   assert.ok((await stat(dist + "/" + output)).size > 0, output);
   assert.equal((await stat(dist + "/" + output)).size, (await stat("../" + source)).size, output);

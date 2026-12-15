@@ -6,6 +6,25 @@ linkwise\-pki \- check station identities, enroll chat keys and verify signed re
 .SH SYNOPSIS
 .B linkwise pki capabilities
 .br
+.B linkwise pki setup
+.RB [ \-h | \-\-help ]
+.br
+.B linkwise pki setup demo
+.br
+.B linkwise pki setup request
+.I CALL DIR
+.br
+.B linkwise pki setup import
+.I CALL DIR PUBLIC PEER
+.RI [ PEER " ...]"
+.br
+.B linkwise pki setup inspect
+.I FILE
+.RI [ STATE ]
+.br
+.B linkwise pki setup enroll
+.I FILE STATE SHA256
+.br
 .B linkwise pki check
 .I FILE
 .br
@@ -97,7 +116,9 @@ individual legacy providers.
 All other commands require the
 .B secure\-transfer
 Cargo feature.
-The version 2 profile, all three
+The version 2 profile,
+.BR setup ,
+all three
 .B pq\-
 commands,
 .B archive\-chat
@@ -111,6 +132,183 @@ This includes
 The separate
 .B pqc\-chat
 feature supplies an optional version 1 key exchange.
+.SH CHOOSING PROTECTION
+A signature lets the recipient check which trusted key signed the
+content and whether that content changed.
+Signed plaintext remains readable.
+Use encryption as well when confidentiality is required.
+.PP
+For signed chat or signed mail use a version 1 profile prepared for
+that application.
+Both applications use
+.B \-\-pki
+with a profile.
+The chat terminal verifies incoming signatures before display.
+For mail, verify the protected message at export before using its contents.
+The command examples in
+.BR linkwise\-chat (1)
+and
+.BR linkwise\-mail (1)
+show both signed plaintext and signed encrypted exchanges.
+.PP
+For strict native chat use the version 2 setup below.
+It signs and encrypts messages and signs application receipts.
+It cannot provision version 1 identities or protect mail.
+.SH GUIDED SETUP
+The tagged 0.1.1 preview predates these commands.
+On a build that lists
+.BR "pki setup" ,
+run
+.B linkwise pki setup
+in a terminal as the ordinary station user.
+To see the available actions without starting setup, use
+.BR "linkwise pki setup \-\-help" .
+Both standard input and standard output must be terminals for the menu.
+Choose 1 for a local demo, 2 to create or resume a request,
+3 to import the issuer's response, 4 to inspect an existing profile
+or Q to quit. Confirm writes only after reviewing the paths and station.
+If the independent digest is unavailable, leave the approval prompt
+blank. Return with option 4 when the issuer confirms the manifest.
+Enter both virtual modem ports to receive a launch example or leave
+the command port blank to finish.
+Scripts must name an action.
+No action starts a call, changes a radio setting or configures future
+shells.
+.PP
+The menu suggests paths under
+.B HOME
+on Unix or
+.B LOCALAPPDATA
+on Windows.
+Use separate private directories for station credentials
+.RI ( DIR )
+and trust state
+.RI ( STATE ).
+Choose sibling directories with an existing trusted parent.
+For a new station, give a fresh path or an empty private directory.
+Use Unicode paths without control characters or parent directory references.
+The local and peer callsigns must not start or end with a hyphen.
+Setup rejects
+.B CA
+and reserved device names such as
+.B CON
+or
+.BR COM1 .
+On Unix use mode 0700 for private directories.
+On Windows use a local fixed NTFS volume with an owner\-only protected
+access control list. Avoid symlinks, junctions and network drives.
+Keep the same directories across restarts.
+.TP
+.B setup demo
+Verify encrypted text and signed receipts in both directions over
+a local TLS 1.3 session. The demo directly pins two temporary public keys
+in memory. It does not test issuance, enrollment or revocation.
+No files, modem or external issuer are needed.
+.TP
+.BI "setup request " "CALL DIR"
+Create an ML\-DSA\-65 signing key and a signed PKCS#10 certificate
+signing request (CSR) for the local station.
+.I DIR/CALL.key
+holds an unencrypted PKCS#8 private key. Never send this file.
+Share only the public PEM request
+.I DIR/CALL.csr
+with the offline issuer.
+The JSON result includes
+.BR station ,
+.BR csr ,
+.B csr_sha256
+and the status
+.BR waiting_for_issuer .
+The fingerprint covers every byte of the PEM request.
+Confirm the callsign and request fingerprint with the issuer through
+an independently authenticated channel. A valid signature establishes
+key possession only.
+Repeat the request with the same callsign and directory to resume
+without replacing a valid pending key.
+.TP
+.BI "setup import " "CALL DIR PUBLIC PEER [PEER ...]"
+Select 1 to 32 distinct authorized peers.
+The issuer's public directory
+.I PUBLIC
+must contain
+.BR ca.pem ,
+.BR ca.crl ,
+.I CALL.pem
+and one
+.I PEER.pem
+per selected peer.
+Use a current numbered revocation list and the certificates described
+under Version 2 below.
+The client checks the local key, creates a local copy of the public
+material and prepares
+.IR DIR/CALL.json .
+It writes the same public manifest as
+.B pq\-manifest
+to standard output. Import alone grants no trust.
+.TP
+.BI "setup inspect " "FILE [STATE]"
+Read the trusted local version 2 profile and report JSON.
+Without a state path,
+.B profile_valid
+means only that the candidate passed local validation.
+With the station's trust directory expect
+.B already_enrolled
+for a matching policy or
+.B approval_required
+for an unenrolled candidate.
+The local
+.B manifest_sha256
+is for comparison only.
+Inspection never enrolls a station or advances its saved revocation
+list number. Keep the state protected. A missing record alone cannot
+establish that a station is new.
+.TP
+.BI "setup enroll " "FILE STATE SHA256"
+Obtain the full SHA\-256 digest of the exact manifest, including its final
+newline, through an independently authenticated channel.
+Supply 64 hexadecimal digits without separators.
+If
+.B LINKWISE_PQ_STATE
+is set, it must match the selected directory.
+The approver must check the station, authorized peers, certificates,
+generation and revocation list against current records.
+Never approve the candidate with a digest taken from its own files.
+A CSR fingerprint cannot approve a manifest.
+Use the original trust directory for an existing identity.
+The client checks the supplied digest, enrolls and checks the profile.
+A matching policy can be checked again without replacing it.
+On success the JSON status is
+.B enrolled
+or
+.B already_enrolled
+and
+.B profile_check
+is
+.BR passed .
+The
+.B launch
+example requires the command and DATA ports of your virtual modem.
+Setup records the trust directory binding in
+.I DIR/.CALL.enrolled
+to guard against accidental reset.
+Keep this marker with the credentials and preserve the original state path.
+Stop on any failure.
+Inspect the stored record before retrying.
+Use
+.B pq\-rotate
+for an approved change to an enrolled policy.
+.PP
+Set
+.B LINKWISE_PQ_STATE
+to the absolute path of
+.I STATE
+only in the launcher for this station.
+Run
+.BI "linkwise pki check " FILE
+before starting an isolated session.
+Enrollment alone cannot establish that a call is encrypted.
+Check the verified peer and protection at both ends as described in
+.BR linkwise\-chat (1).
 .SH PROFILES
 .I FILE
 is a trusted station JSON profile up to 64 KiB.
@@ -275,8 +473,9 @@ Print the SHA\-256 of the first complete DER certificate.
 Use this certificate digest for leaf pins and certificate offers.
 Neither fingerprint operation establishes trust.
 .PP
-Supply full SHA\-256 values as 64 hexadecimal digits, optionally
-colon\-separated, without a prefix or filename.
+Supply full SHA\-256 values as 64 hexadecimal digits without a prefix
+or filename. The manual enrollment and archive commands also accept
+colon\-separated fingerprints.
 For manifests and archives, hash the exact output bytes including the
 final newline. Keep redirection byte preserving, for example with
 PowerShell 7.4 or later on Windows.
@@ -496,6 +695,31 @@ Wait for stable input and apply the same import checks without replacement.
 Rejected offers are reported and watching continues.
 Exit after one successful import or interrupt to stop.
 .SH EXAMPLES
+.SS First station on a build with setup support
+Use a private Unix account with a trusted home directory.
+Check each result before continuing.
+.nf
+linkwise pki setup demo
+dir="$HOME/AA1AA\-keys"
+state="$HOME/AA1AA\-trust"
+linkwise pki setup request AA1AA "$dir"
+.fi
+.PP
+After the issuer returns the public files in a separate directory,
+select the authorized peer and inspect the profile.
+.nf
+linkwise pki setup import AA1AA "$dir" "$HOME/roster" BB2BB
+linkwise pki setup inspect "$dir/AA1AA.json"
+.fi
+.PP
+Set
+.B APPROVED
+to the independently authenticated digest for this station.
+.nf
+linkwise pki setup enroll "$dir/AA1AA.json" "$state" "$APPROVED"
+linkwise pki setup inspect "$dir/AA1AA.json" "$state"
+.fi
+.SS Manual enrollment with existing credentials
 In a private Unix bench directory with a trusted profile and fresh
 state path, generate a candidate manifest.
 .PP
@@ -516,15 +740,12 @@ linkwise pki pq\-enroll AA1AA.json "$APPROVED" &&
   linkwise pki check AA1AA.json
 .fi
 .SH EXIT STATUS
-Zero indicates success.
-Status 2 covers unsupported command syntax or a missing build feature
-and QSL invalid input.
+Zero indicates success, including a request waiting for the issuer.
+Status 2 covers unsupported syntax, a missing build feature,
+guided setup without a terminal and QSL invalid input.
 Status 1 covers operational or verification errors including provider,
 digest, policy, revocation and storage failures.
 Read diagnostics on standard error and stop on failure.
-The
-.B pki
-commands take positional arguments only.
 Use
 .B linkwise qsl \-\-help
 for card syntax.

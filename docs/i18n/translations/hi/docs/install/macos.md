@@ -4,6 +4,8 @@ Linkwise दोतरफ़ा सॉफ़्टवेयर मॉडेम, �
 
 मौजूदा इंस्टॉलर में केवल सॉफ़्टवेयर से निजी परीक्षण के लिए [चैट एन्क्रिप्शन का विकल्प](../../../../../../docs/install/encrypted-chat.md) शामिल है। डिफ़ॉल्ट रूप से एन्क्रिप्शन बंद रहता है। एक बार इस्तेमाल होने वाली परीक्षण पहचान दर्ज करने से पहले `linkwise pki capabilities` से इंस्टॉल किए गए संस्करण की जाँच करें। पुराने पैकेज में यह प्रायोगिक सुविधा उपलब्ध न भी हो सकती है।
 
+`v0.1.1-preview` के बाद [चरणबद्ध सेटअप](../../../../../../docs/install/encrypted-chat.md#guided-setup) जोड़ा गया है। अगर `linkwise pki setup --help` काम करता है, तो अपने सामान्य खाते से `linkwise pki setup demo` चलाकर मेमोरी में एन्क्रिप्टेड चैट और हस्ताक्षरित प्राप्ति रसीदों की जाँच करें। स्टेशन के प्रमाणपत्र का अनुरोध बनाने के लिए `linkwise pki setup` चलाएँ।
+
 ## इंस्टॉल या अपडेट करें
 
 1. Apple मेनू → About This Mac में चिप या प्रोसेसर देखें। Apple silicon के लिए `macos-arm64.pkg` और Intel के लिए `macos-x86_64.pkg` चुनें।
@@ -45,6 +47,7 @@ sudo rm -f /usr/local/bin/linkwise /usr/local/bin/linkwise-modemd \
   /usr/local/share/doc/linkwise-modem/THIRD-PARTY-NOTICES.txt \
   /usr/local/share/doc/linkwise-modem/Station-setup.md \
   /usr/local/share/doc/linkwise-modem/encrypted-chat.md \
+  /usr/local/share/doc/linkwise-modem/pki-issuer.md \
   /usr/local/share/doc/linkwise-modem/experimental-pq-chat.md \
   /usr/local/share/doc/linkwise-modem/pq-enrollment.md \
   /usr/local/share/doc/linkwise-modem/pq-proof-history.md \

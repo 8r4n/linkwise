@@ -17,6 +17,36 @@ const SCHEME: SignatureScheme = SignatureScheme::ML_DSA_65;
 const SESSION_LABEL: &[u8] = b"EXPORTER-Linkwise-chat-v3-session-id";
 
 impl ChatTls {
+    // Only the in-memory setup demo uses raw keys without station certificates.
+    #[cfg(any(unix, windows))]
+    pub(in crate::pki) fn demo_channel(
+        local: &aws_lc_rs::signature::PqdsaKeyPair,
+        peer: &aws_lc_rs::signature::PqdsaKeyPair,
+        peer_call: &str,
+        caller: bool,
+        transcript: &[u8],
+    ) -> io::Result<Self> {
+        use aws_lc_rs::{encoding::AsDer, signature::KeyPair};
+        let tls = connect(
+            local
+                .public_key()
+                .as_der()
+                .map_err(other)?
+                .as_ref()
+                .to_vec(),
+            PrivatePkcs8KeyDer::from(local.to_pkcs8v1().map_err(other)?.as_ref().to_vec()),
+            peer.public_key().as_der().map_err(other)?.as_ref().to_vec(),
+            peer_call,
+            caller,
+        )?;
+        Ok(Self::start(
+            Box::new(tls),
+            transcript.to_vec(),
+            caller,
+            true,
+        ))
+    }
+
     pub(super) fn ensure_live(&self) -> io::Result<()> {
         if self.strict.as_ref().is_some_and(|p| p.failed) {
             return Err(other("strict TLS channel failed"));

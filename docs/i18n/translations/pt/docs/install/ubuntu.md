@@ -4,6 +4,8 @@ O Linkwise fornece um modem de software bidirecional, diagnóstico de estação 
 
 O instalador atual inclui [chat com criptografia opcional](../../../../../../docs/install/encrypted-chat.md) para testes privados apenas com software. A criptografia vem desativada por padrão. Antes de cadastrar identidades de teste descartáveis, verifique a versão instalada com `linkwise pki capabilities`. Pacotes antigos podem não incluir esse recurso experimental.
 
+A [configuração guiada](../../../../../../docs/install/encrypted-chat.md#guided-setup) foi adicionada após a versão `v0.1.1-preview`. Se `linkwise pki setup --help` estiver disponível, execute `linkwise pki setup demo` com sua conta de usuário habitual para testar o chat criptografado e as confirmações de recebimento assinadas em memória. Use `linkwise pki setup` para gerar uma solicitação de certificado da estação.
+
 ## Instalar ou atualizar
 
 Execute `dpkg --print-architecture` para identificar sua arquitetura. No diretório do download, execute os comandos substituindo o nome do arquivo pelo do pacote correspondente.

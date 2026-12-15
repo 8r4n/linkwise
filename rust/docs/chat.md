@@ -190,6 +190,48 @@ the draft before pressing Enter. Earlier text remains exposed. A failed
 upgrade ends the call. The `|E` marker indicates encryption without
 identifying the key exchange.
 
+### Exchange a signed line
+
+Use two separately provisioned version 1 profiles with current certificates,
+independently checked peer identities and a current revocation list. Both
+must permit signed plaintext for this example. Use a separate test bench
+outside any strict launcher. Preserve the policy on enrolled stations.
+The [setup command](../../docs/install/encrypted-chat.md#guided-setup)
+creates strict version 2 credentials only.
+
+In BB2BB’s private working directory run the receiver, then enter
+`/listen on`.
+
+~~~sh
+linkwise pki check BB2BB-v1.json &&
+  linkwise chat --pki BB2BB-v1.json BB2BB 18310 18311
+~~~
+
+In the other terminal start AA1AA and enter `/connect BB2BB`.
+
+~~~sh
+linkwise pki check AA1AA-v1.json &&
+  linkwise chat --pki AA1AA-v1.json AA1AA 18300 18301
+~~~
+
+1. Check the expected peer at both ends. Wait for `verified, signed`.
+   From AA1AA send `Test log 042`. BB2BB should see AA1AA with `|V`.
+   This line is readable to anyone who captures it.
+2. At BB2BB enter `/proof message.json`, then `/ack`. AA1AA should see
+   `Peer received through #1`. This confirms application acceptance.
+3. After `/disconnect` and `/quit`, BB2BB runs
+   `linkwise pki verify-chat BB2BB-v1.json message.json`. Require a
+   successful exit, `verified_sender` equal to `AA1AA`, `recipient` equal
+   to `BB2BB` and the expected `message.text`. A signature authenticates
+   a station key. It cannot identify the person at the keyboard.
+
+For confidentiality from the first line set `allow_chat_encryption` to
+true in both version 1 profiles and add `--encrypt` before each callsign.
+Repeat the call. Wait for `verified, encrypted`, expect `|E` and verify a
+fresh proof. Check that `message.transcript.encrypted` is true. If a
+signature or identity check fails, stop the exchange and recheck the
+trusted certificates, clock and revocation list with the peer.
+
 ### Keep a signed message or receipt
 
 In the selected peer window, use `/proof message.json` for the latest

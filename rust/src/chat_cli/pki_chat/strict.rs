@@ -1,5 +1,7 @@
 //! Experimental TLS-first chat. The modem conveys binary TLS fragments.
 //! A statement is independently verifiable with the two provisioned certificates.
+#[cfg(any(unix, windows))]
+pub(crate) mod demo;
 mod history;
 use super::{ChatTls, Failure, Pki, Receipts, Session, State, codec, invalid};
 use aws_lc_rs::digest::{Context, SHA256};

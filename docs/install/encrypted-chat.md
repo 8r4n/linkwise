@@ -52,7 +52,115 @@ On Unix, `man linkwise-pki` covers each local command, its arguments
 and errors. The [station identity guide](../../rust/docs/pki.md) compares
 the profile versions and describes signing, protected mail and QSL cards.
 
+## Guided setup
+
+The tagged **0.1.1 preview predates this command**. On a newer build,
+run `linkwise pki setup --help` to check availability. On Windows use
+`& $cli pki setup --help` with the executable path above. If the command
+is missing, use [the earlier enrollment procedure](../architecture/pq-enrollment.md)
+with externally provisioned identities. Installation never creates a key.
+
+Run **`linkwise pki setup`** in a regular terminal. On Windows enter
+**`& $cli pki setup`**. Leave the radio disconnected. Choose one action.
+
+| Choice | Result |
+| --- | --- |
+| 1. Try a local demo | Two temporary keys authenticate a TLS session in memory. Both sides check encrypted text and signed receipts. No files, certificates or modems are required. |
+| 2. Create or resume a station request | Confirm your callsign and credential directory. Type `REQUEST` after reading the key warning. Send only the public `.csr` file to the issuer. |
+| 3. Import the issuer response | Use the original callsign and directory. Select the public files and peer callsigns. Type `IMPORT` to validate and save the profile. |
+| 4. Inspect or enroll an existing profile | Select the local profile and a separate private trust directory. Leave the approval blank to stop. Resume here after the issuer approves the manifest. |
+
+**Keep the private `.key` file on the station.** The PKCS#8 key is
+unencrypted on disk. Use encrypted storage and protect backups. Use
+private local directories with trusted parents, no symbolic links,
+junctions or `..` components. Setup creates the final directory only.
+Use mode 0700 for directories and 0600 for private files on Unix. On
+Windows use a local fixed NTFS volume with a protected owner-only ACL.
+Keep trust state and credentials in separate sibling directories.
+
+Without an issuer you can finish the demo and prepare a request.
+For a complete two-station trial, have the issuer follow the
+[offline walkthrough](pki-issuer.md). Independently authenticate the
+callsign and the SHA-256 of the exact request PEM. Each station receives
+`ca.pem`, `ca.crl`, its own certificate and the selected peer certificates.
+Only the public request leaves the station during issuance.
+
+Import prints the public enrollment manifest. The issuer must verify
+the full current roster, certificates, generation and revocation list
+and authenticate the manifest’s exact SHA-256 through an independent
+channel. The hashed bytes include a final newline. Never approve the
+digest from the imported files or your own inspection. On first use,
+enter the independently confirmed digest and type `ENROLL`. If an
+existing store is missing or damaged, stop and follow
+[recovery](../architecture/pq-enrollment.md#renewal-and-incident-handling).
+
+After a successful check the menu can print a session-scoped command
+using your virtual modem ports. Setup leaves the radio and shell
+configuration unchanged. Follow the [virtual session steps](#run-an-attended-virtual-session)
+below, skipping first enrollment if already enrolled.
+
+### Noninteractive commands
+
+These examples use the disposable station AA1AA and peer BB2BB. Swap
+them at the second station. Use a fresh ordinary shell without a different
+`LINKWISE_PQ_STATE` selected. Set `public` to the issuer response directory.
+Run one phase at a time. Stop on any error.
+
+~~~sh
+dir="$HOME/Linkwise-AA1AA-credentials"
+state="$HOME/Linkwise-AA1AA-state"
+"$cli" pki setup request AA1AA "$dir"
+~~~
+
+After receiving the public files, validate the response and inspect the
+local profile. Inspection alone never advances revocation state.
+
+~~~sh
+"$cli" pki setup import AA1AA "$dir" "${public:?set the public directory}" BB2BB
+"$cli" pki setup inspect "$dir/AA1AA.json" "$state"
+~~~
+
+Set `approved` to the digest authenticated by the issuer for AA1AA.
+
+~~~sh
+"$cli" pki setup enroll "$dir/AA1AA.json" "$state" "${approved:?obtain independent approval}"
+~~~
+
+The matching PowerShell steps use separate paths under local app data.
+Pause for the issuer after the request and before enrollment.
+
+~~~powershell
+$dir = Join-Path $env:LOCALAPPDATA 'Linkwise-AA1AA-credentials'
+$state = Join-Path $env:LOCALAPPDATA 'Linkwise-AA1AA-state'
+& $cli pki setup request AA1AA $dir
+if ($LASTEXITCODE) { throw 'Request failed' }
+$public = Read-Host 'Public response directory'
+& $cli pki setup import AA1AA $dir $public BB2BB
+if ($LASTEXITCODE) { throw 'Import failed' }
+$profile = Join-Path $dir 'AA1AA.json'
+& $cli pki setup inspect $profile $state
+if ($LASTEXITCODE) { throw 'Inspection failed' }
+$approved = Read-Host 'Independently authenticated manifest SHA-256'
+& $cli pki setup enroll $profile $state $approved
+if ($LASTEXITCODE) { throw 'Stop and inspect enrollment before retrying' }
+~~~
+
+`waiting_for_issuer` means the key and public request are ready. Repeat
+the request in the same directory to resume. `profile_valid` inspects
+credentials alone. With a state directory, expect `approval_required`
+for a new station or `already_enrolled` for a match. Enrollment returns
+`enrolled` or `already_enrolled` and `profile_check` set to `passed`.
+These results describe local state. Verify the live session separately.
+Use `pki pq-rotate` for planned changes. Setup never overwrites the key
+or resets trust. A local marker guards against accidentally choosing a
+new store after setup. It cannot detect a rollback of the whole disk.
+
 ## Choose the mode
+
+For [signed chat without encryption](../../rust/docs/chat.md#exchange-a-signed-line)
+and [signed or encrypted email](../../rust/docs/pki.md#radio-email), use
+separately provisioned version 1 profiles. Check the peer signature at
+the receiving end. Version 2 setup covers strict native chat only.
 
 | Command | Behavior |
 | --- | --- |
@@ -100,7 +208,10 @@ loopback port pairs. In each terminal set `cli` as above, `local_call` to
 path. Use a different private signing key and separate trust directory
 for each. Follow the [enrollment guide](../architecture/pq-enrollment.md)
 to validate the root, both certificates and current revocation list.
-Run the following once for each new station.
+If you already enrolled with setup, use the same profile and set
+`LINKWISE_PQ_STATE` to the same trust directory in the bench terminal.
+Skip to the profile check and chat launch. Otherwise run the following
+once for each new station.
 
 ~~~sh
 umask 077

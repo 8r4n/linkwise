@@ -272,6 +272,26 @@ which also enables
 .BR secure\-transfer .
 A capability report describes the executable.
 Verify the actual peer and protection in each call.
+.SS First use
+The tagged 0.1.1 preview predates guided setup.
+On a newer build with
+.BR "linkwise pki setup \-\-help" ,
+try
+.B linkwise pki setup demo
+without a modem.
+It verifies encrypted text and signed receipts with two disposable
+keys in memory. It does not enroll a station.
+.PP
+Run
+.B linkwise pki setup
+as the station user to request a certificate, import public credentials
+and enroll after independent approval.
+Keep the private key local.
+For the separate steps and the earlier manual procedure, see
+.BR linkwise\-pki (1).
+The chat option
+.B \-\-enroll
+handles version 1 certificate offers only.
 .SS Strict v3 on an isolated virtual bench
 Use a separate version 2 profile, local private signing key and private
 trust directory for each station.
@@ -347,6 +367,95 @@ with classical station identities.
 This option requires version 3.5.9 of both the OpenSSL library
 and its FIPS provider.
 Selecting that group alone does not require confidentiality.
+.SS Exchange a signed line and check it
+Use two separately provisioned version 1 profiles with trusted peer
+certificates and a current revocation list.
+For this signed plaintext example both policies must allow plaintext.
+Use a separate test environment without a strict launcher.
+Keep an enrolled station's protection policy intact.
+The
+.B pki setup
+command creates strict version 2 profiles only.
+.PP
+In BB2BB's private working directory, check the receiver and start chat.
+.PP
+.nf
+.RS
+linkwise pki check BB2BB\-v1.json &&
+  linkwise chat \-\-pki BB2BB\-v1.json BB2BB 18310 18311
+.RE
+.fi
+.PP
+Enter
+.BR "/listen on" .
+In AA1AA's terminal run
+.PP
+.nf
+.RS
+linkwise pki check AA1AA\-v1.json &&
+  linkwise chat \-\-pki AA1AA\-v1.json AA1AA 18300 18301
+.RE
+.fi
+.PP
+At AA1AA enter
+.BR "/connect BB2BB" .
+Check the expected peer and
+.B verified, signed
+at both ends.
+Send
+.B Test log 042
+from AA1AA.
+BB2BB should see AA1AA and
+.B |V
+on the incoming line.
+Anyone able to capture the signed plaintext can read it.
+.PP
+Before another line arrives, BB2BB enters
+.B /proof message.json
+and then
+.BR /ack .
+AA1AA should see
+.BR "Peer received through #1" .
+This confirms acceptance by the peer application.
+It cannot show who read the text.
+After disconnecting and quitting, BB2BB runs
+.PP
+.nf
+.RS
+linkwise pki verify\-chat BB2BB\-v1.json message.json
+.RE
+.fi
+.PP
+Require a successful exit and compare
+.BR verified_sender ,
+.B recipient
+and
+.B message.text
+with AA1AA, BB2BB and the expected line.
+A signature links the text to the validated station key.
+Stop if verification fails or the identity is unexpected.
+.SS Sign and encrypt from the first line
+With encryption enabled in both version 1 profiles, repeat the call
+with these commands in the respective terminals.
+.PP
+.nf
+.RS
+linkwise chat \-\-pki BB2BB\-v1.json \-\-encrypt BB2BB 18310 18311
+linkwise chat \-\-pki AA1AA\-v1.json \-\-encrypt AA1AA 18300 18301
+.RE
+.fi
+.PP
+Wait for the correct peer and
+.B verified, encrypted
+at both ends before typing.
+Expect
+.B |E
+on the signed, encrypted line.
+Save a new proof under a different filename and verify it as above.
+For this version 1 example,
+.B message.transcript.encrypted
+in the verified result should be true.
+For strict version 2 profiles, use the strict v3 procedure above.
 .TP
 .B /encrypt
 Request an upgrade in the verified signed peer window.

@@ -2,6 +2,8 @@
 #[cfg(feature = "experimental-pq-chat")]
 mod strict;
 use std::{collections::VecDeque, io, path::Path};
+#[cfg(all(feature = "experimental-pq-chat", any(unix, windows)))]
+pub(crate) use strict::demo;
 #[cfg(feature = "experimental-pq-chat")]
 pub(crate) use strict::{archive_chat, verify_chat_history, verify_proof as verify_strict_proof};
 

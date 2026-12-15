@@ -9,6 +9,11 @@ by default. Use `linkwise pki capabilities` to check your installed
 build before enrolling disposable test identities. Older packages
 may lack the experimental feature.
 
+The tagged `v0.1.1-preview` predates [guided setup](encrypted-chat.md#guided-setup).
+On builds with `linkwise pki setup --help`, run `linkwise pki setup demo`
+as your regular user to test encrypted text and signed receipts in memory.
+Use `linkwise pki setup` to prepare a separate station request.
+
 ## Install or update
 
 1. In Apple menu → About This Mac, check the chip or processor. Choose the
@@ -71,6 +76,7 @@ sudo rm -f /usr/local/bin/linkwise /usr/local/bin/linkwise-modemd \
   /usr/local/share/doc/linkwise-modem/THIRD-PARTY-NOTICES.txt \
   /usr/local/share/doc/linkwise-modem/Station-setup.md \
   /usr/local/share/doc/linkwise-modem/encrypted-chat.md \
+  /usr/local/share/doc/linkwise-modem/pki-issuer.md \
   /usr/local/share/doc/linkwise-modem/experimental-pq-chat.md \
   /usr/local/share/doc/linkwise-modem/pq-enrollment.md \
   /usr/local/share/doc/linkwise-modem/pq-proof-history.md \

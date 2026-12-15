@@ -4,6 +4,8 @@
 
 يتضمن المثبّت الحالي [خيار تشفير الدردشة](../../../../../../docs/install/encrypted-chat.md) لاختبارات خاصة تعتمد على البرمجيات وحدها. التشفير معطّل افتراضيًا. تحقّق من الإصدار المثبّت باستخدام `linkwise pki capabilities` قبل تسجيل هويات اختبار تُستخدم مرة واحدة. قد تخلو الحزم القديمة من هذه الميزة التجريبية.
 
+الإصدار `v0.1.1-preview` يسبق [الإعداد الموجّه](../../../../../../docs/install/encrypted-chat.md#guided-setup). إذا كان الأمر `linkwise pki setup --help` متاحًا، فشغّل `linkwise pki setup demo` بحسابك العادي لتجربة المحادثة المشفّرة وإيصالات الاستلام الموقّعة في الذاكرة. لإنشاء طلب شهادة للمحطة، شغّل `linkwise pki setup`.
+
 ## التثبيت أو التحديث
 
 1. تحقق من نوع الشريحة أو المعالج ضمن قائمة Apple → About This Mac. استخدم `macos-arm64.pkg` لأجهزة Apple silicon أو `macos-x86_64.pkg` لأجهزة Intel.
@@ -45,6 +47,7 @@ sudo rm -f /usr/local/bin/linkwise /usr/local/bin/linkwise-modemd \
   /usr/local/share/doc/linkwise-modem/THIRD-PARTY-NOTICES.txt \
   /usr/local/share/doc/linkwise-modem/Station-setup.md \
   /usr/local/share/doc/linkwise-modem/encrypted-chat.md \
+  /usr/local/share/doc/linkwise-modem/pki-issuer.md \
   /usr/local/share/doc/linkwise-modem/experimental-pq-chat.md \
   /usr/local/share/doc/linkwise-modem/pq-enrollment.md \
   /usr/local/share/doc/linkwise-modem/pq-proof-history.md \

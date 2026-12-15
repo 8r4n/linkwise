@@ -4,6 +4,8 @@ Linkwise menyediakan modem perangkat lunak dua arah, diagnostik stasiun, dan sim
 
 Penginstal saat ini menyertakan [obrolan dengan enkripsi opsional](../../../../../../docs/install/encrypted-chat.md) untuk pengujian privat yang hanya menggunakan perangkat lunak. Secara bawaan, enkripsi tidak aktif. Periksa versi yang terpasang dengan `linkwise pki capabilities` sebelum mendaftarkan identitas uji sekali pakai. Paket lama mungkin belum menyertakan fitur eksperimental ini.
 
+[Penyiapan terpandu](../../../../../../docs/install/encrypted-chat.md#guided-setup) ditambahkan setelah `v0.1.1-preview`. Jika `linkwise pki setup --help` tersedia, jalankan `linkwise pki setup demo` dengan akun biasa untuk menguji percakapan terenkripsi dan tanda terima bertanda tangan di memori. Gunakan `linkwise pki setup` untuk membuat permintaan sertifikat stasiun.
+
 ## Instal atau perbarui
 
 1. Pada menu Apple → About This Mac, periksa cip atau prosesor. Pilih `macos-arm64.pkg` untuk Apple silicon atau `macos-x86_64.pkg` untuk Intel.
@@ -45,6 +47,7 @@ sudo rm -f /usr/local/bin/linkwise /usr/local/bin/linkwise-modemd \
   /usr/local/share/doc/linkwise-modem/THIRD-PARTY-NOTICES.txt \
   /usr/local/share/doc/linkwise-modem/Station-setup.md \
   /usr/local/share/doc/linkwise-modem/encrypted-chat.md \
+  /usr/local/share/doc/linkwise-modem/pki-issuer.md \
   /usr/local/share/doc/linkwise-modem/experimental-pq-chat.md \
   /usr/local/share/doc/linkwise-modem/pq-enrollment.md \
   /usr/local/share/doc/linkwise-modem/pq-proof-history.md \
