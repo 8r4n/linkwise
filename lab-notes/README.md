@@ -111,3 +111,11 @@ independent decoder evidence.
 The [two-terminal BW500 bench](2026-12-15-chat-v2.md) distinguishes
 literal text, modem acknowledgments, peer receipts and an incomplete
 incoming record. It documents the boundary with VarAC text mode.
+
+## Post-quantum chat feasibility, 15 December 2026
+
+The [signature and link measurements](2026-12-15-post-quantum.md)
+cover the existing hybrid trials, an isolated ML-DSA-65 check and
+a [compression comparison](evidence/2026-12-15-compression/README.md).
+The [implementation plan](../docs/architecture/post-quantum-chat-plan.md)
+defines the remaining identity, timing and release tests.

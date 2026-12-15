@@ -8,6 +8,10 @@ The review uses [main at f054bf7](https://github.com/8r4n/linkwise/tree/f054bf76
 
 [Implementation and integration results](../../lab-notes/2026-12-14-integration.md) cover the nine follow-up pull requests, 258 Rust tests, 82 Python tests and four missing stock replay inputs. The original report and inventory preserve the baseline.
 
+The [post-quantum chat plan](../architecture/post-quantum-chat-plan.md)
+adds a separate native chat qualification track on 15 December. It
+preserves the Winlink and station milestones below.
+
 ## Critical path
 
 ~~~mermaid
