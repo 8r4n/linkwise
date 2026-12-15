@@ -98,7 +98,7 @@ message proofs, and vector QSL cards for exchanging public certificates.
 The `pqc-chat` build adds optional hybrid P-256 + ML-KEM-768 key exchange
 for live TLS 1.3 chat.
 
-The standard Ubuntu, Fedora and macOS modem preview builds include
+The standard Windows, Ubuntu, Fedora and macOS modem preview builds include
 [experimental encrypted chat](docs/install/encrypted-chat.md).
 **Encryption is off by default.** `linkwise chat LOCAL` starts plain chat.
 For a virtual test, enroll both clients and run

@@ -72,6 +72,9 @@ version tags matching `v*`, and relevant pull requests. To build on demand,
 open **Actions → Modem preview packages → Run workflow**. Download the
 installer and its SHA-256 file from the completed run's **Artifacts** list.
 
+A [reviewed release request](../tools/preview-request.md) can publish a
+new preview after all installer checks pass.
+
 ## Test a package locally
 
 On a clean matching test VM or disposable host, run the smoke test with the
@@ -100,3 +103,44 @@ isolated ALSA loopback capture device, then run `systemctl start --no-block
 linkwise-modem`. Use `tools/test-station-service.py` with a known 48 kHz
 PCM BW500 DATA fixture and the matching playback device to verify a decoded
 frame through the installed service. Never select a radio output for this test.
+
+## Test encrypted chat in a Unix package
+
+Use a disposable native Ubuntu, Fedora or macOS test host. The installer
+workflow runs this check on ARM64 and x64. A local Unix smoke test without
+`--pq-openssl` covers the installed capability flags and ordinary plaintext
+chat. Adding the option requires the [full terminal test](../tools/test-pq-chat.md)
+before uninstall. A missing tool or a failed exchange fails the run.
+
+The [fixture builder](../tools/build-pq-fixture.sh) needs Bash, curl,
+Python 3.8 or newer, tar with gzip, Perl with its core modules, a C compiler,
+make, network access to GitHub and a trusted parent for a new absolute
+build directory. On a clean test host, set `PACKAGE` to the installer
+path and run from the checkout matching that package.
+
+~~~sh
+work=$(mktemp -d)
+bash tools/build-pq-fixture.sh "$work/openssl" &&
+  python3 -B tools/smoke-test-package.py "${PACKAGE:?set the installer path}" \
+    --pq-openssl "$work/openssl/apps/openssl"
+~~~
+
+Run these commands as an ordinary user with passwordless sudo. For the
+root-run Fedora container, build under `/opt/pq-openssl` instead. The
+chat test runs as `nobody` via sudo there, so the checkout, interpreter
+and test executable must be accessible to that account. Use the container
+only for this test.
+
+The builder verifies the pinned OpenSSL 3.5.10 archive before extraction,
+builds a native executable without shared OpenSSL dependencies and prints
+its version. It skips OpenSSL's own test suite. The executable generates
+temporary credentials and checks signatures. It stays outside the package
+and never replaces system OpenSSL. Keep the pin in sync with the independent
+peer in the [secure transfer workflow](../.github/workflows/secure-transfer.yml).
+
+Look for successful plaintext and encrypted calls, signed receipts in
+both directions, refusal of invalid trust, live revocation and a second
+[separate provisioning test](../tools/test-pq-separated.md) before removal.
+Calls use loopback sockets and terminal pairs. This test leaves
+hardware, production keys and network peers out of scope. Destroy the test
+environment after the run, especially after an interruption.

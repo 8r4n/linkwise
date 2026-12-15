@@ -2,6 +2,8 @@
 from importlib.util import module_from_spec, spec_from_file_location
 import json
 import os
+import subprocess
+import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -12,6 +14,9 @@ import modem_licenses
 spec = spec_from_file_location("package_modem", Path(__file__).with_name("package-modem.py"))
 packager = module_from_spec(spec)
 spec.loader.exec_module(packager)
+spec = spec_from_file_location("smoke_package", Path(__file__).with_name("smoke-test-package.py"))
+smoke = module_from_spec(spec)
+spec.loader.exec_module(smoke)
 
 CAPABILITIES = {
     "experimental_pq_chat": True,
@@ -22,6 +27,36 @@ PROVIDER = "libaws_lc_fips_0_14_4_crypto.dylib"
 
 
 class PackageTests(unittest.TestCase):
+    def test_installed_unix_chat_modes(self):
+        cli = Path("/usr/bin/linkwise")
+        fixture = Path("/opt/pq-openssl/apps/openssl")
+        with patch.object(smoke, "run") as run, patch.dict(
+                os.environ, LINKWISE_PQ_STATE="/not-a-test", DYLD_LIBRARY_PATH="/build",
+                LD_PRELOAD="override"):
+            smoke.smoke_unix_chat(cli, None)
+            self.assertEqual(run.call_args.args[-3:], ("--cli", cli, "--plain-only"))
+            for uid in (0, 1000):
+                with self.subTest(uid=uid), patch.object(os, "geteuid", return_value=uid, create=True):
+                    run.reset_mock()
+                    smoke.smoke_unix_chat(cli, fixture)
+                    self.assertEqual(run.call_count, 2)
+                    args = run.call_args_list[0].args
+                    prefix = ("sudo", "-n", "-H", "-u", "nobody", "--") if uid == 0 else ()
+                    self.assertEqual(args, (*prefix, sys.executable, "-B",
+                                            Path(__file__).resolve().with_name("test-pq-chat.py"),
+                                            "--cli", cli, "--openssl", fixture, "--live-revocation"))
+                    self.assertEqual(run.call_args.args, (*prefix, sys.executable, "-B",
+                                      Path(__file__).resolve().with_name("test-pq-separated.py"),
+                                      "--cli", cli, "--openssl", fixture))
+                    env = run.call_args.kwargs["env"]
+                    self.assertFalse({"LINKWISE_PQ_STATE", "DYLD_LIBRARY_PATH", "LD_PRELOAD"} & env.keys())
+            run.reset_mock()
+            run.side_effect = subprocess.CalledProcessError(1, "test-pq-chat.py")
+            with patch.object(os, "geteuid", return_value=1000, create=True):
+                with self.assertRaises(subprocess.CalledProcessError):
+                    smoke.smoke_unix_chat(cli, fixture)
+            run.assert_called_once()  # No fallback after a failed strict test.
+
     def test_target_features_and_guide_links(self):
         for target in modem_licenses.TARGETS:
             with self.subTest(target=target):

@@ -4,6 +4,7 @@
 import argparse
 import base64
 from contextlib import ExitStack
+from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 import hashlib
 import json
@@ -109,10 +110,12 @@ def issue(folder, binary):
     print("PASS generated ML-DSA-65 credentials, independent certificate and CRL checks", flush=True)
 
 
-def pki(cli, *args, reject=False):
+def pki(cli, *args, reject=False, reason=None):
     result = subprocess.run([cli, "pki", *args], capture_output=True, timeout=20)
     if reject:
         assert result.returncode == 1 and result.stderr and not result.stdout, (args, result)
+        if reason is not None:
+            assert reason in result.stderr, (args, reason, result.stderr)
     elif result.returncode:
         raise AssertionError((args, result.stderr))
     return result.stdout
@@ -136,6 +139,73 @@ def enroll(cli, folder):
         profile = folder / (call + ".json")
         pki(cli, "check", profile, reject=True)
         pki(cli, "pq-enroll", profile, pin(cli, profile))
+
+
+def dated_leaf(folder, binary, serial, start, end):
+    """Reissue one existing signing key and update both ends' certificate pins."""
+    station, peer = CALLS
+    leaf = f"dated-{serial}.pem"
+    openssl(binary, folder, "x509", "-req", "-in", station + ".csr", "-CA", "ca.pem",
+            "-CAkey", "ca.key", "-set_serial", str(serial), "-not_before", start,
+            "-not_after", end, "-extfile", station + ".conf", "-extensions", "leaf",
+            "-out", leaf)
+    # Only the independent fixture check skips time. Keep chain, CRL and SAN checks.
+    openssl(binary, folder, "verify", "-no_check_time", "-CAfile", "ca.pem",
+            "-crl_check", "-CRLfile", "ca.crl", "-verify_hostname",
+            station.lower() + ".radio.linkwise.invalid", leaf)
+    der = openssl(binary, folder, "x509", "-in", leaf, "-outform", "DER")
+    digest = hashlib.sha256(der).hexdigest()
+    profiles = []
+    for call in (station, peer):
+        doc = json.loads((folder / f"{call}.json").read_bytes())
+        if call == station:
+            doc["signing"].update(certificate=leaf, sha256=digest)
+        else:
+            doc["peers"][station].update(signing_certificate=leaf, signing_sha256=digest)
+        path = folder / f"dated-{serial}-{call}.json"
+        path.write_text(json.dumps(doc))
+        profiles.append(path)
+    return profiles
+
+
+def certificate_dates(cli, folder, binary):
+    for serial, start, end, reason in (
+        (1001, "20200101000000Z", "20200102000000Z", b"CertExpired"),
+        (1002, "20990101000000Z", "20990102000000Z", b"CertNotValidYet"),
+    ):
+        for profile in dated_leaf(folder, binary, serial, start, end):
+            # Candidate validation ignores enrollment. An active check alone would
+            # reject the changed pins before checking the dates.
+            pki(cli, "pq-manifest", profile, reject=True, reason=reason)
+            pki(cli, "check", profile, reject=True, reason=b"policy differs")
+    for call in CALLS:
+        pki(cli, "check", folder / f"{call}.json")
+    print("PASS expired and future local and peer signing certificates refused", flush=True)
+
+
+def live_expiry(cli, folder, binary):
+    """Keep both enrollment records and every file fixed as the leaf expires."""
+    now = datetime.now(timezone.utc)
+    profiles = dated_leaf(folder, binary, 1003, now.strftime("%Y%m%d%H%M%SZ"),
+                          (now + timedelta(seconds=20)).strftime("%Y%m%d%H%M%SZ"))
+    with tempfile.TemporaryDirectory(dir=folder) as state, \
+            patch.dict(os.environ, LINKWISE_PQ_STATE=state), ExitStack() as stack:
+        for profile in profiles:
+            pki(cli, "pq-enroll", profile, pin(cli, profile))
+            pki(cli, "check", profile)
+        a, b, _ = connect(stack, cli, CALLS, profiles)
+        # Either endpoint can detect expiry first and disconnect both consoles.
+        # rows() preserves the diagnostic that precedes the idle status bar.
+        for station in (a, b):
+            station.rows(" | idle | ")
+        assert any(b"CertExpired" in station.output for station in (a, b)), \
+            "session ended without a certificate expiry diagnostic"
+        for station in (a, b):
+            station.quit()
+        for profile in profiles:
+            pki(cli, "check", profile, reject=True, reason=b"CertExpired")
+    print("PASS live leaf expiry closed the session and blocked both enrolled profiles",
+          flush=True)
 
 
 def check_profiles(cli, folder, binary):
@@ -823,14 +893,16 @@ def main():
     parser.add_argument("--pki-only", action="store_true", help="skip interactive chat checks")
     parser.add_argument("--live-revocation", action="store_true",
                         help="also test a live CRL update during a call (adds about 30 seconds)")
+    parser.add_argument("--live-expiry", action="store_true",
+                        help="also test a signing certificate expiring during a call (30 seconds)")
     args = parser.parse_args()
     if not __debug__:
         parser.error("these checks require enabled Python assertions")
-    if args.live_revocation and (not args.cli or args.pki_only):
-        parser.error("--live-revocation requires a full --cli run")
+    if (args.live_revocation or args.live_expiry) and (not args.cli or args.pki_only):
+        parser.error("live credential tests require a full --cli run")
     if args.pki_only and not args.cli:
         parser.error("--pki-only requires --cli")
-    if args.plain_only and (not args.cli or args.pki_only or args.live_revocation):
+    if args.plain_only and (not args.cli or args.pki_only or args.live_revocation or args.live_expiry):
         parser.error("--plain-only requires --cli and no other test mode")
     if args.cli and not args.pki_only:
         plain_default(args.cli)
@@ -853,6 +925,9 @@ def main():
         enroll(args.cli, folder)
         state_checks(args.cli, folder)
         check_profiles(args.cli, folder, binary)
+        certificate_dates(args.cli, folder, binary)
+        if args.live_expiry:
+            live_expiry(args.cli, folder, binary)
         if not args.pki_only:
             reject_options(args.cli, folder)
             first = chat(args.cli, binary, folder, CALLS)

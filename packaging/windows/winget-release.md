@@ -29,7 +29,7 @@ Microsoft distinguishes [packages from the approved community source](https://gi
 
 ## Publish and prepare the Microsoft pull request
 
-1. Merge the reviewed upstream changes. On the [Modem preview packages workflow](https://github.com/8r4n/linkwise/actions/workflows/modem-packages.yml), run from `main`. Set the optional `release_tag` to the version in Cargo, for example `v0.1.1-preview`. Leaving it blank runs tests only. Pushing that tag is also supported. The release job verifies eight installers and their checksums, publishes the GitHub prerelease and keeps existing tags unchanged.
+1. Merge the reviewed upstream changes. On the [Modem preview packages workflow](https://github.com/8r4n/linkwise/actions/workflows/modem-packages.yml), run from `main`. Set the optional `release_tag` to the version in Cargo, for example `v0.1.1-preview`. Leaving it blank runs tests only. Pushing that tag or merging a [reviewed preview request](../../tools/preview-request.md) is also supported. The release job verifies eight installers and their checksums, publishes the GitHub prerelease and keeps existing tags unchanged.
 2. The final jobs download both public Windows installers anonymously, verify their checksums, generate the three YAML manifests, and run manifest and download validation on both architectures using that two-entry manifest. These jobs do not install the package. Download the `winget-community-manifests` artifact and complete the separate interactive WinGet qualification above before submission. To regenerate the same files independently, run the following commands.
 
    ```powershell

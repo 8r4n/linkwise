@@ -65,7 +65,8 @@ GitHub Actions tries both during the scheduled Pages build, and the browser
 can refresh NOAA directly and fall back to its staged inputs or scenario.
 Visitors run independent simulations while their pages are open.
 
-Create a tag such as `v0.1.0-preview` on the reviewed release commit. The
+Use a [reviewed preview request](../tools/preview-request.md), a manual
+release from main or a tag such as `v0.1.1-preview`. The
 installer workflow checks all eight packages and checksum sidecars before
 publishing a GitHub prerelease. The website build uses only complete public
 release sets and obtains the SHA-256 from GitHub asset metadata. The same
