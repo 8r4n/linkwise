@@ -1,0 +1,10 @@
+aarch64 Python 3.8.10 Brotli 1.0.7 Zstandard 1.4.4
+group count raw deflate1 deflate6 deflate9 brotli5 brotli11 zstd3 zstd19
+demo 2 83 83 83 83 83 83 83 83 compressed records 0 0 0 0 0 0 0
+short 12 595 587 587 587 592 595 595 595 compressed records 1 1 1 1 0 0 0
+prose 4 1404 938 930 930 903 760 990 978 compressed records 4 4 4 4 4 4 4
+repeated 4 1906 216 212 212 181 181 204 204 compressed records 4 4 4 4 4 4 4
+total 22 3988 1824 1812 1812 1759 1619 1872 1860
+Signature samples only, no chat framing
+ML-DSA-65 8 26472 26472 26472 26472 26472 26472 26472 26453 compressed records 0 0 0 0 0 0 3
+Base64-signature 8 35296 26641 26693 26693 26530 26483 26744 26712 compressed records 8 8 8 8 8 8 8
