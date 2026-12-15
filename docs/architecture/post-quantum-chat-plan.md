@@ -1,5 +1,7 @@
 # Post-quantum protection for native Linkwise chat
 
+[Experimental implementation and timed trials](../../lab-notes/2026-12-15-experimental-chat.md)
+
 15 December 2026 · Implementation plan · [Track the release decision in #136](https://github.com/8r4n/linkwise/issues/136)
 
 **First decision.** Can two stations authenticate each other with

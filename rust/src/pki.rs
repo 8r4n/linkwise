@@ -1,8 +1,10 @@
 //! Shared station identity and trust policy for authenticated radio applications.
 mod chat_tls;
 mod enrollment;
+mod identity;
 pub(crate) use chat_tls::ChatTls;
 pub(crate) use enrollment::{CertificateOffer, InspectedOffer};
+use identity::StationKey;
 
 use std::{
     collections::BTreeMap,
@@ -57,6 +59,9 @@ enum ChatKeyExchange {
     #[default]
     P256,
     P256Mlkem768,
+    #[cfg(feature = "experimental-pq-chat")]
+    #[serde(rename = "p256_mlkem768_mldsa65")]
+    P256Mlkem768Mldsa65,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -64,12 +69,18 @@ enum ChatKeyExchange {
 struct Credential {
     certificate: PathBuf,
     private_key: PathBuf,
+    #[cfg(feature = "experimental-pq-chat")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    sha256: Option<String>,
 }
 
 #[derive(Deserialize, Serialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 struct Peer {
     signing_certificate: CertificateSource,
+    #[cfg(feature = "experimental-pq-chat")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    signing_sha256: Option<String>,
     encryption_certificate: Option<CertificateSource>,
     #[serde(default)]
     require_encryption: bool,
@@ -105,13 +116,22 @@ pub struct Pki {
     profile_path: PathBuf,
     directory: PathBuf,
     anchors: Vec<Authority>,
-    revocation: Vec<CertRevocationList<'static>>,
-    signing: EcdsaKeyPair,
+    revocation: Revocation,
+    signing: StationKey,
+}
+
+#[derive(Default)]
+struct Revocation {
+    lists: Vec<CertRevocationList<'static>>,
+    #[cfg(feature = "experimental-pq-chat")]
+    version: Option<identity::CrlVersion>,
 }
 
 struct Authority {
     fingerprint: [u8; 32],
     anchor: rustls::pki_types::TrustAnchor<'static>,
+    #[cfg(feature = "experimental-pq-chat")]
+    strict: Option<identity::StrictRoot>,
 }
 
 fn sha256(bytes: &[u8]) -> [u8; 32] {
@@ -120,7 +140,7 @@ fn sha256(bytes: &[u8]) -> [u8; 32] {
     result
 }
 
-fn ca_fingerprint(cert: &CertificateDer<'_>) -> io::Result<[u8; 32]> {
+fn spki_fingerprint(cert: &CertificateDer<'_>) -> io::Result<[u8; 32]> {
     use der::Encode;
     let parsed = Certificate::from_der(cert.as_ref()).map_err(other)?;
     Ok(sha256(
@@ -144,7 +164,7 @@ pub(crate) fn print_fingerprint(path: &Path, ca_key: bool) -> io::Result<()> {
     aws_lc_rs::try_fips_mode().map_err(other)?;
     let certs = pem_objects::<CertificateDer<'static>>(path)?;
     let hash = if ca_key {
-        ca_fingerprint(&certs[0])?
+        spki_fingerprint(&certs[0])?
     } else {
         sha256(certs[0].as_ref())
     };
@@ -229,8 +249,8 @@ impl Pki {
         aws_lc_rs::try_fips_mode().map_err(other)?;
         let profile_path = std::path::absolute(path)?;
         let profile: Profile = serde_json::from_slice(&read_bounded(&profile_path, CONFIG_LIMIT)?)?;
-        if profile.version != 1
-            || !valid_call(&profile.callsign)
+        profile.validate_identity_policy()?;
+        if !valid_call(&profile.callsign)
             || profile.peers.contains_key(&profile.callsign)
             || profile.peers.keys().any(|call| !valid_call(call))
             || profile.authorities.is_empty()
@@ -244,14 +264,22 @@ impl Pki {
         let mut anchors = Vec::new();
         for path in &profile.authorities {
             for ca in pem_objects::<CertificateDer<'static>>(&directory.join(path))? {
-                let fingerprint = ca_fingerprint(&ca)?;
+                let fingerprint = spki_fingerprint(&ca)?;
                 anchors.push(Authority {
                     fingerprint,
+                    #[cfg(feature = "experimental-pq-chat")]
+                    strict: profile
+                        .strict_chat()
+                        .then(|| identity::validate_root(&ca))
+                        .transpose()?,
                     anchor: webpki::anchor_from_trusted_cert(&ca)
                         .map_err(other)?
                         .to_owned(),
                 });
             }
+        }
+        if profile.strict_chat() && anchors.len() != 1 {
+            return Err(other("strict chat requires exactly one trust anchor"));
         }
         for (peer, pin) in &profile.peer_authorities {
             let pin = parse_fingerprint(pin)?;
@@ -262,12 +290,16 @@ impl Pki {
                 return Err(other(format!("invalid or unavailable CA pin for {peer}")));
             }
         }
-        let revocation = load_revocation(&directory, &profile.revocation_lists)?;
+        let mut revocation = Revocation::default();
+        revocation.refresh(
+            &directory,
+            &profile.revocation_lists,
+            #[cfg(feature = "experimental-pq-chat")]
+            anchors[0].strict.as_ref(),
+        )?;
         let key_bytes = read_bounded(&directory.join(&profile.signing.private_key), PEM_LIMIT)?;
         let key = PrivatePkcs8KeyDer::from_pem_slice(&key_bytes).map_err(other)?;
-        let signing =
-            EcdsaKeyPair::from_pkcs8(&ECDSA_P256_SHA256_ASN1_SIGNING, key.secret_pkcs8_der())
-                .map_err(other)?;
+        let signing = StationKey::load(profile.strict_chat(), key.secret_pkcs8_der())?;
         let pki = Self {
             profile,
             profile_path,
@@ -278,20 +310,21 @@ impl Pki {
         };
         let local =
             pki.validated_certificate(&pki.profile.signing.certificate, pki.callsign(), true)?;
+        #[cfg(feature = "experimental-pq-chat")]
+        if pki.strict_chat() {
+            pki.check_unique_station_keys(&local)?;
+        }
         let challenge = nonce()?;
-        let proof = pki
-            .signing
-            .sign(&SystemRandom::new(), &challenge)
-            .map_err(other)?;
+        let proof = pki.signing.sign(&challenge)?;
         EndEntityCert::try_from(&local)
             .map_err(other)?
-            .verify_signature(
-                webpki::aws_lc_rs::ECDSA_P256_SHA256,
-                &challenge,
-                proof.as_ref(),
-            )
+            .verify_signature(pki.signing.verifier(), &challenge, &proof)
             .map_err(|_| io::Error::other("station signing key does not match its certificate"))?;
         Ok(pki)
+    }
+
+    pub(crate) fn strict_chat(&self) -> bool {
+        self.profile.strict_chat()
     }
 
     pub fn callsign(&self) -> &str {
@@ -299,7 +332,12 @@ impl Pki {
     }
 
     pub(crate) fn refresh_revocation(&mut self, peer: Option<&str>) -> io::Result<()> {
-        self.revocation = load_revocation(&self.directory, &self.profile.revocation_lists)?;
+        self.revocation.refresh(
+            &self.directory,
+            &self.profile.revocation_lists,
+            #[cfg(feature = "experimental-pq-chat")]
+            self.anchors[0].strict.as_ref(),
+        )?;
         self.validated_certificate(&self.profile.signing.certificate, self.callsign(), true)?;
         if let Some(peer) = peer {
             self.peer_certificate(&self.peer(peer)?.signing_certificate, peer, true)?;
@@ -361,6 +399,21 @@ impl Pki {
             names.0.iter().any(|name| matches!(name, GeneralName::DnsName(dns) if dns.as_str().eq_ignore_ascii_case(&expected_name)))
         });
         let algorithm = &tbs.subject_public_key_info.algorithm;
+        let valid_key = algorithm.oid.to_string() == "1.2.840.10045.2.1"
+            && algorithm
+                .parameters
+                .as_ref()
+                .and_then(|value| value.decode_as::<der::asn1::ObjectIdentifier>().ok())
+                == Some(der::asn1::ObjectIdentifier::new_unwrap(
+                    "1.2.840.10045.3.1.7",
+                ));
+        #[cfg(feature = "experimental-pq-chat")]
+        let valid_key = if self.strict_chat() {
+            self.validate_strict_leaf(&parsed, leaf, intermediates, call, signing)?;
+            true
+        } else {
+            valid_key
+        };
         if !exact_name
             || !usage.is_some_and(|usage| {
                 if signing {
@@ -369,14 +422,7 @@ impl Pki {
                     usage.key_agreement() && !usage.digital_signature()
                 }
             })
-            || algorithm.oid.to_string() != "1.2.840.10045.2.1"
-            || algorithm
-                .parameters
-                .as_ref()
-                .and_then(|value| value.decode_as::<der::asn1::ObjectIdentifier>().ok())
-                != Some(der::asn1::ObjectIdentifier::new_unwrap(
-                    "1.2.840.10045.3.1.7",
-                ))
+            || !valid_key
         {
             return Err(io::Error::other(format!(
                 "certificate for {call} has the wrong callsign, key, or role"
@@ -402,7 +448,7 @@ impl Pki {
             .filter(|ca| expected.is_none_or(|pin| pin == ca.fingerprint))
             .map(|ca| ca.anchor.clone())
             .collect();
-        let crls: Vec<_> = self.revocation.iter().collect();
+        let crls: Vec<_> = self.revocation.lists.iter().collect();
         let revocation = RevocationOptionsBuilder::new(&crls)
             .map_err(|_| io::Error::other("no revocation lists configured"))?
             .with_status_policy(webpki::UnknownStatusPolicy::Deny)
@@ -411,7 +457,7 @@ impl Pki {
         EndEntityCert::try_from(leaf)
             .map_err(other)?
             .verify_for_usage(
-                &[webpki::aws_lc_rs::ECDSA_P256_SHA256],
+                &[self.signing.verifier()],
                 &anchors,
                 intermediates,
                 UnixTime::now(),
@@ -479,29 +525,28 @@ impl Pki {
     }
 
     pub fn sign(&self, context: &str, to: &str, payload: &[u8]) -> io::Result<Signed> {
+        self.require_legacy_identity()?;
         let peer = self.peer(to)?;
         self.peer_certificate(&peer.signing_certificate, to, true)?;
         self.sign_to(context, to, payload)
     }
 
     fn sign_to(&self, context: &str, to: &str, payload: &[u8]) -> io::Result<Signed> {
+        self.require_legacy_identity()?;
         self.validated_certificate(&self.profile.signing.certificate, self.callsign(), true)?;
         let signature = self
             .signing
-            .sign(
-                &SystemRandom::new(),
-                &signed_bytes(context, self.callsign(), to, payload),
-            )
-            .map_err(other)?;
+            .sign(&signed_bytes(context, self.callsign(), to, payload))?;
         Ok(Signed {
             from: self.callsign().into(),
             to: to.into(),
             data: STANDARD.encode(payload),
-            signature: STANDARD.encode(signature.as_ref()),
+            signature: STANDARD.encode(signature),
         })
     }
 
     pub fn verify(&self, context: &str, signed: &Signed, max: usize) -> io::Result<Vec<u8>> {
+        self.require_legacy_identity()?;
         let peer = self.peer(&signed.from)?;
         let certificate = self.peer_certificate(&peer.signing_certificate, &signed.from, true)?;
         self.verify_with_certificate(context, signed, max, &certificate)
@@ -514,6 +559,7 @@ impl Pki {
         max: usize,
         certificate: &CertificateDer<'_>,
     ) -> io::Result<Vec<u8>> {
+        self.require_legacy_identity()?;
         if signed.to != self.callsign()
             || signed.data.len() > max.div_ceil(3) * 4
             || signed.signature.len() > 100
@@ -539,18 +585,48 @@ impl Pki {
     }
 }
 
-fn load_revocation(
-    directory: &Path,
-    files: &[PathBuf],
-) -> io::Result<Vec<CertRevocationList<'static>>> {
-    let mut revocation = Vec::new();
-    for path in files {
-        for crl in pem_objects::<CertificateRevocationListDer<'static>>(&directory.join(path))? {
-            let list = webpki::OwnedCertRevocationList::from_der(crl.as_ref()).map_err(other)?;
-            revocation.push(CertRevocationList::Owned(list));
+impl Revocation {
+    fn refresh(
+        &mut self,
+        directory: &Path,
+        files: &[PathBuf],
+        #[cfg(feature = "experimental-pq-chat")] strict: Option<&identity::StrictRoot>,
+    ) -> io::Result<()> {
+        #[cfg(feature = "experimental-pq-chat")]
+        if strict.is_some() {
+            // Fail closed on read or verification errors. Keep the last
+            // authenticated version so a bad file cannot move the floor.
+            self.lists.clear();
         }
+        let mut fresh = Self::default();
+        for path in files {
+            for crl in pem_objects::<CertificateRevocationListDer<'static>>(&directory.join(path))?
+            {
+                #[cfg(feature = "experimental-pq-chat")]
+                if let Some(root) = strict {
+                    if fresh.version.is_some() {
+                        return Err(other("strict chat requires exactly one CRL"));
+                    }
+                    let next = identity::validate_crl(&crl, root)?;
+                    if self
+                        .version
+                        .is_some_and(|previous| !previous.accepts(&next))
+                    {
+                        return Err(other("strict chat CRL rollback or conflicting version"));
+                    }
+                    fresh.version = Some(next);
+                }
+                let list =
+                    webpki::OwnedCertRevocationList::from_der(crl.as_ref()).map_err(other)?;
+                fresh.lists.push(CertRevocationList::Owned(list));
+            }
+        }
+        if fresh.lists.is_empty() {
+            return Err(other("no revocation lists configured"));
+        }
+        *self = fresh;
+        Ok(())
     }
-    Ok(revocation)
 }
 
 #[derive(x509_cert::der::Sequence)]
@@ -819,6 +895,14 @@ fn run_cms(mut command: std::process::Command, input: &[u8]) -> io::Result<Vec<u
 pub fn verify_chat_proof(config: &Path, proof: &Path) -> io::Result<()> {
     use std::io::Write;
     let pki = Pki::load(config)?;
+    #[cfg(feature = "experimental-pq-chat")]
+    if pki.strict_chat() {
+        let result =
+            crate::chat_cli::pki_chat::verify_strict_proof(&pki, &read_bounded(proof, 8192)?)?;
+        let mut output = io::stdout().lock();
+        serde_json::to_writer_pretty(&mut output, &result)?;
+        return output.write_all(b"\n");
+    }
     let signed: Signed = serde_json::from_slice(&read_bounded(proof, 8192)?)?;
     let data = pki.verify(crate::chat_cli::pki_chat::MESSAGE, &signed, 4096)?;
     let message: serde_json::Value = serde_json::from_slice(&data)?;
