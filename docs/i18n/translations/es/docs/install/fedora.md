@@ -4,6 +4,8 @@ Linkwise ofrece un módem bidireccional, diagnósticos de estación y simulacion
 
 El instalador actual incluye [chat con cifrado opcional](../../../../../../docs/install/encrypted-chat.md) para pruebas privadas solo con software. El cifrado está desactivado de forma predeterminada. Antes de registrar identidades de prueba desechables, comprueba la versión instalada con `linkwise pki capabilities`. Los paquetes antiguos pueden carecer de esta función experimental.
 
+La [configuración guiada](../../../../../../docs/install/encrypted-chat.md#guided-setup) se incorporó después de `v0.1.1-preview`. Si funciona `linkwise pki setup --help`, ejecuta `linkwise pki setup demo` con tu cuenta habitual para probar el chat cifrado y los acuses de recibo firmados en memoria. Usa `linkwise pki setup` para crear la solicitud de certificado de tu estación.
+
 ## Instalar o actualizar
 
 Ejecuta `uname -m` para conocer tu arquitectura. En la carpeta de descarga, ejecuta los comandos y usa el nombre del paquete correspondiente.

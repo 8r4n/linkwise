@@ -4,6 +4,8 @@ Linkwise 提供双向软件调制解调器、台站诊断和本地模拟。音�
 
 当前安装包提供[可选的加密聊天功能](../../../../../../docs/install/encrypted-chat.md)，仅供在隔离环境中进行纯软件测试。聊天默认不加密。注册一次性测试身份之前，请运行 `linkwise pki capabilities` 检查已安装的版本。旧版安装包可能不含此实验性功能。
 
+[引导式设置](../../../../../../docs/install/encrypted-chat.md#guided-setup)在 `v0.1.1-preview` 之后加入。如果 `linkwise pki setup --help` 可用，请以普通用户身份运行 `linkwise pki setup demo`，在内存中测试加密聊天和带签名的回执。运行 `linkwise pki setup` 可为台站创建证书签名请求。
+
 ## 安装或更新
 
 运行 `dpkg --print-architecture` 确认架构。在下载目录执行以下命令，将示例文件名替换为对应软件包的实际文件名。

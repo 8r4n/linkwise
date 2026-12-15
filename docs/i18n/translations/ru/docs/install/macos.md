@@ -4,6 +4,8 @@ Linkwise предоставляет двусторонний программн�
 
 Текущий установщик включает [чат с необязательным шифрованием](../../../../../../docs/install/encrypted-chat.md) для закрытых тестов без радиооборудования. По умолчанию шифрование выключено. Прежде чем регистрировать одноразовые тестовые удостоверения, проверьте установленную версию командой `linkwise pki capabilities`. В старых пакетах эта экспериментальная функция может отсутствовать.
 
+[Пошаговая настройка](../../../../../../docs/install/encrypted-chat.md#guided-setup) появилась после версии `v0.1.1-preview`. Если доступна команда `linkwise pki setup --help`, запустите `linkwise pki setup demo` от обычного пользователя, чтобы проверить в памяти шифрование чата и подписи подтверждений получения. Для создания запроса на сертификат станции запустите `linkwise pki setup`.
+
 ## Установка или обновление
 
 1. В меню Apple → Об этом Mac проверьте чип или процессор. Для Apple silicon выберите `macos-arm64.pkg`, для Intel — `macos-x86_64.pkg`.
@@ -45,6 +47,7 @@ sudo rm -f /usr/local/bin/linkwise /usr/local/bin/linkwise-modemd \
   /usr/local/share/doc/linkwise-modem/THIRD-PARTY-NOTICES.txt \
   /usr/local/share/doc/linkwise-modem/Station-setup.md \
   /usr/local/share/doc/linkwise-modem/encrypted-chat.md \
+  /usr/local/share/doc/linkwise-modem/pki-issuer.md \
   /usr/local/share/doc/linkwise-modem/experimental-pq-chat.md \
   /usr/local/share/doc/linkwise-modem/pq-enrollment.md \
   /usr/local/share/doc/linkwise-modem/pq-proof-history.md \

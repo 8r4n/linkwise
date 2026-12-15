@@ -4,6 +4,8 @@ Linkwise bietet ein bidirektionales Softwaremodem, Stationsdiagnosen und lokale 
 
 Das aktuelle Installationspaket enthält einen [optional verschlüsselten Chat](../../../../../../docs/install/encrypted-chat.md) für private Tests ohne Funkhardware. Die Verschlüsselung ist standardmäßig deaktiviert. Prüfen Sie die installierte Version mit `linkwise pki capabilities`, bevor Sie einmalige Testidentitäten registrieren. Ältere Pakete enthalten diese experimentelle Funktion möglicherweise nicht.
 
+Die [geführte Einrichtung](../../../../../../docs/install/encrypted-chat.md#guided-setup) wurde nach `v0.1.1-preview` hinzugefügt. Wenn `linkwise pki setup --help` verfügbar ist, testen Sie mit `linkwise pki setup demo` als normaler Benutzer verschlüsselte Nachrichten und signierte Empfangsbestätigungen im Arbeitsspeicher. Mit `linkwise pki setup` erstellen Sie eine Zertifikatsanfrage für Ihre Station.
+
 ## Installieren oder aktualisieren
 
 Ermitteln Sie mit `uname -m` Ihre Architektur. Führen Sie die Befehle im Downloadverzeichnis aus und setzen Sie den Namen des passenden Pakets ein.

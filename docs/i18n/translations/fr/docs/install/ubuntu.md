@@ -4,6 +4,8 @@ Linkwise fournit un modem logiciel bidirectionnel, des diagnostics de station et
 
 Le programme d’installation actuel inclut le [chiffrement facultatif des conversations](../../../../../../docs/install/encrypted-chat.md) pour des essais privés sur logiciel uniquement. Le chiffrement est désactivé par défaut. Avant d’enregistrer des identités de test à usage unique, vérifiez la version installée avec `linkwise pki capabilities`. Cette fonction expérimentale peut manquer dans les anciens paquets.
 
+La [configuration guidée](../../../../../../docs/install/encrypted-chat.md#guided-setup) est disponible après la version `v0.1.1-preview`. Si `linkwise pki setup --help` fonctionne, exécutez `linkwise pki setup demo` avec votre compte habituel pour tester en mémoire la discussion chiffrée et les accusés de réception signés. Utilisez `linkwise pki setup` pour créer la demande de certificat de votre station.
+
 ## Installer ou mettre à jour
 
 Exécutez `dpkg --print-architecture` pour connaître votre architecture. Depuis le répertoire du téléchargement, exécutez les commandes suivantes en remplaçant le nom de fichier par celui du paquet correspondant.
