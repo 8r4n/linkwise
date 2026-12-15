@@ -29,6 +29,8 @@ export const audioSamples = [
 ];
 
 export const projectMedia = [
+  ...["command-manual.pdf", "command-manual.tex", "operator-reference.pdf", "operator-reference.tex"]
+    .map(name => [`docs/print/manuals/${name}`, `manuals/${name}`]),
   ["docs/media/modem/modem-demo.png", "modem-demo.png"],
   ["docs/media/modem/winlink-prbs9/winlink-prbs9.mp4", "winlink-prbs9.mp4"],
   ["docs/media/modem/modem-streaming.gif", "media/modem-streaming.gif"],

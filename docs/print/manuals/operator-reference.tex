@@ -1,0 +1,267 @@
+% Linkwise operator reference. Fine-press technical profile B, US Letter.
+% Compile this file twice in a writable directory with LuaLaTeX.
+%   lualatex -no-shell-escape -halt-on-error Linkwise-operator-reference.tex
+% Requires KOMA-Script, geometry, fontspec, microtype, booktabs, graphicx,
+% xcolor, marginnote, mdframed, hyperref, Libertinus Serif and Fira Sans.
+% JetBrains Mono is preferred. Fira Code and Libertinus Mono are fallbacks.
+% No images, external data files or network access are required to compile.
+% Straight quotes, hyphens and backslashes in terminal blocks are literal.
+% Sources: https://github.com/8r4n/linkwise/tree/a8fddd96f045533540f3d61e1ddbbe681f833d36/docs/man and
+% https://github.com/8r4n/linkwise/blob/a8fddd96f045533540f3d61e1ddbbe681f833d36/tools/test-pq-chat.md
+\providecommand{\DoNotLoadEpstopdf}{}
+\providecommand{\languagename}{english}
+\RequirePackage{fix-cm}
+\documentclass[letterpaper,11pt,oneside]{scrartcl}
+\usepackage[left=1.31in,right=2.23in,marginparwidth=1.43in,
+ marginparsep=.25in,top=1.02in,bottom=.94in,headheight=20pt,
+ headsep=20pt,footskip=34pt]{geometry}
+\usepackage{fontspec}
+\usepackage[protrusion=true,expansion=true]{microtype}
+\usepackage{booktabs,graphicx,xcolor,marginnote,mdframed}
+\definecolor{ink}{HTML}{1A1A1A}
+\definecolor{wine}{HTML}{7A1C1C}
+\definecolor{slate}{HTML}{2C3E50}
+\definecolor{paper}{HTML}{F7F6F2}
+\usepackage[unicode,colorlinks=true,urlcolor=wine,linkcolor=wine,
+ pdfdisplaydoctitle=true,pdftitle={Linkwise operator quick reference},
+ pdfsubject={Offline checks, virtual chat, station identities and mail},
+ pdfauthor={Linkwise}]{hyperref}
+
+\IfFontExistsTF{LibertinusSerif-Regular.otf}
+ {\setmainfont{LibertinusSerif-Regular.otf}[BoldFont=LibertinusSerif-Bold.otf,
+   ItalicFont=LibertinusSerif-Italic.otf,BoldItalicFont=LibertinusSerif-BoldItalic.otf,
+   Numbers=OldStyle]}
+ {\setmainfont{Libertinus Serif}[Numbers=OldStyle]}
+\IfFontExistsTF{FiraSans-Regular.otf}
+ {\setsansfont{FiraSans-Regular.otf}[BoldFont=FiraSans-Bold.otf,
+   ItalicFont=FiraSans-Italic.otf,BoldItalicFont=FiraSans-BoldItalic.otf,
+   Numbers={Lining,Monospaced}]}
+ {\setsansfont{Fira Sans}[Numbers={Lining,Monospaced}]}
+\defaultfontfeatures[\ttfamily]{Scale=.84,Numbers={Lining,Monospaced},
+ RawFeature={-calt;-liga;-clig;-dlig;-tlig}}
+\IfFontExistsTF{JetBrainsMono-Regular.ttf}
+ {\setmonofont{JetBrainsMono-Regular.ttf}}
+ {\IfFontExistsTF{JetBrains Mono}{\setmonofont{JetBrains Mono}}
+  {\IfFontExistsTF{FiraCode-Regular.ttf}{\setmonofont{FiraCode-Regular.ttf}}
+   {\setmonofont{LibertinusMono-Regular.otf}}}}
+\newcommand{\num}[1]{{\addfontfeatures{Numbers={Lining,Monospaced}}\mbox{#1}}}
+\newcommand{\cmd}[1]{{\ttfamily\hyphenchar\font=-1\color{slate}\detokenize{#1}}}
+\newcommand{\caps}[1]{{\sffamily\fontsize{8.4}{10}\selectfont
+  \addfontfeatures{LetterSpace=9}\color{slate}#1}}
+\newcommand{\labeltxt}[1]{{\sffamily\bfseries\color{slate}#1}}
+\newcommand{\aside}[2]{\leavevmode\marginnote{\raggedright\sffamily
+  \fontsize{8.6}{11.35}\selectfont\color{slate}\setlength{\parskip}{0pt}%
+  \textcolor{wine}{\bfseries #1}\par\vspace{2.7pt}#2}}
+\newcommand{\manual}[2]{\href{https://8r4n.github.io/linkwise/reference/en/docs/man/#1.#2/}{\texttt{#1(#2)}}}
+\newcommand{\source}[2]{\href{https://github.com/8r4n/linkwise/blob/a8fddd96f045533540f3d61e1ddbbe681f833d36/#1}{#2}}
+\newcommand{\datafont}{\rmfamily\fontsize{10.9}{13}\selectfont\addfontfeatures{Numbers={Lining,Monospaced}}}
+\newcommand{\runlabel}{}
+\newcommand{\topic}[2]{\clearpage\renewcommand{\runlabel}{#1}\section{#2}}
+\makeatletter
+\def\ps@guide{%
+ \def\@oddhead{\vbox{\hbox to \textwidth{%
+  \caps{LINKWISE}\enspace{\color{wine}\sffamily /}\enspace
+  \caps{OPERATOR QUICK REFERENCE}\hfil\caps{\runlabel}}\vskip5pt%
+  \color{slate}\hrule height .4pt}}%
+ \def\@oddfoot{\sffamily\fontsize{8.6}{10}\selectfont\color{slate}%
+  \href{https://github.com/8r4n/linkwise}{github.com/8r4n/linkwise}\hfill
+  Preview 0.1.1\enspace\textperiodcentered\enspace 15 December 2026
+  \hfill\textcolor{wine}{\bfseries\thepage}\enspace/\enspace 4}}
+\makeatother
+\pagestyle{guide}
+\setkomafont{section}{\sffamily\bfseries\color{slate}\fontsize{23}{26}\selectfont}
+\setkomafont{subsection}{\sffamily\bfseries\color{slate}\fontsize{14.2}{17}\selectfont}
+\renewcommand*{\sectionformat}{\textcolor{wine}{\thesection}\enspace}
+\renewcommand*{\subsectionformat}{\textcolor{wine}{\thesubsection}\enspace}
+\RedeclareSectionCommands[beforeskip=2\baselineskip,afterskip=.5\baselineskip]{section,subsection}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{.5\baselineskip}
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.25}
+\widowpenalty=10000
+\clubpenalty=10000
+\raggedbottom
+\mdfdefinestyle{terminal}{backgroundcolor=paper,linecolor=wine,
+ linewidth=1pt,leftline=true,rightline=false,topline=false,bottomline=false,
+ innerleftmargin=10pt,innerrightmargin=6pt,innertopmargin=12pt,
+ innerbottommargin=6pt,skipabove=5pt,skipbelow=0pt,nobreak=true}
+\newenvironment{terminal}{\par\begin{mdframed}[style=terminal]
+ \parskip=0pt\topsep=0pt\partopsep=0pt\parindent=0pt%
+ \fontsize{10.55}{13.45}\selectfont\color{ink}}{\end{mdframed}}
+\begin{document}
+\color{ink}
+\fontsize{12}{14.25}\selectfont
+\setlength{\parskip}{.5\baselineskip}
+\emergencystretch=1.75em
+
+% Page 1. Run from a new private directory. The octal NUL is intentional.
+\renewcommand{\runlabel}{FIRST RUN}
+\section{Start without a radio}
+\aside{Virtual test links only}{Use a trusted computer, disposable identities and sample data. Keep radio hardware disconnected throughout this guide.}%
+Open a Unix shell in an empty directory with both programs on your path. Run each command in order. Stop at the first error.
+
+\subsection{Check the installation}
+\begin{terminal}
+\begin{verbatim}
+linkwise --version
+linkwise-modemd --version
+linkwise-modemd --simulate
+\end{verbatim}
+\end{terminal}
+\aside{Expected result}{Both programs report \num{0.1.1}. The simulation exits after the test. Checked on the \href{https://github.com/8r4n/linkwise/actions/runs/49541118200}{Ubuntu ARM64 build}.}%
+The simulator recovers a lost answer. Look for \num{256} bytes acknowledged, with zero pending, unresolved or discarded.
+
+\subsection{Recover a binary frame}
+\begin{terminal}
+\begin{verbatim}
+umask 077
+printf '\00012345678' >payload.bin
+linkwise encode-frame 1 0xa5 payload.bin tx.wav
+linkwise decode-frame tx.wav >received.bin
+cmp payload.bin received.bin
+\end{verbatim}
+\end{terminal}
+\aside{BW500 payloads}{Levels \num{1}, \num{2} and \num{3} require exactly \num{9}, \num{22} and \num{34} bytes respectively. A trailing newline changes the length.}%
+The payload has a zero byte and eight digits. The control byte \cmd{0xa5} is separate. If \cmd{cmp} exits silently with status zero, the bytes match. The decoder needs one valid frame in a \num{48\,kHz} mono WAV.
+
+\subsection{Find the right manual}
+\aside{Online edition}{Preview \num{0.1.1} predates the separate chat, PKI and mail pages. See the \href{https://8r4n.github.io/linkwise/docs/\#manuals}{online manual index}.}%
+Open a manual by section, as in \cmd{man 5 linkwise-station}. The table links to online editions. This guide follows \href{https://github.com/8r4n/linkwise/tree/a8fddd96f045533540f3d61e1ddbbe681f833d36/docs/man}{revision \cmd{a8fddd9}}.
+
+{\datafont
+\begin{tabular*}{\linewidth}{@{}l@{\extracolsep{\fill}}l@{}}
+\toprule
+\labeltxt{Manual} & \labeltxt{Use it for}\\
+\midrule
+\manual{linkwise}{1} & Client commands, audio and frame checks\\
+\manual{linkwise-chat}{1} & Terminal controls, text and receipts\\
+\manual{linkwise-pki}{1} & Trust, credentials, proofs and QSL cards\\
+\manual{linkwise-mail}{1} & Mail queues, local clients and forwarding\\
+\manual{linkwise-station}{5} & Station JSON, operating modes and paths\\
+\manual{linkwise-modemd}{8} & Modem services, simulations and ports\\
+\bottomrule
+\end{tabular*}\par}
+
+% Page 2. All addresses refer to isolated host simulators or virtual modems.
+\topic{TERMINALS}{Connect two virtual peers}
+\aside{Other test options}{Page \num{3} simulates the host. The \source{tools/test-pq-bw.md}{waveform bench} runs two software modems and supplies the cable.}%
+Link two virtual \num{BW500} modems with a software waveform cable. Open a terminal for each modem on the same trusted host.
+
+\subsection{Match each terminal to its modem}
+{\datafont
+\begin{tabular*}{\linewidth}{@{}l@{\extracolsep{\fill}}rrr@{}}
+\toprule
+\labeltxt{Local endpoint} & \labeltxt{Command} & \labeltxt{DATA} & \labeltxt{Waveform}\\
+\midrule
+Virtual defaults & 8300 & 8301 & 8302\\
+Caller \cmd{AA1AA} & 18300 & 18301 & 18302\\
+Receiver \cmd{BB2BB} & 18310 & 18311 & 18312\\
+\bottomrule
+\end{tabular*}\par}
+\aside{Loopback}{Listeners use \num{127.0.0.1}. Ordinary host sockets have no pairing credential. Keep them on a trusted machine.}%
+Pass command and DATA ports together. The cable uses the waveform port. Omitting \cmd{bandwidth} from station JSON selects passive diagnostics and leaves DATA closed.
+
+\subsection{Send a line and confirm receipt}
+To test plaintext in ordinary shells, start the receiver first.
+\begin{terminal}
+\begin{verbatim}
+linkwise chat BB2BB 18310 18311
+\end{verbatim}
+\end{terminal}
+Enter \cmd{/listen on}. Wait for confirmation, then start the caller.
+\begin{terminal}
+\begin{verbatim}
+linkwise chat AA1AA 18300 18301
+\end{verbatim}
+\end{terminal}
+\aside{Terminal keys}{Use \cmd{/status} to check the queue, \cmd{/who} to identify the peer and \cmd{/window 0} for status. Type \cmd{//} to send a literal leading slash.}%
+Enter \cmd{/connect BB2BB}. At “Chat \num{v2} ready”, send one line. Reply or enter \cmd{/ack} at the receiver. “Peer received through \#1” confirms application acceptance. Enter \cmd{/disconnect}, wait for idle, then \cmd{/quit}.
+
+\subsection{Choose the peer protocol}
+\aside{File transfers}{Encrypted files need a separate \cmd{--secure-config} and their own session. Strict chat and VarAC text exclude file transfer.}%
+Use \mbox{\cmd{linkwise chat --varac LOCAL}} for experimental \num{BW500} text. The caller starts after “Connected at \num{BW500}”. Each line allows \num{1,024} bytes of UTF-8 in native chat or printable ASCII in VarAC mode. VarAC mode lacks PKI, encryption and native receipts. Ask for a reply.
+
+% Page 3. The POSIX bench uses real local clients and a loopback relay.
+\topic{STRICT CHAT}{Test encrypted chat locally}
+\aside{Scope}{Strict chat is experimental. Keep it on an isolated virtual bench. No production approval or FIPS validation is claimed.}%
+\labeltxt{Encryption is off by default.} The \mbox{macOS}, Ubuntu, Fedora and Windows installers bundle the feature. Supply your own test keys.
+
+\subsection{Read the capability report}
+\begin{terminal}
+\begin{verbatim}
+linkwise pki capabilities
+\end{verbatim}
+\end{terminal}
+{\datafont
+\begin{tabular*}{\linewidth}{@{}l@{\extracolsep{\fill}}l@{}}
+\toprule
+\labeltxt{JSON field} & \labeltxt{Expected value}\\
+\midrule
+\cmd{experimental_pq_chat} & \cmd{true}\\
+\cmd{encryption_default} & \cmd{false}\\
+\cmd{strict_profile_requires_encryption} & \cmd{true}\\
+\bottomrule
+\end{tabular*}\par}
+\aside{Profile selection}{\cmd{--encrypt} requests encryption. The profile selects the algorithms. Strict chat enforces encryption even without the flag.}%
+Version \num{1} profiles sign \num{v2} chat. Encryption is optional unless required by policy. Enrolled version \num{2} profiles enforce encrypted \num{v3} chat.
+
+\subsection{Run both roles without a modem}
+In a matching checkout on Linux or \mbox{macOS}, use Python \num{3.8} or later with assertions on. Set \cmd{FIXTURE_OPENSSL} to the full path of an OpenSSL \num{3.5} tool with ML-DSA support.
+\begin{terminal}
+\begin{verbatim}
+cli=$(command -v linkwise)
+python3 -B tools/test-pq-chat.py --cli "$cli" \
+  --openssl "$FIXTURE_OPENSSL" --live-revocation
+\end{verbatim}
+\end{terminal}
+\aside{Test material}{The \source{tools/test-pq-chat.md}{bench} generates temporary keys and simulates approval. Tested with OpenSSL \num{3.5.10}. Windows has a \source{tools/test-pq-windows.md}{separate procedure}.}%
+Expect exit status zero and \cmd{PASS} for plaintext, both encrypted directions, receipts and unsigned traffic rejection. Revocation should end a call within about \num{30} seconds and persist across restarts.
+
+\subsection{Confirm a session at both ends}
+\aside{Strict suite}{TLS \num{1.3} uses \num{P-256} plus \num{ML-KEM-768}, \num{ML-DSA-65} identity signatures and \num{AES-256-GCM} with \num{SHA-384}.}%
+Use each virtual station’s enrolled profile (page \num{4}) in its own shell.
+\begin{terminal}
+\begin{verbatim}
+linkwise chat --pki FILE --encrypt LOCAL CMD DATA
+\end{verbatim}
+\end{terminal}
+Use the callsigns, ports and call sequence on page \num{2}. Check “Chat \num{v3}”, the expected peer and “verified, encrypted” at both ends.
+
+% Page 4. Placeholder operands refer only to caller-supplied test material.
+\topic{TRUST AND MAIL}{Protect state and evidence}
+\aside{Provisioning}{The \source{docs/architecture/pq-enrollment.md}{enrollment guide} covers issuer checks and file permissions. Replace capitalized operands with your own test values.}%
+Give each station its own profile. Set \cmd{LINKWISE_PQ_STATE} to the absolute path of a private directory per station. Keep it separate from staged files. On Unix create it with mode \num{0700}.
+
+\subsection{Enroll and rotate deliberately}
+Run \cmd{linkwise pki pq-manifest FILE}. The authority checks the roster, generation, certificates and revocation list. Obtain its \num{SHA-256} of the exact output, final newline included, by an independent authenticated channel.
+\begin{terminal}
+\begin{verbatim}
+linkwise pki pq-enroll FILE SHA256
+linkwise pki check FILE
+\end{verbatim}
+\end{terminal}
+\aside{If a check fails}{Stop. Check time, pins, provider and revocation data. Never clear trust state or restore an older revocation list to get past a failure.}%
+Enroll once and keep the state. Approve the next generation before \cmd{linkwise pki pq-rotate FILE SHA256}. Each changed certificate needs a fresh key. Revoke lost keys. Restore only verified current backups.
+
+\subsection{Keep verifiable records}
+\aside{Private evidence}{Either proof may reveal plaintext. A receipt can include a reply. Keep the ordered messages for each direction. A signature cannot prove a person read a message.}%
+Save the latest strict receipt with \cmd{/receipt-proof PATH} and signed text with \cmd{/proof PATH}. Use new private files. Verify at the recipient and archive both directions before rotation.
+\begin{terminal}
+\begin{verbatim}
+linkwise pki verify-chat FILE PROOF
+linkwise pki archive-chat FILE PEER >archive.json
+\end{verbatim}
+\end{terminal}
+Choose a new archive path. Keep its \num{SHA-256} separately in an authenticated log for \source{docs/architecture/pq-proof-history.md}{historical verification}.
+
+\subsection{Handle mail separately}
+\aside{Local clients}{Loopback defaults are \num{2525} for SMTP and \num{1143} for IMAP. Keep mailboxes private. Back up the finished message history.}%
+Import queues MIME mail. Export a received message to a new path using its original \num{B2F} identifier.
+\begin{terminal}
+\begin{verbatim}
+linkwise mail import ./mailbox outgoing.eml
+linkwise mail export ./mailbox MESSAGE_ID >received.eml
+\end{verbatim}
+\end{terminal}
+Forward with \cmd{mail listen} and \cmd{mail exchange}. Protected mail uses version~\num{1} credentials for one recipient. Check both mailboxes before retrying.
+\end{document}
