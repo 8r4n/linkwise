@@ -37,6 +37,11 @@ assert.ok(wslGuide.includes(repository + "/blob/main/.github/workflows/rocky-wsl
 assert.ok(wslGuide.includes("(rocky-server.md#mail-access)"));
 const rockyGuide = await readFile(dist + "/install/rocky-server.md", "utf8");
 assert.ok(rockyGuide.includes(repository + "/blob/main/docs/architecture/station-integration-status.md"));
+assert.ok(rockyGuide.includes(repository + "/blob/main/packaging/README.md"));
+const chatGuide = await readFile(dist + "/install/encrypted-chat.md", "utf8");
+assert.ok(chatGuide.includes(repository + "/blob/main/docs/architecture/pq-enrollment.md"));
+assert.ok(chatGuide.includes(repository + "/blob/main/tools/test-pq-chat.md"));
+assert.ok(chatGuide.includes("pki capabilities"));
 for (const [source, output] of projectMedia) {
   assert.ok((await stat(dist + "/" + output)).size > 0, output);
   assert.equal((await stat(dist + "/" + output)).size, (await stat("../" + source)).size, output);

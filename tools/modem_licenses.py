@@ -72,6 +72,13 @@ def windows_file_notice(crate, directory):
     return f"Additional notice for {title}\n\n{notice.strip()}"
 
 
+def package_features(target):
+    """Match the opt-in chat capability to the native installer platform."""
+    if target.endswith(("-apple-darwin", "-unknown-linux-gnu")):
+        return "audio-device,experimental-pq-chat"
+    return "audio-device"
+
+
 def notices(cargo, target, features="audio-device"):
     metadata = json.loads(subprocess.check_output([
         cargo, "metadata", "--locked", "--format-version", "1",
@@ -92,6 +99,11 @@ def notices(cargo, target, features="audio-device"):
             if any(kind["kind"] != "dev" for kind in dep["dep_kinds"])
         )
 
+    strict = "experimental-pq-chat" in features.split(",")
+    if strict:
+        resolved = {p["name"] for p in metadata["packages"] if p["id"] in seen}
+        if not {"aws-lc-fips-sys", "aws-lc-rs", "rustls"} <= resolved:
+            raise ValueError(f"{target}: missing experimental chat provider dependencies")
     sections = ["Third-party notices for Linkwise modem\nTarget: " + target]
     for package in sorted(metadata["packages"], key=lambda p: (p["name"], p["version"])):
         if package["id"] not in seen or package["id"] == resolve["root"]:
@@ -116,7 +128,8 @@ def notices(cargo, target, features="audio-device"):
             files.add(fallback)
         texts = "\n\n".join(path.read_text(encoding="utf-8").strip() for path in sorted(files))
         sections.append(f'{name} ({package["license"]})\n\n{texts}')
-        if target.endswith("-windows-msvc"):
+        if strict or target.endswith("-windows-msvc"):
+            # These source-level attributions also apply on the Unix builds.
             extra = windows_file_notice(package["name"], directory)
             if extra:
                 sections.append(extra)
@@ -128,5 +141,5 @@ def notices(cargo, target, features="audio-device"):
 
 if __name__ == "__main__":
     for triple in TARGETS:
-        notices("cargo", triple)
+        notices("cargo", triple, package_features(triple))
         print(f"Reviewed dependency licenses: {triple}")

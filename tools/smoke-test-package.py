@@ -172,6 +172,10 @@ def smoke(package, version, station, rocky_bw500_profile=None):
     modem = binaries / f"linkwise-modemd{extension}"
     guides = tuple(docs / name for name in GUIDES)
     installed_files = (cli, modem, *guides)
+    if system != "Windows":
+        installed_files += tuple(docs / name for name in (
+            "encrypted-chat.md", "experimental-pq-chat.md", "pq-enrollment.md",
+            "pq-proof-history.md", "chat.md", "pki.md", "secure-transfer.md"))
     man_pages = ()
     if system == "Windows":
         installed_files += (binaries / "Configure-Winlink.ps1", docs / "Winlink-Quick-Start.md")
@@ -184,6 +188,9 @@ def smoke(package, version, station, rocky_bw500_profile=None):
     if rocky_bw500_profile is not None:
         installed_files += ROCKY_SERVICE_FILES
     mac_app = Path("/Applications/Linkwise Station.app")
+    mac_lib = Path("/usr/local/lib/linkwise")
+    if system == "Darwin" and (mac_lib.is_symlink() or mac_lib.exists()):
+        raise RuntimeError("Use a clean test host without an existing Linkwise module directory")
     if system == "Darwin" and mac_app.exists():
         raise RuntimeError("Use a clean test host without the Linkwise Station app")
     if (
@@ -203,6 +210,19 @@ def smoke(package, version, station, rocky_bw500_profile=None):
         verify_installed_man_pages(man_pages)
         if run(modem, "--version", capture=True).strip() != f"linkwise-modemd {version}":
             raise RuntimeError("The installed modem version does not match the package")
+        if system == "Darwin":
+            modules = tuple(mac_lib.glob("libaws_lc_fips_*_crypto.dylib"))
+            if len(modules) != 1 or modules[0].is_symlink() or not modules[0].is_file():
+                raise RuntimeError("Expected one bundled private crypto module")
+        features = json.loads(run(cli, "pki", "capabilities", capture=True))
+        bundled = system != "Windows"
+        if (features["experimental_pq_chat"] is not bundled
+                or features["encryption_default"] is not False
+                or features["strict_profile_requires_encryption"] is not bundled):
+            raise RuntimeError("Installed chat capabilities or defaults do not match the package")
+        if bundled:
+            run(sys.executable, "-B", Path(__file__).with_name("test-pq-chat.py"),
+                "--cli", cli, "--plain-only", timeout=90)
         run(cli, "--help")
         run(sys.executable, Path(__file__).with_name("test-modem-cli.py"), cli)
         run(modem, "--help")
@@ -218,6 +238,11 @@ def smoke(package, version, station, rocky_bw500_profile=None):
         if system == "Darwin":
             run("sudo", "-n", "rm", "-f", *installed_files)
             run("sudo", "-n", "rm", "-rf", mac_app)
+            # This directory was absent on entry. Only remove the test module.
+            for module in mac_lib.glob("libaws_lc_fips_*_crypto.dylib"):
+                run("sudo", "-n", "rm", "-f", module)
+            if mac_lib.is_dir():
+                run("sudo", "-n", "rmdir", mac_lib)
         if registered(*query) or (system == "Windows" and uninstall[0].is_file()):
             run(*uninstall)
 

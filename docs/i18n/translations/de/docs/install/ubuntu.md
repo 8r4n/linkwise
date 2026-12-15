@@ -2,14 +2,15 @@
 
 Linkwise bietet ein bidirektionales Softwaremodem, Stationsdiagnosen und lokale Simulationen. Siehe Station Setup für Audioführung und Sendeeinstellungen.
 
-Der Vorschau-Installer enthält `secure-transfer` nicht. Dateiübertragung mit gzip/SHA-256, gemeinsame PKI, geschützter Chat und Mail sowie QSL-Zertifikatkarten erfordern einen Build aus dem Quellcode. Der [PKI-Leitfaden](../../../../../../rust/docs/pki.md) beschreibt Einrichtung und hybriden Chat.
+Das aktuelle Installationspaket enthält einen [optional verschlüsselten Chat](../../../../../../docs/install/encrypted-chat.md) für private Tests ohne Funkhardware. Die Verschlüsselung ist standardmäßig deaktiviert. Prüfen Sie die installierte Version mit `linkwise pki capabilities`, bevor Sie einmalige Testidentitäten registrieren. Ältere Pakete enthalten diese experimentelle Funktion möglicherweise nicht.
 
 ## Installieren oder aktualisieren
 
 Ermitteln Sie mit `dpkg --print-architecture` Ihre Architektur. Führen Sie die Befehle im Downloadverzeichnis aus und setzen Sie den Namen des passenden Pakets ein.
 
 ```sh
-sudo apt install ./linkwise-modem_0.1.0_arm64.deb
+sudo apt install ./linkwise-modem_0.1.1_arm64.deb
+linkwise pki capabilities
 linkwise-modemd --version
 linkwise-modemd --simulate
 ```

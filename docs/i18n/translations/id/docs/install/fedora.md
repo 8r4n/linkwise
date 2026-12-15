@@ -2,14 +2,15 @@
 
 Linkwise menyediakan modem perangkat lunak dua arah, diagnostik stasiun, dan simulasi lokal. Lihat Station Setup untuk jalur audio dan pengaturan transmisi.
 
-Penginstal pratinjau tidak menyertakan `secure-transfer`. Kompilasi sumber untuk transfer gzip/SHA-256, PKI bersama, obrolan dan surel terlindungi, serta kartu QSL berisi sertifikat. [Panduan PKI](../../../../../../rust/docs/pki.md) menjelaskan konfigurasi dan obrolan hibrida.
+Penginstal saat ini menyertakan [obrolan dengan enkripsi opsional](../../../../../../docs/install/encrypted-chat.md) untuk pengujian privat yang hanya menggunakan perangkat lunak. Secara bawaan, enkripsi tidak aktif. Periksa versi yang terpasang dengan `linkwise pki capabilities` sebelum mendaftarkan identitas uji sekali pakai. Paket lama mungkin belum menyertakan fitur eksperimental ini.
 
 ## Instal atau perbarui
 
 Jalankan `uname -m` untuk mengetahui arsitektur. Jalankan perintah berikut di direktori unduhan dan ganti nama berkas dengan nama paket yang sesuai.
 
 ```sh
-sudo dnf install ./linkwise-modem-0.1.0-1.aarch64.rpm
+sudo dnf install ./linkwise-modem-0.1.1-1.aarch64.rpm
+linkwise pki capabilities
 linkwise-modemd --version
 linkwise-modemd --simulate
 ```

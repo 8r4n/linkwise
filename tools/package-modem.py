@@ -14,11 +14,19 @@ import tempfile
 from urllib.parse import quote, unquote, urlsplit
 import xml.etree.ElementTree as ET
 
-from modem_licenses import notices
+from modem_licenses import notices, package_features
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE_ID = "io.github.8r4n.linkwise.modem"
 PROGRAMS = ("linkwise", "linkwise-modemd")
+MAC_RPATH = "@executable_path/../lib/linkwise"
+CHAT_GUIDES = (
+    "docs/install/encrypted-chat.md",
+    "docs/architecture/experimental-pq-chat.md",
+    "docs/architecture/pq-enrollment.md",
+    "docs/architecture/pq-proof-history.md",
+    "rust/docs/chat.md", "rust/docs/pki.md", "rust/docs/secure-transfer.md",
+)
 FORMATS = {"Darwin": ("pkg",), "Windows": ("exe",), "Linux": ("deb", "rpm")}
 ARCHITECTURES = {
     "arm64": ("arm64", "aarch64", "arm64"),
@@ -39,6 +47,8 @@ def stage_guides(docs, guide, extra_guides):
     }
     if guide == "windows":
         guides[ROOT / "docs/install/winlink-quick-start.md"] = "Winlink-Quick-Start.md"
+    else:
+        guides.update({ROOT / path: Path(path).name for path in CHAT_GUIDES})
     guides.update({ROOT / "rust/docs" / name: name for name in extra_guides})
 
     for source, name in guides.items():
@@ -71,7 +81,19 @@ def stage(binaries, docs, binary_dir, suffix, guide, third_party, extra_guides=(
     stage_guides(docs, guide, extra_guides)
     shutil.copyfile(ROOT / "LICENSE", docs / "LICENSE")
     (docs / "LICENSE").chmod(0o644)
-    (docs / "THIRD-PARTY-NOTICES.txt").write_text(third_party, encoding="utf-8")
+    notices_file = docs / "THIRD-PARTY-NOTICES.txt"
+    notices_file.write_text(third_party, encoding="utf-8")
+    notices_file.chmod(0o644)
+
+
+def check_chat(cli):
+    # Resolve the staged provider without help from the build environment.
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("DYLD_", "LD_"))}
+    info = json.loads(run(cli, "pki", "capabilities", capture=True, env=env))
+    if (info.get("experimental_pq_chat") is not True
+            or info.get("encryption_default") is not False
+            or info.get("strict_profile_requires_encryption") is not True):
+        raise ValueError("staged CLI lacks the expected opt-in encrypted chat policy")
 
 
 def stage_man_pages(directory, *, compress=False):
@@ -98,6 +120,7 @@ def build_deb(work, binary_dir, version, architecture, output, third_party):
     debian = work / "debian"
     payload = debian / "linkwise-modem"
     stage(payload / "usr/bin", payload / "usr/share/doc/linkwise-modem", binary_dir, "", "ubuntu", third_party)
+    check_chat(payload / "usr/bin/linkwise")
     stage_man_pages(payload / "usr/share/man", compress=True)
     stage_linux_units(payload)
     (debian / "control").write_text(
@@ -155,9 +178,10 @@ def build_rpm(work, binary_dir, version, architecture, output, third_party, rele
     full = release == "3.rockyfull"
     mail = full or release == "1.rockymail"
     docs = payload / "usr/share/doc/linkwise-modem"
-    extra_guides = ("chat.md", "pki.md", "secure-transfer.md", "modem-demo.md") if full else ()
+    extra_guides = ("modem-demo.md",) if full else ()
     stage(payload / "usr/bin", docs, binary_dir, "", "rocky-server" if mail else "fedora",
           third_party, extra_guides)
+    check_chat(payload / "usr/bin/linkwise")
     stage_man_pages(payload / "usr/share/man")
     stage_linux_units(payload)
     if full:
@@ -177,12 +201,51 @@ def build_rpm(work, binary_dir, version, architecture, output, third_party, rele
     shutil.copyfile(next((work / "RPMS" / architecture).glob("*.rpm")), output)
 
 
-def build_pkg(work, binary_dir, version, architecture, output, identity, application_identity, third_party):
+def mac_provider(cli, messages):
+    """Use this build's reported native link directory, never a stale dylib glob."""
+    libraries = run("otool", "-L", cli, capture=True)
+    names = re.findall(r"^\s+@rpath/(libaws_lc_fips_[A-Za-z0-9_]+_crypto\.dylib)\s",
+                       libraries, re.MULTILINE)
+    if len(names) != 1:
+        raise ValueError("expected one @rpath AWS-LC provider in the packaged CLI")
+    paths = re.findall(r"^\s*path (.+?) \(offset \d+\)", run("otool", "-l", cli, capture=True),
+                       re.MULTILINE)
+    if paths != [MAC_RPATH]:
+        raise ValueError(f"unexpected CLI runtime search paths: {paths}")
+    candidates = set()
+    for line in messages.splitlines():
+        item = json.loads(line)
+        if (item["reason"] == "build-script-executed"
+                and "#aws-lc-fips-sys@" in item["package_id"]):
+            for entry in item["linked_paths"]:
+                if entry.startswith("native="):
+                    path = Path(entry[7:]) / names[0]
+                    if path.is_file():
+                        candidates.add(path)
+    if len(candidates) != 1:
+        raise ValueError("expected one matching AWS-LC dylib in the Cargo build outputs")
+    return candidates.pop()
+
+
+def build_pkg(work, binary_dir, version, architecture, output, identity, application_identity,
+              third_party, provider):
     payload = work / "payload"
     stage(
         payload / "usr/local/bin", payload / "usr/local/share/doc/linkwise-modem",
         binary_dir, "", "macos", third_party,
     )
+    private = payload / "usr/local/lib/linkwise" / provider.name
+    private.parent.mkdir(parents=True)
+    shutil.copyfile(provider, private)
+    private.chmod(0o755)
+    # Developer ID builds sign the provider and its consumer with the same
+    # identity. Development builds use explicit ad hoc signatures.
+    cli = payload / "usr/local/bin/linkwise"
+    signing = ("--options", "runtime", "--timestamp") if application_identity else ()
+    for path in (private, cli):
+        run("codesign", "--force", *signing, "--sign", application_identity or "-", path)
+        run("codesign", "--verify", "--strict", path)
+    check_chat(cli)
     stage_man_pages(payload / "usr/local/share/man")
     macos = ROOT / "packaging/macos"
     app = payload / "Applications/Linkwise Station.app"
@@ -203,7 +266,6 @@ def build_pkg(work, binary_dir, version, architecture, output, identity, applica
                 "--sign", application_identity)
         for item in (executables / "linkwise-modemd", payload / "usr/local/bin/linkwise-modemd", app):
             run(*sign, "--entitlements", macos / "Station.entitlements", item)
-        run(*sign, payload / "usr/local/bin/linkwise")
         run("codesign", "--verify", "--deep", "--strict", app)
     component = work / "linkwise-modem-component.pkg"
     run(
@@ -297,7 +359,7 @@ def main():
     version = next(item["version"] for item in metadata["packages"] if item["name"] == "linkwise")
     if not re.fullmatch(r"\d+\.\d+\.\d+", version):
         parser.error(f"expected a three-part numeric Cargo version, got {version}")
-    features = "audio-device"
+    features = package_features(target)
     programs = PROGRAMS
     if args.mail_tls or args.full:
         features += ",rocky-mail-tls"
@@ -317,11 +379,22 @@ def main():
             build_env["CARGO_ENCODED_RUSTFLAGS"] = "\x1f".join(
                 flag for flag in (encoded, "-C", "target-feature=+crt-static") if flag
             )
-    run(
-        args.cargo, "build", "--locked", "--release", "--target", target, "--manifest-path", cargo_manifest,
-        "--features", features, *(arg for program in programs for arg in ("--bin", program)),
-        env=build_env,
-    )
+    else:
+        # Package the locked provider sources instead of probing a build-host
+        # installation. Linux embeds the provider, macOS loads a private dylib.
+        build_env["AWS_LC_FIPS_SYS_USE_SYSTEM"] = "0"
+        build_env["AWS_LC_FIPS_SYS_STATIC"] = "0" if system == "Darwin" else "1"
+    common = ("--locked", "--release", "--target", target, "--manifest-path", cargo_manifest)
+    if system == "Darwin":
+        # Keep the daemon inside the station app independent of the CLI dylib.
+        run(args.cargo, "build", *common, "--features", "audio-device", "--bin",
+            "linkwise-modemd", env=build_env)
+        messages = run(args.cargo, "rustc", *common, "--features", features, "--bin",
+                       "linkwise", "--message-format=json-render-diagnostics", "--", "-C",
+                       f"link-arg=-Wl,-rpath,{MAC_RPATH}", capture=True, env=build_env)
+    else:
+        run(args.cargo, "build", *common, "--features", features,
+            *(arg for program in programs for arg in ("--bin", program)), env=build_env)
     binary_dir = Path(metadata["target_directory"]) / target / "release"
     suffix = ".exe" if system == "Windows" else ""
     reported = run(binary_dir / ("linkwise-modemd" + suffix), "--version", capture=True).strip()
@@ -347,7 +420,10 @@ def main():
         elif args.format == "rpm":
             build_rpm(work, binary_dir, version, rpm_arch, output, third_party, rpm_release)
         elif args.format == "pkg":
-            build_pkg(work, binary_dir, version, architecture, output, args.macos_installer_identity, args.macos_application_identity, third_party)
+            provider = mac_provider(binary_dir / "linkwise", messages)
+            build_pkg(work, binary_dir, version, architecture, output,
+                      args.macos_installer_identity, args.macos_application_identity,
+                      third_party, provider)
         else:
             build_exe(work, binary_dir, version, windows_arch, output, args.iscc, args.windows_signing_thumbprint, third_party)
         if args.format == "pkg" and args.macos_notary_profile:

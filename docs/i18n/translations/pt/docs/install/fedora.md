@@ -2,14 +2,15 @@
 
 O Linkwise fornece um modem de software bidirecional, diagnóstico de estação e simulações locais. Consulte Station Setup para roteamento de áudio e ajustes de transmissão.
 
-O instalador de prévia omite `secure-transfer`. Compile o código-fonte para transferir arquivos com gzip/SHA-256, compartilhar PKI, proteger conversa e correio e gerar cartões QSL de certificados. O [guia PKI](../../../../../../rust/docs/pki.md) descreve a configuração e a conversa híbrida.
+O instalador atual inclui [chat com criptografia opcional](../../../../../../docs/install/encrypted-chat.md) para testes privados apenas com software. A criptografia vem desativada por padrão. Antes de cadastrar identidades de teste descartáveis, verifique a versão instalada com `linkwise pki capabilities`. Pacotes antigos podem não incluir esse recurso experimental.
 
 ## Instalar ou atualizar
 
 Execute `uname -m` para identificar sua arquitetura. No diretório do download, execute os comandos substituindo o nome do arquivo pelo do pacote correspondente.
 
 ```sh
-sudo dnf install ./linkwise-modem-0.1.0-1.aarch64.rpm
+sudo dnf install ./linkwise-modem-0.1.1-1.aarch64.rpm
+linkwise pki capabilities
 linkwise-modemd --version
 linkwise-modemd --simulate
 ```
