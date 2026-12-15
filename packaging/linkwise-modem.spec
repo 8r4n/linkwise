@@ -37,6 +37,9 @@ install -Dm644 "%{_topdir}/payload/usr/lib/systemd/user/linkwise-modem.service" 
 mkdir -p "%{buildroot}%{_docdir}"
 cp -a "%{_topdir}/payload/usr/share/doc/linkwise-modem" "%{buildroot}%{_docdir}/"
 install -Dm644 "%{_topdir}/payload/usr/share/man/man1/linkwise.1" "%{buildroot}%{_mandir}/man1/linkwise.1"
+install -Dm644 "%{_topdir}/payload/usr/share/man/man1/linkwise-chat.1" "%{buildroot}%{_mandir}/man1/linkwise-chat.1"
+install -Dm644 "%{_topdir}/payload/usr/share/man/man1/linkwise-mail.1" "%{buildroot}%{_mandir}/man1/linkwise-mail.1"
+install -Dm644 "%{_topdir}/payload/usr/share/man/man1/linkwise-pki.1" "%{buildroot}%{_mandir}/man1/linkwise-pki.1"
 install -Dm644 "%{_topdir}/payload/usr/share/man/man8/linkwise-modemd.8" "%{buildroot}%{_mandir}/man8/linkwise-modemd.8"
 install -Dm644 "%{_topdir}/payload/usr/share/man/man5/linkwise-station.5" "%{buildroot}%{_mandir}/man5/linkwise-station.5"
 
@@ -130,6 +133,9 @@ fi
 %license %{_docdir}/linkwise-modem/THIRD-PARTY-NOTICES.txt
 %doc %{_docdir}/linkwise-modem/*.md
 %{_mandir}/man1/linkwise.1*
+%{_mandir}/man1/linkwise-chat.1*
+%{_mandir}/man1/linkwise-mail.1*
+%{_mandir}/man1/linkwise-pki.1*
 %{_mandir}/man8/linkwise-modemd.8*
 %{_mandir}/man5/linkwise-station.5*
 %{_unitdir}/linkwise-modem.service

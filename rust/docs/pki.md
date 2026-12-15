@@ -1,12 +1,49 @@
 # Station identity for chat and radio mail
 
-A Linkwise station can use one X.509 profile to authenticate connected BW500
-chat and sign radio email. Signed mode is the default when you pass
-`--pki`. Encrypted mode adds confidentiality and keeps the same signature
-checks. Protected chat requires Linkwise at both ends. Protected mail can
-travel through the existing B2F exchange as an opaque attachment.
+**Encryption is off by default.** The station profile determines which
+credentials and protocols a client may use. `linkwise pki capabilities`
+reports the installed build policy. On Unix see `man linkwise-pki` for
+command arguments, output and exit status.
+
+| Station profile | Chat behavior with `--pki FILE` | Other uses |
+| --- | --- | --- |
+| Version 1, ECDSA P-256 | Signs readable messages unless encryption is requested or required by policy. | Protected mail and public QSL certificate exchange. |
+| Version 2, ML-DSA-65 | Requires encrypted native chat on both endpoints, even without `--encrypt`. | Dedicated virtual bench credentials only. |
+
+Both profiles require Linkwise at each end of a protected chat. Keep
+the issuer key offline. Use only trusted local profiles and files.
+A version 1 mail profile can select an external OpenSSL executable.
+
+## Version 2 strict native chat
+
+The [preview installers](../../docs/install/encrypted-chat.md) include
+`experimental-pq-chat`. Use disposable identities on isolated virtual
+links with radio hardware disconnected. Follow the [profile requirements](../../docs/architecture/experimental-pq-chat.md)
+and [offline enrollment procedure](../../docs/architecture/pq-enrollment.md)
+before starting either terminal. Strict chat combines P-256 and ML-KEM-768
+key agreement with ML-DSA-65 signatures. This experiment carries no
+production approval or validation claim.
+
+1. Create a private, absolute `LINKWISE_PQ_STATE` directory for each
+   station. Keep it separate from staged credentials. Set this variable
+   in the station launcher. Its presence blocks ordinary and version 1
+   native chat.
+2. Run `linkwise pki pq-manifest FILE`. An independent authority must
+   verify the current certificates, roster, generation and revocation
+   list and authenticate the full SHA-256 of the exact output bytes.
+3. Run `linkwise pki pq-enroll FILE SHA256` once, then
+   `linkwise pki check FILE`. Opening an enrolled profile can persist a
+   newer authenticated revocation list even when a later check fails.
+4. Before planned rotation, save [proofs and verifier archives](../../docs/architecture/pq-proof-history.md).
+   Obtain new approval for exactly the next generation and use
+   `linkwise pki pq-rotate NEW_FILE NEW_SHA256`. Keep the current state
+   through upgrades and recovery. Never clear it to bypass a rejection.
 
 ## Build and provision
+
+The sections below describe version 1 profiles. Their chat protocol
+uses version 2 messages. Protected mail can travel through the existing
+B2F exchange as an opaque attachment.
 
 Build with `--features secure-transfer` (also enable `audio-device` for
 hardware audio). The signing and verification provider must report AWS-LC
@@ -121,8 +158,11 @@ Use the same secure-transfer build and station profile as chat and radio
 mail. The card confirms a contact and carries the sender's public signing
 and mail-encryption certificate chains. The signing certificate also
 authenticates the peer in encrypted chat. The QR holds the chains and a
-signature binding them to the sender and intended recipient. Private keys
-stay on the sender's computer.
+signature binding them to the sender and intended recipient. The printed
+contact details are outside the signature. This command cannot print a
+private key backup. The repository's separate [identity card printer](../../docs/print/README.md)
+can prepare an encrypted recovery card for one key. Keep that card
+private. It cannot restore enrollment or authorize a new generation.
 
 ~~~sh
 linkwise qsl card station-pki.json BB2BB qsl-BB2BB.pdf \
@@ -287,7 +327,7 @@ marker. Protected chat text shares the modem's 4,096-byte queued-record
 limit. Radio mail uses the context `linkwise/mail/1` and places the signed
 envelope in the B2F attachment `linkwise-pki-v1.bin`.
 
-Encrypted chat uses TLS 1.3 with ephemeral P-256 ECDHE and
+By default, encrypted version 1 chat uses TLS 1.3 with ephemeral P-256 ECDHE and
 `TLS_AES_256_GCM_SHA384`. The channel authenticates both pinned signing
 certificates. Resumption and 0-RTT are disabled. A later compromise of
 the signing key does not decrypt a recorded chat if the session keys
@@ -303,6 +343,9 @@ key. The dedicated gzip/SHA-256 encrypted
 [file transfer](chat.md#transfer-a-file) uses its own TLS configuration.
 
 ### Require hybrid post-quantum chat
+
+This version 1 option adds hybrid key agreement to ECDSA authentication.
+For the packaged ML-DSA-65 profile, follow [version 2 enrollment](#version-2-strict-native-chat).
 
 Build with `--features pqc-chat` against OpenSSL 3.5.9 and install its
 FIPS provider according to the [CMVP #5586 security policy][openssl-fips].

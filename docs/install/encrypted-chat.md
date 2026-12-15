@@ -48,6 +48,10 @@ or different result means you should stop the strict test and check
 the package. This check reports build capabilities. It cannot establish
 that a particular call was encrypted.
 
+On Unix, `man linkwise-pki` covers each local command, its arguments
+and errors. The [station identity guide](../../rust/docs/pki.md) compares
+the profile versions and describes signing, protected mail and QSL cards.
+
 ## Choose the mode
 
 | Command | Behavior |
@@ -61,8 +65,8 @@ a post-quantum identity. Choose the [strict version 2 profile](../architecture/e
 with `chat_key_exchange` set to `p256_mlkem768_mldsa65` at **both**
 ends. This opt-in selects native chat protocol v3. Neither endpoint can
 fall back to a plain connection. Keep `LINKWISE_PQ_STATE` scoped to
-the strict bench terminals. A configured strict shell rejects plain
-native chat.
+the strict bench terminals. A configured strict shell rejects both plain
+and version 1 native chat.
 
 ## Try both roles without a modem
 
@@ -132,10 +136,21 @@ acceptance. It cannot show that a person read the line.
 
 ## Stop, update or recover
 
-Save any needed [message or receipt proofs](../architecture/pq-proof-history.md)
-privately. They can contain readable text. Use `/disconnect`, wait for
-idle, then `/quit` at both ends. Preserve any unsent draft privately before
-quitting. Check with the peer before retrying an unconfirmed message.
+Save the latest verified incoming message with `/proof PATH` and the
+latest peer acknowledgment with `/receipt-proof PATH`. Use separate new
+files in a private directory. A receipt may include a reply. Both proofs
+and verification output can reveal readable text. Use `/disconnect`, wait
+for idle, then `/quit` at both ends. Preserve any unsent draft privately
+before quitting. Check with the peer before retrying an unconfirmed message.
+
+At the receiving station, use `linkwise pki verify-chat FILE PROOF` with
+the current profile. Before a planned key change, save the output of
+`linkwise pki archive-chat FILE PEER` for each sender and direction.
+Keep the exact archive digest in a separate authenticated log. Later,
+`linkwise pki verify-chat-history ARCHIVE SHA256 PROOF` can check the
+signature against those pinned certificates without old private keys.
+It cannot establish the signing time or historical revocation status.
+See [proof retention](../architecture/pq-proof-history.md) for the limits.
 
 For an update, protect the current trust state, credentials and approvals
 separately from the installer. Verify the new package and repeat the
@@ -143,4 +158,10 @@ capability and profile checks at both ends. If you restore an earlier
 binary, keep the current trust state and protection policy. Leave the
 session stopped if either client cannot enforce them. Never clear the
 state, revert a revocation list or switch to plain chat to recover a
-failed strict session. Use the enrollment guide for key rotation or loss.
+failed strict session.
+
+For a credential change, stage the next generation, authenticate its new
+manifest independently, then run `linkwise pki pq-rotate NEW_FILE NEW_SHA256`
+and `linkwise pki check NEW_FILE`. Coordinate both endpoints before resuming.
+Follow the [recovery procedure](../architecture/pq-enrollment.md) for lost
+keys, a compromised issuer or damaged state.

@@ -26,15 +26,20 @@ APT 会安装所需系统库。更新时使用同一安装命令，但指定新�
 桌面台站将配置保存到 `~/.config/linkwise/station.json`，然后运行以下命令。
 
 ```sh
+linkwise-modemd --check-config "$HOME/.config/linkwise/station.json"
+linkwise-modemd --check-station "$HOME/.config/linkwise/station.json"
 systemctl --user enable --now linkwise-modem.service
-journalctl --user -u linkwise-modem.service
+journalctl --user -u linkwise-modem.service -n 50
 ```
 
 专用台站在 `/etc/linkwise` 下保存由管理员拥有的配置和配置文件。服务必须能够读取文件，并通过 ALSA 直接访问指定的输入和输出设备。每组设备和端口只能由一个服务使用。
 
+> 系统服务仅用于接收诊断，请省略 `bandwidth`。双向通信请使用用户服务。详见 [#166](https://github.com/8r4n/linkwise/issues/166)
+
 ```sh
+linkwise-modemd --check-config /etc/linkwise/station.json
 sudo systemctl enable --now linkwise-modem.service
-sudo journalctl -u linkwise-modem.service
+sudo journalctl -u linkwise-modem.service -n 50
 ```
 
 设置 `bandwidth` 后，调制解调器在 IPv4 回环地址打开控制和数据端口。未设置时，控制端口以 JSON 提供接收诊断。使用 `nc 127.0.0.1 8300` 读取。

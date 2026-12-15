@@ -1,0 +1,262 @@
+.TH LINKWISE-MAIL 1 "2026-12-15" "Linkwise" "User Commands"
+.nh
+.ad l
+.SH NAME
+linkwise-mail \- queue and exchange B2F mail or attach a local mail client
+.SH SYNOPSIS
+.B linkwise mail queue
+.RI [ "\-\-pki file [\-\-encrypt]" ]
+.I mailbox envelope
+.br
+.B linkwise mail import
+.RI [ "\-\-pki file [\-\-encrypt]" ]
+.I mailbox input
+.br
+.B linkwise mail export
+.RI [ "\-\-pki file [\-\-encrypt]" ]
+.I mailbox message-id
+.br
+.B linkwise mail submit \-\-pki
+.I file mailbox recipient
+.br
+.B linkwise mail smtp
+.I mailbox callsign
+.RI [ "port [\-\-tls cert key | \-\-starttls cert key]" ]
+.br
+.B linkwise mail imap
+.I mailbox
+.RI [ "port [\-\-tls cert key]" ]
+.br
+.B linkwise mail
+.RI { exchange | listen }
+.I mailbox local peer
+.RI [ "command-port data-port" ]
+
+.SH DESCRIPTION
+Use
+.B linkwise mail
+with a private directory on a local filesystem.
+The command after
+.B mail
+chooses whether to convert a message, serve a local mail application,
+or contact a peer through a running modem.
+A successful queue operation records a local message only.
+Peer forwarding does not by itself deliver mail to an Internet gateway.
+.PP
+For optional PKI operations, put
+.B \-\-pki
+and the profile immediately after the subcommand, then
+.B \-\-encrypt
+when applicable, before the mailbox.
+Use the shared signing and mail profile. Strict chat identities have a different purpose.
+Use disposable data on an isolated bench for protected tests.
+.SH LOCAL MESSAGES
+.TP
+.B mail queue
+Queue a Winlink B2F envelope of up to 1 MiB in a private mailbox directory.
+Use a local filesystem with hard-link support.
+.TP
+.B mail import, mail export
+Import an RFC 5322/MIME file into the transmit queue with
+.BR "mail import" .
+Export a received message as MIME to standard output with
+.BR "mail export" ,
+using its B2F message ID as the final operand.
+For import, use one callsign@winlink.org address each in From and To.
+Omit Cc and Bcc. Include a text body the MIME parser can extract and
+give each attachment a filename. Import assigns a new 12-character
+B2F ID independent of the Internet Message-ID.
+.TP
+.B "Protected radio mail"
+Pass
+.B "\-\-pki FILE"
+to mail queue, import, or export to use the shared station profile.
+Protected mail supports one recipient and covers the content and attachments.
+Add
+.B \-\-encrypt
+to encrypt on import or queue, or require encrypted input on export.
+If the profile sets
+.B require_encryption
+for this peer, both requirements apply even without
+.BR \-\-encrypt .
+Outer routing fields remain visible.
+Exchange and listen forward the protected envelope through the usual queue.
+.TP
+.B mail submit
+Read a MIME message from standard input. Verify the From address against
+the station profile and the To address against RECIPIENT, which must be
+the single callsign@winlink.org destination. Sign and encrypt the message
+before it enters the B2F outbox. Requires secure-transfer support and a
+trusted encryption certificate for the recipient.
+.PP
+For queue, import and export, supply real paths or a message ID.
+Only submit reads MIME from standard input.
+Use shell redirection to save an export and check the exit status before
+using the file. Signed export reports the verified sender on standard error.
+.PP
+The B2F envelope limit is 1 MiB including headers and attachments.
+An imported MIME file can be larger, but must fit after conversion.
+The importer reads at most 2 MiB plus a byte. Allow space for additional
+signature and encryption material. Protected mail needs a
+.B secure-transfer
+build. CMS encryption needs the absolute path to an OpenSSL executable,
+its configuration file, the FIPS and base providers, permission to use
+mail and suitable encryption credentials. See
+.I rust/docs/pki.md
+for the profile fields.
+Chat capabilities alone cannot establish mail support.
+.SH MAIL CLIENTS
+.TP
+.B mail smtp
+Accept local SMTP submissions and queue them for B2F peer-to-peer forwarding.
+The listener defaults to IPv4 loopback on port 2525.
+Set
+.B LINKWISE_SMTP_BIND
+to override the bind address.
+With TLS support in the build, append
+.B PORT \-\-tls CERT.pem KEY.pem
+for implicit TLS or
+.B PORT \-\-starttls CERT.pem KEY.pem
+for SMTP STARTTLS.
+Set both
+.B LINKWISE_SMTP_USER
+and
+.B LINKWISE_SMTP_PASSWORD
+to require SMTP authentication over TLS.
+Non-loopback listeners require TLS and authentication.
+The authenticated account can submit only as the configured station.
+.TP
+.B mail imap
+Expose the Inbox and the Sent archive over IMAP.
+Clients can set or clear the persistent read flag with
+.B STORE
+or
+.BR "UID STORE" .
+EXAMINE opens either mailbox in read-only mode.
+The listener defaults to IPv4 loopback on port 1143.
+Set
+.B LINKWISE_IMAP_BIND
+to override the bind address.
+With TLS support in the build, append
+.B PORT \-\-tls CERT.pem KEY.pem
+to use implicit TLS.
+Local connections are automatically authenticated by default.
+Set both
+.B LINKWISE_IMAP_USER
+and
+.B LINKWISE_IMAP_PASSWORD
+to require IMAP LOGIN over TLS.
+Non-loopback listeners require TLS and authentication.
+Select the inbox or poll with NOOP to discover newly received mail.
+Inbox UIDs persist across listener restarts.
+Keep the
+.B imap-inbox
+metadata directory with the mailbox when making a backup.
+IMAP clients can fetch complete messages or individual MIME sections.
+Sent copies saved with APPEND retain their UIDs across restarts.
+The Sent archive is capped at 64 MiB and is stored under
+.B imap-sent
+in the mailbox directory.
+Saving a Sent copy has no effect on the transmit queue.
+.PP
+The two bind settings must be literal IPv4 or IPv6 addresses. Bind only to loopback
+unless authenticated remote access is specifically intended.
+Other processes with local access may reach a loopback listener.
+Treat the user and password variables as secrets and scope them to
+the listener process. Specify both or neither for each service.
+Supply a nonzero numeric port before the TLS flag.
+The mail listeners need
+.B mail-tls
+or Linux
+.B rocky-mail-tls
+for TLS. The experimental chat feature does not enable these flags.
+TLS on the mail client connection does not protect a stored message or
+a later modem exchange.
+.SH PEER FORWARDING
+.TP
+.B mail exchange, mail listen
+Call a peer or listen for a specified peer through the local modem.
+Exchange queued and incoming B2F messages in one session.
+The default loopback command and data ports are 8300 and 8301.
+Supply both port overrides together.
+Run one exchange at a time per mailbox.
+Incoming envelopes are stored under
+.B inbox
+using the lowercase hexadecimal encoding of the message ID as the filename,
+with a
+.B .b2f
+suffix.
+Success requires B2F termination and a modem disconnection notice.
+.PP
+Use reciprocal local and peer callsigns of 1 to 12 ASCII letters,
+digits or hyphens. Lowercase letters are converted to uppercase.
+One side listens and the other calls. Use two distinct nonzero ports
+from 1 to 65535 on IPv4 loopback. Host attachment has a five-second
+timeout. Compressed exchange data is bounded at 2 MiB per message.
+.SH FILES
+.TP
+.I MAILBOX/outbox
+Pending B2F envelopes. Keep a backup before moving a mailbox.
+.TP
+.I MAILBOX/inbox
+Received envelopes. Use the original ID for export, not the encoded
+filename. Use the same private mailbox path for the local listeners.
+.TP
+.I MAILBOX/finished
+Confirmed or rejected message IDs. Finalization removes the queued copy.
+Keep this history to prevent the same ID being offered again.
+A rejection ends the offer without confirming delivery.
+.TP
+.IR MAILBOX/imap-inbox ", " MAILBOX/imap-sent
+Persistent IMAP metadata and local copies. Stop writers before backup.
+.SH EXAMPLES
+.SS Local conversion
+Use a new working directory. This creates a local message and places
+it in the outbox. The example makes no network connection.
+.EX
+umask 077
+printf '%s\en' 'From: AA1AA@winlink.org' \e
+  'To: BB2BB@winlink.org' 'Subject: Local test' '' \e
+  'Test message' >outgoing.eml
+linkwise mail import ./mailbox outgoing.eml
+.EE
+Export a separate message already received in the inbox.
+Replace TEST123 with its actual ID.
+.EX
+linkwise mail export ./mailbox TEST123 >received.eml
+.EE
+.SS Local applications
+In separate terminals on a trusted host, connect the mail client
+to 127.0.0.1 using SMTP port 2525 and IMAP port 1143.
+The unprotected examples use no passwords.
+.EX
+linkwise mail smtp ./mailbox AA1AA
+linkwise mail imap ./mailbox
+.EE
+.SS Two isolated software modems
+Run the first line at BB2BB and the next two at AA1AA. The two modem
+instances have different local host ports. Use separate mailbox paths.
+.EX
+linkwise mail listen ./b BB2BB AA1AA 18300 18301
+linkwise mail queue ./a message.b2f
+linkwise mail exchange ./a AA1AA BB2BB 8300 8301
+.EE
+.SS Protected submission
+The MIME headers must name the enrolled sender and the single recipient.
+.EX
+linkwise mail submit \-\-pki mail.json ./a \e
+  BB2BB@winlink.org <message.eml
+.EE
+.SH DIAGNOSTICS
+A nonzero exit can indicate a malformed envelope, a duplicate ID,
+an untrusted certificate, a feature omitted at build time, or an
+interrupted exchange. Inspect the mailbox and the peer's state before
+resubmitting. An interrupted call can leave delivery unconfirmed.
+See
+.BR linkwise (1)
+for exit codes. Protect both the mailbox and any exported plaintext.
+.SH SEE ALSO
+.BR linkwise (1),
+.BR linkwise-pki (1),
+.BR linkwise-modemd (8),
+.BR linkwise-station (5)

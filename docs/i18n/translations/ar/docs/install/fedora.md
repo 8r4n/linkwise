@@ -26,15 +26,20 @@ linkwise-modemd --simulate
 لمحطة سطح المكتب، احفظ الإعداد في `~/.config/linkwise/station.json` ثم نفّذ الأوامر التالية.
 
 ```sh
+linkwise-modemd --check-config "$HOME/.config/linkwise/station.json"
+linkwise-modemd --check-station "$HOME/.config/linkwise/station.json"
 systemctl --user enable --now linkwise-modem.service
-journalctl --user -u linkwise-modem.service
+journalctl --user -u linkwise-modem.service -n 50
 ```
 
 للمحطة المخصصة ضع ملفات الإعداد والقياس المملوكة للمسؤول في `/etc/linkwise`. تحتاج الخدمة إلى قراءتها والوصول مباشرة إلى مدخل ومخرج ALSA المحددين. استخدم خدمة واحدة لكل مجموعة أجهزة ومنافذ.
 
+> استخدم خدمة النظام للتشخيص في وضع الاستقبال فقط واحذف `bandwidth`. للتشغيل في الاتجاهين استخدم خدمة المستخدم. تابع [#166](https://github.com/8r4n/linkwise/issues/166)
+
 ```sh
+linkwise-modemd --check-config /etc/linkwise/station.json
 sudo systemctl enable --now linkwise-modem.service
-sudo journalctl -u linkwise-modem.service
+sudo journalctl -u linkwise-modem.service -n 50
 ```
 
 عند تحديد `bandwidth` يفتح المودم منفذي الأوامر والبيانات على استرجاع IPv4. في غياب الحقل يقدم منفذ الأوامر تشخيص الاستقبال بصيغة JSON. اقرأه باستخدام `nc 127.0.0.1 8300`.

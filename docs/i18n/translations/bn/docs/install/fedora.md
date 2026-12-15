@@ -26,15 +26,20 @@ DNF প্রয়োজনীয় সিস্টেম লাইব্র�
 ডেস্কটপ স্টেশনের কনফিগারেশন `~/.config/linkwise/station.json`-এ সেভ করে নিচের কমান্ড চালান।
 
 ```sh
+linkwise-modemd --check-config "$HOME/.config/linkwise/station.json"
+linkwise-modemd --check-station "$HOME/.config/linkwise/station.json"
 systemctl --user enable --now linkwise-modem.service
-journalctl --user -u linkwise-modem.service
+journalctl --user -u linkwise-modem.service -n 50
 ```
 
 নির্দিষ্ট স্টেশনের জন্য প্রশাসকের মালিকানাধীন কনফিগারেশন ও প্রোফাইল `/etc/linkwise`-এ রাখুন। সেবাকে ফাইল পড়তে এবং কনফিগার করা ALSA ইনপুট ও আউটপুট সরাসরি ব্যবহার করতে দিতে হবে। একই ডিভাইস ও পোর্ট জোড়ার জন্য একটি সেবা চালান।
 
+> সিস্টেম পরিষেবাটি শুধু গ্রহণের অবস্থা যাচাই করতে ব্যবহার করুন এবং `bandwidth` বাদ দিন। দ্বিমুখী যোগাযোগের জন্য ব্যবহারকারীর পরিষেবা চালান। দেখুন [#166](https://github.com/8r4n/linkwise/issues/166)
+
 ```sh
+linkwise-modemd --check-config /etc/linkwise/station.json
 sudo systemctl enable --now linkwise-modem.service
-sudo journalctl -u linkwise-modem.service
+sudo journalctl -u linkwise-modem.service -n 50
 ```
 
 `bandwidth` দিলে মডেম IPv4 লুপব্যাকে দুই পোর্ট খোলে। ক্ষেত্রটি না থাকলে কমান্ড পোর্ট JSON-এ রিসিভ ডায়াগনস্টিক দেয়। `nc 127.0.0.1 8300` দিয়ে পড়ুন।

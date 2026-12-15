@@ -47,7 +47,12 @@ Usage:
   linkwise transmit-frame LEVEL CONTROL INPUT  Play one BW500 frame
   linkwise send SOURCE DESTINATION INPUT [COMMAND_PORT DATA_PORT]  Send via local P2P modem
   linkwise chat --varac LOCAL [COMMAND_PORT DATA_PORT]  Direct plain text with a VarAC peer
-  linkwise chat [--pki FILE [--encrypt | --enroll]] [--secure-config FILE] LOCAL [COMMAND_PORT DATA_PORT]  Direct BW500 terminal chat
+  linkwise chat [--pki FILE [--encrypt]] [--secure-config FILE] LOCAL [COMMAND_PORT DATA_PORT]
+  linkwise chat --pki FILE --enroll LOCAL [COMMAND_PORT DATA_PORT]  Certificate-only call
+  linkwise chat --pki FILE [--encrypt] [--bandwidth 500|2300|2750] LOCAL [COMMAND_PORT DATA_PORT]
+    Bandwidth selection requires an experimental strict profile. Default 500 Hz.
+    Ordinary chat starts unencrypted. Strict profiles always require encryption.
+    See linkwise chat --help or linkwise chat --varac --help for terminal commands.
   linkwise mail queue [--pki FILE [--encrypt]] MAILBOX ENVELOPE
   linkwise mail import [--pki FILE [--encrypt]] MAILBOX MESSAGE.eml
   linkwise mail export [--pki FILE [--encrypt]] MAILBOX MESSAGE_ID
@@ -56,8 +61,12 @@ Usage:
   linkwise mail imap MAILBOX [PORT [--tls CERT.pem KEY.pem]]
   linkwise mail exchange|listen MAILBOX LOCAL PEER [COMMAND_PORT DATA_PORT]
   linkwise secure send|receive CONFIG FILE  Encrypted P2P transfer (requires secure-transfer feature)
-  linkwise --help
-  linkwise --version
+  linkwise --help | -h
+  linkwise --version | -V
+
+Mail TLS listeners require mail-tls or rocky-mail-tls.
+Manuals: linkwise(1), linkwise-chat(1), linkwise-mail(1), linkwise-pki(1),
+         linkwise-station(5), linkwise-modemd(8).
 
 Environment:
   LINKWISE_RADIO_BACKEND=simulated|rigctld (default: simulated)
@@ -74,7 +83,8 @@ Frame commands accept '-' for stdin or stdout where applicable.
 LEVEL is 1, 2, or 3. CONTROL is a decimal or 0x-prefixed byte.
 INPUT to encode-frame or transmit-frame must be exactly 9, 22, or 34 bytes.
 LINKWISE_AUDIO_OUTPUT names the playback device; LINKWISE_AUDIO_OUTPUT_CHANNEL defaults to 0.
-Use -- before operands to end option parsing.
+Frame commands, send and mail accept -- immediately after the command.
+For chat and decode-wav, place -- after options and before operands.
 
 Receive commands report CRC-valid DATA frames, not established sessions.";
 

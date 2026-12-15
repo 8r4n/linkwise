@@ -15,7 +15,8 @@ import tomllib
 ROOT = Path(__file__).resolve().parents[1]
 FILES = (
     "LICENSE", "README.md", "rust/README.md", "rust/Cargo.toml", "rust/Cargo.lock",
-    "docs/man/linkwise.1", "docs/man/linkwise-station.5", "docs/man/linkwise-modemd.8",
+    "docs/man/linkwise.1", "docs/man/linkwise-chat.1", "docs/man/linkwise-mail.1",
+    "docs/man/linkwise-pki.1", "docs/man/linkwise-station.5", "docs/man/linkwise-modemd.8",
     "docs/install/fedora.md", "docs/install/ubuntu.md",
     "rust/docs/modem-setup.md", "rust/docs/modem-runtime.md", "rust/docs/pki.md",
     "packaging/systemd/linkwise-modem.service",

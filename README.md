@@ -82,9 +82,28 @@ radio PTT remain under development. See the
 For the Rocky Linux development image on Windows, see the
 [WSL 2 installation guide](docs/install/windows-wsl.md).
 
+## Command reference
+
+Start with `linkwise --help` or open a manual in your browser.
+New Unix packages install all six pages. The published
+0.1.1 preview predates the separate chat, mail and PKI pages. On Windows
+or with an older installer, use the links below.
+
+| To do this | Read online or run locally |
+| --- | --- |
+| Test a file round trip, decode audio, send bytes or use MCP | [`man 1 linkwise`](https://8r4n.github.io/linkwise/reference/en/docs/man/linkwise.1/) |
+| Call a peer, check receipts or use VarAC text mode | [`man 1 linkwise-chat`](https://8r4n.github.io/linkwise/reference/en/docs/man/linkwise-chat.1/) |
+| Import mail, attach a mail client or forward a queue | [`man 1 linkwise-mail`](https://8r4n.github.io/linkwise/reference/en/docs/man/linkwise-mail.1/) |
+| Check credentials, enroll keys, verify proofs or print a QSL card | [`man 1 linkwise-pki`](https://8r4n.github.io/linkwise/reference/en/docs/man/linkwise-pki.1/) |
+| Create and validate a station configuration | [`man 5 linkwise-station`](https://8r4n.github.io/linkwise/reference/en/docs/man/linkwise-station.5/) |
+| Start the modem, run simulations or diagnose a service | [`man 8 linkwise-modemd`](https://8r4n.github.io/linkwise/reference/en/docs/man/linkwise-modemd.8/) |
+
+From a checkout, run `man -l docs/man/linkwise.1` with GNU man or follow
+the [manual build and verification instructions](docs/testing/manuals.md).
+
 ## Chat, files, and protected mail
 
-The source build includes direct BW500 terminal chat and Open B2F mail
+The source build includes direct terminal chat at 500 Hz by default and Open B2F mail
 forwarding. The [VarAC and VARA HF BW500 guide](https://8r4n.github.io/linkwise/varac/)
 covers station setup and the results of mixed-peer amateur radio chat tests.
 For plain BW500 text with a VarAC operator, use
@@ -96,8 +115,9 @@ covers receipts, file offers, and the in-call `/encrypt` upgrade.
 The optional `secure-transfer` build adds gzip/SHA-256 file transfer,
 shared PKI for signed chat and protected mail, certificate enrollment,
 message proofs, and vector QSL cards for exchanging public certificates.
-The `pqc-chat` build adds optional hybrid P-256 + ML-KEM-768 key exchange
-for live TLS 1.3 chat.
+The `pqc-chat` feature adds hybrid P-256 and ML-KEM-768 agreement with
+classical authentication. The separate `experimental-pq-chat` feature
+adds the strict profile with ML-DSA-65 authentication.
 
 The standard Windows, Ubuntu, Fedora and macOS modem preview builds include
 [experimental encrypted chat](docs/install/encrypted-chat.md).

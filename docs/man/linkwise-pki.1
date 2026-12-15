@@ -1,0 +1,524 @@
+.TH LINKWISE-PKI 1 "2026-12-15" "Linkwise" "User Commands"
+.nh
+.ad l
+.SH NAME
+linkwise\-pki \- check station identities, enroll chat keys and verify signed records
+.SH SYNOPSIS
+.B linkwise pki capabilities
+.br
+.B linkwise pki check
+.I FILE
+.br
+.B linkwise pki fingerprint
+.BR ca | cert
+.I PEM
+.br
+.B linkwise pki verify\-chat
+.I FILE PROOF
+.br
+.B linkwise pki pq\-manifest
+.I FILE
+.br
+.B linkwise pki pq\-enroll
+.I FILE SHA256
+.br
+.B linkwise pki pq\-rotate
+.I FILE SHA256
+.br
+.B linkwise pki archive\-chat
+.I FILE PEER
+.br
+.B linkwise pki verify\-chat\-history
+.I ARCHIVE SHA256 PROOF
+.PP
+.B linkwise qsl
+.RB { \-h | \-\-help }
+.br
+.B linkwise qsl card
+.I FILE TO PDF
+.B \-\-utc
+.I TIME
+.B \-\-freq\-khz
+.I KHZ
+.B \-\-mode
+.I MODE
+.B \-\-rst
+.I RST
+.RB [ \-\-grid
+.IR GRID ]
+.RB [ \-\-notes
+.IR TEXT ]
+.RB [ \-\-size
+.BR usps | 4x6 ]
+.RB [ \-\-signing\-only ]
+.br
+.B linkwise qsl inspect
+.I PHOTO
+.br
+.B linkwise qsl import
+.I FILE FROM PHOTO SIGNING
+.RI [ ENCRYPTION ]
+.RB [ \-\-replace ]
+.br
+.B linkwise qsl receive
+.I FILE FROM DIRECTORY SIGNING
+.RI [ ENCRYPTION ]
+.SH DESCRIPTION
+These local commands work with station credentials, public certificate
+offers and detached signatures.
+They do not contact a station, issue certificates or fetch revocation lists.
+Encryption is off by default.
+The preview installers include strict native chat on Ubuntu, Fedora,
+macOS and Windows.
+Installing the client creates no station keys.
+.PP
+Use the experimental encrypted profile only on an isolated virtual bench
+with two Linkwise clients, disconnected radio hardware, disposable keys
+and sample messages.
+The profile has no production approval or validation claim.
+It does not enable encrypted VarAC, Winlink, mail or file transfers.
+.SS Build features
+.TP
+.B capabilities
+Available in every build.
+Writes one JSON object to standard output.
+On a supported strict build,
+.B experimental_pq_chat
+and
+.B strict_profile_requires_encryption
+are true.
+.B encryption_default
+is false in all builds.
+A failed provider mode check in the experimental build is an error.
+The report describes the installed client.
+It cannot establish peer identity, session protection or support for
+individual legacy providers.
+.PP
+All other commands require the
+.B secure\-transfer
+Cargo feature.
+The version 2 profile, all three
+.B pq\-
+commands,
+.B archive\-chat
+and
+.B verify\-chat\-history
+require
+.B experimental\-pq\-chat
+on Unix or Windows.
+This includes
+.BR secure\-transfer .
+The separate
+.B pqc\-chat
+feature supplies an optional version 1 key exchange.
+.SH PROFILES
+.I FILE
+is a trusted station JSON profile up to 64 KiB.
+Use the full path for each file or a path relative to the working directory.
+Relative paths inside the profile resolve beside it.
+Keep each PEM input within 1 MiB.
+Protect the profile, its directory, the clock, launcher and referenced
+files. A mail profile can select an external executable.
+Keep unencrypted PKCS#8 PEM private keys readable only by their owner
+and keep issuer private keys offline.
+.PP
+Use the modem's exact station identity for
+.BR callsign .
+PKI callsigns use 1 to 12 uppercase ASCII letters, digits or hyphens.
+.I TO
+is the other station receiving a card.
+.I FROM
+and
+.I PEER
+are the expected remote sender.
+The modem can impose tighter limits.
+Supply
+.BR signing.certificate ,
+.BR signing.private_key ,
+a list of trust anchors in
+.BR authorities ,
+current signed PEM CRLs in
+.B revocation_lists
+and a
+.B peers
+object keyed by callsign.
+Each peer has a
+.BR signing_certificate .
+The leaf DNS subject alternative name is the lowercase callsign followed by
+.BR .radio.linkwise.invalid .
+Authenticate the authority and station fingerprints independently.
+.SS Version 1
+Set
+.B version
+to 1.
+Use named\-curve P\-256 signing identities with digitalSignature usage,
+ECDSA/SHA\-256 chains and intermediates after the leaf in issuer order.
+If extended key usage is present include emailProtection.
+With multiple CA keys, pin each peer to its issuing trust anchor in
+.BR peer_authorities .
+A single CA key supplies the default pin.
+.PP
+.B linkwise chat \-\-pki
+.I FILE LOCAL
+authenticates the station and signs messages.
+Signed plaintext remains readable.
+Permit TLS 1.3 with
+.B allow_chat_encryption
+or
+.BR encryption.allow_chat .
+Request it at startup with
+.B \-\-encrypt
+or enter
+.B /encrypt
+at both ends during a signed session.
+A peer's
+.B require_encryption
+selects protection for that peer and enforces it for protected mail.
+Wait for verification and the negotiated protection at both ends.
+The default encrypted chat uses P\-256.
+The optional
+.B chat_key_exchange
+value
+.B p256_mlkem768
+requires the separate OpenSSL 3.5.9 provider build and configuration.
+It keeps ECDSA identities and by itself does not require encryption.
+.PP
+For protected mail use
+.B \-\-pki
+with
+.BR "mail queue" ,
+.B "mail import"
+or
+.BR "mail export" .
+Add
+.B \-\-encrypt
+to require encryption.
+.B "mail submit"
+requires
+.B \-\-pki
+and signs and encrypts MIME input for a single recipient.
+Use a separate P\-256 keyAgreement certificate and key under
+.BR encryption.credential ,
+the peer's
+.BR encryption_certificate ,
+.BR encryption.allow_mail ,
+an absolute trusted
+.B encryption.openssl
+and
+.B encryption.openssl_config
+for encrypted CMS mail.
+This requires OpenSSL 3 with the FIPS provider and AES\-GCM CMS support.
+Secure file transfer has a separate
+.B \-\-secure\-config
+setting.
+.SS Version 2
+Set
+.B version
+to 2,
+.B chat_key_exchange
+to
+.BR p256_mlkem768_mldsa65 ,
+.B allow_chat_encryption
+to true and
+.B require_encryption
+to true for every peer.
+Start
+.B trust_generation
+at 1, the default when omitted. It must be positive.
+Use one self\-signed ML\-DSA\-65 root, one current numbered CRL,
+and distinct directly issued ML\-DSA\-65 signing certificates for the local station
+and 1 to 32 peers.
+Each leaf has only digitalSignature usage, one exact DNS name and no
+explicit extended key usage.
+Supply exactly one matching local PKCS#8 private key.
+Omit the mail
+.B encryption
+block and all peer
+.B encryption_certificate
+entries.
+Pin the root key for every peer in
+.BR peer_authorities .
+Pin the complete local certificate in
+.B signing.sha256
+and each peer certificate in its
+.BR signing_sha256 .
+.PP
+An enrolled version 2 profile always requires encrypted native chat,
+even without
+.BR \-\-encrypt .
+Check for TLS 1.3 with P\-256 plus ML\-KEM\-768, ML\-DSA\-65
+authentication and AES\-256\-GCM with SHA\-384.
+This profile uses chat protocol version 3 without plaintext fallback.
+Callsigns, traffic timing and record sizes can remain observable.
+It cannot enroll through chat or a QSL card.
+.SH CHECKS AND FINGERPRINTS
+.TP
+.BI "check " FILE
+Load the profile, validate credentials and revocation status and
+test the local keys and configured providers.
+Print the verified callsign on success.
+A strict profile must already be enrolled.
+The check exercises the configured mail key with a local round trip
+when a mail encryption block is present.
+It cannot establish a working connection.
+.TP
+.BI "fingerprint ca " PEM
+Print the SHA\-256 of the first certificate's DER SubjectPublicKeyInfo.
+Use this key digest for authority pins.
+.TP
+.BI "fingerprint cert " PEM
+Print the SHA\-256 of the first complete DER certificate.
+Use this certificate digest for leaf pins and certificate offers.
+Neither fingerprint operation establishes trust.
+.PP
+Supply full SHA\-256 values as 64 hexadecimal digits, optionally
+colon\-separated, without a prefix or filename.
+For manifests and archives, hash the exact output bytes including the
+final newline. Keep redirection byte preserving, for example with
+PowerShell 7.4 or later on Windows.
+Check for successful completion before using redirected output.
+.SH STRICT ENROLLMENT
+.TP
+.BI "pq\-manifest " FILE
+Validate a candidate profile, including local key possession, and
+write a compact public JSON manifest.
+It commits to the format, generation, station, issuer, station and
+peer certificate and key hashes and the signed CRL body digest.
+It omits paths and secrets.
+This operation does not consult or update enrollment.
+Even a retired bundle may produce a manifest.
+.TP
+.BI "pq\-enroll " "FILE SHA256"
+Recompute the candidate manifest and install the policy only if its
+digest matches and the station has no saved enrollment.
+Obtain the digest independently from an authority that checked the
+current roster, generation, certificates and CRL.
+A digest supplied with untrusted files cannot authorize them.
+Success is silent.
+.TP
+.BI "pq\-rotate " "FILE SHA256"
+Install an independently approved replacement for an enrolled station.
+Keep the station and format unchanged and increment
+.B trust_generation
+by exactly one.
+Generate the new manifest first.
+A changed certificate requires a fresh key.
+Removed and replaced keys are retired.
+Changing the issuer key requires all new station keys.
+The previous private key is unnecessary.
+Success is silent.
+.SS Environment and files
+Set
+.B LINKWISE_PQ_STATE
+in the trusted launcher to an existing absolute private local directory
+separate from credential staging.
+Use a directory per station, private trusted parents, local locking
+and durable rename. Avoid symlinks and junctions.
+On Unix use the station account and mode 0700.
+On Windows use local fixed NTFS with a protected directory DACL
+granting just the owner one inheritable full control entry.
+Keep this setting for every strict session.
+When present it blocks ordinary and version 1 native chat.
+.PP
+.I CALL.json
+contains the public policy, generation, key history, CRL version and
+an accidental corruption checksum.
+Limits are 256 KiB and 1024 retired key identifiers.
+.I CALL.lock
+serializes access. Contention fails immediately.
+After a final synchronization error, recheck the active profile
+before retrying because the new record may already be visible.
+.PP
+Opening an enrolled profile, even for a check, may record a newer
+authenticated CRL before a later error such as a revoked credential.
+With the same issuer, use the same signed CRL content or a higher
+number with nondecreasing issuance time.
+Chat reloads CRLs at connection and every 30 seconds while connected.
+Replace CRLs atomically.
+Restart clients after changes to trust anchors or CRL paths.
+.SS Recovery
+Before planned rotation save public verification archives for both
+directions. Stop sessions and coordinate the change at both endpoints.
+Revoke lost or compromised keys and distribute the updated signed CRL.
+After issuer compromise verify a fresh root independently of that issuer.
+Check the newly installed profile before restarting.
+.PP
+Keep current encrypted offline backups of credentials, authority
+records and state with separate access controls.
+The checksum cannot detect malicious replacement or whole\-disk rollback.
+If state is missing or corrupt, verify a current trusted snapshot against
+independent generation, retirement and CRL records.
+If that is impossible, provision a fresh issuer and all new keys on a clean
+host after independent confirmation.
+Never delete state or roll back a CRL to make a profile work.
+.SH PROOFS
+In chat,
+.BI "/proof " PATH
+saves the latest verified incoming text proof.
+In strict chat,
+.BI "/receipt\-proof " PATH
+saves the latest peer acknowledgment, possibly carried by a reply.
+Use new private files. Proofs and verification output can reveal
+plaintext even after encrypted chat.
+.TP
+.BI "verify\-chat " "FILE PROOF"
+Check an exported proof of at most 8192 bytes against the recipient's
+current profile, including its local credentials.
+Version 1 accepts a chat version 2 ECDSA message.
+Version 2 accepts a chat version 3 signed message or receipt.
+Print the verified sender, recipient and signed content as JSON.
+.TP
+.BI "archive\-chat " "FILE PEER"
+While the receiving station's strict profile is current, export JSON
+with the public issuer, peer sender and local recipient certificates.
+Save one archive per direction and certificate change.
+Record its exact SHA\-256, station pair, direction, date and generation
+in a separate authenticated log.
+Protect the station association.
+.TP
+.BI "verify\-chat\-history " "ARCHIVE SHA256 PROOF"
+Check the pinned archive (up to 65536 bytes), its station and issuer
+signatures and a version 3 proof (up to 8192 bytes).
+Use the independently recorded archive digest.
+No station profile, private key or enrollment state is required.
+This does not consult current validity or revocation lists.
+The JSON result reports
+.B trust
+as
+.B pinned_archive_only
+and historical trust, signing time and revocation as unknown.
+.PP
+A signature establishes what the key signed.
+It cannot establish a trusted time, who used the key, session encryption,
+delivery or human attention.
+To determine what a receipt covers retain the ordered signed messages
+for that session and direction.
+.SH CERTIFICATE OFFERS AND QSL
+For version 1 chat enrollment, launch both terminals with
+.B linkwise chat \-\-pki
+.I FILE
+.B \-\-enroll
+.I LOCAL
+and establish a call.
+At enrollment readiness enter
+.B /cert offer
+or
+.B /cert offer \-\-encrypt
+to include the public mail certificate.
+Use
+.B /cert inspect
+and check fingerprints through a trusted independent channel.
+Use
+.B /cert accept
+.RB [ replace ]
+.I SIGNING
+.RI [ ENCRYPTION ]
+to store the peer inline in the profile.
+Disconnect and relaunch for normal chat.
+.PP
+The separate
+.B linkwise qsl
+commands exchange version 1 public certificates offline.
+They neither back up nor print a private key.
+The separate source tree utility
+.B tools/print\-pki\-card.py
+can produce a private encrypted recovery card for one key.
+Never mail a recovery card.
+It cannot restore enrollment or replace the station backups.
+.TP
+.B card
+Create a new landscape PDF addressed to
+.IR TO .
+The QR carries a signed public certificate offer.
+The printed contact details are outside that signature.
+Both signing and mail encryption certificates are required unless
+.B \-\-signing\-only
+is supplied.
+Print at actual size.
+.B \-\-size usps
+defaults to 5.5 by 3.5 inches.
+.B \-\-size 4x6
+selects 6 by 4 inches.
+Existing output files are preserved.
+.IP
+Supply each required option once.
+.B \-\-utc
+takes an RFC 3339 timestamp (UTC year 1900 to 9999).
+.B \-\-freq\-khz
+takes a positive decimal below 1000000000 with at most ten characters.
+.B \-\-mode
+takes one to eight printable ASCII characters.
+.B \-\-rst
+takes two or three nonzero digits with readability 1 to 5.
+Optional
+.B \-\-grid
+takes a four or six character Maidenhead locator and
+.B \-\-notes
+takes up to 45 printable ASCII characters.
+.TP
+.B inspect
+Decode an untrusted QR from a JPEG, PNG or scanned text file.
+This preview cannot authorize the sender.
+Scans are limited to 24 MiB, images to 8000 pixels per dimension,
+QR text to 2331 bytes and expanded offers to 16 KiB.
+.TP
+.B import
+Verify the offer addressed to this station from
+.I FROM
+against trusted authorities, revocation lists and the independently
+obtained signing certificate digest
+.IR SIGNING .
+Supply
+.I ENCRYPTION
+when the offer also contains a mail certificate.
+Save the peer inline.
+A signing\-only offer preserves an existing mail certificate.
+To replace an installed certificate put
+.B \-\-replace
+last.
+.TP
+.B receive
+Watch an existing directory with at most 1000 entries for new or
+changed files ending in .jpg, .jpeg, .png or .txt.
+Wait for stable input and apply the same import checks without replacement.
+Rejected offers are reported and watching continues.
+Exit after one successful import or interrupt to stop.
+.SH EXAMPLES
+In a private Unix bench directory with a trusted profile and fresh
+state path, generate a candidate manifest.
+.PP
+.nf
+umask 077
+set \-C
+export LINKWISE_PQ_STATE="$HOME/bench\-AA1AA"
+mkdir \-m 700 "$LINKWISE_PQ_STATE" &&
+  linkwise pki pq\-manifest AA1AA.json > candidate.json
+.fi
+.PP
+After independent approval set
+.B APPROVED
+to the authenticated manifest digest.
+.PP
+.nf
+linkwise pki pq\-enroll AA1AA.json "$APPROVED" &&
+  linkwise pki check AA1AA.json
+.fi
+.SH EXIT STATUS
+Zero indicates success.
+Status 2 covers unsupported command syntax or a missing build feature
+and QSL invalid input.
+Status 1 covers operational or verification errors including provider,
+digest, policy, revocation and storage failures.
+Read diagnostics on standard error and stop on failure.
+The
+.B pki
+commands take positional arguments only.
+Use
+.B linkwise qsl \-\-help
+for card syntax.
+.SH SEE ALSO
+.BR linkwise (1),
+.BR linkwise\-chat (1),
+.BR linkwise\-mail (1),
+.BR linkwise\-modemd (8),
+.BR linkwise\-station (5)

@@ -26,15 +26,20 @@ DNF устанавливает нужные системные библиоте�
 Для настольной станции сохраните настройки в `~/.config/linkwise/station.json` и выполните следующие команды.
 
 ```sh
+linkwise-modemd --check-config "$HOME/.config/linkwise/station.json"
+linkwise-modemd --check-station "$HOME/.config/linkwise/station.json"
 systemctl --user enable --now linkwise-modem.service
-journalctl --user -u linkwise-modem.service
+journalctl --user -u linkwise-modem.service -n 50
 ```
 
 Для выделенной станции храните файлы настроек и профиля с владельцем-администратором в `/etc/linkwise`. Службе нужен доступ к чтению файлов и прямой доступ ALSA к указанным входу и выходу. Для одного набора устройств и портов используйте одну службу.
 
+> Используйте системную службу только для диагностики приёма и не задавайте `bandwidth`. Для двусторонней связи используйте пользовательскую службу. См. [#166](https://github.com/8r4n/linkwise/issues/166)
+
 ```sh
+linkwise-modemd --check-config /etc/linkwise/station.json
 sudo systemctl enable --now linkwise-modem.service
-sudo journalctl -u linkwise-modem.service
+sudo journalctl -u linkwise-modem.service -n 50
 ```
 
 С полем `bandwidth` модем открывает порты команд и данных на loopback IPv4. Без поля командный порт выдаёт диагностику приёма в JSON. Читайте её через `nc 127.0.0.1 8300`.

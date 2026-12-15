@@ -4,7 +4,10 @@ The Astro site uses the layout and shadcn component conventions from the
 [AREA44 Astro shadcn/ui template](https://github.com/area44/astro-shadcn-ui-template/tree/3020318a9bd28b77d62d983453f316a59d7954c4).
 The template license is in TEMPLATE-LICENSE.
 
-Use Node.js 22.19 or later.
+Use Node.js 22.19 or later and install `mandoc` on the build host.
+The site uses its HTML formatter for the six [manuals](../docs/man).
+On Debian or Ubuntu, install `mandoc` and `groff-base` to run the
+[manual checks](../docs/testing/manuals.md) as well. Readers need only a browser.
 
 ```sh
 cd website

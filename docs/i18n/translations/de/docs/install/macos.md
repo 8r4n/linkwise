@@ -52,6 +52,9 @@ sudo rm -f /usr/local/bin/linkwise /usr/local/bin/linkwise-modemd \
   /usr/local/share/doc/linkwise-modem/pki.md \
   /usr/local/share/doc/linkwise-modem/secure-transfer.md \
   /usr/local/share/man/man1/linkwise.1 \
+  /usr/local/share/man/man1/linkwise-chat.1 \
+  /usr/local/share/man/man1/linkwise-mail.1 \
+  /usr/local/share/man/man1/linkwise-pki.1 \
   /usr/local/share/man/man8/linkwise-modemd.8 \
   /usr/local/share/man/man5/linkwise-station.5
 sudo rm -rf "/Applications/Linkwise Station.app"

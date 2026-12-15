@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { locales, loadMessages, pages, pagePath } from "../../docs/i18n/locales.mjs";
-import { buildGuides, buildManuals } from "../../docs/i18n/manuals.mjs";
+import { buildGuides, buildManuals, manuals } from "../../docs/i18n/manuals.mjs";
 import { catalog, translation } from "../../docs/i18n/catalog.mjs";
 import { guideTrustMail } from "../../docs/i18n/guide-trust-mail.mjs";
 import { visualGuide } from "../../docs/i18n/visual-guide.mjs";
@@ -65,7 +65,8 @@ for (const { code } of locales) {
     link(project.releaseNotes, supportLinks.releases),
     link(project.build, capabilities + "#build"),
     ...deploymentBuilds.map(({ id, title }) => link(title, base + `install/${id}.md`)),
-    link(t.ui.manuals, reference("docs/man/linkwise.1")), "",
+    "", "## " + t.ui.manuals, "",
+    ...manuals.map(name => link(name, reference("docs/man/" + name))), "",
     "## " + t.nav.guide, "",
     link(t.guide.title, guide),
     link(t.guide.start, guide + "#start"),

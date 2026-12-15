@@ -243,7 +243,10 @@ def smoke(package, version, station, rocky_bw500_profile=None, pq_openssl=None):
                             docs / "chat-provider.json")
     else:
         man_root = binaries.parent / "share/man"
-        man_pages = (man_root / "man1/linkwise.1", man_root / "man8/linkwise-modemd.8", man_root / "man5/linkwise-station.5")
+        man_pages = tuple(man_root / path for path in (
+            "man1/linkwise.1", "man1/linkwise-chat.1", "man1/linkwise-mail.1",
+            "man1/linkwise-pki.1", "man5/linkwise-station.5", "man8/linkwise-modemd.8",
+        ))
         if system == "Linux":
             man_pages = tuple(page.with_suffix(page.suffix + ".gz") for page in man_pages)
         installed_files += man_pages

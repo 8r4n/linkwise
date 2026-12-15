@@ -34,7 +34,12 @@ and notarized build.
 
 ## Set up your station
 
-Run `man 8 linkwise-modemd` for the command reference and
+Start with `man 1 linkwise` for client commands, audio and file transfer.
+New builds add `man 1 linkwise-chat` for the terminal, `man 1 linkwise-pki`
+for trust and QSL cards, and `man 1 linkwise-mail` for mail.
+The 0.1.1 preview predates those three pages. Read the
+[online command reference](https://8r4n.github.io/linkwise/docs/#manuals)
+if a page is missing. Use `man 8 linkwise-modemd` for the daemon and
 `man 5 linkwise-station` for the station configuration format.
 
 Open `/usr/local/share/doc/linkwise-modem/Station-setup.md` for instructions
@@ -73,6 +78,9 @@ sudo rm -f /usr/local/bin/linkwise /usr/local/bin/linkwise-modemd \
   /usr/local/share/doc/linkwise-modem/pki.md \
   /usr/local/share/doc/linkwise-modem/secure-transfer.md \
   /usr/local/share/man/man1/linkwise.1 \
+  /usr/local/share/man/man1/linkwise-chat.1 \
+  /usr/local/share/man/man1/linkwise-mail.1 \
+  /usr/local/share/man/man1/linkwise-pki.1 \
   /usr/local/share/man/man8/linkwise-modemd.8 \
   /usr/local/share/man/man5/linkwise-station.5
 sudo rm -rf "/Applications/Linkwise Station.app"
