@@ -325,6 +325,42 @@ mod tests {
     }
 
     #[test]
+    fn k_beacons_use_the_same_envelope_and_privacy_rules() {
+        // Synthetic KISS broadcasts with DN00AA and N0TEST.
+        let k0 = "2164c25c49cc184183398548b4ea204081020f140000";
+        let k1 = "2164c65c49cc184183398548b4ea204081020f140000";
+        let kb = "21650a5c49cc184183398548b4ea204081020f140000";
+        let mut bad_control = row(k0, 40);
+        bad_control["control"] = json!(1);
+        let input = records(&[
+            row(k0, 0),
+            row(k0, 0),
+            row(k1, 10),
+            row(kb, 20),
+            row(&k1.replace("0f14", "0e14"), 30),
+            bad_control,
+        ]);
+        let summary = output(&input, Output::Summary);
+        let counts = &summary[0];
+        assert_eq!(counts["rows"], 6);
+        assert_eq!(counts["beacons"], 2);
+        assert_eq!(counts["beacon_senders"], 1);
+        assert_eq!(counts["notices"], 0);
+        assert_eq!(counts["unknown"], 3);
+        assert_eq!(counts["duplicates"], 1);
+        let private = output(&input, Output::Private);
+        for (index, update) in private.iter().enumerate() {
+            if matches!(index, 0 | 2) {
+                assert_eq!(update["observation"]["kind"], "beacon");
+                assert_eq!(update["observation"]["locator"], "DN00AA");
+                assert_eq!(update["observation"]["sender"], "N0TEST");
+            } else {
+                assert!(update.get("observation").is_none());
+            }
+        }
+    }
+
+    #[test]
     fn only_a_parsed_beacon_carries_its_own_grid_and_cell_dimensions() {
         let input = records(&[
             row(BEACON, 1),

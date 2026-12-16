@@ -419,7 +419,12 @@ linkwise decode-wav recording.wav | jq -r '.bw500_data_frames[].varac.kind // em
 
 The decoder accepts a measured subset. It checks the generic 20-character
 KISS envelope, observed prefix characters, upper-case locator and padded
-station field for beacons. The compact addressed form requires control
+station field for beacons. For status letter K, the recognized prefixes
+are exactly `20K` and `21K`. The receiver only reports a call and a grid.
+The [field replay](../../lab-notes/2026-12-14-beacon-prefixes.md) documents
+the evidence and the limits on inferring station services.
+
+The compact addressed form requires control
 zero, two addresses with zero SSIDs, a zero flag, the exact seven-bit
 `<SMP>` tag, six one bits and the measured delimiter and fill. The
 byte after that delimiter is opaque. The decoder requires 3–7 upper-case
