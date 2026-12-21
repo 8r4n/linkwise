@@ -74,7 +74,7 @@ tar -tzf "$out"/linkwise-*.tar.gz | grep '/docs/man/'
 ~~~
 
 The exporter reads the selected Git tree, ignoring uncommitted files.
-To reproduce the older archives use the first field of
+For the current distribution recipes use the first field of
 [the Debian pin](../../debian/upstream/snapshot) or the commit macro in
 [the Fedora spec](../../packaging/fedora/linkwise-modem.spec) in place of
 `HEAD`. Fetch the commit first in a shallow checkout. Compare the printed

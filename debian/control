@@ -16,6 +16,7 @@ Build-Depends:
  flac <!nocheck>,
  librust-cpal-0.18+default-dev (>= 0.18.2),
  librust-crossterm-0.29+events-dev,
+ librust-crossterm-0.29+use-dev-tty-dev,
  librust-flate2-1+default-dev,
  librust-fs2-0.4+default-dev,
  librust-hound-3+default-dev (>= 3.5),
