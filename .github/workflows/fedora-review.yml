@@ -60,7 +60,7 @@ jobs:
             rpm2cpio /source/review/*.src.rpm | cpio --quiet -idm
             cmp linkwise-modem.spec /source/review/linkwise-modem.spec
             sha256sum -c /source/sources/SHA256SUMS
-            test "$(find . -type f | wc -l)" = 9
+            test "$(find . -type f | wc -l)" = 11
           ' 2>&1 | tee "$RUNNER_TEMP/linkwise-rpm/logs/srpm.log"
 
       - name: Rebuild in a clean Rawhide Mock root and lint the RPMs

@@ -1,15 +1,21 @@
 %global upstream_version 0.1.1
 %global commit 7397860c25f155d8bd78f3eb72bc49a360f09408
 
-%global review_sources https://raw.githubusercontent.com/8r4n/linkwise/c0ed5b1cec8eaec331e87c10c9951988f84ab12b/sources
+%global review_sources https://raw.githubusercontent.com/8r4n/linkwise/dc486cd9b004323344b5ffe2846de0b8ffe4c102/sources
 
 %global modem_license (0BSD OR Apache-2.0 OR MIT) AND Apache-2.0 AND (Apache-2.0 OR Apache-2.0 WITH LLVM-exception OR MIT) AND (Apache-2.0 OR MIT) AND (Apache-2.0 OR MIT OR Zlib) AND BSD-2-Clause-Views AND BSD-3-Clause AND MIT AND (MIT OR Unlicense) AND Unicode-3.0
 
 Name:           linkwise-modem
 Version:        %{upstream_version}~preview^20261215.%{sub %{commit} 1 7}
-Release:        2%{?dist}
+Release:        3%{?dist}
 Summary:        Software modem and station tools for HF radio
-# The executable includes statically linked Rust code; see LICENSE.dependencies.
+# Linkwise and the policy are Apache-2.0. The main package also includes
+# statically linked crates (LICENSE.dependencies) and file-level grants for
+# the concurrent queue (BSD-2-Clause-Views), base64 tables (BSD-3-Clause)
+# and Unicode character tables (Unicode-3.0). Source4 checks this expression.
+# LICENSE.sources.tsv maps the entire vendor archive, including unlinked
+# build dependencies and empty platform stubs, to its Cargo declarations.
+# THIRD-PARTY-NOTICES.txt preserves the corresponding target notices.
 License:        %{modem_license}
 URL:            https://github.com/8r4n/linkwise
 # Source0 is a curated upstream snapshot; regenerate from the upstream checkout
@@ -23,6 +29,8 @@ Source5:        %{review_sources}/Nick-Galbreath-BSD-3-Clause.txt
 Source6:        %{review_sources}/Install.md
 # Data tables in unicode-segmentation and unicode-width derive from the UCD.
 Source7:        %{review_sources}/Unicode-3.0.txt
+Source8:        %{review_sources}/SELinux.md
+Source9:        %{review_sources}/license-map.py
 
 BuildRequires:  cargo-rpm-macros
 BuildRequires:  gcc
@@ -46,11 +54,12 @@ Requires:       %{name} = %{version}-%{release}
 %{?selinux_requires_min}
 
 %description selinux
-Targeted policy confines the station daemon and labels its two standard
-loopback TCP ports and configuration directory.
+This policy confines the station service and labels its configuration
+directory and TCP ports 8300 and 8301.
 
 %prep
 %setup -q -n linkwise-%{upstream_version}
+install -pm0644 %{SOURCE8} SELinux.md
 install -pm0644 %{SOURCE6} Install.md
 sed 's|](modem-runtime.md|](https://github.com/8r4n/linkwise/blob/%{commit}/rust/docs/modem-runtime.md|' rust/docs/modem-setup.md > Station-setup.md
 cd rust
@@ -68,6 +77,7 @@ target=$(rustc -vV | sed -n 's/^host: //p')
 # Fedora macros report every target, including non-Linux Cargo manifest stubs.
 # Verify the License tag against the linked crates on the actual build target.
 PYTHONPATH=../tools python3 %{SOURCE4} "$target" "%{modem_license}" %{SOURCE5} %{SOURCE7}
+python3 %{SOURCE9}
 
 %install
 install -Dpm0755 -t %{buildroot}%{_bindir} rust/target/rpm/linkwise rust/target/rpm/linkwise-modemd
@@ -111,6 +121,7 @@ target/rpm/linkwise-modemd --simulate
 
 %files
 %license LICENSE rust/LICENSE.dependencies rust/THIRD-PARTY-NOTICES.txt rust/cargo-vendor.txt
+%license rust/LICENSE.sources.tsv
 %doc Install.md Station-setup.md
 %dir %{_sysconfdir}/linkwise
 %{_bindir}/linkwise
@@ -126,9 +137,14 @@ target/rpm/linkwise-modemd --simulate
 
 %files selinux
 %license LICENSE
+%doc SELinux.md
 %{_datadir}/selinux/packages/%{name}/
 
 %changelog
+* Mon Dec 21 2026 Linkwise Developers <linkwise.dev@gmail.com> - 0.1.1~preview^20261215.7397860-3
+- Document the SELinux policy and clarify its description.
+- Index vendored crate declarations, target dependencies and notice paths.
+
 * Mon Dec 21 2026 Linkwise Developers <linkwise.dev@gmail.com> - 0.1.1~preview^20261215.7397860-2
 - Pin all eight review inputs to public, immutable download URLs.
 
