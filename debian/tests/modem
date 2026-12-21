@@ -6,8 +6,9 @@ linkwise-modemd --version
 linkwise-modemd --simulate
 python3 tools/test-modem-cli.py /usr/bin/linkwise
 
-for page in man1/linkwise.1 man5/linkwise-station.5 man8/linkwise-modemd.8; do
-    test -s "/usr/share/man/$page.gz"
+for page in man1/linkwise.1 man1/linkwise-chat.1 man1/linkwise-mail.1 \
+            man1/linkwise-pki.1 man5/linkwise-station.5 man8/linkwise-modemd.8; do
+    test -s "/usr/share/man/$page.gz" || { echo "Missing manual page $page" >&2; exit 1; }
 done
 for manager in system user; do
     test -s "/usr/lib/systemd/$manager/linkwise-modem.service"

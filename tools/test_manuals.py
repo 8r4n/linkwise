@@ -25,9 +25,6 @@ MODEM = "linkwise-modemd.8"
 STATION = "linkwise-station.5"
 PAGES = {CLI, CHAT, MAIL, PKI, MODEM, STATION}
 MAN_PATHS = {f"man{page[-1]}/{page}" for page in PAGES}
-# The two distribution review recipes build independently pinned 0.1.0 snapshots.
-PINNED_PAGES = {CLI, MODEM, STATION}
-PINNED_PATHS = {f"man{page[-1]}/{page}" for page in PINNED_PAGES}
 LINKWISE_ENV = re.compile(r"\bLINKWISE_[A-Z0-9_]+\b")
 OPTION = re.compile(r"(?<![\w-])(?:--[A-Za-z0-9][A-Za-z0-9_-]*|-[A-Za-z])(?![\w-])")
 PAGE = r"linkwise(?:-[a-z0-9-]+)?\.\d"
@@ -268,18 +265,17 @@ class ManualTests(unittest.TestCase):
         self.assertIsNotNone(localized)
         self.assertCountEqual(re.findall(PAGE, re.sub(r"//.*", "", localized[1])), PAGES)
         checks = [
-            ("debian/linkwise-modem.manpages", rf"^docs/man/({PAGE})$", PINNED_PAGES),
+            ("debian/linkwise-modem.manpages", rf"^docs/man/({PAGE})$", PAGES),
             ("tools/distro-source.py", rf'"docs/man/({PAGE})"', PAGES),
-            ("debian/tests/modem", MAN_PATH, PINNED_PATHS),
+            ("debian/tests/modem", MAN_PATH, MAN_PATHS),
             ("tools/smoke-test-package.py", rf'"({MAN_PATH})"', MAN_PATHS),
             (".github/workflows/debian-source.yml",
-             rf"path-include=/usr/share/man/({MAN_PATH})\.gz", PINNED_PATHS),
+             rf"path-include=/usr/share/man/({MAN_PATH})\.gz", MAN_PATHS),
             ("packaging/linkwise-modem.spec",
              rf'^install .*/payload/usr/share/man/({MAN_PATH})".*%\{{_mandir\}}/\1"$', MAN_PATHS),
         ]
-        for spec, paths in (("packaging/linkwise-modem.spec", MAN_PATHS),
-                            ("packaging/fedora/linkwise-modem.spec", PINNED_PATHS)):
-            checks.append((spec, rf"^%\{{_mandir\}}/({MAN_PATH})\*$", paths))
+        for spec in ("packaging/linkwise-modem.spec", "packaging/fedora/linkwise-modem.spec"):
+            checks.append((spec, rf"^%\{{_mandir\}}/({MAN_PATH})\*$", MAN_PATHS))
         for path, pattern, expected in checks:
             with self.subTest(path=path, pattern=pattern):
                 text = re.sub(r"^[ \t]*#.*", "", read(path), flags=re.M)
