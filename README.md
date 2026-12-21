@@ -27,3 +27,22 @@ mock -r "fedora-rawhide-$(uname -m)" --rebuild review/*.src.rpm
 ```
 
 The [review workflow](.github/workflows/fedora-review.yml) checks both native architectures. It installs build dependencies, disconnects the build container from external networking, rebuilds the same SRPM in Mock and runs rpmlint on the source and binary RPMs.
+
+## Review downloads
+
+[Spec](https://raw.githubusercontent.com/8r4n/linkwise/e1baf2e745582c399b62622ec9efcbca4e46732f/review/linkwise-modem.spec) · [SRPM](https://raw.githubusercontent.com/8r4n/linkwise/e1baf2e745582c399b62622ec9efcbca4e46732f/review/linkwise-modem-0.1.1~preview%5E20261215.7397860-2.fc46.src.rpm) · [SHA-256](https://raw.githubusercontent.com/8r4n/linkwise/e1baf2e745582c399b62622ec9efcbca4e46732f/review/SHA256SUMS)
+
+All three URLs were downloaded without authentication. The SRPM digest checked successfully and all nine extracted members matched the spec and eight published inputs byte for byte.
+
+## Results for December 21, 2026
+
+| Native Rawhide job | Rust tests | rpmlint across five RPMs | Verification record |
+| --- | --- | --- | --- |
+| [x86_64](https://github.com/8r4n/linkwise/actions/runs/50867399162/job/157004984538) | 268 passed, 0 failed, 22 ignored | 0 errors, 6 warnings | [x86_64](evidence/x86_64.json) |
+| [aarch64](https://github.com/8r4n/linkwise/actions/runs/50867399162/job/157004984753) | 268 passed, 0 failed, 22 ignored | 0 errors, 6 warnings | [aarch64](evidence/aarch64.json) |
+
+Both clean Mock builds used the exact public SRPM. Revision 2 removed the two local filename warnings. Four warnings cover commands emitted by the SELinux package macros. The remaining two cover the spelling of “loopback” and lack of standalone policy documentation.
+
+The [dependency check](evidence/dependency-check.json) found eight missing Rust providers on both architectures. The filtered vendor archive enables offline builds. Fedora Cargo macros record bundled crates. The spec checks the target license set and installs attribution files for linked code. Recheck the provider inventory when revising this package.
+
+Separate main RPM tests ran in isolated Fedora filesystems on native ARM64 and emulated x86_64. Fresh installation, upgrade from the December 11 revision 5 of 0.1.0, CLI streams, simulation and removal passed. All six installed manuals matched the source and a synthetic station configuration survived the upgrade and removal. Both service unit files were present. We inspected the policy RPM separately. Booted service activation, SELinux enforcement and physical radio operation remain untested for this candidate.

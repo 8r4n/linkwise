@@ -1,0 +1,40 @@
+{
+  "architecture": "aarch64",
+  "commit": "e1baf2e745582c399b62622ec9efcbca4e46732f",
+  "workflow_run": 50867399162,
+  "artifact_id": 17468300827,
+  "artifact_sha256": "sha256:39a1b1abd63a6d333e62579f0016bd6d6e95bce00168bdae3d59f9cd8bec4c50",
+  "srpm": "linkwise-modem-0.1.1~preview^20261215.7397860-2.fc46.src.rpm",
+  "srpm_sha256": "f0d008de45e96c14a2f9fbb3af821a2e89d7a369e7b6154c27a18d82e39b57ba",
+  "packages": {
+    "linkwise-modem-0.1.1~preview^20261215.7397860-2.fc46.aarch64.rpm": "233fcce94f8be15cc32a3c61196fc8528bc209334cef0aba3a045d100ef22a88",
+    "linkwise-modem-debuginfo-0.1.1~preview^20261215.7397860-2.fc46.aarch64.rpm": "59f8b8c614e8bfc7a62b2306d0a7af9def903b6f8d545399cfca6a84b2924577",
+    "linkwise-modem-debugsource-0.1.1~preview^20261215.7397860-2.fc46.aarch64.rpm": "50b6c76717322ef441ecb2b6c3b4b1d421053c92b46c8efb7de6419760929721",
+    "linkwise-modem-selinux-0.1.1~preview^20261215.7397860-2.fc46.noarch.rpm": "d90dfb252b6b62274d7a7ea78163300b301543ae3f10d9ddbcbe5c44ccf80ff5"
+  },
+  "tests": {
+    "passed": 268,
+    "failed": 0,
+    "ignored": 22
+  },
+  "rpmlint": "0 errors, 6 warnings, 29 filtered",
+  "workflow_url": "https://github.com/8r4n/linkwise/actions/runs/50867399162/job/157004984753",
+  "warnings": [
+    "linkwise-modem-selinux.noarch: W: spelling-error ('loopback', '%description -l en_US loopback -> loop back, loop-back, blowback')",
+    "linkwise-modem-selinux.noarch: W: no-documentation",
+    "linkwise-modem-selinux.noarch: W: dangerous-command-in-%pre cp",
+    "linkwise-modem-selinux.noarch: W: dangerous-command-in-%postun rm",
+    "linkwise-modem-selinux.noarch: W: dangerous-command-in-%posttrans rm",
+    "linkwise-modem-selinux.noarch: W: dangerous-command-in-%post rm"
+  ],
+  "runtime": {
+    "method": "native aarch64",
+    "image_layer": "sha256:7ba3ffd29d0ce463d9e83d0fd7f89de8c14dff4b05b9cbf2a51f2448191e2fd8",
+    "previous_package": "linkwise-modem-0.1.0~preview^20261211.9e46508-5.fc46.aarch64.rpm",
+    "previous_sha256": "efe211550ea5b80f88d83f9885c8dce9f22f472cf29987a90104e1d0db880ebe",
+    "fresh": "passed",
+    "upgrade": "passed",
+    "configuration_preserved_after_upgrade_and_removal": true,
+    "scope": "Main RPM, CLI streams, daemon simulation, six manuals, two service unit files and removal. No booted systemd, physical radio, or enforcing SELinux."
+  }
+}

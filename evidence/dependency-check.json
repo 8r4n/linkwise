@@ -1,0 +1,20 @@
+{
+  "date": "2026-12-21",
+  "repo": "Fedora Rawhide",
+  "architectures": [
+    "x86_64",
+    "aarch64"
+  ],
+  "unavailable_crate_providers": [
+    "cpal",
+    "dasp_sample",
+    "hashify",
+    "hound",
+    "mail-builder",
+    "mail-parser",
+    "rmcp",
+    "rmcp-macros"
+  ],
+  "positive_control": "crate(serde) resolved to rust-serde-devel on both architectures",
+  "reproduce": "dnf --repo=rawhide repoquery --whatprovides \"crate(cpal),crate(dasp_sample),crate(hashify),crate(hound),crate(mail-builder),crate(mail-parser),crate(rmcp),crate(rmcp-macros),crate(serde)\""
+}
