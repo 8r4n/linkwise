@@ -4,19 +4,31 @@ Start with **Fedora Rawhide** and **Debian unstable**. Ubuntu recommends importi
 
 ## Working snapshot for 0.1.1
 
-The [Fedora spec](fedora/linkwise-modem.spec) and [Debian snapshot](../debian/upstream/snapshot) select the December 15 commit `7397860`. These are local, unsigned test builds. The public 0.1.0 review downloads below remain separate. Reproduce the inputs using the [source instructions](distro-source.md).
+The [Fedora spec](fedora/linkwise-modem.spec) and [Debian snapshot](../debian/upstream/snapshot) select the December 15 commit `7397860`. These are unsigned test builds. The public 0.1.0 review downloads below remain separate. Reproduce the inputs using the [source instructions](distro-source.md).
 
 Both distribution builds select `audio-device`. The manuals cover other builds too. Check `linkwise pki capabilities` before using features described in the PKI, chat and mail examples. The Debian source retains crossterm’s terminal support, uses the four [local crate candidates](debian-deps/README.md) and takes the serde_json minimum directly from upstream.
 
-### ARM64 checks on December 21
+### December 21 validation of 0.1.1
 
-The build environments used isolated ARM64 container filesystems and disabled external networking for compilation and tests. The [Fedora results](fedora/README.md) cover a resumed Rawhide build. Debian unstable built the application from an unsigned 3.0 (quilt) source package. Its original archive matched Fedora’s application archive byte for byte.
+[PR #179](https://github.com/8r4n/linkwise/pull/179) tested the audio packages at packaging commit `ee6e9fa`. Each of the following distribution and architecture combinations passed 268 Rust tests with zero failures and 22 ignored. Compilation and tests ran offline after dependency installation.
 
-Each distribution passed 268 Rust tests with 22 ignored and zero failures. Fresh installs passed the modem simulation and binary CLI checks. All six decompressed manuals matched the source. Upgrading the December 11 distribution packages preserved a synthetic station configuration through removal, including purge on Debian and Ubuntu. Debian and Ubuntu ran the installed test script directly, outside the autopkgtest harness. Live radio, ALSA loopback and SELinux enforcement remain untested for this snapshot.
+| Distribution | Native build evidence | Installed checks |
+| --- | --- | --- |
+| Fedora Rawhide | [Clean Mock rebuilds on x86_64 and aarch64](https://github.com/8r4n/linkwise/actions/runs/50852382330) | CLI, simulation and [RPM lifecycle checks](fedora/README.md#fedora-rawhide-011-preview-checks) |
+| Debian unstable | [amd64 and arm64 builds from the Debian source package](https://github.com/8r4n/linkwise/actions/runs/50852382402) | The modem autopkgtest passed in fresh containers. |
+| Ubuntu 27.04 development | [Experimental amd64 build](https://github.com/8r4n/linkwise/actions/runs/50852382402/job/156952570579) and a separate local arm64 build | The amd64 autopkgtest passed in a fresh container without proposed enabled. The local arm64 test ran the installed test script directly. |
 
-The Debian and Ubuntu compilers reported unconditional recursion in the packaged Tokio 1.54.1 TCP and UDP `tos` and `set_tos` methods. No direct calls appeared in the Linkwise Rust sources, examples or tests. Review these warnings before distribution. Debian also reported a libc6 loader diversion in `dpkg-shlibdeps`.
+All three distributions used the same upstream archive. Debian and Ubuntu amd64 also used byte-identical Debian packaging archives. The earlier local arm64 packaging archives differed in modification times and associated tar header checksums. All 26 members matched in content and other metadata.
 
-Ubuntu 27.04 development could not satisfy the build requirements from its standard repositories. Adding four local libraries still left the required rmcp provider unavailable. The experimental build used those libraries and 104 packages from `tenacious-proposed` with a broad Rust package preference. A stock archive build remains outstanding.
+Separate local arm64 and emulated x86-64 installations passed the CLI and daemon simulations. All six manuals matched the source after decompression. Upgrades from 0.1.0 preserved a synthetic station configuration through removal, including purge on Debian and Ubuntu. The Ubuntu amd64 upgrade started from the earlier Debian amd64 package. These checks did not exercise booted services, physical audio or SELinux enforcement.
+
+### Remaining distribution work
+
+Debian and Ubuntu still use four local crate candidates. Ubuntu’s standard repositories could not satisfy the build dependencies. The experimental builds preferred Rust packages from `tenacious-proposed` and fetched 104 packages from that pocket per architecture. Repeat the builds without that preference and without local candidates before claiming archive readiness.
+
+Review the Tokio 1.54.1 recursion warnings in the packaged TCP and UDP `tos` and `set_tos` methods. No direct calls appeared in Linkwise Rust sources, examples or tests. Both amd64 builds also reported libc6 loader diversions in `dpkg-shlibdeps`. Lintian noted the uninstalled developer examples at pedantic level.
+
+For Fedora, publish and verify the matching 0.1.1 spec, SRPM and source inputs before filing. The links in the historical section below describe 0.1.0.
 
 ## Submission readiness for the December 11 review
 
@@ -77,7 +89,7 @@ Fedora previously retired CPAL and Hound. A later Hound reviewer raised the redi
 
 After the three crates enter Debian unstable and the base64 dependencies resolve from the archive, rerun `apt-get -s build-dep .` and build the source in a fresh chroot with only the public archive enabled. Repeat for Ubuntu when rmcp 3.10 and the crate changes become available there. [Debian Rust packaging policy](https://rust-team.pages.debian.net/book/policy.html)
 
-## What has been tested
+## Earlier 0.1.0 test results
 
 The December 4 Fedora Rawhide arm64 build rebuilt release 1 offline as an unprivileged user. All 178 enabled Rust tests passed and 21 were ignored. The source and four binary RPMs passed digest verification. `rpmlint` reported zero errors and eight warnings. Two concern local source URLs, four cover commands expanded by Fedora’s SELinux packaging macros, and two cover documentation and spelling in the policy subpackage. The release 3 candidate below resolves both source-URL warnings. The December 4 release 1 SRPM SHA-256 was `d48c9701f544f12dbfbc1d5b004136f9d9ed717e58114afd4071f875b3f08858`.
 
