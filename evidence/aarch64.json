@@ -1,27 +1,25 @@
 {
   "architecture": "aarch64",
-  "commit": "e1baf2e745582c399b62622ec9efcbca4e46732f",
-  "workflow_run": 50867399162,
-  "artifact_id": 17468300827,
-  "artifact_sha256": "sha256:39a1b1abd63a6d333e62579f0016bd6d6e95bce00168bdae3d59f9cd8bec4c50",
-  "srpm": "linkwise-modem-0.1.1~preview^20261215.7397860-2.fc46.src.rpm",
-  "srpm_sha256": "f0d008de45e96c14a2f9fbb3af821a2e89d7a369e7b6154c27a18d82e39b57ba",
+  "commit": "f00cc47e4b2d358e63dc124fa76588e932950ecb",
+  "workflow_run": 50901115051,
+  "artifact_id": 17482651178,
+  "artifact_sha256": "sha256:b5e6fbaeb40dddeb6c117427470c70f4d132ce8dcb692edca328a2d248d747b6",
+  "srpm": "linkwise-modem-0.1.1~preview^20261215.7397860-3.fc46.src.rpm",
+  "srpm_sha256": "c743a0556c74781583aa89ea5ff6c7a1fef4f270eb715317d3a5d7002b39cc77",
   "packages": {
-    "linkwise-modem-0.1.1~preview^20261215.7397860-2.fc46.aarch64.rpm": "233fcce94f8be15cc32a3c61196fc8528bc209334cef0aba3a045d100ef22a88",
-    "linkwise-modem-debuginfo-0.1.1~preview^20261215.7397860-2.fc46.aarch64.rpm": "59f8b8c614e8bfc7a62b2306d0a7af9def903b6f8d545399cfca6a84b2924577",
-    "linkwise-modem-debugsource-0.1.1~preview^20261215.7397860-2.fc46.aarch64.rpm": "50b6c76717322ef441ecb2b6c3b4b1d421053c92b46c8efb7de6419760929721",
-    "linkwise-modem-selinux-0.1.1~preview^20261215.7397860-2.fc46.noarch.rpm": "d90dfb252b6b62274d7a7ea78163300b301543ae3f10d9ddbcbe5c44ccf80ff5"
+    "linkwise-modem-0.1.1~preview^20261215.7397860-3.fc46.aarch64.rpm": "91223ccb9cfcb470f1522ba5641e1297491c0ac8cf0ad790055defa22103a30e",
+    "linkwise-modem-debuginfo-0.1.1~preview^20261215.7397860-3.fc46.aarch64.rpm": "a0ac88c1f2fe4017db8247fbb370ad7936b042a49e4114c52723b122b9dba852",
+    "linkwise-modem-debugsource-0.1.1~preview^20261215.7397860-3.fc46.aarch64.rpm": "97efbaf5d30ff082f35f518b29664d35f43f88bb2e6932e156c8559fb5f546e8",
+    "linkwise-modem-selinux-0.1.1~preview^20261215.7397860-3.fc46.noarch.rpm": "e586b0985d0b70fce6c34d1f239b97a5a17ae6605753f2dbf376adaeaedc6d94"
   },
   "tests": {
     "passed": 268,
     "failed": 0,
     "ignored": 22
   },
-  "rpmlint": "0 errors, 6 warnings, 29 filtered",
-  "workflow_url": "https://github.com/8r4n/linkwise/actions/runs/50867399162/job/157004984753",
+  "rpmlint": "0 errors, 4 warnings, 29 filtered",
+  "workflow_url": "https://github.com/8r4n/linkwise/actions/runs/50901115051/job/157121536789",
   "warnings": [
-    "linkwise-modem-selinux.noarch: W: spelling-error ('loopback', '%description -l en_US loopback -> loop back, loop-back, blowback')",
-    "linkwise-modem-selinux.noarch: W: no-documentation",
     "linkwise-modem-selinux.noarch: W: dangerous-command-in-%pre cp",
     "linkwise-modem-selinux.noarch: W: dangerous-command-in-%postun rm",
     "linkwise-modem-selinux.noarch: W: dangerous-command-in-%posttrans rm",
@@ -30,11 +28,26 @@
   "runtime": {
     "method": "native aarch64",
     "image_layer": "sha256:7ba3ffd29d0ce463d9e83d0fd7f89de8c14dff4b05b9cbf2a51f2448191e2fd8",
-    "previous_package": "linkwise-modem-0.1.0~preview^20261211.9e46508-5.fc46.aarch64.rpm",
-    "previous_sha256": "efe211550ea5b80f88d83f9885c8dce9f22f472cf29987a90104e1d0db880ebe",
+    "previous_package": "linkwise-modem-0.1.1~preview^20261215.7397860-2.fc46.aarch64.rpm",
+    "previous_sha256": "233fcce94f8be15cc32a3c61196fc8528bc209334cef0aba3a045d100ef22a88",
     "fresh": "passed",
     "upgrade": "passed",
     "configuration_preserved_after_upgrade_and_removal": true,
-    "scope": "Main RPM, CLI streams, daemon simulation, six manuals, two service unit files and removal. No booted systemd, physical radio, or enforcing SELinux."
-  }
+    "scope": "Main RPM, CLI streams, daemon simulation, six manuals, two service unit files and removal. No booted systemd, physical radio, or enforcing SELinux.",
+    "policy_test": "Both packages installed, upgraded from revision 2 and removed in isolated offline Rawhide targeted policy stores. Verified file contexts, both TCP ports and module removal. No kernel enforcement."
+  },
+  "license_sha256": {
+    "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "LICENSE.dependencies": "f4ea2520b555a1389f36b7404a987adfe7cadf82ccada9209226cc5195726920",
+    "LICENSE.sources.tsv": "a7f3897926aef153011f7bf3f1f0cb094cf7cf9799e9d927d9bca9c007d0553e",
+    "THIRD-PARTY-NOTICES.txt": "545a122eb81404dce0c7e7d73c9ddf1cd11a4e3f60ae33e4e7637d13fb3636b6",
+    "cargo-vendor.txt": "d304516f28e36b083e085567394167b6bdca045fc7c26e9aea779521124ead76"
+  },
+  "selinux_payload_sha256": {
+    "selinux/packages/linkwise-modem/linkwise_modem_ports.cil": "f27fbb42dfb1c4a99285930f0a98c9c3e1371bfd1fa78332e7f42a3764080fd8",
+    "selinux/packages/linkwise-modem/linkwise_modem.pp": "c0224f05e3ab8c1acdf8a70b7b0fb72320044e289b37ba1a51025d94e1231a34",
+    "licenses/linkwise-modem-selinux/LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "doc/linkwise-modem-selinux/SELinux.md": "e1ed3dc7c7b2e4d19e53e97feb4e029fb9f9dc71adca666fa67cb49d072e039f"
+  },
+  "scriptlet_checks": "The main RPM includes user and system install, removal and upgrade helpers."
 }

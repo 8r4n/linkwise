@@ -1,0 +1,65 @@
+preinstall scriptlet (using /bin/sh):
+
+if selinuxenabled; then
+  if [ -e /etc/selinux/config ]; then
+    . /etc/selinux/config
+  fi
+  _policytype=
+  if [ -z "${_policytype}" ]; then
+    _policytype="targeted"
+  fi
+  if [ "${SELINUXTYPE}" = "${_policytype}" ]; then
+    [ -f /var/lib/rpm-state/file_contexts.pre ] || cp -f /etc/selinux/${SELINUXTYPE}/contexts/files/file_contexts /var/lib/rpm-state/file_contexts.pre
+  fi
+fi
+postinstall scriptlet (using /bin/sh):
+
+if [ -e /etc/selinux/config ]; then
+  . /etc/selinux/config
+fi
+_policytype=targeted
+if [ -z "${_policytype}" ]; then
+  _policytype="targeted"
+fi
+if [ "${SELINUXTYPE}" = "${_policytype}" ]; then
+  rm -rf /var/lib/selinux/${_policytype}/active/modules/400/extra_varrun || :
+  if ! semodule -n -s ${_policytype} -X 200 -i /usr/share/selinux/packages/linkwise-modem/linkwise_modem.pp /usr/share/selinux/packages/linkwise-modem/linkwise_modem_ports.cil; then
+    semodule --refresh -n -s ${_policytype} || :
+  fi
+  selinuxenabled && load_policy || :
+  /usr/libexec/selinux/varrun-convert.sh ${_policytype} || :
+fi
+postuninstall scriptlet (using /bin/sh):
+
+if [ -e /etc/selinux/config ]; then
+  . /etc/selinux/config
+fi
+_policytype=targeted
+if [ -z "${_policytype}" ]; then
+  _policytype="targeted"
+fi
+if [ $1 -eq 0 ]; then
+  if [ "${SELINUXTYPE}" = "${_policytype}" ]; then
+    rm -rf /var/lib/selinux/${_policytype}/active/modules/400/extra_varrun || :
+    if ! semodule -n -X 200 -s ${_policytype} -r linkwise_modem_ports linkwise_modem &> /dev/null; then
+      semodule --refresh -n -s ${_policytype} &> /dev/null || :
+    fi
+    selinuxenabled && load_policy || :
+    /usr/libexec/selinux/varrun-convert.sh ${_policytype} || :
+  fi
+fi
+posttrans scriptlet (using /bin/sh):
+
+if [ -e /etc/selinux/config ]; then
+  . /etc/selinux/config
+fi
+_policytype=
+if [ -z "${_policytype}" ]; then
+  _policytype="targeted"
+fi
+if selinuxenabled && [ "${SELINUXTYPE}" = "${_policytype}" ]; then
+   if [ -f /var/lib/rpm-state/file_contexts.pre ]; then
+     fixfiles -C /var/lib/rpm-state/file_contexts.pre restore &> /dev/null
+     rm -f /var/lib/rpm-state/file_contexts.pre
+   fi
+fi

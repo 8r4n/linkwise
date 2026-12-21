@@ -1,0 +1,29 @@
+{
+  "version": "2.8.0-3.fc44",
+  "scope": "Fedora 44 aarch64 environment. Baseline is the revision 2 noarch policy RPM. The two revision 3 runs each check the main, policy and source RPMs. Independent of Copr.",
+  "results": {
+    "baseline": [
+      "linkwise-modem-selinux.noarch: E: spelling-error ('loopback', '%description -l en_US loopback -> loop back, loop-back, blowback')",
+      "linkwise-modem-selinux.noarch: W: no-documentation",
+      "linkwise-modem-selinux.noarch: W: dangerous-command-in-%pre cp",
+      "linkwise-modem-selinux.noarch: W: dangerous-command-in-%postun rm",
+      "linkwise-modem-selinux.noarch: W: dangerous-command-in-%posttrans rm",
+      "linkwise-modem-selinux.noarch: W: dangerous-command-in-%post rm",
+      "1 packages and 0 specfiles checked; 1 errors, 5 warnings, 5 filtered, 1 badness; has taken 0.4 s"
+    ],
+    "aarch64": [
+      "linkwise-modem-selinux.noarch: W: dangerous-command-in-%pre cp",
+      "linkwise-modem-selinux.noarch: W: dangerous-command-in-%postun rm",
+      "linkwise-modem-selinux.noarch: W: dangerous-command-in-%posttrans rm",
+      "linkwise-modem-selinux.noarch: W: dangerous-command-in-%post rm",
+      "3 packages and 0 specfiles checked; 0 errors, 4 warnings, 12 filtered, 0 badness; has taken 6.2 s"
+    ],
+    "x86_64": [
+      "linkwise-modem-selinux.noarch: W: dangerous-command-in-%pre cp",
+      "linkwise-modem-selinux.noarch: W: dangerous-command-in-%postun rm",
+      "linkwise-modem-selinux.noarch: W: dangerous-command-in-%posttrans rm",
+      "linkwise-modem-selinux.noarch: W: dangerous-command-in-%post rm",
+      "3 packages and 0 specfiles checked; 0 errors, 4 warnings, 12 filtered, 0 badness; has taken 9.4 s"
+    ]
+  }
+}

@@ -1,0 +1,296 @@
+source_dir	crate	version	manifest_license	target_dependency	empty_stub	notice_files
+vendor/adler2	adler2	2.0.1	0BSD OR MIT OR Apache-2.0	1	0	vendor/adler2/LICENSE-0BSD,vendor/adler2/LICENSE-APACHE,vendor/adler2/LICENSE-MIT
+vendor/aho-corasick	aho-corasick	1.1.5	Unlicense OR MIT	0	1	
+vendor/alsa	alsa	0.9.1	Apache-2.0/MIT	1	0	vendor/alsa/LICENSE-APACHE,vendor/alsa/LICENSE-MIT
+vendor/alsa-sys	alsa-sys	0.3.1	MIT	1	0	vendor/alsa-sys/LICENSE
+vendor/android_system_properties	android_system_properties	0.1.6	MIT OR Apache-2.0	0	1	
+vendor/async-trait	async-trait	0.1.92	MIT OR Apache-2.0	0	0	vendor/async-trait/LICENSE-APACHE,vendor/async-trait/LICENSE-MIT
+vendor/atomic-waker	atomic-waker	1.1.2	Apache-2.0 OR MIT	0	1	
+vendor/autocfg	autocfg	1.5.1	Apache-2.0 OR MIT	0	0	vendor/autocfg/LICENSE-APACHE,vendor/autocfg/LICENSE-MIT
+vendor/aws-lc-fips-sys	aws-lc-fips-sys	0.14.4	ISC AND (Apache-2.0 OR ISC) AND OpenSSL	0	1	
+vendor/aws-lc-rs	aws-lc-rs	1.19.0	ISC AND (Apache-2.0 OR ISC)	0	1	
+vendor/aws-lc-sys	aws-lc-sys	0.47.0	ISC AND (Apache-2.0 OR ISC) AND Apache-2.0 AND MIT AND BSD-3-Clause AND (Apache-2.0 OR ISC OR MIT) AND (Apache-2.0 OR ISC OR MIT-0)	0	1	
+vendor/axum	axum	0.8.9	MIT	0	1	
+vendor/axum-core	axum-core	0.5.6	MIT	0	1	
+vendor/base64	base64	0.23.1	MIT OR Apache-2.0	1	0	vendor/base64/LICENSE-APACHE,vendor/base64/LICENSE-MIT
+vendor/base64ct	base64ct	1.8.3	Apache-2.0 OR MIT	0	1	
+vendor/bindgen	bindgen	0.73.2	BSD-3-Clause	0	1	
+vendor/bindgen-0.72.1	bindgen	0.72.1	BSD-3-Clause	0	1	
+vendor/bitflags	bitflags	2.13.2	MIT OR Apache-2.0	1	0	vendor/bitflags/LICENSE-APACHE,vendor/bitflags/LICENSE-MIT
+vendor/bitflags-1.3.2	bitflags	1.3.2	MIT/Apache-2.0	0	1	
+vendor/block-buffer	block-buffer	0.12.1	MIT OR Apache-2.0	1	0	vendor/block-buffer/LICENSE-APACHE,vendor/block-buffer/LICENSE-MIT
+vendor/block-buffer-0.10.4	block-buffer	0.10.4	MIT OR Apache-2.0	1	0	vendor/block-buffer-0.10.4/LICENSE-APACHE,vendor/block-buffer-0.10.4/LICENSE-MIT
+vendor/bumpalo	bumpalo	3.20.3	MIT OR Apache-2.0	0	1	
+vendor/bytemuck	bytemuck	1.25.2	Zlib OR Apache-2.0 OR MIT	0	1	
+vendor/byteorder-lite	byteorder-lite	0.1.0	Unlicense OR MIT	0	1	
+vendor/bytes	bytes	1.12.1	MIT	1	0	vendor/bytes/LICENSE
+vendor/cc	cc	1.11.1	MIT OR Apache-2.0	0	1	
+vendor/cesu8	cesu8	1.1.0	Apache-2.0/MIT	0	1	
+vendor/cexpr	cexpr	0.6.0	Apache-2.0/MIT	0	1	
+vendor/cfg-if	cfg-if	1.0.5	MIT OR Apache-2.0	1	0	vendor/cfg-if/LICENSE-APACHE,vendor/cfg-if/LICENSE-MIT
+vendor/chrono	chrono	0.4.45	MIT OR Apache-2.0	1	0	vendor/chrono/LICENSE.txt
+vendor/clang-sys	clang-sys	1.9.1	Apache-2.0	0	1	
+vendor/claxon	claxon	0.4.3	Apache-2.0	0	0	vendor/claxon/license
+vendor/cmake	cmake	0.1.58	MIT OR Apache-2.0	0	1	
+vendor/cms	cms	0.2.3	Apache-2.0 OR MIT	0	1	
+vendor/combine	combine	4.6.9	MIT	0	1	
+vendor/const-oid	const-oid	0.10.2	Apache-2.0 OR MIT	1	0	vendor/const-oid/LICENSE-APACHE,vendor/const-oid/LICENSE-MIT
+vendor/const-oid-0.9.6	const-oid	0.9.6	Apache-2.0 OR MIT	0	1	
+vendor/core-foundation-sys	core-foundation-sys	0.8.7	MIT OR Apache-2.0	0	1	
+vendor/coreaudio-rs	coreaudio-rs	0.11.3	MIT/Apache-2.0	0	1	
+vendor/coreaudio-sys	coreaudio-sys	0.2.18	MIT	0	1	
+vendor/cpal	cpal	0.15.3	Apache-2.0	1	0	vendor/cpal/LICENSE
+vendor/cpufeatures	cpufeatures	0.3.1	MIT OR Apache-2.0	1	0	vendor/cpufeatures/LICENSE-APACHE,vendor/cpufeatures/LICENSE-MIT
+vendor/cpufeatures-0.2.17	cpufeatures	0.2.17	MIT OR Apache-2.0	1	0	vendor/cpufeatures-0.2.17/LICENSE-APACHE,vendor/cpufeatures-0.2.17/LICENSE-MIT
+vendor/crc32fast	crc32fast	1.5.5	MIT OR Apache-2.0	1	0	vendor/crc32fast/LICENSE-APACHE,vendor/crc32fast/LICENSE-MIT
+vendor/crossterm	crossterm	0.29.0	MIT	1	0	vendor/crossterm/LICENSE
+vendor/crossterm_winapi	crossterm_winapi	0.9.1	MIT	0	1	
+vendor/crypto-common	crypto-common	0.2.2	MIT OR Apache-2.0	1	0	vendor/crypto-common/LICENSE-APACHE,vendor/crypto-common/LICENSE-MIT
+vendor/crypto-common-0.1.7	crypto-common	0.1.7	MIT OR Apache-2.0	1	0	vendor/crypto-common-0.1.7/LICENSE-APACHE,vendor/crypto-common-0.1.7/LICENSE-MIT
+vendor/darling	darling	0.24.1	MIT	0	0	vendor/darling/LICENSE
+vendor/darling_core	darling_core	0.24.1	MIT	0	0	vendor/darling_core/LICENSE
+vendor/darling_macro	darling_macro	0.24.1	MIT	0	0	vendor/darling_macro/LICENSE
+vendor/dasp_sample	dasp_sample	0.11.0	MIT OR Apache-2.0	1	0	../packaging/licenses/dasp_sample-0.11.0.txt
+vendor/der	der	0.7.10	Apache-2.0 OR MIT	0	1	
+vendor/der_derive	der_derive	0.7.3	Apache-2.0 OR MIT	0	1	
+vendor/digest	digest	0.11.3	MIT OR Apache-2.0	1	0	vendor/digest/LICENSE-APACHE,vendor/digest/LICENSE-MIT
+vendor/digest-0.10.7	digest	0.10.7	MIT OR Apache-2.0	1	0	vendor/digest-0.10.7/LICENSE-APACHE,vendor/digest-0.10.7/LICENSE-MIT
+vendor/document-features	document-features	0.2.12	MIT OR Apache-2.0	0	0	vendor/document-features/LICENSE-APACHE,vendor/document-features/LICENSE-MIT
+vendor/dunce	dunce	1.0.5	CC0-1.0 OR MIT-0 OR Apache-2.0	0	1	
+vendor/dyn-clone	dyn-clone	1.0.20	MIT OR Apache-2.0	1	0	vendor/dyn-clone/LICENSE-APACHE,vendor/dyn-clone/LICENSE-MIT
+vendor/either	either	1.19.0	MIT OR Apache-2.0	0	1	
+vendor/equivalent	equivalent	1.0.3	Apache-2.0 OR MIT	1	0	vendor/equivalent/LICENSE-APACHE,vendor/equivalent/LICENSE-MIT
+vendor/errno	errno	0.3.15	MIT OR Apache-2.0	1	0	vendor/errno/LICENSE-APACHE,vendor/errno/LICENSE-MIT
+vendor/fastrand	fastrand	2.5.0	Apache-2.0 OR MIT	1	0	vendor/fastrand/LICENSE-APACHE,vendor/fastrand/LICENSE-MIT
+vendor/fdeflate	fdeflate	0.3.7	MIT OR Apache-2.0	0	1	
+vendor/filedescriptor	filedescriptor	0.8.3	MIT	1	0	vendor/filedescriptor/LICENSE.md
+vendor/find-msvc-tools	find-msvc-tools	0.1.15	MIT OR Apache-2.0	0	1	
+vendor/flagset	flagset	0.4.7	Apache-2.0	0	1	
+vendor/flate2	flate2	1.1.11	MIT OR Apache-2.0	1	0	vendor/flate2/LICENSE-APACHE,vendor/flate2/LICENSE-MIT
+vendor/foldhash	foldhash	0.2.0	Zlib	0	1	
+vendor/foreign-types	foreign-types	0.3.2	MIT/Apache-2.0	0	1	
+vendor/foreign-types-shared	foreign-types-shared	0.1.1	MIT/Apache-2.0	0	1	
+vendor/form_urlencoded	form_urlencoded	1.2.2	MIT OR Apache-2.0	0	1	
+vendor/fs2	fs2	0.4.3	MIT/Apache-2.0	1	0	vendor/fs2/LICENSE-APACHE,vendor/fs2/LICENSE-MIT
+vendor/fs_extra	fs_extra	1.3.0	MIT	0	1	
+vendor/futures	futures	0.3.34	MIT OR Apache-2.0	1	0	vendor/futures/LICENSE-APACHE,vendor/futures/LICENSE-MIT
+vendor/futures-channel	futures-channel	0.3.34	MIT OR Apache-2.0	1	0	vendor/futures-channel/LICENSE-APACHE,vendor/futures-channel/LICENSE-MIT
+vendor/futures-core	futures-core	0.3.34	MIT OR Apache-2.0	1	0	vendor/futures-core/LICENSE-APACHE,vendor/futures-core/LICENSE-MIT
+vendor/futures-executor	futures-executor	0.3.34	MIT OR Apache-2.0	1	0	vendor/futures-executor/LICENSE-APACHE,vendor/futures-executor/LICENSE-MIT
+vendor/futures-io	futures-io	0.3.34	MIT OR Apache-2.0	1	0	vendor/futures-io/LICENSE-APACHE,vendor/futures-io/LICENSE-MIT
+vendor/futures-macro	futures-macro	0.3.34	MIT OR Apache-2.0	0	0	vendor/futures-macro/LICENSE-APACHE,vendor/futures-macro/LICENSE-MIT
+vendor/futures-sink	futures-sink	0.3.34	MIT OR Apache-2.0	1	0	vendor/futures-sink/LICENSE-APACHE,vendor/futures-sink/LICENSE-MIT
+vendor/futures-task	futures-task	0.3.34	MIT OR Apache-2.0	1	0	vendor/futures-task/LICENSE-APACHE,vendor/futures-task/LICENSE-MIT
+vendor/futures-util	futures-util	0.3.34	MIT OR Apache-2.0	1	0	vendor/futures-util/LICENSE-APACHE,vendor/futures-util/LICENSE-MIT
+vendor/g2gen	g2gen	1.2.2	MIT/Apache-2.0	0	1	
+vendor/g2p	g2p	1.2.2	MIT/Apache-2.0	0	1	
+vendor/g2poly	g2poly	1.2.2	MIT/Apache-2.0	0	1	
+vendor/generic-array	generic-array	0.14.7	MIT	1	0	vendor/generic-array/LICENSE
+vendor/gethostname	gethostname	1.1.0	Apache-2.0	1	0	vendor/gethostname/LICENSE
+vendor/getrandom	getrandom	0.4.3	MIT OR Apache-2.0	1	0	vendor/getrandom/LICENSE-APACHE,vendor/getrandom/LICENSE-MIT
+vendor/getrandom-0.2.17	getrandom	0.2.17	MIT OR Apache-2.0	0	1	
+vendor/glob	glob	0.3.4	MIT OR Apache-2.0	0	1	
+vendor/hashbrown	hashbrown	0.17.1	MIT OR Apache-2.0	1	0	vendor/hashbrown/LICENSE-APACHE,vendor/hashbrown/LICENSE-MIT
+vendor/hashify	hashify	0.2.9	Apache-2.0 OR MIT	0	0	vendor/hashify/LICENSES/Apache-2.0.txt,vendor/hashify/LICENSES/MIT.txt
+vendor/hound	hound	3.5.1	Apache-2.0	1	0	vendor/hound/license
+vendor/http	http	1.5.0	MIT OR Apache-2.0	0	1	
+vendor/http-body	http-body	1.1.0	MIT	0	1	
+vendor/http-body-util	http-body-util	0.1.5	MIT	0	1	
+vendor/httparse	httparse	1.10.1	MIT OR Apache-2.0	0	1	
+vendor/httpdate	httpdate	1.0.3	MIT OR Apache-2.0	0	1	
+vendor/hybrid-array	hybrid-array	0.4.15	MIT OR Apache-2.0	1	0	vendor/hybrid-array/LICENSE-APACHE,vendor/hybrid-array/LICENSE-MIT
+vendor/hyper	hyper	1.12.0	MIT	0	1	
+vendor/hyper-util	hyper-util	0.1.21	MIT	0	1	
+vendor/iana-time-zone	iana-time-zone	0.1.65	MIT OR Apache-2.0	1	0	vendor/iana-time-zone/LICENSE-APACHE,vendor/iana-time-zone/LICENSE-MIT
+vendor/iana-time-zone-haiku	iana-time-zone-haiku	0.1.2	MIT OR Apache-2.0	0	1	
+vendor/ident_case	ident_case	1.0.1	MIT/Apache-2.0	0	0	vendor/ident_case/LICENSE
+vendor/image	image	0.25.10	MIT OR Apache-2.0	0	1	
+vendor/indexmap	indexmap	2.14.2	Apache-2.0 OR MIT	1	0	vendor/indexmap/LICENSE-APACHE,vendor/indexmap/LICENSE-MIT
+vendor/itertools	itertools	0.13.0	MIT OR Apache-2.0	0	1	
+vendor/itoa	itoa	1.0.18	MIT OR Apache-2.0	1	0	vendor/itoa/LICENSE-APACHE,vendor/itoa/LICENSE-MIT
+vendor/jni	jni	0.21.1	MIT/Apache-2.0	0	1	
+vendor/jni-sys	jni-sys	0.4.1	MIT OR Apache-2.0	0	1	
+vendor/jni-sys-0.3.1	jni-sys	0.3.1	MIT OR Apache-2.0	0	1	
+vendor/jni-sys-macros	jni-sys-macros	0.4.1	MIT OR Apache-2.0	0	1	
+vendor/jobserver	jobserver	0.1.35	MIT OR Apache-2.0	0	1	
+vendor/js-sys	js-sys	0.3.107	MIT OR Apache-2.0	0	1	
+vendor/libc	libc	0.2.191	MIT OR Apache-2.0	1	0	vendor/libc/LICENSE-APACHE,vendor/libc/LICENSE-MIT
+vendor/libloading	libloading	0.8.9	ISC	0	1	
+vendor/linux-raw-sys	linux-raw-sys	0.12.1	Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT	1	0	vendor/linux-raw-sys/COPYRIGHT,vendor/linux-raw-sys/LICENSE-APACHE,vendor/linux-raw-sys/LICENSE-Apache-2.0_WITH_LLVM-exception,vendor/linux-raw-sys/LICENSE-MIT
+vendor/litrs	litrs	1.0.1	MIT OR Apache-2.0	0	0	vendor/litrs/LICENSE-APACHE,vendor/litrs/LICENSE-MIT
+vendor/lock_api	lock_api	0.4.14	MIT OR Apache-2.0	1	0	vendor/lock_api/LICENSE-APACHE,vendor/lock_api/LICENSE-MIT
+vendor/log	log	0.4.35	MIT OR Apache-2.0	1	0	vendor/log/LICENSE-APACHE,vendor/log/LICENSE-MIT
+vendor/lru	lru	0.18.5	MIT	0	1	
+vendor/mach2	mach2	0.4.3	BSD-2-Clause OR MIT OR Apache-2.0	0	1	
+vendor/mail-builder	mail-builder	0.4.4	Apache-2.0 OR MIT	1	0	vendor/mail-builder/LICENSES/Apache-2.0.txt,vendor/mail-builder/LICENSES/MIT.txt
+vendor/mail-parser	mail-parser	0.11.4	Apache-2.0 OR MIT	1	0	vendor/mail-parser/LICENSES/Apache-2.0.txt,vendor/mail-parser/LICENSES/MIT.txt
+vendor/matchit	matchit	0.8.4	MIT AND BSD-3-Clause	0	1	
+vendor/memchr	memchr	2.8.3	Unlicense OR MIT	1	0	vendor/memchr/COPYING,vendor/memchr/LICENSE-MIT,vendor/memchr/UNLICENSE
+vendor/mime	mime	0.3.18	MIT OR Apache-2.0	0	1	
+vendor/minimal-lexical	minimal-lexical	0.2.1	MIT/Apache-2.0	0	1	
+vendor/miniz_oxide	miniz_oxide	0.9.1	MIT OR Zlib OR Apache-2.0	1	0	vendor/miniz_oxide/LICENSE,vendor/miniz_oxide/LICENSE-APACHE.md,vendor/miniz_oxide/LICENSE-MIT.md,vendor/miniz_oxide/LICENSE-ZLIB.md
+vendor/miniz_oxide-0.8.9	miniz_oxide	0.8.9	MIT OR Zlib OR Apache-2.0	0	1	
+vendor/mio	mio	1.2.4	MIT	1	0	vendor/mio/LICENSE
+vendor/moxcms	moxcms	0.8.1	BSD-3-Clause OR Apache-2.0	0	1	
+vendor/ndk	ndk	0.8.0	MIT OR Apache-2.0	0	1	
+vendor/ndk-context	ndk-context	0.1.1	MIT OR Apache-2.0	0	1	
+vendor/ndk-sys	ndk-sys	0.5.0+25.2.9519653	MIT OR Apache-2.0	0	1	
+vendor/nom	nom	7.1.3	MIT	0	1	
+vendor/num-complex	num-complex	0.4.6	MIT OR Apache-2.0	1	0	vendor/num-complex/LICENSE-APACHE,vendor/num-complex/LICENSE-MIT
+vendor/num-derive	num-derive	0.4.2	MIT OR Apache-2.0	0	1	
+vendor/num-integer	num-integer	0.1.47	MIT OR Apache-2.0	1	0	vendor/num-integer/LICENSE-APACHE,vendor/num-integer/LICENSE-MIT
+vendor/num-traits	num-traits	0.2.19	MIT OR Apache-2.0	1	0	vendor/num-traits/LICENSE-APACHE,vendor/num-traits/LICENSE-MIT
+vendor/num_enum	num_enum	0.7.6	BSD-3-Clause OR MIT OR Apache-2.0	0	1	
+vendor/num_enum_derive	num_enum_derive	0.7.6	BSD-3-Clause OR MIT OR Apache-2.0	0	1	
+vendor/oboe	oboe	0.6.1	Apache-2.0	0	1	
+vendor/oboe-sys	oboe-sys	0.6.1	Apache-2.0	0	1	
+vendor/once_cell	once_cell	1.21.4	MIT OR Apache-2.0	1	0	vendor/once_cell/LICENSE-APACHE,vendor/once_cell/LICENSE-MIT
+vendor/openssl	openssl	0.10.82	Apache-2.0	0	1	
+vendor/openssl-macros	openssl-macros	0.1.1	MIT/Apache-2.0	0	1	
+vendor/openssl-sys	openssl-sys	0.9.118	MIT	0	1	
+vendor/parking_lot	parking_lot	0.12.5	MIT OR Apache-2.0	1	0	vendor/parking_lot/LICENSE-APACHE,vendor/parking_lot/LICENSE-MIT
+vendor/parking_lot_core	parking_lot_core	0.9.12	MIT OR Apache-2.0	1	0	vendor/parking_lot_core/LICENSE-APACHE,vendor/parking_lot_core/LICENSE-MIT
+vendor/pastey	pastey	0.2.3	MIT OR Apache-2.0	0	0	vendor/pastey/LICENSE-APACHE,vendor/pastey/LICENSE-MIT
+vendor/pdf-writer	pdf-writer	0.14.0	MIT OR Apache-2.0	0	1	
+vendor/pem-rfc7468	pem-rfc7468	0.7.0	Apache-2.0 OR MIT	0	1	
+vendor/percent-encoding	percent-encoding	2.3.2	MIT OR Apache-2.0	0	1	
+vendor/pin-project-lite	pin-project-lite	0.2.19	Apache-2.0 OR MIT	1	0	vendor/pin-project-lite/LICENSE-APACHE,vendor/pin-project-lite/LICENSE-MIT
+vendor/pkg-config	pkg-config	0.3.34	MIT OR Apache-2.0	0	0	vendor/pkg-config/LICENSE-APACHE,vendor/pkg-config/LICENSE-MIT
+vendor/png	png	0.18.1	MIT OR Apache-2.0	0	1	
+vendor/prettyplease	prettyplease	0.3.0	MIT OR Apache-2.0	0	1	
+vendor/primal-check	primal-check	0.3.4	MIT OR Apache-2.0	1	0	vendor/primal-check/LICENSE-APACHE,vendor/primal-check/LICENSE-MIT
+vendor/proc-macro-crate	proc-macro-crate	3.5.0	MIT OR Apache-2.0	0	1	
+vendor/proc-macro2	proc-macro2	1.0.107	MIT OR Apache-2.0	0	0	vendor/proc-macro2/LICENSE-APACHE,vendor/proc-macro2/LICENSE-MIT
+vendor/pxfm	pxfm	0.1.30	BSD-3-Clause OR Apache-2.0	0	1	
+vendor/qrcode	qrcode	0.14.1	MIT OR Apache-2.0	0	1	
+vendor/quote	quote	1.0.47	MIT OR Apache-2.0	0	0	vendor/quote/LICENSE-APACHE,vendor/quote/LICENSE-MIT
+vendor/r-efi	r-efi	6.0.0	MIT OR Apache-2.0 OR LGPL-2.1-or-later	0	1	
+vendor/redox_syscall	redox_syscall	0.5.18	MIT	0	1	
+vendor/ref-cast	ref-cast	1.0.27	MIT OR Apache-2.0	1	0	vendor/ref-cast/LICENSE-APACHE,vendor/ref-cast/LICENSE-MIT
+vendor/ref-cast-impl	ref-cast-impl	1.0.27	MIT OR Apache-2.0	0	0	vendor/ref-cast-impl/LICENSE-APACHE,vendor/ref-cast-impl/LICENSE-MIT
+vendor/regex	regex	1.13.1	MIT OR Apache-2.0	0	1	
+vendor/regex-automata	regex-automata	0.4.18	MIT OR Apache-2.0	0	1	
+vendor/regex-syntax	regex-syntax	0.8.11	MIT OR Apache-2.0	0	1	
+vendor/ring	ring	0.17.14	Apache-2.0 AND ISC	0	1	
+vendor/rmcp	rmcp	3.9.0	Apache-2.0	1	0	vendor/rmcp/LICENSE
+vendor/rmcp-macros	rmcp-macros	3.9.0	Apache-2.0	0	0	vendor/rmcp-macros/LICENSE
+vendor/rqrr	rqrr	0.11.0	(MIT OR Apache-2.0) AND ISC	0	1	
+vendor/rustc-hash	rustc-hash	2.1.3	Apache-2.0 OR MIT	0	1	
+vendor/rustfft	rustfft	6.4.1	MIT OR Apache-2.0	1	0	vendor/rustfft/LICENSE-APACHE,vendor/rustfft/LICENSE-MIT
+vendor/rustix	rustix	1.1.6	Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT	1	0	vendor/rustix/COPYRIGHT,vendor/rustix/LICENSE-APACHE,vendor/rustix/LICENSE-Apache-2.0_WITH_LLVM-exception,vendor/rustix/LICENSE-MIT
+vendor/rustls	rustls	0.23.46	Apache-2.0 OR ISC OR MIT	0	1	
+vendor/rustls-pki-types	rustls-pki-types	1.16.0	MIT OR Apache-2.0	0	1	
+vendor/rustls-webpki	rustls-webpki	0.103.17	ISC	0	1	
+vendor/rustversion	rustversion	1.0.23	MIT OR Apache-2.0	0	1	
+vendor/ryu	ryu	1.0.23	Apache-2.0 OR BSL-1.0	0	1	
+vendor/same-file	same-file	1.0.6	Unlicense/MIT	0	1	
+vendor/schemars	schemars	1.2.3	MIT	1	0	vendor/schemars/LICENSE
+vendor/schemars_derive	schemars_derive	1.2.3	MIT	0	0	vendor/schemars_derive/LICENSE
+vendor/scopeguard	scopeguard	1.2.0	MIT OR Apache-2.0	1	0	vendor/scopeguard/LICENSE-APACHE,vendor/scopeguard/LICENSE-MIT
+vendor/serde	serde	1.0.230	MIT OR Apache-2.0	1	0	vendor/serde/LICENSE-APACHE,vendor/serde/LICENSE-MIT
+vendor/serde_core	serde_core	1.0.230	MIT OR Apache-2.0	1	0	vendor/serde_core/LICENSE-APACHE,vendor/serde_core/LICENSE-MIT
+vendor/serde_derive	serde_derive	1.0.230	MIT OR Apache-2.0	0	0	vendor/serde_derive/LICENSE-APACHE,vendor/serde_derive/LICENSE-MIT
+vendor/serde_derive_internals	serde_derive_internals	0.30.0	MIT OR Apache-2.0	0	0	vendor/serde_derive_internals/LICENSE-APACHE,vendor/serde_derive_internals/LICENSE-MIT
+vendor/serde_json	serde_json	1.0.157	MIT OR Apache-2.0	1	0	vendor/serde_json/LICENSE-APACHE,vendor/serde_json/LICENSE-MIT
+vendor/serde_path_to_error	serde_path_to_error	0.1.20	MIT OR Apache-2.0	0	1	
+vendor/serde_urlencoded	serde_urlencoded	0.7.1	MIT/Apache-2.0	0	1	
+vendor/sha2	sha2	0.11.1	MIT OR Apache-2.0	1	0	vendor/sha2/LICENSE-APACHE,vendor/sha2/LICENSE-MIT
+vendor/sha2-0.10.9	sha2	0.10.9	MIT OR Apache-2.0	1	0	vendor/sha2-0.10.9/LICENSE-APACHE,vendor/sha2-0.10.9/LICENSE-MIT
+vendor/shlex	shlex	2.0.1	MIT OR Apache-2.0	0	1	
+vendor/shlex-1.3.0	shlex	1.3.0	MIT OR Apache-2.0	0	1	
+vendor/signal-hook	signal-hook	0.3.18	Apache-2.0/MIT	1	0	vendor/signal-hook/LICENSE-APACHE,vendor/signal-hook/LICENSE-MIT
+vendor/signal-hook-mio	signal-hook-mio	0.2.5	MIT OR Apache-2.0	1	0	vendor/signal-hook-mio/LICENSE-APACHE,vendor/signal-hook-mio/LICENSE-MIT
+vendor/signal-hook-registry	signal-hook-registry	1.4.8	MIT OR Apache-2.0	1	0	vendor/signal-hook-registry/LICENSE-APACHE,vendor/signal-hook-registry/LICENSE-MIT
+vendor/simd-adler32	simd-adler32	0.3.10	MIT	1	0	vendor/simd-adler32/LICENSE.md
+vendor/slab	slab	0.4.12	MIT	1	0	vendor/slab/LICENSE
+vendor/smallvec	smallvec	1.16.5	MIT OR Apache-2.0	1	0	vendor/smallvec/LICENSE-APACHE,vendor/smallvec/LICENSE-MIT
+vendor/socket2	socket2	0.6.5	MIT OR Apache-2.0	1	0	vendor/socket2/LICENSE-APACHE,vendor/socket2/LICENSE-MIT
+vendor/spki	spki	0.7.3	Apache-2.0 OR MIT	0	1	
+vendor/strength_reduce	strength_reduce	0.2.4	MIT OR Apache-2.0	1	0	vendor/strength_reduce/LICENSE-APACHE,vendor/strength_reduce/LICENSE-MIT
+vendor/strsim	strsim	0.11.1	MIT	0	0	vendor/strsim/LICENSE
+vendor/subtle	subtle	2.6.1	BSD-3-Clause	0	1	
+vendor/syn	syn	3.0.9	MIT OR Apache-2.0	0	0	vendor/syn/LICENSE-APACHE,vendor/syn/LICENSE-MIT
+vendor/syn-2.0.119	syn	2.0.119	MIT OR Apache-2.0	0	0	vendor/syn-2.0.119/LICENSE-APACHE,vendor/syn-2.0.119/LICENSE-MIT
+vendor/sync_wrapper	sync_wrapper	1.0.2	Apache-2.0	0	1	
+vendor/tempfile	tempfile	3.27.0	MIT OR Apache-2.0	1	0	vendor/tempfile/LICENSE-APACHE,vendor/tempfile/LICENSE-MIT
+vendor/thiserror	thiserror	2.0.21	MIT OR Apache-2.0	1	0	vendor/thiserror/LICENSE-APACHE,vendor/thiserror/LICENSE-MIT
+vendor/thiserror-1.0.69	thiserror	1.0.69	MIT OR Apache-2.0	1	0	vendor/thiserror-1.0.69/LICENSE-APACHE,vendor/thiserror-1.0.69/LICENSE-MIT
+vendor/thiserror-impl	thiserror-impl	2.0.21	MIT OR Apache-2.0	0	0	vendor/thiserror-impl/LICENSE-APACHE,vendor/thiserror-impl/LICENSE-MIT
+vendor/thiserror-impl-1.0.69	thiserror-impl	1.0.69	MIT OR Apache-2.0	0	0	vendor/thiserror-impl-1.0.69/LICENSE-APACHE,vendor/thiserror-impl-1.0.69/LICENSE-MIT
+vendor/tls_codec	tls_codec	0.4.2	Apache-2.0 OR MIT	0	1	
+vendor/tls_codec_derive	tls_codec_derive	0.4.2	Apache-2.0 OR MIT	0	1	
+vendor/tokio	tokio	1.54.1	MIT	1	0	vendor/tokio/LICENSE
+vendor/tokio-macros	tokio-macros	2.7.2	MIT	0	0	vendor/tokio-macros/LICENSE
+vendor/tokio-openssl	tokio-openssl	0.6.5	MIT/Apache-2.0	0	1	
+vendor/tokio-rustls	tokio-rustls	0.26.6	MIT OR Apache-2.0	0	1	
+vendor/tokio-stream	tokio-stream	0.1.19	MIT	0	1	
+vendor/tokio-util	tokio-util	0.7.20	MIT	1	0	vendor/tokio-util/LICENSE
+vendor/toml_datetime	toml_datetime	1.1.3+spec-1.1.0	MIT OR Apache-2.0	0	1	
+vendor/toml_edit	toml_edit	0.25.19+spec-1.1.0	MIT OR Apache-2.0	0	1	
+vendor/toml_parser	toml_parser	1.1.5+spec-1.1.0	MIT OR Apache-2.0	0	1	
+vendor/tower	tower	0.5.3	MIT	0	1	
+vendor/tower-layer	tower-layer	0.3.3	MIT	0	1	
+vendor/tower-service	tower-service	0.3.3	MIT	0	1	
+vendor/tracing	tracing	0.1.44	MIT	1	0	vendor/tracing/LICENSE
+vendor/tracing-attributes	tracing-attributes	0.1.31	MIT	0	0	vendor/tracing-attributes/LICENSE
+vendor/tracing-core	tracing-core	0.1.36	MIT	1	0	vendor/tracing-core/LICENSE
+vendor/transpose	transpose	0.2.3	MIT OR Apache-2.0	1	0	vendor/transpose/LICENSE-APACHE,vendor/transpose/LICENSE-MIT
+vendor/typenum	typenum	1.20.1	MIT OR Apache-2.0	1	0	vendor/typenum/LICENSE,vendor/typenum/LICENSE-APACHE,vendor/typenum/LICENSE-MIT
+vendor/unicode-ident	unicode-ident	1.0.27	(MIT OR Apache-2.0) AND Unicode-3.0	0	0	vendor/unicode-ident/LICENSE-APACHE,vendor/unicode-ident/LICENSE-MIT,vendor/unicode-ident/LICENSE-UNICODE
+vendor/unicode-segmentation	unicode-segmentation	1.13.3	MIT OR Apache-2.0	1	0	vendor/unicode-segmentation/COPYRIGHT,vendor/unicode-segmentation/LICENSE-APACHE,vendor/unicode-segmentation/LICENSE-MIT
+vendor/unicode-width	unicode-width	0.2.3	MIT OR Apache-2.0	1	0	vendor/unicode-width/COPYRIGHT,vendor/unicode-width/LICENSE-APACHE,vendor/unicode-width/LICENSE-MIT
+vendor/untrusted	untrusted	0.9.0	ISC	0	1	
+vendor/uuid	uuid	1.26.1	Apache-2.0 OR MIT	1	0	vendor/uuid/LICENSE-APACHE,vendor/uuid/LICENSE-MIT
+vendor/vcpkg	vcpkg	0.2.15	MIT/Apache-2.0	0	1	
+vendor/version_check	version_check	0.9.5	MIT/Apache-2.0	0	0	vendor/version_check/LICENSE-APACHE,vendor/version_check/LICENSE-MIT
+vendor/walkdir	walkdir	2.5.0	Unlicense/MIT	0	1	
+vendor/wasi	wasi	0.11.1+wasi-snapshot-preview1	Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT	0	1	
+vendor/wasm-bindgen	wasm-bindgen	0.2.130	MIT OR Apache-2.0	0	1	
+vendor/wasm-bindgen-futures	wasm-bindgen-futures	0.4.80	MIT OR Apache-2.0	0	1	
+vendor/wasm-bindgen-macro	wasm-bindgen-macro	0.2.130	MIT OR Apache-2.0	0	1	
+vendor/wasm-bindgen-macro-support	wasm-bindgen-macro-support	0.2.130	MIT OR Apache-2.0	0	1	
+vendor/wasm-bindgen-shared	wasm-bindgen-shared	0.2.130	MIT OR Apache-2.0	0	1	
+vendor/web-sys	web-sys	0.3.107	MIT OR Apache-2.0	0	1	
+vendor/widestring	widestring	1.2.1	MIT OR Apache-2.0	0	1	
+vendor/winapi	winapi	0.3.9	MIT/Apache-2.0	0	1	
+vendor/winapi-i686-pc-windows-gnu	winapi-i686-pc-windows-gnu	0.4.0	MIT/Apache-2.0	0	1	
+vendor/winapi-util	winapi-util	0.1.11	Unlicense OR MIT	0	1	
+vendor/winapi-x86_64-pc-windows-gnu	winapi-x86_64-pc-windows-gnu	0.4.0	MIT/Apache-2.0	0	1	
+vendor/windows	windows	0.54.0	MIT OR Apache-2.0	0	1	
+vendor/windows-core	windows-core	0.62.2	MIT OR Apache-2.0	0	1	
+vendor/windows-core-0.54.0	windows-core	0.54.0	MIT OR Apache-2.0	0	1	
+vendor/windows-implement	windows-implement	0.60.2	MIT OR Apache-2.0	0	1	
+vendor/windows-interface	windows-interface	0.59.3	MIT OR Apache-2.0	0	1	
+vendor/windows-link	windows-link	0.2.1	MIT OR Apache-2.0	0	1	
+vendor/windows-result	windows-result	0.4.1	MIT OR Apache-2.0	0	1	
+vendor/windows-result-0.1.2	windows-result	0.1.2	MIT OR Apache-2.0	0	1	
+vendor/windows-service	windows-service	0.8.1	MIT OR Apache-2.0	0	1	
+vendor/windows-strings	windows-strings	0.5.1	MIT OR Apache-2.0	0	1	
+vendor/windows-sys	windows-sys	0.61.2	MIT OR Apache-2.0	0	1	
+vendor/windows-sys-0.45.0	windows-sys	0.45.0	MIT OR Apache-2.0	0	1	
+vendor/windows-sys-0.52.0	windows-sys	0.52.0	MIT OR Apache-2.0	0	1	
+vendor/windows-targets	windows-targets	0.52.6	MIT OR Apache-2.0	0	1	
+vendor/windows-targets-0.42.2	windows-targets	0.42.2	MIT OR Apache-2.0	0	1	
+vendor/windows_aarch64_gnullvm	windows_aarch64_gnullvm	0.52.6	MIT OR Apache-2.0	0	1	
+vendor/windows_aarch64_gnullvm-0.42.2	windows_aarch64_gnullvm	0.42.2	MIT OR Apache-2.0	0	1	
+vendor/windows_aarch64_msvc	windows_aarch64_msvc	0.52.6	MIT OR Apache-2.0	0	1	
+vendor/windows_aarch64_msvc-0.42.2	windows_aarch64_msvc	0.42.2	MIT OR Apache-2.0	0	1	
+vendor/windows_i686_gnu	windows_i686_gnu	0.52.6	MIT OR Apache-2.0	0	1	
+vendor/windows_i686_gnu-0.42.2	windows_i686_gnu	0.42.2	MIT OR Apache-2.0	0	1	
+vendor/windows_i686_gnullvm	windows_i686_gnullvm	0.52.6	MIT OR Apache-2.0	0	1	
+vendor/windows_i686_msvc	windows_i686_msvc	0.52.6	MIT OR Apache-2.0	0	1	
+vendor/windows_i686_msvc-0.42.2	windows_i686_msvc	0.42.2	MIT OR Apache-2.0	0	1	
+vendor/windows_x86_64_gnu	windows_x86_64_gnu	0.52.6	MIT OR Apache-2.0	0	1	
+vendor/windows_x86_64_gnu-0.42.2	windows_x86_64_gnu	0.42.2	MIT OR Apache-2.0	0	1	
+vendor/windows_x86_64_gnullvm	windows_x86_64_gnullvm	0.52.6	MIT OR Apache-2.0	0	1	
+vendor/windows_x86_64_gnullvm-0.42.2	windows_x86_64_gnullvm	0.42.2	MIT OR Apache-2.0	0	1	
+vendor/windows_x86_64_msvc	windows_x86_64_msvc	0.52.6	MIT OR Apache-2.0	0	1	
+vendor/windows_x86_64_msvc-0.42.2	windows_x86_64_msvc	0.42.2	MIT OR Apache-2.0	0	1	
+vendor/winnow	winnow	1.0.5	MIT	0	1	
+vendor/x509-cert	x509-cert	0.2.5	Apache-2.0 OR MIT	0	1	
+vendor/zeroize	zeroize	1.9.1	Apache-2.0 OR MIT	0	1	
+vendor/zeroize_derive	zeroize_derive	1.5.0	Apache-2.0 OR MIT	0	1	
+vendor/zlib-rs	zlib-rs	0.6.8	Zlib	0	0	vendor/zlib-rs/LICENSE
+vendor/zmij	zmij	1.0.23	MIT	1	0	vendor/zmij/LICENSE-MIT
+vendor/zune-core	zune-core	0.5.3	MIT OR Apache-2.0 OR Zlib	0	1	
+vendor/zune-jpeg	zune-jpeg	0.5.15	MIT OR Apache-2.0 OR Zlib	0	1	
