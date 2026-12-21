@@ -1,0 +1,107 @@
+name: Verify Linkwise Fedora review SRPM
+on:
+  push:
+    branches: [fedora-review-0.1.1-7397860]
+    paths:
+      - 'review/**'
+      - '.github/workflows/fedora-review.yml'
+permissions:
+  contents: read
+
+jobs:
+  rawhide:
+    name: Rawhide ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {arch: x86_64, runner: ubuntu-24.04}
+          - {arch: aarch64, runner: ubuntu-24.04-arm}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Verify public review inputs and stage the exact SRPM
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/linkwise-rpm"
+          mkdir -p "$work"/{logs,SRPMS}
+          (cd sources && sha256sum -c SHA256SUMS) | tee "$work/logs/sources.log"
+          (cd review && sha256sum -c SHA256SUMS) | tee "$work/logs/review.log"
+          cp review/*.src.rpm "$work/SRPMS/"
+          (cd "$work" && sha256sum SRPMS/*.src.rpm > logs/srpm.sha256)
+
+      - name: Prepare Rawhide source packaging, Mock and lint tools
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/linkwise-rpm"
+          docker build --pull --build-arg "BUILDER_UID=$(id -u)" -t linkwise-rawhide-build - <<'DOCKERFILE' 2>&1 | tee "$work/logs/buildroot.log"
+          FROM quay.io/fedora/fedora:rawhide
+          ARG BUILDER_UID
+          RUN dnf -y install cpio diffutils rpm-build redhat-rpm-config dnf5-plugins rpmlint fedora-license-data shadow-utils cargo-rpm-macros selinux-policy-devel systemd-rpm-macros mock sudo \
+              && dnf clean all \
+              && useradd --create-home --groups mock --uid "$BUILDER_UID" builder \
+              && echo 'builder ALL=(root) NOPASSWD: /usr/libexec/mock/mock' > /etc/sudoers.d/mock-builder \
+              && chmod 0440 /etc/sudoers.d/mock-builder
+          USER builder
+          WORKDIR /work
+          DOCKERFILE
+
+      - name: Compare SRPM contents with the reviewed spec and sources
+        run: |
+          set -euo pipefail
+          docker run --rm --network none -v "$GITHUB_WORKSPACE:/source:ro" linkwise-rawhide-build bash -euo pipefail -c '
+            cd "$(mktemp -d)"
+            rpm --define "_pkgverify_level digest" -K /source/review/*.src.rpm
+            rpm2cpio /source/review/*.src.rpm | cpio --quiet -idm
+            cmp linkwise-modem.spec /source/review/linkwise-modem.spec
+            sha256sum -c /source/sources/SHA256SUMS
+            test "$(find . -type f | wc -l)" = 9
+          ' 2>&1 | tee "$RUNNER_TEMP/linkwise-rpm/logs/srpm.log"
+
+      - name: Rebuild in a clean Rawhide Mock root and lint the RPMs
+        env:
+          TARGET_ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/linkwise-rpm"
+          cd "$work"
+          mkdir -p mock-results
+          srpms=(SRPMS/*.src.rpm)
+          [[ ${#srpms[@]} -eq 1 && -f "${srpms[0]}" ]]
+          input="/srpms/${srpms[0]##*/}"
+          docker run -d --name linkwise-mock --cap-add SYS_ADMIN --security-opt apparmor=unconfined \
+            -v "$work/SRPMS:/srpms:ro" -v "$work/mock-results:/results" \
+            linkwise-rawhide-build sleep infinity
+          trap 'docker rm -f linkwise-mock >/dev/null' EXIT
+          run_mock() {
+            docker exec linkwise-mock sudo -n /usr/libexec/mock/mock \
+              -r "fedora-rawhide-$TARGET_ARCH" --isolation=simple --no-bootstrap-chroot \
+              --disable-plugin=root_cache --resultdir=/results --define "_smp_build_ncpus 2" "$@"
+          }
+          # The disposable root starts empty. Only dependency installation gets network access.
+          run_mock --installdeps "$input" 2>&1 | tee logs/mock-builddeps.log
+          docker network disconnect bridge linkwise-mock
+          run_mock --offline --no-clean --rebuild "$input" 2>&1 | tee logs/rebuild.log
+          sha256sum --check logs/srpm.sha256
+          docker exec linkwise-mock bash -euo pipefail -c '
+            binaries=()
+            for rpm_file in /results/*.rpm; do
+              [[ $rpm_file == *.src.rpm ]] || binaries+=("$rpm_file")
+            done
+            (( ${#binaries[@]} > 0 ))
+            rpmlint /srpms/*.src.rpm "${binaries[@]}"
+          ' 2>&1 | tee logs/rpmlint.log
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: linkwise-review-${{ matrix.arch }}
+          path: |
+            ${{ runner.temp }}/linkwise-rpm/SRPMS/*.src.rpm
+            ${{ runner.temp }}/linkwise-rpm/mock-results/
+            ${{ runner.temp }}/linkwise-rpm/logs/
