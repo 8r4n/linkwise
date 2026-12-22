@@ -69,3 +69,34 @@ supervised session needs administrator-provided USB access and a check
 for conflicts with UPower. Verify the exact command with
 `upscmd -l bench@127.0.0.1` and the utility's `inspect` operation only.
 Even a successful list cannot establish physical cutoff.
+
+## 22:24:59 UTC · Live command discovery passed
+
+A temporary device-specific permission allowed the user instance to claim
+the serial-matched APC. Only the driver and server ran. The server listened
+on `127.0.0.1:3493` with no command accounts. Read-only queries returned
+Back-UPS ES 550G, `usbhid-ups` 2.7.4, OL, 123.0 V input, 100% reported
+charge and 0% reported load. The command list included both `load.off`
+and `load.off.delay`. The Linkwise `inspect` utility exited 0.
+
+```json
+{"outcome":"inspect_only","detail":"Back-UPS ES 550G advertises load.off","power_verified":false}
+```
+
+No switching or self-test command was sent. Physical output and RF release
+remain untested. Both NUT services stopped, port 3493 closed, the initial
+USB permissions were restored and the Linux HID driver was rebound.
+
+## Battery presence discrepancy · Hold physical trials
+
+| UTC | Observation |
+| --- | --- |
+| 22:24:59 | The NUT driver read AC and battery present in both HID feature reports. |
+| 22:25:30 | UPower reported a missing battery alongside full charge. |
+| 22:25:55–59 | Restarting UPower showed present initially, then absent on refresh. |
+| 22:26:44 and 22:26:55 | Direct USB reads of status features 0x16 and 0x7a both returned AC present and battery absent. |
+
+The cause remains unknown. Preserve utility power and resolve
+[issue 198](https://github.com/8r4n/linkwise/issues/198) before any lamp,
+battery-transfer or radio supply trial. No evidence here establishes
+backup availability or qualifies automatic control.
