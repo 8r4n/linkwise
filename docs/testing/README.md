@@ -15,6 +15,9 @@ explain the conditional timing range and list both rejected controls.
 Pages 14–15 cover WWVB, the 40 m timing visit and the 19:07 UTC background
 control. Use pages 16–19 to plan, clear, run and score an attended trial.
 Save a fresh copy of the worksheet on page 20 for each receiver and band block.
+[Page 21](julian-ucsd.pdf#page=21) records the live NUT command list,
+conflicting battery readings and pending BE550G battery replacement.
+Physical UPS tests remain on hold under [issue 198](https://github.com/8r4n/linkwise/issues/198).
 The terrain and SNR estimates use the Julian town reference and Atkinson Hall. Keep site-specific copies local.
 The [standalone source](julian-ucsd.tex)
 includes the plotted data and drawings. See the [field procedure](julian-ucsd.md)
@@ -130,5 +133,5 @@ contain clickable PDF annotations. Recheck candidate HTTP access with
 `data/kiwisdr-access-check.json` report and do not open audio streams.
 
 The [ten-minute WWVB check](../../lab-notes/2026-12-22-ucsd.md#ten-minutes-of-wwvb-at-kk6uc)
-appears on page 14 of Interim 3.6.1. See the [offline decoder](../../tools/wwvb/README.md)
+appears on page 14 of Interim 3.7. See the [offline decoder](../../tools/wwvb/README.md)
 for input requirements and timing limits.

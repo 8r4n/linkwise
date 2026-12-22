@@ -1,6 +1,6 @@
 # Julian to La Jolla · One-way Linkwise HF test
 
-**Interim report 3.6.1 and field procedure, 22 December 2026 · [Issue #180](https://github.com/8r4n/linkwise/issues/180)**
+**Interim report 3.7 and field procedure, 22 December 2026 · [Issue #180](https://github.com/8r4n/linkwise/issues/180)**
 
 Can the [UCSD KK6UC KiwiSDR](https://kiwisdr.kk6uc.org/) recover a known
 native BW500 frame from the Julian IC-7200? If it misses, can we distinguish
@@ -17,12 +17,26 @@ transmission, reserve a receiver or change the registered K2 campaign.
 [Page 2](julian-ucsd.pdf#page=2) shows the Julian control and power paths,
 the choice of dummy load or antenna and the UCSD audio return. At 22:12 UTC the
 Jetson detected the APC Back-UPS ES 550G over USB (`051d:0002`).
-UPower reported 100% charge and no warning. The solid USB arrow shows
+The solid USB arrow shows
 status flowing to the Jetson. The proposed AC feed to the radio supply
 and the untested HF path have dashed arrows. The [21 freeze simulations](https://github.com/8r4n/linkwise/pull/195)
 exercised software recovery after restart. Physical power loss and RF
 release remain unverified. At [19:07 UTC](https://github.com/8r4n/linkwise/pull/187)
 Julian sent no frame. The recording provides a background control.
+
+## UPS inspection and battery replacement
+
+At 22:24:59 UTC the temporary NUT server listed both `load.off` and
+`load.off.delay`. Linkwise returned `inspect_only`. No switching or
+self-test command was sent. Both services stopped after inspection.
+UPower subsequently reported 100% charge with the battery absent.
+Two direct USB reads also showed utility present and battery absent.
+See the [verification record](julian-ucsd.pdf#page=21).
+
+The operator reported an order on 22 December. Confirm the APCRBC110
+part on receipt. Installation and verification are pending. Keep
+physical trials on hold until battery presence is consistent and
+[issue 198](https://github.com/8r4n/linkwise/issues/198) is resolved.
 
 ## First receive survey
 

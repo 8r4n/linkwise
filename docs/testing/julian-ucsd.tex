@@ -32,7 +32,7 @@
 \newcommand{\topic}{Test objective}
 \lhead{\small\textsc{Linkwise}\enspace / \enspace LW–UCSD–01}
 \rhead{\small\textsc{HF field test}\enspace · \enspace\topic}
-\lfoot{\small Linkwise\quad Interim 3.6.1\quad Public reference}
+\lfoot{\small Linkwise\quad Interim 3.7\quad Public reference}
 \rfoot{\small 22 December 2026\qquad\textbf{\thepage}\,/\,\pageref*{LastPage}}
 \renewcommand{\headrulewidth}{0.72pt}
 \renewcommand{\footrulewidth}{0.45pt}
@@ -87,6 +87,7 @@ UCSD recovers the exact BW500 level, control byte and payload, including padding
 \begin{notice}
 \textbf{UCSD recovered all ten WWVB minutes.} WWV and Starlink agreed.
 No Julian burst was sent. The 19:07 UTC recording contains background only.
+\go{21}{The UPS battery replacement is pending.}
 \end{notice}
 \subsection{22 December 2026 · Timing and field readiness}
 Check WWVB before and after each 40\,m visit. The 09:30 PST noise snapshot
@@ -117,6 +118,7 @@ Open section & Purpose & Page\\
 \navrow{18}{Procedure}{Record the burst and both quiet intervals}
 \navrow{19}{Scoring}{Classify reception and exclusions}
 \navrow{20}{Worksheet}{Save one copy per receiver and band block}
+\navrow{21}{UPS verification}{Review NUT results and the battery hold}
 \bottomrule
 \end{tabular*}\par}
 \side{Field copies}{Print pages~\pageref{leaf:17}–\pageref{leaf:20}. Keep worksheets private. A licensed operator must attend.}
@@ -145,7 +147,7 @@ the Internet.
 \node[band] at (0,15) {\textls[90]{A\quad JULIAN\enspace /\enspace CONTROL AND POWER}};
 \node[box] (ntp) at (22,29) {\textbf{Starlink gateway}\\GPS clock reference};
 \node[core] (host) at (79,29) {\textbf{Jetson AGX Xavier}\\Linkwise MCP · 120 s WDT};
-\node[box] (ups) at (136,29) {\textbf{APC BE550G}\\USB status verified};
+\node[box] (ups) at (136,29) {\textbf{APC BE550G}\\Battery change pending};
 \draw[wire] (ntp) -- node[lab,above=1mm]{NTP} (host);
 \draw[wire] (ups) -- node[lab,above=1mm]{USB} node[lab,below=1mm]{Status} (host);
 \node[box] (operator) at (22,58) {\textbf{Local operator}\\Manual power stop};
@@ -177,9 +179,9 @@ the Internet.
 \end{tikzpicture}\par
 \captionline{The Jetson handles both station control and recording. Confirm the RF switch
 and wattmeter positions at the bench. The transmit path is untested.}
-\side{USB check}{At 22:12 UTC the Jetson detected the APC Back-UPS ES 550G
-(\texttt{051d:0002}). UPower reported 100\% charge and no warning.
-The AC connection to the bench supply remains unconfirmed.}
+\side{USB check}{The Jetson read the APC via USB (\texttt{051d:0002}).
+NUT listed \texttt{load.off}. Later readings showed no battery despite
+100\% charge. See the \go{21}{verification record} before any UPS trial.}
 \begin{notice}
 \textbf{Cutoff simulated only.}\quad Keep the Jetson on separate power. Its watchdog timer (WDT) is set
 to 120\,s. In all 21 \href{https://github.com/8r4n/linkwise/pull/195}{simulated freezes},
@@ -1480,7 +1482,7 @@ match under operator control. Record settings and approval.
 \end{checks}
 
 \begin{notice}
-\textbf{Hold if any check remains open.} Stop immediately for
+\textbf{Hold if any check remains open.} Keep the \go{21}{UPS cutoff} out of service pending battery checks. Stop immediately for
 interference, unsafe match, unexpected transmission, failed
 release, lost monitoring or expired access. Use the local stop
 procedure. Confirm RF has ceased, return to receive and log
@@ -1647,6 +1649,57 @@ Observation & Burst A & Burst B\\
 \end{tabular*}\par}
 \captionline{Keep identifiers and raw audio private. File the redacted summary under
 \href{https://github.com/8r4n/linkwise/issues/180}{Linkwise issue 180}.}
+\leaf{UPS verification}{APC BE550G command and battery checks}
+\begin{notice}
+\textbf{Battery replacement pending.}\quad The station verified that
+Network UPS Tools (NUT) lists \texttt{load.off}. No outlet or self-test
+command was sent. Keep utility power connected and defer physical
+trials until the battery status is resolved.
+\end{notice}
+\tagline{Live inspection\quad / \quad 22 December 2026 at 22:24:59 UTC}
+{\tbl
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}ll@{}}
+\toprule
+Check & Observed result\\\midrule
+Device & APC Back-UPS ES 550G, USB \texttt{051d:0002}\\
+Driver & NUT 2.7.4, \texttt{usbhid-ups}, alias \texttt{bench}\\
+Input & Utility online (OL), 123.0\,V\\
+Reported charge and load & 100\% charge, 0\% load\\
+Command list & \texttt{load.off} and \texttt{load.off.delay}\\
+Linkwise inspection & Exit 0, \texttt{inspect\_only}, \texttt{power\_verified} false\\
+\bottomrule
+\end{tabular*}\par}
+\side{Scope}{The temporary NUT server listened only on the Jetson's
+loopback interface and had no command accounts. Both services stopped
+after inspection. The original USB permissions and Linux HID driver
+were restored. Physical cutoff, restart behavior and RF release remain
+unverified.}
+\subsection{Why the battery reading remains unresolved}
+{\tbl
+\begin{tabularx}{\linewidth}{@{}llX@{}}
+\toprule
+UTC & Source & Observation\\\midrule
+22:24:59 & NUT & Both USB status reports indicated utility power and battery present.\\
+22:25:30 & UPower & Battery absent despite a 100\% charge reading.\\
+22:25:55–59 & UPower restart & Battery present briefly, then absent on refresh.\\
+22:26:44 and 22:26:55 & Direct USB & Both reports (\texttt{0x16}, \texttt{0x7a}) indicated utility power present and battery absent on both reads.\\
+\bottomrule
+\end{tabularx}\par}
+\side{Interpretation}{The readings conflict. The charge display cannot
+establish backup availability. The cause is still unknown.
+See the \href{https://github.com/8r4n/linkwise/blob/85b999394b1adf9f4879383569ccaf78b88e3dff/lab-notes/2026-12-22-ups-test-plan.md}{inspection log}
+and \href{https://github.com/8r4n/linkwise/issues/198}{issue 198}.}
+\subsection{Before any physical cutoff trial}
+The operator reported an order on 22 December. Confirm the part
+on arrival against Schneider Electric's
+\href{https://www.se.com/us/en/product/BE550G/apc-backups-es-550va-120v-8-nema-outlets-4-surge/}{APCRBC110 specification for the BE550G}.
+Installation and post-replacement checks are pending.
+\side{Next check}{After installation and charging, repeat the read-only
+inspection. Confirm stable battery presence across the USB handover
+and check the front panel for alarms. Record the results before
+seeking approval for an isolated lamp trial. Keep the radio supply
+disconnected during that trial.}
+
 \clearpage
 \end{Form}
 \end{document}
