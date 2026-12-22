@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - 'tools/ic7200-qualification/**'
+      - 'tools/bench-power/**'
       - 'docs/testing/data/ic7200-offline-*/**'
       - 'rust/src/radio.rs'
       - 'rust/src/mcp.rs'
@@ -29,6 +30,8 @@ jobs:
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: ${{ matrix.python }}
+      - name: Test bench cutoff with simulated USB and NUT only
+        run: python -m unittest discover -s tools/bench-power -v
       - name: Test read-only policy and conservative occupancy failures
         run: python -m unittest discover -s tools/ic7200-qualification -p 'test_*.py' -v
       - name: Reproduce retained synthetic corpus
