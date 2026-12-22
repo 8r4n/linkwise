@@ -6,6 +6,26 @@ client. The following diagnostics do not create a `capture.json` or grant
 receiver access. Follow the [campaign procedure](campaign.md) for consent,
 slot limits and field evidence.
 
+## Julian station clock
+
+The [Julian clock check](../../lab-notes/2026-12-22-ucsd-qualification.md)
+verified the Starlink GPS-backed NTP source. On a station using
+`systemd-timesyncd`, retain these read-only checks with the private session
+log before and after each trial.
+
+```sh
+date -u
+timedatectl show -p NTPSynchronized -p NTP
+timedatectl timesync-status
+timedatectl show-timesync -p NTPMessage
+```
+
+Check the active peer, synchronization state, last successful poll time,
+offset, delay and jitter. Two snapshots can refer to a single poll. Flag
+clock steps, loss of synchronization and source changes for review. Keep
+the independent local RF monitor timing and remote sample timing in the
+uncertainty budget. A small NTP offset alone cannot establish either one.
+
 ## Browser transport check
 
 Use a permitted, available session with the standard Kiwi web interface

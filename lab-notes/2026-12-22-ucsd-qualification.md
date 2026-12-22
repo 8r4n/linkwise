@@ -93,6 +93,29 @@ and rejected a time-marker claim on a constant negative control.
 The live runs used a private Firefox collector with the same packet
 layout, polling metadata in batches. Raw diagnostic logs remain private.
 
+## Julian clock verification · 16:49 UTC
+
+The Julian station already used the
+[Starlink GPS-backed NTP server](https://starlink.com/na/support/article/0873e885-831a-9f4e-4808-2838a28f2e69)
+at `192.168.100.1`. The enabled, active `systemd-timesyncd` service
+reported the system clock synchronized. Its last accepted poll at
+16:33:47 UTC reported stratum 1, a normal leap indicator, +1.886 ms
+offset and 6.160 ms round-trip delay. The two browser checks therefore
+shared the same most recent NTP poll.
+
+A separate read-only NTPv4 query at 16:49:01 UTC returned stratum 1,
+a normal leap indicator, an estimated server-minus-host offset of
+−1.318 ms and round-trip delay of 3.387 ms. The request and reply
+timestamps matched at the originate field. The reference ID was zero.
+Starlink documents the GPS time source. Instantaneous satellite lock was
+not independently observed. Neither offset is a worst-case error bound.
+No clock settings changed.
+
+Use this clock for Julian event timestamps. Measure RF onset with the local
+monitor and establish UTC for sample zero on the remote recording separately.
+The Starlink clock cannot resolve remote buffering or date the UCSD samples
+from packet arrival alone.
+
 ## Open requirements
 
 Confirm the permitted automated client, dates, duration, concurrency and
