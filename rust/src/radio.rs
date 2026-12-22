@@ -19,6 +19,8 @@ use tokio::{
 use uuid::Uuid;
 
 mod bench;
+#[cfg(all(target_os = "linux", feature = "guarded-ptt"))]
+pub mod guarded;
 pub use bench::{BenchPermit, BenchStatus};
 
 const DEFAULT_RIGCTLD_ADDR: &str = "hamlib:4532";
@@ -61,9 +63,9 @@ pub enum ControlValue {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
-/// Requested PTT operation. Only the opt-in simulator can assert PTT.
+/// Requested PTT operation. Only one-shot backends can assert PTT.
 pub enum PttAction {
-    /// Request transmit/key-up. Denied on physical devices.
+    /// Request one permitted burst. Raw CAT assertion remains disabled.
     KeyUp,
     /// Request receive/key-down. Release is intended to remain available as a safety action.
     KeyDown,
@@ -74,9 +76,9 @@ pub enum PttAction {
 pub struct PttRequest {
     /// Requested transition.
     pub action: PttAction,
-    /// Required session handle for simulated key-up.
+    /// Required session handle for key-up.
     pub session_id: Option<String>,
-    /// One-use permit for the simulated bench.
+    /// One-use permit for the selected backend.
     pub transmit_permit_id: Option<String>,
 }
 
@@ -87,10 +89,34 @@ pub struct PttObservation {
     pub requested_action: PttAction,
     /// Observed asserted state, if the backend supports readback.
     pub observed_ptt_asserted: Option<bool>,
+    /// Independent physical evidence, absent on simulator and CAT routes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rf: Option<RfEvidence>,
     /// Whether release was positively observed/confirmed.
     pub release_confirmed: bool,
     /// UTC RFC 3339 observation timestamp.
     pub observed_at_utc: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+pub struct RfEvidence {
+    pub ptt_seen: bool,
+    pub rf_seen: bool,
+    pub quiet_ms: u64,
+    pub interlock_tripped: bool,
+}
+
+#[derive(Debug, Serialize, schemars::JsonSchema)]
+pub struct GuardStatus {
+    pub session_id: String,
+    pub state_revision: u64,
+    pub watchdog_active: bool,
+    pub armed: bool,
+    pub ptt_asserted: bool,
+    pub rf_present: bool,
+    pub tripped: bool,
+    pub frame_id: String,
+    pub remaining_ms: u64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
@@ -339,7 +365,11 @@ pub trait RadioControlPort: Send + Sync {
     async fn bench_status(&self) -> Option<BenchStatus> {
         None
     }
-    /// Allow only a locally installed simulation to reserve a burst.
+    /// Only the dedicated, independently monitored route can report a guard.
+    async fn guard_status(&self) -> Result<Option<GuardStatus>, RadioError> {
+        Ok(None)
+    }
+    /// Reserve a burst on the selected one-shot backend.
     async fn issue_bench_permit(
         &self,
         _session: &str,
@@ -349,7 +379,7 @@ pub trait RadioControlPort: Send + Sync {
             "no simulated bench session".into(),
         ))
     }
-    /// Request a PTT transition. Physical key-up remains denied.
+    /// Request a PTT transition subject to local hardware policy.
     async fn request_ptt(&self, request: PttRequest) -> Result<PttObservation, RadioError>;
 }
 
@@ -1502,6 +1532,7 @@ impl RadioControlPort for RigctldRadio {
             .ok()
             .and_then(|reply| Self::parse_ptt(&reply[0]).ok());
         Ok(PttObservation {
+            rf: None,
             requested_action: PttAction::KeyDown,
             observed_ptt_asserted: observed,
             release_confirmed: observed == Some(false),
