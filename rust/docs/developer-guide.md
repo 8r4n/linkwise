@@ -101,11 +101,14 @@ uncertain.
 `radio_ptt_request` is deliberately asymmetric: key-up fails closed when the
 initial audit append fails, while key-down is still allowed so release can
 proceed. The rigctld adapter denies every key-up before opening a connection.
-Only the [bench simulator](mcp-usage.md#simulated-bench-ptt) consumes permit
-IDs. Its state machine in `radio/bench.rs` shares a lock with the simulated
+The [bench simulator](mcp-usage.md#simulated-bench-ptt) consumes simulated
+permit IDs. Its state machine in `radio/bench.rs` shares a lock with the simulated
 radio snapshot. Verification, permit consumption and timer installation
 happen in one critical section. No lock spans audit I/O. The in-process
-timer provides no independent protection. Keep physical key-up inhibited.
+timer provides no independent protection. The separate Linux
+[guarded route](../../tools/ptt-guard/README.md) requires hardware
+feedback, a fresh local session and a durable lockout before assertion.
+Keep physical key-up inhibited pending measured commissioning.
 
 ## Error/result mapping
 

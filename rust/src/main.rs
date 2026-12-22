@@ -70,7 +70,8 @@ Manuals: linkwise(1), linkwise-chat(1), linkwise-mail(1), linkwise-pki(1),
          linkwise-station(5), linkwise-modemd(8).
 
 Environment:
-  LINKWISE_RADIO_BACKEND=simulated|rigctld (default: simulated)
+  LINKWISE_RADIO_BACKEND=simulated|simulated-bench|rigctld (default: simulated)
+  The optional Linux guarded-ptt build also accepts guarded.
   LINKWISE_RIGCTLD_ADDR=host:port (default: hamlib:4532)
   LINKWISE_RADIO_WRITES=true (disabled by default; requires station limits)
   LINKWISE_OLM_CONFIG=path to station inventory or shadow profile (optional)
@@ -288,6 +289,13 @@ async fn main() {
                     }
                     Arc::new(SimulatedRadio::bench())
                 }
+                #[cfg(all(target_os = "linux", feature = "guarded-ptt"))]
+                "guarded" => Arc::new(linkwise::radio::guarded::Guarded::open().unwrap_or_else(
+                    |error| {
+                        eprintln!("guarded PTT unavailable: {error}");
+                        std::process::exit(2);
+                    },
+                )),
                 "rigctld" => Arc::new(RigctldRadio::from_env()),
                 other => {
                     eprintln!("unsupported LINKWISE_RADIO_BACKEND: {other}");
