@@ -78,3 +78,67 @@ Existing-traffic analysis, autonomous lossless capture, calibrated detection
 and a qualified active station adapter remain open under
 [#182](https://github.com/8r4n/linkwise/issues/182). No RF, radio tuning
 or additional receiver access was initiated.
+
+## Campaign implementation and bench measurements
+
+The [operator guide](../tools/hf-sounder/campaign.md) documents replay,
+input contracts and actual limitations. I used the same ARM64 binary as the
+baseline. Its file-only encoder removed the need to launch the modem demo
+HTTP service. I prepared unique, verified single-frame references at levels
+1, 2 and 3 and imported a separate level-1 source WAV.
+
+### Detector and decoder
+
+The seeded [detector run](evidence/2026-12-22-sounder/validation.json)
+used the native level-1 reference and an independent complex baseband noise
+sequence for each window. The search used ±250 ms and ±10 Hz. The threshold
+was 0.60 before the run.
+
+| Input | Observations | Detections |
+| --- | ---: | ---: |
+| Noise alone | 400 | 0 |
+| Tone and noise | 300 | 0 |
+| Different native frames | 300 | 0 |
+| Reference at +6 dB in 500 Hz | 200 | 200 |
+
+All 200 positive cases returned SNR estimates with median absolute error
+0.054 dB. These trials used white noise and whole-millisecond timing
+offsets. They do not measure real interference, fading or field sensitivity.
+
+The separate five-receiver synthetic replay used 12 kHz capture WAVs
+and the actual 48 kHz decoder. A clean frame matched exactly. A middle-third
+erasure retained detection without exact recovery. An empty noise window
+was a valid miss. A declared gap was excluded and a missing recording
+remained missing. Replay preserved the report bytes. Altering a WAV after
+scoring invalidated the matching cached result. The simulated monitor test
+also rejected unverified release.
+
+### Autonomous decisions
+
+A [virtual 72-hour run](evidence/2026-12-22-sounder/virtual.json)
+denied all 216 physical-band proposals and all 42 duplicate attempts.
+Eighteen interrupted or uncertain cases remained inhibited on reopening
+the database. Only the virtual load was eligible. This models the station
+interface and supplies no evidence of independent hardware release.
+
+At 16:24 UTC a local file-only timer produced the combined 48-row hourly
+table and ranked 40 m first. Its recent median was −95.0 dBm. No hourly
+20 m visit had yet occurred. The choice identified the only band with
+fresh data. No foF2 or live frame delivery input was supplied. The last
+refresh is scheduled for 15:44 UTC on 23 December. The upstream survey
+timers were left intact.
+
+No new public receiver connection, over-the-air probe, tuning or radio
+configuration change was made. The receiver launcher was tested with an
+injected local stand-in. Live client timing and continuity, detector
+performance under fading, the optional pseudorandom comparison, active
+station controls and physical fault tests remain open in
+[#182](https://github.com/8r4n/linkwise/issues/182) and
+[#180](https://github.com/8r4n/linkwise/issues/180).
+
+All 18 tests passed with the local decoder enabled. At 16:27 UTC I reran
+the file-only priority service against the new 16:26 UTC export. The
+40 m primary measured −95.65 dBm in 500 Hz. Across 11 usable visits the
+median of visit medians was −96.90 dBm, with one exclusion and 12
+pending visits. All 24 hourly 20 m slots were still pending. This verified
+ingestion of a new survey result while the original jobs continued.

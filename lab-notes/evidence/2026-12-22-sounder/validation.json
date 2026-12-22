@@ -1,0 +1,28 @@
+{
+  "seed": 20261222,
+  "profile": "bw500-correlation-v1",
+  "binary": "774558a6fb8a62724356c7b590270c1eb10b5344509ac4bbfc193548bdf0008d",
+  "reference": "28c8f94b126048cb367c082e5296eca7e485f02f291e9c60cd65c90bebd5756e",
+  "negative": {
+    "noise": {
+      "trials": 400,
+      "peak": 0.0807398758218795,
+      "false_alarms": 0
+    },
+    "tone": {
+      "trials": 300,
+      "peak": 0.1154132550847166,
+      "false_alarms": 0
+    },
+    "other_frame": {
+      "trials": 300,
+      "peak": 0.404662101756873,
+      "false_alarms": 0
+    }
+  },
+  "hits": 200,
+  "injections": 200,
+  "estimates": 200,
+  "median_abs_error_db": 0.05387327184535051,
+  "passed": true
+}

@@ -9,10 +9,18 @@ handle failures, score results and close the campaign without routine
 operator prompts. Use the records to show which band and hour support
 useful one-way delivery over the roughly 65 km path.
 
-**Available now.** The [passive worker](../../tools/hf-sounder/README.md)
-follows existing 20 m and 40 m hourly exports, checks data quality and
-updates one report until the final slot closes. The [lab record](../../lab-notes/2026-12-22-hf-sounder.md)
-distinguishes verified behavior from the remaining design below.
+**Implemented.** The [campaign tools](../../tools/hf-sounder/campaign.md)
+generate and verify native frames, schedule explicitly permitted receive
+sessions, rank passive opportunities and score recordings against independent
+evidence. The [passive worker](../../tools/hf-sounder/README.md) follows
+both hourly meter exports. See the [lab results](../../lab-notes/2026-12-22-hf-sounder.md)
+for synthetic detector and virtual station checks.
+
+**Remaining boundaries.** The physical station adapter is uncommissioned.
+The worker exposes no PTT or CAT control. A Kiwi recording needs independent
+timing, continuity and settings evidence. Regional foF2 and local RF logs
+come from external evidence producers. The following design describes
+the intended field system, including these open qualification steps.
 
 ## Design decision
 
@@ -104,14 +112,13 @@ tests, prerequisites, usage, expected output and limitations.
 
 ### S1 · Reproduce a known burst offline
 
-1. Factor the native source and verification helpers out of
-   [kiwisdr-bench.py](../../tools/kiwisdr-bench.py). Preserve its existing
-   30-burst pilot. Add a one-frame profile with a unique nine-character
-   ASCII token allocated from a persistent campaign registry. Reject reused
-   tokens, oversized frames and occupied output directories.
-2. Use the loopback demo, verify one frame locally and freeze level, control,
-   padded payload bytes, sample count, WAV hash and generator/decoder versions.
-   Start with level 1. Retain the existing multi-frame fixtures as regressions.
+1. Use the modem's existing file-only `encode-frame` operation. Reserve
+   a unique nine-character token in the campaign directory and pad the
+   payload for levels 2 and 3. The independent [30-burst bench](../../tools/kiwisdr-bench.py)
+   remains unchanged. No HTTP demo service is required.
+2. Verify exactly one frame locally and freeze the level, control, padded
+   bytes, sample count, WAV hash and executable hash. Accept a verified
+   existing source through the same single-frame check.
 3. Replay an untouched recording with `linkwise decode-wav --bandwidth 500`.
    Read [frame sample ranges](../../rust/src/wav_analysis.rs) and require
    exact level, control and bytes in the predetermined window. Keep all

@@ -1,5 +1,8 @@
 # Autonomous HF Sounder · passive worker
 
+See the [campaign guide](campaign.md) for the synthetic demonstration,
+receiver scheduling, evidence formats, band ranking and scoring commands.
+
 Use `watch.py` to follow the local files produced by the two existing
 [KK6UC survey jobs](https://github.com/8r4n/linkwise/pull/181). It updates
 a single private report as each visit finishes. It opens no network, audio,
