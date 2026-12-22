@@ -1,0 +1,142 @@
+# Julian to La Jolla · One-way Linkwise HF test
+
+**Proposed field procedure, 22 December 2026 · [Issue #180](https://github.com/8r4n/linkwise/issues/180)**
+
+Can the [UCSD KK6UC KiwiSDR](https://kiwisdr.kk6uc.org/) recover a known
+native BW500 frame from the Julian IC-7200? If it misses, can we distinguish
+a short-path propagation gap from a station, receiver or decoder problem?
+
+Start with a **40 m midday receive survey** and an **80 m late-afternoon
+comparison**. Choose the first RF window from the survey. This is a small
+extension of [LW-MODEM-KIWI-001](../../rust/docs/kiwisdr-test-plan.md).
+It does not authorize a transmission, reserve a receiver or change the
+registered K2 campaign.
+
+## Where skip is plausible
+
+The [Julian town reference](data/kiwisdr-candidates.json) and a
+[UCSD campus landmark](https://wstyler.ucsd.edu/directions/) give about
+64 km at 250° true. Replace both proxies with actual antenna locations
+privately and check the intervening terrain and antenna heights before
+interpreting a direct path. A [skip zone](https://www.cisa.gov/sites/default/files/publications/COMT%20Pre-Course%20Study%20Guide_v5_0.pdf#page=23)
+occurs where the ground wave has faded and the first useful skywave lands
+farther away. Distance alone cannot put UCSD inside one.
+
+A single F-layer hop here would be nearly vertical. For a simple flat
+reflector at 200–300 km the launch elevation is 81–84°. The ordinary-wave
+frequency limit in that model is only about 1% above foF2, the vertical
+F2 critical frequency. Use the [foF2 map](https://prop.kc2g.com/fof2/)
+near 33° N, 116.9° W, rather than the [3,000 km MUF](https://prop.kc2g.com/about/).
+See the [calculation and evening snapshot](../../lab-notes/2026-12-22-ucsd.md).
+
+On two or more days, sample each window for five minutes with permission.
+Record UTC, map time, nearby sounder coverage, noise, interference and
+whether ordinary traffic is audible. Sample both bands in both windows
+where available. A signal from a known nearby station is a better local
+check than distant traffic alone.
+
+| December window in Julian | First choice | Decision before an attended test |
+|---|---|---|
+| 11 am–1 pm PST (19–21 UTC) | 40 m | Prefer when regional foF2 is comfortably above the occupied RF frequencies near 7 MHz. If low, check 80 m. |
+| 3–5 pm PST (23–01 UTC, crossing UTC midnight) | 80 m | Look for declining absorption while foF2 still supports the actual channel near 3.5–3.6 MHz. Check noise and match. |
+| After dark | Receive comparison | Recheck foF2. If both bands look poor, defer RF. Keep 20 m for a separate distant-path experiment. |
+
+Use fresh data before and after each block. Mark stale, poorly sampled or
+borderline estimates uncertain. The model omits magnetic splitting, other
+layers, absorption and ground losses. Lower frequencies can suffer more
+[absorption and noise](https://pmc.ncbi.nlm.nih.gov/articles/PMC6604107/).
+A map can prioritize a window. Only a field observation can show reception.
+
+## Freeze the Tree A sloper
+
+Use the supplied EMCOMM III Portable field guide, page 2, layout A.
+Keep the stock matching unit and full 73 ft wire from the low feed
+(about 2½ ft) to the 25 ft tie. The feed is about 68 ft southwest of
+Tree A at 225° true, so the wire rises toward 045°. Keep the 25 ft
+counterpoise at 015° with about 22–23 ft on the ground. Photograph or
+sketch actual heights, sag, choke, coax routing and ground conditions.
+
+UCSD lies about 25° off the downhill wire axis in plan view. That angle
+does not establish a null or a gain peak at 83° elevation. Keep geometry
+fixed during comparisons. If later changing the return route or tie height,
+change one at a time and repeat the baseline in comparable conditions.
+
+1. Disconnect the radio and bypass the tuner. At the radio end of the
+   deployed coax record resistance, reactance and SWR across each proposed
+   occupied channel. The guide's 7.100 MHz values are worked examples.
+   Leave its illustrative series components out of this baseline.
+2. Remove the analyzer before tuning or transmitting. Verify the match
+   presented to the radio at the actual operating frequency, with the
+   station tuner if needed. Log forward and reflected power. A match
+   alone cannot establish radiation efficiency or high-angle coverage.
+3. Keep the amplifier bypassed. Use minimum necessary power, capped at
+   the lowest applicable limit, including the [manufacturer's 25 W
+   high-duty-cycle digital rating](https://chameleonantenna.com/products/cha-emcomm-iii-portable).
+   Hold measured power fixed across paired trials. Verify site clearance,
+   exposure limits and exclusion of people from the wire and return.
+
+## Conduct the test in stages
+
+1. **Confirm access.** Arrange capture terms, slot limits, operating
+   antenna, permitted client and a stop time with [KK6UC](https://kk6uc.ucsd.edu/contact/).
+   Check for masking, overload and local interference. Verify USB dial
+   versus actual occupied RF, passband, sample rate, gain and continuity
+   on uncompressed audio. Disable squelch and optional processing. Release
+   slots at the deadline. Missing access leaves the UCSD question open.
+2. **K0 offline and conducted checks.** Follow sections 9 and 14 of the
+   parent plan, including [source verification](../../tools/kiwisdr-bench.py),
+   gap and negative controls and replay through the intended conversion.
+   On a suitable dummy load, verify the complete Linkwise playback and PTT
+   path, clean monitored RF decode, manual stop and release. Record which
+   software or operator keyed the rig. Review the [station safeguards](../roadmap/README.md)
+   with the operator. Keep the receive-only MCP route separate.
+3. **Operator review.** Before any on-air test confirm authorization for
+   the [test purpose](https://www.law.cornell.edu/cfr/text/47/97.111),
+   channel, [emission](https://www.law.cornell.edu/cfr/text/47/97.307),
+   [digital code](https://www.law.cornell.edu/cfr/text/47/97.309),
+   [identification](https://www.law.cornell.edu/cfr/text/47/97.119)
+   and [power](https://www.law.cornell.edu/cfr/text/47/97.313).
+   Use clear, documented test data. Listen locally and select a clear
+   channel. Neither a past receive dial nor a guide example reserves one.
+   Stop for interference, unsafe match, unexpected keying, failed release,
+   loss of monitoring or expired permission. Verify return to receive.
+4. **K1 at UCSD.** Freeze the source version, binary and waveform hashes,
+   unique ID and expected bytes. Capture at least 30 seconds before and
+   after one attended level-1 DATA burst under 20 seconds. Log actual UTC
+   RF start and stop with an independent local monitor. Review the entire
+   capture and resolve acquisition faults before any further block.
+5. **Short-path comparison.** After a valid K1 window, propose one unique
+   level-1 and one unique level-2 burst per selected band and window,
+   each under 20 seconds, with at least two seconds of quiet between them.
+   Keep the same recording margins. Repeat on a second day. Where both
+   bands qualify, test both in the same window and reverse order on day two.
+   Record UCSD, [R01 San Diego](http://kiwisdr.ka9q.net:8073) (60 km)
+   and [R02 KFS Omni](http://kiwisdr.kfsdr.com:8073) (713 km) simultaneously
+   with separate permissions. Verify independent feeds. Log missing controls
+   and leave weaker comparisons inconclusive. Use distinct source frames
+   across sessions. The bench generator repeats IDs on a fresh run.
+6. **Score.** Hash originals, validate capture and RF evidence before
+   decoding, then convert deterministically to 48 kHz mono PCM16. Run
+   `linkwise decode-wav` on each recording and compare level, control and
+   complete payload including padding within the expected time window.
+   Keep acquisition, exact frame recovery and exclusions separate.
+
+## Interpret the result
+
+| Observation | Decision |
+|---|---|
+| UCSD recovers an exact frame with local RF confirmation | One-way success for that band and time. Repeat on a separate day before proposing K2. Propagation mode and two-way operation remain open. |
+| A time-aligned known waveform is detectable without exact bytes | Check SNR, fading, clipping, tuning and decoder logs. A waterfall trace alone cannot identify the transmitter. |
+| R01 succeeds while UCSD misses | Investigate UCSD noise, antenna, gain and local terrain before attributing a regional gap. |
+| Both short sites repeatedly miss while KFS succeeds | Consistent with short skip if foF2 is low. Stronger evidence comes from both short sites recovering when foF2 rises or frequency falls. Antenna patterns and terrain remain alternatives. |
+| No remote detections with valid RF and recordings | Record valid misses. Recheck the local RF recording, radiation and conditions. Cause unresolved. |
+| Missing RF confirmation, bad tuning, gaps or unavailable receiver | Exclude the affected observation with a reason. Do not count it as a propagation miss. |
+
+For each receiver, band, level and UTC window report exact matches over
+confirmed complete transmissions with valid captures. List excluded and
+aborted attempts separately. Keep raw audio private per capture terms.
+Record one row per receiver and burst using the following fields.
+
+```csv
+session,burst,receiver,utc_start,utc_stop,dial_hz,rf_low_hz,rf_high_hz,level,antenna_config,forward_w,reflected_w,fof2_mhz,map_utc,noise_notes,local_rf_evidence,capture_hash,settings_log,valid,exclusion,waveform_detected,exact_match,decoder_report
+```

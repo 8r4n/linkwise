@@ -1,5 +1,8 @@
 # Linkwise test documents
 
+See the [Julian to UCSD field procedure](julian-ucsd.md) for the proposed
+short-path BW500 test with the Tree A sloper.
+
 The [RMS gateway evidence contract](rms-gateway.md) covers the current
 host rejection, synthetic replay and independent delivery stages.
 
