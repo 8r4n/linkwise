@@ -30,7 +30,7 @@ def signals(rows):
     return power
 
 
-def quality(row, slot):
+def quality(row, slot, *, duration=30):
     """Check the primary on its own if only a comparison block failed."""
     if not row['first_utc']:
         return 'missing'
@@ -40,8 +40,8 @@ def quality(row, slot):
     end = datetime.strptime(row['last_utc'], UTC)
     gap = Decimal(row['max_gap_s'])
     if not (slot <= start <= end < slot + timedelta(minutes=6)
-            and 29 <= (end - start).total_seconds() <= 31
-            and 30 <= int(row['valid']) <= int(row['sampled'])
+            and duration - 1 <= (end - start).total_seconds() <= duration + 1
+            and duration <= int(row['valid']) <= int(row['sampled'])
             and gap.is_finite() and 0 <= gap <= 1):
         return 'excluded'
     levels = [Decimal(row[k]) for k in ('p10_dbm', 'median_dbm', 'p90_dbm')]

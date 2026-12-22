@@ -30,20 +30,20 @@ median differed by only 0.05 dB. The receiver sampled these channels
 sequentially. Recheck for changing conditions and local activity.
 No Linkwise burst was sent. Pages 5–6 preserve the original model.
 
-## 40 m interim results through 06:26 PST
+## 40 m interim results through 07:26 PST
 
-The [survey snapshot](data/kk6uc-hourly-20261222T1426Z.csv) covers ten
-visits from 21:26 PST on 21 December to 06:26 PST on 22 December 2026.
-Fourteen visits are pending. Nine primary blocks passed the checks.
-The median of their 7.100 MHz medians was **−97.0 dBm in 500 Hz**.
+The [survey snapshot](data/kk6uc-hourly-20261222T1526Z.csv) covers eleven
+visits from 21:26 PST on 21 December to 07:26 PST on 22 December 2026.
+Thirteen visits are pending. Ten primary blocks passed the checks.
+The median of their 7.100 MHz medians was **−96.95 dBm in 500 Hz**.
 The 00:26 block had a 1.014-second polling gap, above the one-second
 limit. Its readings remain in the CSV and its revised SNR fields are blank.
 
-The [revised public forecasts](data/kk6uc-snr-20261222T1426Z.csv) use each
-eligible median and that hour’s modeled received power at 10 W. All 27
-estimates are below 0 dB. At 06:26 the SSN 75 scenario gives −11.86 dB.
-The midday window is still ahead. Use [interim mode](../../tools/kiwi_hourly.md)
-to reproduce this calculation against the public December model.
+The [revised public forecasts](data/kk6uc-snr-20261222T1526Z.csv) use each
+eligible median and that hour’s modeled received power at 10 W. At 07:26
+the SSN 75 scenario gives +1.44 dB. Two of three estimates are positive
+for the first time in this series. Use [interim mode](../../tools/kiwi_hourly.md)
+to reproduce the calculation against the public December model.
 
 **Hourly follow-up, 40 m only.** The station is scheduled for 24 hourly
 attempts from 05:26 UTC on 22 December through 04:26 UTC on 23 December.
@@ -52,6 +52,24 @@ and 7.102 and 7.098 MHz for 15 seconds each. Allow five seconds to
 settle after each tuning. Use USB cuts of 1250–1750 Hz with the dial
 1500 Hz below each RF center. Release the slot and flag gaps or failed
 attempts. The 80 m comparison below is a possible later attended trial.
+
+## 20 m receiver background
+
+The [initial visit](data/kk6uc-20m-20261222T1537Z.csv) on 22 December
+at 07:37 PST measured **−93.60 dBm in 500 Hz** at 14.1065 MHz.
+This is the RF center for the Julian watch dial of 14.105 MHz USB.
+The 14.115 MHz tuning carrier lay outside the sampled passbands.
+
+Repeat the primary block for 30 seconds, then sample 14.1085 and
+14.1045 MHz for 15 seconds each. Use the same USB cuts and settling
+time as on 40 m. Start once an hour from 22 December at 08:37 PST to
+23 December at 07:37 PST. Record 24 visits separately from the first
+observation. No Julian band change or transmission is needed.
+
+Use [kiwi_background.py](../../tools/kiwi_background.py) to check the
+primary and comparison blocks independently. The combined plan will
+report medians, primary percentiles, valid counts and missing coverage.
+An S-meter survey cannot determine Linkwise SNR without a signal estimate.
 
 ## Where skip is plausible
 

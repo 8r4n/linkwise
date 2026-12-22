@@ -5,8 +5,9 @@ Tree A antenna layout, a public terrain profile on page 3, the modeled
 radiation pattern on page 4 and December SNR plots and hourly values on
 pages 5–6. Page 7 gives the [six initial KK6UC measurements](data/kk6uc-noise-2026-12-22.csv).
 Pages 8–9 show the interim 40 m readings and revised predictions through
-06:26 PST on 22 December 2026. Page 10 describes future attended trials.
-Use the interactive checklist on page 11. Save a fresh copy of page 14
+07:26 PST on 22 December 2026. Page 10 covers the [initial 20 m readings](data/kk6uc-20m-20261222T1537Z.csv)
+and 24 scheduled repeats. Page 11 describes the attended trials.
+Use the interactive checklist on page 12. Save a fresh copy of page 15
 for each receiver and band block. The terrain and SNR estimates use the
 Julian town reference and Atkinson Hall. Keep site-specific copies local.
 The [standalone source](julian-ucsd.tex)
