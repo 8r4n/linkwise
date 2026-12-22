@@ -16,9 +16,10 @@ registered K2 campaign.
 
 The [Julian town reference](data/kiwisdr-candidates.json) and a
 [UCSD campus landmark](https://wstyler.ucsd.edu/directions/) give about
-64 km at 250° true. Replace both proxies with actual antenna locations
-privately and check the intervening terrain and antenna heights before
-interpreting a direct path. A [skip zone](https://www.cisa.gov/sites/default/files/publications/COMT%20Pre-Course%20Study%20Guide_v5_0.pdf#page=23)
+64 km at 250° true. A [subsequent terrain check](../../lab-notes/2026-12-22-ucsd.md#follow-up-terrain-check)
+using Atkinson Hall as the receiver proxy found multiple obstructions
+even from the high tie. Treat UCSD as a short HF path with obstructed
+line of sight. Confirm the Kiwi antenna location and height with KK6UC. A [skip zone](https://www.cisa.gov/sites/default/files/publications/COMT%20Pre-Course%20Study%20Guide_v5_0.pdf#page=23)
 occurs where the ground wave has faded and the first useful skywave lands
 farther away. Distance alone cannot put UCSD inside one.
 
