@@ -41,3 +41,31 @@ covers inhibited recovery. The [21 simulations](https://github.com/8r4n/linkwise
 dispatched only on restart. Keep the physical utility separate from MCP.
 [Issue 49](https://github.com/8r4n/linkwise/issues/49) covers independent
 RF release evidence.
+
+## 22:22 UTC · NUT configuration prepared, services stopped
+
+The station now has a private user profile for one serial-matched APC
+with a single alias, `bench`. The intended listener is `127.0.0.1:3493`.
+The Ubuntu arm64 NUT 2.7.4-11ubuntu4 packages and dependencies were
+extracted under the station account. The five package SHA-256 values
+matched the local APT index. No package installation hooks ran.
+
+Both user units passed `systemd-analyze --user verify`. Both are static
+and inactive. The profile has no command accounts, monitor configuration
+or boot activation. No listener was present on port 3493. No USB access
+grant, driver handover, outlet command or host shutdown took place.
+
+The kernel's read-only HID report descriptor contains feature report
+`0x41` at usages `0084:0004 / ff86:0005 / ff86:007d`. The
+[NUT 2.7.4 APC mapping](https://github.com/networkupstools/nut/blob/v2.7.4/drivers/apc-hid.c)
+maps this path to `load.off.delay`. The
+[HID driver](https://github.com/networkupstools/nut/blob/v2.7.4/drivers/usbhid-ups.c)
+adds `load.off` when it resolves that mapping. This supports a prediction
+only. The running driver has yet to advertise its actual command list.
+
+[Issue 191](https://github.com/8r4n/linkwise/issues/191) remains open.
+The station account lacks access to claim the USB device. A later
+supervised session needs administrator-provided USB access and a check
+for conflicts with UPower. Verify the exact command with
+`upscmd -l bench@127.0.0.1` and the utility's `inspect` operation only.
+Even a successful list cannot establish physical cutoff.
