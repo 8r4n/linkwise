@@ -63,6 +63,12 @@ pub struct PttState {
 
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
+struct SimulatedCutoffRequest {
+    session_id: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 struct PermitRequest {
     session_id: String,
     expected_state_revision: u64,
@@ -394,6 +400,54 @@ impl RadioMcp {
     }
 
     #[tool(
+        annotations(read_only_hint = false, open_world_hint = false),
+        description = "Latch an off-only APC exercise in simulated-bench. Uses the current session_id. No USB, NUT or physical power command. Repeats return the original fault."
+    )]
+    async fn link_simulate_apc_cutoff(
+        &self,
+        Parameters(request): Parameters<SimulatedCutoffRequest>,
+    ) -> Json<ApiResult<BenchStatus>> {
+        // The simulated stop takes priority even if the audit sink fails.
+        let mut result = match self.radio.simulate_apc_cutoff(&request.session_id).await {
+            Ok(status) => {
+                let failed = status
+                    .stop
+                    .is_some_and(|s| s.ptt_after_release != Some(false));
+                let load_off = status
+                    .stop
+                    .and_then(|s| s.cutoff)
+                    .is_some_and(|c| c.simulated_bank_on == Some(false));
+                let mut result = ApiResult::ok(status);
+                if failed {
+                    result.status = "ptt_release_unconfirmed".into();
+                    result
+                        .errors
+                        .push("simulated PTT release unconfirmed".into());
+                } else if !load_off {
+                    result.status = "simulated_cutoff_unconfirmed".into();
+                    result
+                        .errors
+                        .push("simulated bank may still be energized".into());
+                }
+                result
+            }
+            Err(error) => error_result(error).0,
+        };
+        if let Err(error) = append_audit(&serde_json::json!({
+            "event": "simulated_apc_cutoff", "observed_at_utc": Utc::now().to_rfc3339(),
+            "correlation_id": result.correlation_id, "status": result.status, "data": result.data
+        })) {
+            if result.status == "ok" {
+                result.status = "audit_failure".into();
+            }
+            result
+                .warnings
+                .push(format!("simulated cutoff audit failed: {error}"));
+        }
+        Json(result)
+    }
+
+    #[tool(
         description = "Reserve the sole simulated burst in an existing simulated-bench session. Requires session_id from link_get_ptt_session and the observed state revision. No physical key-up."
     )]
     async fn link_request_ptt_permit(
@@ -503,13 +557,16 @@ impl RadioMcp {
             "observed_at_utc": chrono::Utc::now().to_rfc3339(),
             "requested_action": requested_action,
             "status": result.status.clone(), "errors": result.errors.clone(),
-            "data": result.data
+            "data": result.data,
+            "simulated_stop": self.radio.bench_status().await.and_then(|bench| bench.stop)
         })) {
             if requested_action == PttAction::KeyUp && result.data.is_some() {
                 self.cancel_simulation().await;
                 result.data = None;
             }
-            result.status = "audit_failure".into();
+            if result.status != "ptt_release_unconfirmed" {
+                result.status = "audit_failure".into();
+            }
             result.errors.push(format!(
                 "PTT result could not be appended to audit log: {error}"
             ));
