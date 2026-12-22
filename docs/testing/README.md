@@ -2,7 +2,10 @@
 
 The [APC BE550G bench test plan](apc-test-plan.pdf) covers USB and NUT
 inspection, isolated lamp trials, restart behavior and inhibited supply
-measurements. Page 5 is a fillable record for one attempt. Use a new copy
+measurements. [Page 6](apc-test-plan.pdf#page=6) records the live command
+list and unresolved battery status. Keep physical testing on hold under
+[issue 198](https://github.com/8r4n/linkwise/issues/198) pending replacement
+and repeat checks. Page 5 is a fillable record for one attempt. Use a new copy
 for each trial. Keep completed forms private. The [standalone LaTeX
 source](apc-test-plan.tex) requires LuaLaTeX with Latin Modern and a full
 TeX Live installation. Run the following twice in this directory.

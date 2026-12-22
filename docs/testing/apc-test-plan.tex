@@ -32,7 +32,7 @@
 \newcommand{\topic}{Test scope}
 \lhead{\small\textsc{Linkwise}\enspace / \enspace LW–UPS–01}
 \rhead{\small\textsc{APC BE550G}\enspace · \enspace\topic}
-\lfoot{\small Linkwise\quad UPS test plan\quad Version 1.0}
+\lfoot{\small Linkwise\quad UPS test plan\quad Version 1.1}
 \rfoot{\small 22 December 2026\qquad\textbf{\thepage}\,/\,\pageref*{LastPage}}
 \renewcommand{\headrulewidth}{0.72pt}
 \renewcommand{\footrulewidth}{0.45pt}
@@ -83,10 +83,10 @@ Evaluate one operator request to turn off the entire battery-backed
 outlet group. Measure the physical response, watch for an unexpected
 restart and keep the transmitter inhibited throughout.
 \begin{notice}
-\textbf{Current decision — hold all switching.}\quad The Jetson reads
-USB status. At 22:16 UTC on 22 December, the Linkwise inspection
-found no local Network UPS Tools (NUT) listener. The exact command
-and the response of this UPS remain unverified.
+\textbf{Hold all switching.}\quad Network UPS Tools (NUT) listed
+\texttt{load.off} during live inspection. Later USB readings showed
+no battery despite 100\% charge. Battery replacement is pending.
+See the \go{6}{verification record} before beginning any physical trial.
 \end{notice}
 \tagline{First physical test\quad / \quad lamp only}\par\vspace{6pt}
 \begin{tikzpicture}[x=1mm,y=-1mm,
@@ -115,6 +115,7 @@ Open section & Decision & Page\\\midrule
 \navrow{3}{Lamp trials}{Does the lamp go dark and stay dark in both modes?}
 \navrow{4}{Supply and recovery}{Can the radio lose power and stay inhibited?}
 \navrow{5}{Trial record}{Record one attempt and the independent evidence.}
+\navrow{6}{UPS verification}{Review command support and battery status.}
 \bottomrule
 \end{tabularx}\par}
 \side{Already observed}{At 22:12 UTC the APC reported full charge and no warning
@@ -142,10 +143,9 @@ python3 tools/bench-power/apc_cutoff.py inspect
 Use \texttt{upower -i} with the UPS object from the list. Compare the
 physical label, cable, model and USB serial locally. One APC must be
 present. Keep the serial and credentials out of shared records.
-\side{Baseline}{Linux identified a Back-UPS ES 550G, firmware 904.W1 .D,
-through \texttt{usbhid}. Inspection exited 2 with
-\texttt{no\_command\_sent} and \texttt{ConnectionRefusedError}.
-The station had no listener at \texttt{127.0.0.1:3493}.}
+\side{22 December}{At 22:16 UTC inspection exited 2 because no NUT
+server was listening. At 22:24:59 UTC the temporary service passed
+inspection and was then stopped. See \go{6}{the results and battery hold}.}
 \subsection{Prepare the service during approved maintenance}
 \begin{checks}
 \checkline{isolate} Map every outlet. Remove all loads for service setup.
@@ -180,7 +180,7 @@ Stop if the identity changes or data do not recover.}
 
 \leaf{Lamp trials}{Measure the cutoff and check for restart}
 \begin{notice}
-\textbf{A request can switch the whole backup group.}\quad Obtain explicit
+\textbf{Resolve the \go{6}{battery hold} first.} A request can switch the whole backup group.\quad Obtain explicit
 maintenance clearance for each attempt or a defined series. Use only a
 small compatible lamp. Keep the radio supply disconnected. The operator
 must be present, able to stop locally and able to see the load.
@@ -302,6 +302,57 @@ the \go{3}{lamp} to the \go{4}{supply}. This form cannot operate equipment.
 \side{Return to the plan}{\go{1}{Test scope}\quad ·\quad
 \go{2}{Preflight}\quad ·\quad \go{3}{Lamp trials}\quad ·\quad
 \go{4}{Supply and recovery}}
+\leaf{UPS verification}{APC BE550G command and battery checks}
+\begin{notice}
+\textbf{Battery replacement pending.}\quad The station verified that
+Network UPS Tools (NUT) lists \texttt{load.off}. No outlet or self-test
+command was sent. Keep utility power connected and defer physical
+trials until the battery status is resolved.
+\end{notice}
+\tagline{Live inspection\quad / \quad 22 December 2026 at 22:24:59 UTC}
+{\tbl
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}ll@{}}
+\toprule
+Check & Observed result\\\midrule
+Device & APC Back-UPS ES 550G, USB \texttt{051d:0002}\\
+Driver & NUT 2.7.4, \texttt{usbhid-ups}, alias \texttt{bench}\\
+Input & Utility online (OL), 123.0\,V\\
+Reported charge and load & 100\% charge, 0\% load\\
+Command list & \texttt{load.off} and \texttt{load.off.delay}\\
+Linkwise inspection & Exit 0, \texttt{inspect\_only}, \texttt{power\_verified} false\\
+\bottomrule
+\end{tabular*}\par}
+\side{Scope}{The temporary NUT server listened only on the Jetson's
+loopback interface and had no command accounts. Both services stopped
+after inspection. The original USB permissions and Linux HID driver
+were restored. Physical cutoff, restart behavior and RF release remain
+unverified.}
+\subsection{Why the battery reading remains unresolved}
+{\tbl
+\begin{tabularx}{\linewidth}{@{}llX@{}}
+\toprule
+UTC & Source & Observation\\\midrule
+22:24:59 & NUT & Both USB status reports indicated utility power and battery present.\\
+22:25:30 & UPower & Battery absent despite a 100\% charge reading.\\
+22:25:55–59 & UPower restart & Battery present briefly, then absent on refresh.\\
+22:26:44 and 22:26:55 & Direct USB & Both reports (\texttt{0x16}, \texttt{0x7a}) indicated utility power present and battery absent on both reads.\\
+\bottomrule
+\end{tabularx}\par}
+\side{Interpretation}{The readings conflict. The charge display cannot
+establish backup availability. The cause is still unknown.
+See the \href{https://github.com/8r4n/linkwise/blob/85b999394b1adf9f4879383569ccaf78b88e3dff/lab-notes/2026-12-22-ups-test-plan.md}{inspection log}
+and \href{https://github.com/8r4n/linkwise/issues/198}{issue 198}.}
+\subsection{Before any physical cutoff trial}
+The operator reported an order on 22 December. Confirm the part
+on arrival against Schneider Electric's
+\href{https://www.se.com/us/en/product/BE550G/apc-backups-es-550va-120v-8-nema-outlets-4-surge/}{APCRBC110 specification for the BE550G}.
+Installation and post-replacement checks are pending.
+\side{Next check}{After installation and charging, repeat the read-only
+inspection. Confirm stable battery presence across the USB handover
+and check the front panel for alarms. Record the results before
+seeking approval for an isolated lamp trial. Keep the radio supply
+disconnected during that trial.}
+
 \clearpage
 \end{Form}
 \end{document}

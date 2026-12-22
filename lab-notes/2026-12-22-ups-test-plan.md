@@ -100,3 +100,13 @@ The cause remains unknown. Preserve utility power and resolve
 [issue 198](https://github.com/8r4n/linkwise/issues/198) before any lamp,
 battery-transfer or radio supply trial. No evidence here establishes
 backup availability or qualifies automatic control.
+
+## Plan 1.1 · Replacement pending
+
+The operator reported an order on 22 December. The confirmation did
+not show a part number. Verify the cartridge against the
+[manufacturer's BE550G listing](https://www.se.com/us/en/product/BE550G/apc-backups-es-550va-120v-8-nema-outlets-4-surge/)
+on receipt. Installation and charging remain pending. Repeat the
+read-only inspection and verify stable battery presence after the
+USB handover before considering a lamp trial. Page 6 records the
+observations. This update adds no new hardware measurements.
