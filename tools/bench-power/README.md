@@ -7,6 +7,16 @@ run through a frozen Jetson, failed USB bus or failed NUT service. Keep the
 manual station power stop within reach. Do not wait for this tool in an
 emergency.
 
+## Test plan
+
+Use the [APC bench test plan and fillable record](../../docs/testing/apc-test-plan.pdf)
+for the staged evaluation in [issue 191](https://github.com/8r4n/linkwise/issues/191).
+Start with the offline tests at the end of this guide and read-only inspection.
+The first authorized switching trial uses an isolated lamp. Record the
+physical outcome separately from the server response. Stop on uncertainty,
+unexpected restart or an exceeded time limit. Leave the radio disconnected
+until the lamp tests pass and the supply test has separate clearance.
+
 ## Wiring and limits
 
 - Treat all four **Battery Backup + Surge** outlets as one switchable
