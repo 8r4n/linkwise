@@ -50,18 +50,25 @@ def quality(row, slot):
     return 'used'
 
 
-def revise(rows, power):
+def revise(rows, power, *, interim=False):
     primary = {}
     for row in rows:
         if int(row['center_hz']) != CENTER:
             continue
         slot = datetime.strptime(row['scheduled_utc'], UTC)
-        if slot in primary or row['status'] == 'pending':
-            raise ValueError('duplicate or pending primary window')
+        if slot in primary:
+            raise ValueError('duplicate primary window')
         primary[slot] = row
     slots = sorted(primary)
     if len(slots) != 24 or any(b-a != timedelta(hours=1) for a, b in zip(slots, slots[1:])):
         raise ValueError('expected 24 consecutive hourly primary windows')
+    if interim:
+        while slots and primary[slots[-1]]['status'] == 'pending':
+            slots.pop()
+        if not slots:
+            raise ValueError('no finished windows')
+    if any(primary[t]['status'] == 'pending' for t in slots):
+        raise ValueError('pending primary window')
     results = []
     for slot in slots:
         row = primary[slot]
@@ -86,14 +93,16 @@ def main():
     parser.add_argument('hourly', type=Path)
     parser.add_argument('model', type=Path)
     parser.add_argument('output', type=Path)
+    parser.add_argument('--interim', action='store_true',
+                        help='omit consecutive pending slots at the end of a live survey')
     args = parser.parse_args()
     with args.hourly.open(newline='') as visits, args.model.open(newline='') as model:
-        rows = revise(csv.DictReader(visits), signals(csv.DictReader(model)))
+        rows = revise(csv.DictReader(visits), signals(csv.DictReader(model)), interim=args.interim)
     with args.output.open('x', newline='') as out:
         writer = csv.DictWriter(out, list(rows[0]), lineterminator='\n')
         writer.writeheader()
         writer.writerows(rows)
-    print(sum(r['quality'] == 'used' for r in rows), 'of 24 primary windows usable')
+    print(sum(r['quality'] == 'used' for r in rows), 'of', len(rows), 'elapsed primary windows usable')
 
 
 if __name__ == '__main__':

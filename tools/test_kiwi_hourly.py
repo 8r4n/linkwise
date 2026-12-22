@@ -39,6 +39,23 @@ class TestHourly(unittest.TestCase):
             self.assertEqual(row['snr_75_db'], '')
         self.assertEqual(rows[4]['quality'], 'used')
 
+    def test_interim_only_trims_pending_tail(self):
+        for row in self.visits[10:]:
+            row.update(status='pending', first_utc='')
+        self.visits[9].update(status='busy', first_utc='')
+        with self.assertRaises(ValueError):
+            revise(self.visits, self.power)
+        result = revise(self.visits, self.power, interim=True)
+        self.assertEqual(len(result), 10)
+        self.assertEqual(result[-1]['quality'], 'missing')
+        self.visits[1].update(status='pending')
+        with self.assertRaises(ValueError):
+            revise(self.visits, self.power, interim=True)
+        for row in self.visits:
+            row.update(status='pending')
+        with self.assertRaises(ValueError):
+            revise(self.visits, self.power, interim=True)
+
     def test_unfinished_duplicate_or_missing(self):
         for visits in (self.visits[:-1], self.visits + [self.visits[-1]],
                        [dict(self.visits[0], status='pending')] + self.visits[1:]):

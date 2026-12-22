@@ -10,6 +10,12 @@ python3 tools/kiwi_hourly.py hourly.csv december.csv hourly-snr.csv
 python3 -m unittest discover -s tools -p 'test_kiwi*.py'
 ```
 
+For a snapshot before the final visit, keep all 24 scheduled rows in
+the input and add `--interim`. Only consecutive pending slots at the
+end are omitted. Earlier failures remain in the output with blank SNR.
+An entirely pending schedule or a pending slot between finished visits
+raises an error. The default mode still requires a closed survey.
+
 ## Inputs
 
 Use UTF-8 CSV with headers. Provide 24 consecutive hourly UTC slots for
@@ -30,7 +36,7 @@ Do not use this for daylight time or a clock transition.
 
 ## Output and interpretation
 
-The tool creates a new CSV and refuses to replace an existing file. A pending
+The tool creates a new CSV and refuses to replace an existing file. In default mode a pending
 or duplicate primary slot, a missing slot row or an incomplete signal model
 halts the calculation. For each slot the output records the original UTC
 times, scheduled PST time, visit status, quality, counts, gap, percentiles

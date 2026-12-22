@@ -31,7 +31,7 @@
 \newcommand{\topic}{Test objective}
 \lhead{\small\textsc{Linkwise}\enspace / \enspace LW–UCSD–01}
 \rhead{\small\textsc{HF field test}\enspace · \enspace\topic}
-\lfoot{\small Linkwise\quad Draft 3\quad Public reference}
+\lfoot{\small Linkwise\quad Interim 3.1\quad Public reference}
 \rfoot{\small 22 December 2026\qquad\textbf{\thepage}\,/\,\pageref*{LastPage}}
 \renewcommand{\headrulewidth}{0.72pt}
 \renewcommand{\footrulewidth}{0.45pt}
@@ -92,10 +92,9 @@ indicated a median background of \vlu{−94.90\,dBm} at \MHz{7.100} and
 was sent. Reception and short skip remain untested.
 \end{notice}
 \subsection{Where to start}
-Use the \band{40} hourly survey to assess the midday window. Check current
-ionospheric conditions and listen again before choosing a channel.
-The \band{80} readings provide an evening comparison. The scheduled
-survey covers \band{40} only.
+The \go{8}{40\,m survey} through \vlu{06:26} PST gave a median of
+\vlu{−97.0\,dBm} across nine usable visits. The midday window is still
+pending. The \band{80} forecasts retain the original noise model.
 
 \smallskip
 A skip zone lies beyond useful ground-wave coverage and short of the first
@@ -111,17 +110,19 @@ Open section & Purpose & Page\\
 \navrow{2}{Station}{Preserve the Tree A geometry}
 \navrow{3}{Terrain}{Locate the obstructions}
 \navrow{4}{Antenna}{Read the elevation pattern and link budget}
-\navrow{5}{Hourly curves}{Compare December scenarios}
-\navrow{6}{Hourly table}{Look up a modeled SNR}
+\navrow{5}{Baseline curves}{Compare December scenarios}
+\navrow{6}{Baseline table}{Look up a modeled SNR}
 \navrow{7}{First survey}{Review six measured backgrounds}
-\navrow{8}{Windows}{Select the time and comparison sites}
-\navrow{9}{Checklist}{Clear the station for an attended trial}
-\navrow{10}{Procedure}{Record the burst and both quiet intervals}
-\navrow{11}{Scoring}{Classify reception and exclusions}
-\navrow{12}{Worksheet}{Save one copy per receiver and band block}
+\navrow{8}{40 m survey}{Compare background and revised SNR}
+\navrow{9}{40 m results}{Look up the hourly measurements}
+\navrow{10}{Windows}{Select the time and comparison sites}
+\navrow{11}{Checklist}{Clear the station for an attended trial}
+\navrow{12}{Procedure}{Record the burst and both quiet intervals}
+\navrow{13}{Scoring}{Classify reception and exclusions}
+\navrow{14}{Worksheet}{Save one copy per receiver and band block}
 \bottomrule
 \end{tabular*}\par}
-\side{Field copies}{Print pages~\pageref{leaf:9}–\pageref{leaf:11} for the operator. Keep completed worksheets private. This plan reserves no receiver and authorizes no transmission. A licensed control operator must approve and attend each RF trial.}
+\side{Field copies}{Print pages~\pageref{leaf:11}–\pageref{leaf:13} for the operator. Keep completed worksheets private. This plan reserves no receiver and authorizes no transmission. A licensed control operator must approve and attend each RF trial.}
 \leaf{Station geometry}{The path and the antenna}
 \side{Receiver location}{\href{https://kk6uc.ucsd.edu/history/}{KK6UC} places its shack on the roof of Atkinson Hall. Confirm which antenna feeds the KiwiSDR and its actual height.}
 The path runs about \vlu{63\,km} at \vlu{250°} true. Terrain near
@@ -695,7 +696,7 @@ low-sunspot case at noon on \band{40} gives a median near
 \vlu{+18\,dB}, yet the lower decile reaches \vlu{0\,dB}. Judge
 reception by recovered bytes, even when the forecast looks strong.
 
-\leaf{December forecasts}{Hourly signal-to-noise ratios}
+\leaf{Baseline model}{December SNR with residential noise}
 \side{Reading the curves}{Each line connects hourly December medians for one assumed sunspot number (SSN). Both time axes use PST.}
 At midday, \band{40} offers the strongest signal relative to noise
 in all three scenarios. By \vlu{18:00} the \band{40} estimates
@@ -738,7 +739,7 @@ The initial survey falls in the \vlu{20:00} PST row. All three
 \band{40} forecasts there are below \vlu{0\,dB}. The evening background
 alone cannot test those forecasts. Check the midday window first.
 
-\leaf{Hourly reference}{December SNR by hour}
+\leaf{Baseline model}{Original hourly SNR estimates}
 \side{Table key}{All six columns give modeled median SNR in dB, rounded to one decimal place. Column headings give assumed sunspot numbers. The sign indicates whether signal power exceeds noise power.}
 Use the local start hour to select a row. Record the UTC date and
 time independently on the field sheet. At \vlu{16:00} PST the UTC
@@ -841,15 +842,182 @@ remain unverified. No audio or IQ was retained. Measure SNR using the
 actual burst and adjacent quiet intervals at the same gain.
 \end{notice}
 
+\leaf{40 m survey}{Background and revised SNR at 7.100 MHz}
+\begin{notice}
+\textbf{Interim results through 06:26 PST}\quad Across 9 usable visits, the median background was \vlu{−97.0\,dBm}.
+One visit failed the gap check. Fourteen of the 24 visits are still pending.
+\end{notice}
+\tagline{Receiver background in 500 Hz\quad / \quad dBm}
+\begin{center}\begin{tikzpicture}[x=1.353cm,y=0.485000cm,every node/.style={font=\sffamily\footnotesize,text=ink}]
+\draw[hair,opacity=.55,line width=.35pt] (-.4,-102)--(9.4,-102);\node[left] at (-.45,-102){−102};
+\draw[hair,opacity=.55,line width=.35pt] (-.4,-100)--(9.4,-100);\node[left] at (-.45,-100){−100};
+\draw[hair,opacity=.55,line width=.35pt] (-.4,-98)--(9.4,-98);\node[left] at (-.45,-98){−98};
+\draw[hair,opacity=.55,line width=.35pt] (-.4,-96)--(9.4,-96);\node[left] at (-.45,-96){−96};
+\draw[hair,opacity=.55,line width=.35pt] (-.4,-94)--(9.4,-94);\node[left] at (-.45,-94){−94};
+\draw[hair,opacity=.55,line width=.35pt] (-.4,-92)--(9.4,-92);\node[left] at (-.45,-92){−92};
+\node[below] at (0,-102){21};
+\node[below] at (1,-102){22};
+\node[below] at (2,-102){23};
+\node[below] at (3,-102){00};
+\node[below] at (4,-102){01};
+\node[below] at (5,-102){02};
+\node[below] at (6,-102){03};
+\node[below] at (7,-102){04};
+\node[below] at (8,-102){05};
+\node[below] at (9,-102){06};
+\draw[hair,dashed] (2.5,-102)--(2.5,-92);
+\draw[hair,line width=1.4pt] (0,-97.0)--(0,-93.1);\fill[umber] (0,-95.1) circle (2.4pt);
+\draw[hair,line width=1.4pt] (1,-100.0)--(1,-96.3);\fill[umber] (1,-98.1) circle (2.4pt);
+\draw[hair,line width=1.4pt] (2,-98.84)--(2,-95.0);\fill[umber] (2,-96.9) circle (2.4pt);
+\draw[hair,line width=1.4pt] (4,-98.6)--(4,-94.93);\fill[umber] (4,-96.8) circle (2.4pt);
+\draw[hair,line width=1.4pt] (5,-98.9)--(5,-95.25);\fill[umber] (5,-97.0) circle (2.4pt);
+\draw[hair,line width=1.4pt] (6,-99.1)--(6,-95.04);\fill[umber] (6,-97.3) circle (2.4pt);
+\draw[hair,line width=1.4pt] (7,-99.7)--(7,-94.5);\fill[umber] (7,-97.3) circle (2.4pt);
+\draw[hair,line width=1.4pt] (8,-99.9)--(8,-96.6);\fill[umber] (8,-98.0) circle (2.4pt);
+\draw[hair,line width=1.4pt] (9,-98.28)--(9,-94.74);\fill[umber] (9,-96.6) circle (2.4pt);
+\end{tikzpicture}\end{center}
+\captionline{Local hour (PST). Each dot is a 30-second median. The bronze lines span
+the 10th to 90th percentiles. The dashed vertical line marks midnight on 22 December.}
+\medskip
+\tagline{Revised 40 m predictions\quad / \quad dB}\par\medskip
+{\sffamily\small\snrkey{low}{SSN 25}\hfill\snrkey{middle}{SSN 75}\hfill\snrkey{high}{SSN 125}\par}
+\begin{center}\begin{tikzpicture}[x=1.353cm,y=0.161667cm,every node/.style={font=\sffamily\footnotesize,text=ink}]
+\draw[hair,opacity=.55,line width=.35pt] (-.4,-25)--(9.4,-25);\node[left] at (-.45,-25){−25};
+\draw[hair,opacity=.55,line width=.35pt] (-.4,-20)--(9.4,-20);\node[left] at (-.45,-20){−20};
+\draw[hair,opacity=.55,line width=.35pt] (-.4,-15)--(9.4,-15);\node[left] at (-.45,-15){−15};
+\draw[hair,opacity=.55,line width=.35pt] (-.4,-10)--(9.4,-10);\node[left] at (-.45,-10){−10};
+\draw[hair,opacity=.55,line width=.35pt] (-.4,-5)--(9.4,-5);\node[left] at (-.45,-5){−5};
+\draw[hair,line width=.75pt] (-.4,0)--(9.4,0);\node[left] at (-.45,0){0};
+\draw[hair,opacity=.55,line width=.35pt] (-.4,5)--(9.4,5);\node[left] at (-.45,5){5};
+\node[below] at (0,-25){21};
+\node[below] at (1,-25){22};
+\node[below] at (2,-25){23};
+\node[below] at (3,-25){00};
+\node[below] at (4,-25){01};
+\node[below] at (5,-25){02};
+\node[below] at (6,-25){03};
+\node[below] at (7,-25){04};
+\node[below] at (8,-25){05};
+\node[below] at (9,-25){06};
+\draw[hair,dashed] (2.5,-25)--(2.5,5);
+\fill[ink] (0,-22.27) circle (1.5pt);
+\draw[low,line width=1pt] (0,-22.27)--(1,-19.49);
+\fill[ink] (1,-19.49) circle (1.5pt);
+\draw[low,line width=1pt] (1,-19.49)--(2,-20.55);
+\fill[ink] (2,-20.55) circle (1.5pt);
+\fill[ink] (4,-17.66) circle (1.5pt);
+\draw[low,line width=1pt] (4,-17.66)--(5,-16.98);
+\fill[ink] (5,-16.98) circle (1.5pt);
+\draw[low,line width=1pt] (5,-16.98)--(6,-18.59);
+\fill[ink] (6,-18.59) circle (1.5pt);
+\draw[low,line width=1pt] (6,-18.59)--(7,-21.96);
+\fill[ink] (7,-21.96) circle (1.5pt);
+\draw[low,line width=1pt] (7,-21.96)--(8,-21.97);
+\fill[ink] (8,-21.97) circle (1.5pt);
+\draw[low,line width=1pt] (8,-21.97)--(9,-17.13);
+\fill[ink] (9,-17.13) circle (1.5pt);
+\fill[umber] (0,-14.84) circle (1.5pt);
+\draw[middle,line width=1pt] (0,-14.84)--(1,-14.51);
+\fill[umber] (1,-14.51) circle (1.5pt);
+\draw[middle,line width=1pt] (1,-14.51)--(2,-16.97);
+\fill[umber] (2,-16.97) circle (1.5pt);
+\fill[umber] (4,-14.93) circle (1.5pt);
+\draw[middle,line width=1pt] (4,-14.93)--(5,-14.1);
+\fill[umber] (5,-14.1) circle (1.5pt);
+\draw[middle,line width=1pt] (5,-14.1)--(6,-15.68);
+\fill[umber] (6,-15.68) circle (1.5pt);
+\draw[middle,line width=1pt] (6,-15.68)--(7,-19.22);
+\fill[umber] (7,-19.22) circle (1.5pt);
+\draw[middle,line width=1pt] (7,-19.22)--(8,-18.71);
+\fill[umber] (8,-18.71) circle (1.5pt);
+\draw[middle,line width=1pt] (8,-18.71)--(9,-11.86);
+\fill[umber] (9,-11.86) circle (1.5pt);
+\fill[umber] (0,-8.1) circle (1.5pt);
+\draw[high,line width=1pt] (0,-8.1)--(1,-9.88);
+\fill[umber] (1,-9.88) circle (1.5pt);
+\draw[high,line width=1pt] (1,-9.88)--(2,-13.58);
+\fill[umber] (2,-13.58) circle (1.5pt);
+\fill[umber] (4,-12.4) circle (1.5pt);
+\draw[high,line width=1pt] (4,-12.4)--(5,-11.44);
+\fill[umber] (5,-11.44) circle (1.5pt);
+\draw[high,line width=1pt] (5,-11.44)--(6,-13.0);
+\fill[umber] (6,-13.0) circle (1.5pt);
+\draw[high,line width=1pt] (6,-13.0)--(7,-16.63);
+\fill[umber] (7,-16.63) circle (1.5pt);
+\draw[high,line width=1pt] (7,-16.63)--(8,-15.59);
+\fill[umber] (8,-15.59) circle (1.5pt);
+\draw[high,line width=1pt] (8,-15.59)--(9,-7.0);
+\fill[umber] (9,-7.0) circle (1.5pt);
+\end{tikzpicture}\end{center}
+\captionline{Local hour (PST). Each line uses one assumed sunspot number.
+The gap at \vlu{00:26} marks an excluded visit. Each point represents the visit at 26 minutes past the hour.}
+\side{How to read the curves}{For each hour, subtract the measured median in dBm from
+the modeled received signal in dBm. This replaces the residential noise assumption
+for 40\,m. The December signal model still assumes 10\,W, 3\,dB of loss and
+0\,dBi receive gain. At 5\,W subtract about 3\,dB from each predicted SNR.}
+\side{Limits}{The meter includes local traffic and interference. Calibration and
+effective noise bandwidth remain uncertain. A single day cannot establish a typical
+daily pattern. Measure burst SNR during the attended trial.}
+
+\leaf{40 m results}{Hourly noise floor and predicted SNR}
+The first three visits took place on 21 December and the rest on 22 December
+2026. Times are scheduled starts in PST. At \MHz{7.100}, the nine usable
+blocks yielded \vlu{1,299} valid readings. Each block carries equal weight
+in the overnight median.
+{\tbl
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrrr@{}}
+\toprule
+& & \multicolumn{3}{c}{7.100 MHz background (dBm)} & \multicolumn{3}{c}{Predicted SNR (dB)}\\
+\cmidrule(lr){3-5}\cmidrule(lr){6-8}
+PST & Valid & P10 & Median & P90 & SSN 25 & SSN 75 & SSN 125\\
+\midrule
+21:26 & 145 & −97.0 & −95.1 & −93.1 & −22.3 & −14.8 & −8.1\\
+22:26 & 147 & −100.0 & −98.1 & −96.3 & −19.5 & −14.5 & −9.9\\
+23:26 & 139 & −98.8 & −96.9 & −95.0 & −20.6 & −17.0 & −13.6\\
+\addlinespace[3pt]
+00:26 & — & — & — & — & — & — & —\\
+01:26 & 144 & −98.6 & −96.8 & −94.9 & −17.7 & −14.9 & −12.4\\
+02:26 & 146 & −98.9 & −97.0 & −95.3 & −17.0 & −14.1 & −11.4\\
+03:26 & 145 & −99.1 & −97.3 & −95.0 & −18.6 & −15.7 & −13.0\\
+04:26 & 144 & −99.7 & −97.3 & −94.5 & −22.0 & −19.2 & −16.6\\
+05:26 & 146 & −99.9 & −98.0 & −96.6 & −22.0 & −18.7 & −15.6\\
+\addlinespace[3pt]
+06:26 & 143 & −98.3 & −96.6 & −94.7 & −17.1 & −11.9 & −7.0\\
+\bottomrule
+\end{tabular*}\par}
+\captionline{At 00:26 a polling gap of 1.014 seconds exceeded the one-second limit.
+The receiver reported a median of −96.1\,dBm in that block. It is excluded from
+the summary and all three predictions.}
+\side{Quality checks}{Use distinct samples without buffering or overload.
+Require at least 30 valid readings, a 29–31\,s observed span and no polling gap
+over one second. The initial reference on page~7 is separate.}
+\subsection{What the overnight readings tell us}
+The quietest primary median was \vlu{−98.1\,dBm} at \vlu{22:26}. At
+\vlu{21:26} the background was \vlu{3.0\,dB} higher. The median of the ten
+comparison blocks was \vlu{−96.9\,dBm} at each nearby frequency,
+\MHz{7.098} and \MHz{7.102}. These channels were sampled in sequence.
+Only the primary frequency enters the SNR estimates.
+
+\begin{notice}
+\textbf{Latest visit · 06:26 PST}\quad For SSN 75, the model predicts
+\vlu{−108.46\,dBm} at the receiver. Subtracting the measured
+\vlu{−96.60\,dBm} background gives \vlu{−11.86\,dB}, about \vlu{0.6\,dB}
+below the original \vlu{06:00} forecast.
+\end{notice}
+All 27 revised estimates are below \vlu{0\,dB}. The overnight measurements
+alone cannot determine whether a Linkwise frame would decode or whether UCSD
+lies in a skip zone. The \vlu{10:00–13:00} PST window remains unmeasured.
+Use the baseline on pages~5–6 for planning until those readings arrive.
+
+
 \leaf{Sampling design}{Choose comparable windows}
 \side{Local time}{Add eight hours to PST. The UTC date advances at 16:00 PST.}
 \begin{notice}
-\textbf{Scheduled survey · 40 m only}\quad The station will attempt 24 hourly
-visits from 21 December at \vlu{21:26} through 22 December at \vlu{20:26} PST.
-Each visit uses the same \vlu{500\,Hz} settings as the first survey.
-Sample \MHz{7.100} for \vlu{30\,s}, then \MHz{7.102} and \MHz{7.098}
-for \vlu{15\,s} each. Release the receiver after the visit. Log failed
-or partial windows separately.
+\textbf{Using the survey}\quad Review the \go{9}{hourly results} for \band{40}.
+Each visit targets \MHz{7.100} for \vlu{30\,s}, then \MHz{7.102} and
+\MHz{7.098} for \vlu{15\,s} each, using the same \vlu{500\,Hz} USB
+settings as the first survey. Repeat the check if the selected hour lacks
+a usable measurement.
 \end{notice}
 \subsection{Select an attended trial}
 Review the \band{40} medians around noon. Check both nearby frequencies

@@ -28,7 +28,22 @@ give the comparison frequencies and quality checks.
 The 7.098 MHz median was 3.7 dB above 7.100 MHz. The 7.102 MHz
 median differed by only 0.05 dB. The receiver sampled these channels
 sequentially. Recheck for changing conditions and local activity.
-No Linkwise burst was sent. Keep the modeled SNR curves unchanged.
+No Linkwise burst was sent. Pages 5–6 preserve the original model.
+
+## 40 m interim results through 06:26 PST
+
+The [survey snapshot](data/kk6uc-hourly-20261222T1426Z.csv) covers ten
+visits from 21:26 PST on 21 December to 06:26 PST on 22 December 2026.
+Fourteen visits are pending. Nine primary blocks passed the checks.
+The median of their 7.100 MHz medians was **−97.0 dBm in 500 Hz**.
+The 00:26 block had a 1.014-second polling gap, above the one-second
+limit. Its readings remain in the CSV and its revised SNR fields are blank.
+
+The [revised public forecasts](data/kk6uc-snr-20261222T1426Z.csv) use each
+eligible median and that hour’s modeled received power at 10 W. All 27
+estimates are below 0 dB. At 06:26 the SSN 75 scenario gives −11.86 dB.
+The midday window is still ahead. Use [interim mode](../../tools/kiwi_hourly.md)
+to reproduce this calculation against the public December model.
 
 **Hourly follow-up, 40 m only.** The station is scheduled for 24 hourly
 attempts from 05:26 UTC on 22 December through 04:26 UTC on 23 December.
