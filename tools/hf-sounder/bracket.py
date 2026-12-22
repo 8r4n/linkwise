@@ -70,8 +70,22 @@ def windows(onset):
     return pre, post
 
 
-def observe(browser, onset, center, retain=False, coded=False, control_mhz=None, *, wwvb=False):
+def first_word(trace, pre, reception_only):
+    """A missed word always disqualifies timing, even for an unscored recording."""
+    import wwvb_time
+    try:
+        first = wwvb_time.word(trace, "before", pre)
+        return dict(decoded_utc=first["utc"])
+    except ValueError as error:
+        if not reception_only:
+            raise
+        return dict(error=str(error), decoded_utc=None)
+
+
+def observe(browser, onset, center, retain=False, coded=False, control_mhz=None, *,
+            wwvb=False, progress=None, reception_only=False):
     """Return clock and packet evidence and, only on opt-in, the central PCM."""
+    check(not reception_only or (wwvb and retain and progress), "invalid reception check")
     if wwvb:
         import wwvb_time
         pre, post = wwvb_time.windows(onset)
@@ -92,6 +106,8 @@ def observe(browser, onset, center, retain=False, coded=False, control_mhz=None,
         trace.update(code=[], reference_hz=dial, extra_clocks=[])
     if wwvb:
         trace.update(code=[], reference_hz=dial, timing="WWVB", clock_failures=[])
+        if reception_only:
+            trace["reception_only"] = True
     audio = bytearray()
 
     def record_clock():
@@ -105,7 +121,11 @@ def observe(browser, onset, center, retain=False, coded=False, control_mhz=None,
                 trace["clock_failures"].append(str(error))
                 time.sleep(0.4)
 
+    milestones = iter((5, 15, 30, 45, 60, 90, 120))
+    next_report = next(milestones)
+
     def until(target):
+        nonlocal next_report
         while True:
             now = time.time()
             check(abs(now - epoch - (time.monotonic() - started)) < .025, "host clock step")
@@ -123,6 +143,14 @@ def observe(browser, onset, center, retain=False, coded=False, control_mhz=None,
                 record_clock()
             for block in out[3]:
                 audio.extend(base64.b64decode(block, validate=True))
+            if progress and wwvb and retain and len(audio) >= next_report * RATE * 2:
+                rows, received, _ = check_packets(trace, dial, partial=True)
+                blocks = min(len(received), BLOCKS)
+                check(len(audio) == blocks * BLOCK * 2, "live PCM length mismatch")
+                progress(dict(phase="recording", dial_hz=center-1500, packets=len(rows),
+                              saved_blocks=blocks, seconds=round(blocks * BLOCK / RATE, 3),
+                              last_arrival_ms=rows[-1][1], field_eligible=False))
+                next_report = next(milestones, float("inf"))
             delay = target - time.time()
             if delay <= 0:
                 break
@@ -157,9 +185,11 @@ def observe(browser, onset, center, retain=False, coded=False, control_mhz=None,
         record_clock()
         trace["reference_only"] = True
         return trace, audio
-    # Release the channel early if there is no usable first time reference.
+    # Require the first word before proceeding on all timed visits.
     if wwvb:
-        wwvb_time.word(trace, "before", pre)
+        first = first_word(trace, pre, reception_only)
+        if progress:
+            progress(dict(phase="before", field_eligible=False, **first))
     elif coded:
         trace["extra_clocks"].append(clock_sample())
     else:
@@ -198,7 +228,7 @@ def marker(rows, bins, minute, clock):
                 delay_ms=round(mark["apparent_delay_ms"] + clock["offset_ms"], 3))
 
 
-def check_packets(trace, dial):
+def check_packets(trace, dial, *, partial=False):
     """Validate the continuous socket independently of reference decoding."""
     rows = trace["packets"]
     phases = []
@@ -222,13 +252,17 @@ def check_packets(trace, dial):
             check(carrier == (trace["center_hz"] - 1500 if phase == "target" else dial),
                   "tuning mismatch")
         residuals.append(wall - mono)
-    check(phases == ["before", "transition", "target", "transition", "after"],
-          "incomplete visit")
-    check(retunes == [(2, trace["center_hz"] - 1500), (4, dial)], "unconfirmed retune")
+    expected = ["before", "transition", "target"]
+    changes = [(2, trace["center_hz"] - 1500)]
+    if not partial:
+        expected.extend(["transition", "after"])
+        changes.append((4, dial))
+    check(phases == expected, "incomplete visit")
+    check(retunes == changes, "unconfirmed retune")
     clock_range = max(residuals) - min(residuals)
     check(clock_range < 25, "browser clock step")
     target = [r for r in rows if r[6] == "target"]
-    check(len(target) >= BLOCKS, "short target")
+    check(partial or len(target) >= BLOCKS, "short target")
     return rows, target, clock_range
 
 
@@ -275,7 +309,7 @@ def calibrate(trace, *, coded=False):
                 absolute_timing_verified=False)
 
 
-def acquire(onset, center, *, wwvb=False):
+def acquire(onset, center, *, wwvb=False, progress=None, reception_only=False):
     """One authorized attempt in the single-threaded listener process."""
     import signal
     import kiwi_browser
@@ -294,7 +328,8 @@ def acquire(onset, center, *, wwvb=False):
         signal.setitimer(signal.ITIMER_REAL, post + (75 if wwvb else 20) - time.time())
         with kiwi_browser.browser() as session:
             check(kiwi_browser.available(session), "no free KK6UC channel")
-            return observe(session, onset, center, retain=True, wwvb=wwvb)
+            return observe(session, onset, center, retain=True, wwvb=wwvb,
+                           progress=progress, reception_only=reception_only)
     finally:
         signal.setitimer(signal.ITIMER_REAL, 0)
         signal.signal(signal.SIGALRM, old)

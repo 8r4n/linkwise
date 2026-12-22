@@ -101,6 +101,7 @@ def measure(trace):
 
 
 def field_result(trace, onset, center, residual):
+    check("reception_only" not in trace, "unscored reception check")
     check(trace["onset"] == onset and trace["center_hz"] == center, "wrong WWVB visit")
     check(type(residual) in (float, int) and 0 < residual < 250, "missing residual bound")
     result = measure(trace)
