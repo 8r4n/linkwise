@@ -166,6 +166,7 @@ predates the bench tools. The bench process supplies one fixed simulated
 radio and one startup session. It has no Hamlib connection, serial port,
 audio playback or RF output. It rejects a simultaneous OLM profile.
 The default simulator and the physical backend still deny key-up.
+The following walkthrough uses the normal scenario.
 
 From the checkout root, with Rust 1.88 or newer and a native linker, run
 the following tests. The second command launches the actual stdio executable
@@ -184,7 +185,7 @@ directory for the log. The shell example assumes a Unix host.
 cargo build --locked --manifest-path rust/Cargo.toml --bin linkwise
 umask 077
 work=$(mktemp -d) || exit 1
-unset LINKWISE_OLM_CONFIG
+unset LINKWISE_OLM_CONFIG LINKWISE_BENCH_SCENARIO
 LINKWISE_RADIO_BACKEND=simulated-bench LINKWISE_AUDIT_PATH="$work/audit.jsonl" \
     "${CARGO_TARGET_DIR:-rust/target}/debug/linkwise"
 ```
@@ -224,6 +225,62 @@ inhibition, power, antenna match, RF timing, emission or hardware release.
 See the [qualification worksheet](../../tools/ic7200-qualification/bench.md)
 for the independent measurements.
 
+### Simulated watchdog and APC cutoff
+
+Run the two tests above with `cargo test --offline --locked` after the
+dependencies have been cached. For an interactive fault exercise, use the
+same private log setup and start a fresh stdio process for each scenario.
+
+```sh
+LINKWISE_RADIO_BACKEND=simulated-bench LINKWISE_BENCH_SCENARIO=stuck_ptt \
+    LINKWISE_AUDIT_PATH="$work/stuck.jsonl" \
+    "${CARGO_TARGET_DIR:-rust/target}/debug/linkwise"
+```
+
+Only the local launcher selects the scenario. An unknown value or an
+explicit scenario on another backend stops startup. This simulation has
+no command path to the [APC utility](https://github.com/8r4n/linkwise/pull/192),
+a UPS, the system watchdog or a radio.
+
+Follow steps 1–4 above. Either request key-down immediately or remain
+silent past the one-second deadline. Read `link_get_ptt_session` and
+inspect `simulated_bench.stop`. Its `cause` records the first stop as
+`key_down`, `watchdog` or `operator_cutoff`. The table covers a keyed
+burst ended through key-down or the deadline.
+
+| Startup scenario | PTT after release attempt | Simulated APC outcome | Off requests | Virtual bank |
+| --- | --- | --- | --- | --- |
+| `normal` (default) | Released | No cutoff needed | 0 | On |
+| `stuck_ptt` | Asserted | Accepted | 1 | Off |
+| `readback_lost` | Unknown | Accepted | 1 | Off |
+| `cutoff_unavailable` | Asserted | No command sent | 0 | On |
+| `cutoff_timeout` | Asserted | Outcome unknown | 1 | Unknown |
+| `accepted_still_on` | Asserted | Accepted | 1 | On |
+| `host_freeze` | Unknown | No command sent | 0 | Unknown |
+
+To exercise a manual stop, call `link_simulate_apc_cutoff` with only
+`{"session_id":"<current simulated session>"}`. It cancels an unused
+permit or tries release before the simulated cut. A wrong session,
+a normally closed session or any other backend is denied. Repeated
+requests return the latched fault. There is no power-on command.
+
+A failed release yields `ptt_release_unconfirmed` on key-down. The
+operator tool reports `simulated_cutoff_unconfirmed` if PTT was clear
+but simulated power removal failed. Read `stop.ptt_after_release` for
+the historical observation. If simulated power disappears or becomes
+unknown, current PTT is null in `radio_get_state` and the dedicated
+PTT read is unavailable. A bank acknowledgment alone cannot establish
+release. `stop.cutoff.power_verified` is always false. The `faulted`
+phase blocks further permits and replay, including after a late timer.
+A fresh process starts a new simulation and rejects the old identifiers.
+
+PTT completion records include the stop snapshot if already present.
+The operator tool appends a separate audit record after acting. A timer
+expiry alone updates in-memory state. Read it before closing the process.
+The host-freeze case models lost control while the test harness continues
+to run. It does not hang or reboot the computer. None of these exercises
+qualify an independent watchdog or provide measured RF release times.
+
 ## Tool reference
 
 | Tool | Purpose | Inputs / important behavior |
@@ -235,6 +292,7 @@ for the independent measurements.
 | `radio_set_control` | Request a policy-checked write. | `{ "control_id": "<exact writable ID>", "value": <tagged ControlValue>, "expected_state_revision": <latest revision or null> }`. Physical writes need server-side configuration and can still be denied. |
 | `radio_get_ptt_state` | Observe PTT and route/watchdog metadata. | No arguments. `watchdog_active` is currently false. |
 | `link_get_ptt_session` | Read local inhibit flags and any simulated lease. | No arguments. Does not access hardware. |
+| `link_simulate_apc_cutoff` | Exercise a simulated whole-bank stop. | Current bench `session_id` only. Latches the fault. |
 | `link_request_ptt_permit` | Reserve one simulated burst. | Requires `session_id` and `expected_state_revision`. |
 | `radio_ptt_request` | Request release or simulated assertion. | Key-down needs no permit. Only the explicit bench simulator can assert. |
 

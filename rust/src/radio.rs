@@ -19,7 +19,7 @@ use tokio::{
 use uuid::Uuid;
 
 mod bench;
-pub use bench::{BenchPermit, BenchStatus};
+pub use bench::{BenchPermit, BenchScenario, BenchStatus};
 
 const DEFAULT_RIGCTLD_ADDR: &str = "hamlib:4532";
 const DEFAULT_TIMEOUT_MS: u64 = 2_000;
@@ -338,6 +338,12 @@ pub trait RadioControlPort: Send + Sync {
     /// Any device without an explicit bench implementation is inhibited.
     async fn bench_status(&self) -> Option<BenchStatus> {
         None
+    }
+    /// A simulated operator stop has no physical implementation.
+    async fn simulate_apc_cutoff(&self, _session: &str) -> Result<BenchStatus, RadioError> {
+        Err(RadioError::PolicyDenied(
+            "no simulated bench session".into(),
+        ))
     }
     /// Allow only a locally installed simulation to reserve a burst.
     async fn issue_bench_permit(
@@ -1520,15 +1526,20 @@ pub struct SimulatedRadio {
 
 impl SimulatedRadio {
     pub fn from_env() -> Self {
-        Self::new(false)
+        Self::new(None)
     }
 
     /// Local process startup grants one simulation session. No CAT or audio.
     pub fn bench() -> Self {
-        Self::new(true)
+        Self::bench_scenario(BenchScenario::Normal)
     }
 
-    fn new(commissioning: bool) -> Self {
+    /// Configure one in-memory fault exercise at process startup.
+    pub fn bench_scenario(scenario: BenchScenario) -> Self {
+        Self::new(Some(scenario))
+    }
+
+    fn new(commissioning: Option<BenchScenario>) -> Self {
         let mut radio = RadioState {
             radio_info: Some("Linkwise simulated radio (no hardware connection)".into()),
             frequency_hz: Some(28_120_000),
@@ -1541,7 +1552,7 @@ impl SimulatedRadio {
             field_error_codes: BTreeMap::new(),
             field_errors: BTreeMap::new(),
         };
-        let bench = commissioning.then(|| bench::Bench::new(&mut radio));
+        let bench = commissioning.map(|scenario| bench::Bench::new(&mut radio, scenario));
         Self {
             state: Arc::new(Mutex::new(bench::Simulation { radio, bench })),
         }
@@ -1709,6 +1720,10 @@ impl RadioControlPort for SimulatedRadio {
 
     async fn bench_status(&self) -> Option<BenchStatus> {
         self.state.lock().await.status()
+    }
+
+    async fn simulate_apc_cutoff(&self, session: &str) -> Result<BenchStatus, RadioError> {
+        self.state.lock().await.operator_cutoff(session)
     }
 
     async fn issue_bench_permit(
