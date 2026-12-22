@@ -279,6 +279,15 @@ async fn main() {
             let simulated = (backend == "simulated").then(|| Arc::new(SimulatedRadio::from_env()));
             let radio: Arc<dyn RadioControlPort> = match backend.as_str() {
                 "simulated" => simulated.as_ref().expect("initialized simulator").clone(),
+                "simulated-bench" => {
+                    if env::var_os("LINKWISE_OLM_CONFIG").is_some() {
+                        eprintln!(
+                            "the simulated bench requires exclusive access without an OLM profile"
+                        );
+                        std::process::exit(2);
+                    }
+                    Arc::new(SimulatedRadio::bench())
+                }
                 "rigctld" => Arc::new(RigctldRadio::from_env()),
                 other => {
                     eprintln!("unsupported LINKWISE_RADIO_BACKEND: {other}");
