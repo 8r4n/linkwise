@@ -300,6 +300,36 @@ record **before sending MCP initialization**. There is no APC action while
 the child is frozen. The harness stands in for the watchdog and boot
 process. It neither measures the Jetson reset interval nor operates a UPS.
 
+#### Repeat the freeze test at different simulated timeouts
+
+For an optional two-minute wall-clock comparison, run the following
+from the same checkout with the same Linux prerequisites.
+
+```sh
+cargo test --locked --offline --manifest-path rust/Cargo.toml \
+    --test olm_station stdio_bench_watchdog_sweep -- \
+    --ignored --nocapture --test-threads=2
+```
+
+One process test uses 120 seconds. A second runs five rounds each at
+1, 2, 5 and 10 seconds. Each run suspends only a disposable MCP child.
+It must remain stopped with no dispatch. Recovery must record exactly
+one simulated off request, show the virtual bank off, keep PTT unknown
+and reject replay. A further restart must reuse the existing receipt.
+The ordinary 1.2-second regression still runs without the ignored tests.
+
+Each passing trial prints `freeze_result` and JSON. `requested_ms` is
+the suspension target. `suspended_us` runs from observation of the
+stopped state until the harness initiates child termination.
+`restart_to_receipt_us` includes terminating and reaping the old process,
+launching the replacement, journal work and polling for the new receipt
+at 1 ms intervals. `freeze_to_receipt_us` covers both intervals.
+The host OS stays running. These results exclude hardware watchdog
+expiry, board reboot, service startup, USB enumeration, relay operation
+and DC decay. They cannot qualify a physical safety deadline.
+
+#### Set up a private recovery exercise
+
 For a private manual exercise, use these environment settings for the
 initial launch and every simulated restart. Use a new, empty directory
 on local storage for each independent exercise. Keep the same absolute

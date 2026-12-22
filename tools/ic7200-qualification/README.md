@@ -252,3 +252,27 @@ All synthetic and physical attempts and limitations must remain visible.
 Until the physical captures and independent ground truth exist, this harness
 alone does not complete #48. Independent inhibit/fault recovery and later
 conducted transmit commissioning remain #49 and #59.
+
+## Observe the Jetson watchdog interrupt
+
+Use `watchdog_observe.py` on a Linux AGX Xavier with Python 3.8 or newer,
+the Tegra watchdog bound at `30c0000.watchdog`, a live device tree and
+readable per-CPU counts in `/proc/interrupts`. Run as an ordinary user.
+
+```sh
+python3 tools/ic7200-qualification/watchdog_observe.py --seconds 120
+python3 -m unittest discover -s tools/ic7200-qualification -p test_watchdog_observe.py
+```
+
+The observer samples the IRQ counter about every 100 ms for 1 to 86400
+seconds (default 120). It prints JSON with the device-tree properties,
+elapsed time, largest poll gap and each observed change. Subtract the
+elapsed times of successive single increments to estimate the interval.
+A larger increment covers multiple interrupts. An empty change list only
+means no increment was seen during the observation. Unsupported drivers,
+missing data or a decreasing count cause an error exit.
+
+The program reads procfs and sysfs. It never opens a watchdog device,
+changes a timeout, feeds a timer or resets the host. IRQ spacing alone
+cannot identify the programmed reset interval, reset source or the
+shortest reliable timeout. The unit tests use synthetic counters.

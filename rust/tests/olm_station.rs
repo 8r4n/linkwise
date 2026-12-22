@@ -1330,6 +1330,30 @@ fn recovery_client(fixture: &Fixture, apc: &str) -> Mcp {
 #[cfg(target_os = "linux")]
 #[test]
 fn stdio_bench_complete_freeze_recovers_before_mcp_and_never_replays() {
+    freeze_and_recover(Duration::from_millis(1200));
+}
+
+// These are process suspension intervals. No kernel watchdog is opened.
+#[cfg(target_os = "linux")]
+#[test]
+#[ignore = "wall-clock simulation of the current 120-second timeout"]
+fn stdio_bench_watchdog_sweep_baseline() {
+    freeze_and_recover(Duration::from_secs(120));
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+#[ignore = "wall-clock simulation of shorter watchdog candidates"]
+fn stdio_bench_watchdog_sweep_candidates() {
+    for _ in 0..5 {
+        for seconds in [1, 2, 5, 10] {
+            freeze_and_recover(Duration::from_secs(seconds));
+        }
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn freeze_and_recover(interval: Duration) {
     let fixture = Fixture::new(json!({}));
     let dir = fixture.path("recovery");
     fs::create_dir(&dir).unwrap();
@@ -1339,8 +1363,7 @@ fn stdio_bench_complete_freeze_recovers_before_mcp_and_never_replays() {
     assert!(!entry(1).exists());
     let assertion = client.tool("radio_ptt_request", key.clone(), "ok");
     assert_eq!(assertion["observed_ptt_asserted"], true);
-    // Stop only this test's isolated MCP child. All of its threads, including
-    // the one-second Tokio release task, must remain stopped past expiry.
+    // Suspend only this test's child, including its Tokio release task.
     let pid = client.child.id().to_string();
     assert!(
         Command::new("kill")
@@ -1360,16 +1383,18 @@ fn stdio_bench_complete_freeze_recovers_before_mcp_and_never_replays() {
         assert!(Instant::now() < limit);
         thread::sleep(Duration::from_millis(5));
     }
+    let frozen = Instant::now();
     let first = fs::read_to_string(entry(1)).unwrap();
     assert!(first.contains("before_key_up"));
     assert!(!first.contains(key["transmit_permit_id"].as_str().unwrap()));
-    thread::sleep(Duration::from_millis(1200));
-    assert!(stopped());
-    assert!(!entry(2).exists());
     // A competing process cannot take over while the stopped owner exists.
     let competing = recovery_command(&fixture, "normal").output().unwrap();
     assert_eq!(competing.status.code(), Some(2));
+    thread::sleep(interval.saturating_sub(frozen.elapsed()));
+    assert!(stopped());
     assert!(!entry(2).exists());
+    let reset = Instant::now();
+    assert!(reset.duration_since(frozen) >= interval);
     client.child.kill().unwrap();
     client.child.wait().unwrap();
     drop(client);
@@ -1379,8 +1404,9 @@ fn stdio_bench_complete_freeze_recovers_before_mcp_and_never_replays() {
     let limit = Instant::now() + Duration::from_secs(5);
     while !entry(3).exists() {
         assert!(Instant::now() < limit, "no automatic power-off decision");
-        thread::sleep(Duration::from_millis(10));
+        thread::sleep(Duration::from_millis(1));
     }
+    let observed = Instant::now();
     let receipt = fs::read_to_string(entry(3)).unwrap();
     assert!(receipt.contains("off_request_accepted"));
     recovered.initialize();
@@ -1419,6 +1445,20 @@ fn stdio_bench_complete_freeze_recovers_before_mcp_and_never_replays() {
     assert_eq!(fs::read_to_string(entry(3)).unwrap(), receipt);
     assert!(!entry(4).exists());
     again.close();
+    // Include child teardown, relaunch, journal writes and receipt polling.
+    println!(
+        "freeze_result {}",
+        json!({
+            "requested_ms": interval.as_millis(),
+            "suspended_us": reset.duration_since(frozen).as_micros(),
+            "restart_to_receipt_us": observed.duration_since(reset).as_micros(),
+            "freeze_to_receipt_us": observed.duration_since(frozen).as_micros(),
+            "off_requests": bench["stop"]["cutoff"]["off_requests"],
+            "simulated_bank_on": bench["stop"]["cutoff"]["simulated_bank_on"],
+            "power_verified": bench["stop"]["cutoff"]["power_verified"],
+            "phase": bench["phase"],
+        })
+    );
 }
 
 #[test]
