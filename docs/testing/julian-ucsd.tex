@@ -31,7 +31,7 @@
 \newcommand{\topic}{Test objective}
 \lhead{\small\textsc{Linkwise}\enspace / \enspace LW–UCSD–01}
 \rhead{\small\textsc{HF field test}\enspace · \enspace\topic}
-\lfoot{\small Linkwise\quad Interim 3.3\quad Public reference}
+\lfoot{\small Linkwise\quad Interim 3.4\quad Public reference}
 \rfoot{\small 22 December 2026\qquad\textbf{\thepage}\,/\,\pageref*{LastPage}}
 \renewcommand{\headrulewidth}{0.72pt}
 \renewcommand{\footrulewidth}{0.45pt}
@@ -84,13 +84,13 @@
 Confirm the complete Julian burst on a local RF monitor. Count success when
 UCSD recovers the exact BW500 level, control byte and payload, including padding.
 \begin{notice}
-\textbf{The \go{11}{WWV timing check} passed on repeat.}\quad The effective delay was
-146.5\,ms. No Julian burst was sent. The link remains untested.
+\textbf{WWV agreed with Julian’s clock at 17:16 and 17:20 UTC.}
+Both single-minute checks failed. Absolute timing at UCSD remains unverified.
 \end{notice}
-\subsection{Results through 09:02 PST on 22 December}
-The 40\,m median was −96.9\,dBm across 11 usable visits. The first hourly
-20\,m repeat measured −95.0\,dBm. Both used a 500\,Hz passband.
-Terrain blocks the direct ray. Whether UCSD lies in the skip zone remains open.
+\subsection{Results through 09:30 PST on 22 December}
+The 40\,m median was −96.85\,dBm across 12 usable visits. The first 20\,m
+repeat gave −95.00\,dBm. Both used 500\,Hz. No Julian test burst was sent.
+Terrain blocks the direct ray. The skip-zone question remains open.
 \subsection{Field guide}
 {\tbl
 \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llr@{}}
@@ -106,15 +106,16 @@ Open section & Purpose & Page\\
 \navrow{8}{40 m survey}{Compare background and revised SNR}
 \navrow{9}{40 m results}{Look up the hourly measurements}
 \navrow{10}{20 m survey}{Review the UCSD background measurements}
-\navrow{11}{Receiver timing}{Review the two WWV checks and limits}
-\navrow{12}{Windows}{Select the time and comparison sites}
-\navrow{13}{Checklist}{Clear the station for an attended trial}
-\navrow{14}{Procedure}{Record the burst and both quiet intervals}
-\navrow{15}{Scoring}{Classify reception and exclusions}
-\navrow{16}{Worksheet}{Save one copy per receiver and band block}
+\navrow{11}{Receiver timing}{Compare decoded WWV time with Starlink}
+\navrow{12}{Timing limits}{Review the error range and failed controls}
+\navrow{13}{Windows}{Select the time and comparison sites}
+\navrow{14}{Checklist}{Clear the station for an attended trial}
+\navrow{15}{Procedure}{Record the burst and both quiet intervals}
+\navrow{16}{Scoring}{Classify reception and exclusions}
+\navrow{17}{Worksheet}{Save one copy per receiver and band block}
 \bottomrule
 \end{tabular*}\par}
-\side{Field copies}{Print pages~\pageref{leaf:13}–\pageref{leaf:16}. Keep worksheets private. A licensed operator must attend.}
+\side{Field copies}{Print pages~\pageref{leaf:14}–\pageref{leaf:17}. Keep worksheets private. A licensed operator must attend.}
 \leaf{Station geometry}{The path and the antenna}
 \side{Receiver location}{\href{https://kk6uc.ucsd.edu/history/}{KK6UC} places its shack on the roof of Atkinson Hall. Confirm which antenna feeds the KiwiSDR and its actual height.}
 The path runs about \vlu{63\,km} at \vlu{250°} true. Terrain near
@@ -836,17 +837,18 @@ actual burst and adjacent quiet intervals at the same gain.
 
 \leaf{40 m survey}{Background and revised SNR at 7.100 MHz}
 \begin{notice}
-\textbf{Interim results through 08:26 PST}\quad Across 11 usable visits, the median background was \vlu{−96.9\,dBm}.
-One visit failed the gap check. Twelve of the 24 visits are still pending.
+\textbf{Interim results through 09:26 PST}\quad Across 12 usable visits, the median background was \vlu{−96.85\,dBm}.
+One visit failed the gap check. Eleven of the 24 visits are still pending.
 \end{notice}
 \tagline{Receiver background in 500 Hz\quad / \quad dBm}
-\begin{center}\begin{tikzpicture}[x=1.12cm,y=0.485000cm,every node/.style={font=\sffamily\footnotesize,text=ink}]
-\draw[hair,opacity=.55,line width=.35pt] (-.4,-102)--(11.4,-102);\node[left] at (-.45,-102){−102};
-\draw[hair,opacity=.55,line width=.35pt] (-.4,-100)--(11.4,-100);\node[left] at (-.45,-100){−100};
-\draw[hair,opacity=.55,line width=.35pt] (-.4,-98)--(11.4,-98);\node[left] at (-.45,-98){−98};
-\draw[hair,opacity=.55,line width=.35pt] (-.4,-96)--(11.4,-96);\node[left] at (-.45,-96){−96};
-\draw[hair,opacity=.55,line width=.35pt] (-.4,-94)--(11.4,-94);\node[left] at (-.45,-94){−94};
-\draw[hair,opacity=.55,line width=.35pt] (-.4,-92)--(11.4,-92);\node[left] at (-.45,-92){−92};
+\begin{center}\begin{tikzpicture}[x=1.035cm,y=0.404167cm,every node/.style={font=\sffamily\footnotesize,text=ink}]
+\draw[hair,opacity=.55,line width=.35pt] (-.4,-102)--(12.4,-102);\node[left] at (-.45,-102){−102};
+\draw[hair,opacity=.55,line width=.35pt] (-.4,-100)--(12.4,-100);\node[left] at (-.45,-100){−100};
+\draw[hair,opacity=.55,line width=.35pt] (-.4,-98)--(12.4,-98);\node[left] at (-.45,-98){−98};
+\draw[hair,opacity=.55,line width=.35pt] (-.4,-96)--(12.4,-96);\node[left] at (-.45,-96){−96};
+\draw[hair,opacity=.55,line width=.35pt] (-.4,-94)--(12.4,-94);\node[left] at (-.45,-94){−94};
+\draw[hair,opacity=.55,line width=.35pt] (-.4,-92)--(12.4,-92);\node[left] at (-.45,-92){−92};
+\draw[hair,opacity=.55,line width=.35pt] (-.4,-90)--(12.4,-90);\node[left] at (-.45,-90){−90};
 \node[below] at (0,-102){21};
 \node[below] at (1,-102){22};
 \node[below] at (2,-102){23};
@@ -859,7 +861,8 @@ One visit failed the gap check. Twelve of the 24 visits are still pending.
 \node[below] at (9,-102){06};
 \node[below] at (10,-102){07};
 \node[below] at (11,-102){08};
-\draw[hair,dashed] (2.5,-102)--(2.5,-92);
+\node[below] at (12,-102){09};
+\draw[hair,dashed] (2.5,-102)--(2.5,-90);
 \draw[hair,line width=1.4pt] (0,-97.0)--(0,-93.1);\fill[umber] (0,-95.1) circle (2.4pt);
 \draw[hair,line width=1.4pt] (1,-100.0)--(1,-96.3);\fill[umber] (1,-98.1) circle (2.4pt);
 \draw[hair,line width=1.4pt] (2,-98.84)--(2,-95.0);\fill[umber] (2,-96.9) circle (2.4pt);
@@ -871,19 +874,20 @@ One visit failed the gap check. Twelve of the 24 visits are still pending.
 \draw[hair,line width=1.4pt] (9,-98.28)--(9,-94.74);\fill[umber] (9,-96.6) circle (2.4pt);
 \draw[hair,line width=1.4pt] (10,-97.68)--(10,-92.44);\fill[umber] (10,-95.0) circle (2.4pt);
 \draw[hair,line width=1.4pt] (11,-97.5)--(11,-93.63);\fill[umber] (11,-95.65) circle (2.4pt);
+\draw[hair,line width=1.4pt] (12,-96.2)--(12,-91.73);\fill[umber] (12,-94.0) circle (2.4pt);
 \end{tikzpicture}\end{center}
 \captionline{Local hour (PST). Each dot is a 30-second median. The bronze lines span
 the 10th to 90th percentiles. The dashed vertical line marks midnight on 22 December.}
 \medskip
 \tagline{Revised 40 m predictions\quad / \quad dB}\par\medskip
 {\sffamily\small\snrkey{low}{SSN 25}\hfill\snrkey{middle}{SSN 75}\hfill\snrkey{high}{SSN 125}\par}
-\begin{center}\begin{tikzpicture}[x=1.12cm,y=0.097000cm,every node/.style={font=\sffamily\footnotesize,text=ink}]
-\draw[hair,opacity=.55,line width=.35pt] (-.4,-30)--(11.4,-30);\node[left] at (-.45,-30){−30};
-\draw[hair,opacity=.55,line width=.35pt] (-.4,-20)--(11.4,-20);\node[left] at (-.45,-20){−20};
-\draw[hair,opacity=.55,line width=.35pt] (-.4,-10)--(11.4,-10);\node[left] at (-.45,-10){−10};
-\draw[hair,line width=.75pt] (-.4,0)--(11.4,0);\node[left] at (-.45,0){0};
-\draw[hair,opacity=.55,line width=.35pt] (-.4,10)--(11.4,10);\node[left] at (-.45,10){10};
-\draw[hair,opacity=.55,line width=.35pt] (-.4,20)--(11.4,20);\node[left] at (-.45,20){20};
+\begin{center}\begin{tikzpicture}[x=1.035cm,y=0.097000cm,every node/.style={font=\sffamily\footnotesize,text=ink}]
+\draw[hair,opacity=.55,line width=.35pt] (-.4,-30)--(12.4,-30);\node[left] at (-.45,-30){−30};
+\draw[hair,opacity=.55,line width=.35pt] (-.4,-20)--(12.4,-20);\node[left] at (-.45,-20){−20};
+\draw[hair,opacity=.55,line width=.35pt] (-.4,-10)--(12.4,-10);\node[left] at (-.45,-10){−10};
+\draw[hair,line width=.75pt] (-.4,0)--(12.4,0);\node[left] at (-.45,0){0};
+\draw[hair,opacity=.55,line width=.35pt] (-.4,10)--(12.4,10);\node[left] at (-.45,10){10};
+\draw[hair,opacity=.55,line width=.35pt] (-.4,20)--(12.4,20);\node[left] at (-.45,20){20};
 \node[below] at (0,-30){21};
 \node[below] at (1,-30){22};
 \node[below] at (2,-30){23};
@@ -896,6 +900,7 @@ the 10th to 90th percentiles. The dashed vertical line marks midnight on 22 Dece
 \node[below] at (9,-30){06};
 \node[below] at (10,-30){07};
 \node[below] at (11,-30){08};
+\node[below] at (12,-30){09};
 \draw[hair,dashed] (2.5,-30)--(2.5,20);
 \fill[ink] (0,-22.27) circle (1.5pt);
 \draw[low,line width=1pt] (0,-22.27)--(1,-19.49);
@@ -917,6 +922,8 @@ the 10th to 90th percentiles. The dashed vertical line marks midnight on 22 Dece
 \fill[ink] (10,-7.35) circle (1.5pt);
 \draw[low,line width=1pt] (10,-7.35)--(11,3.23);
 \fill[ink] (11,3.23) circle (1.5pt);
+\draw[low,line width=1pt] (11,3.23)--(12,17.17);
+\fill[ink] (12,17.17) circle (1.5pt);
 \fill[umber] (0,-14.84) circle (1.5pt);
 \draw[middle,line width=1pt] (0,-14.84)--(1,-14.51);
 \fill[umber] (1,-14.51) circle (1.5pt);
@@ -937,6 +944,8 @@ the 10th to 90th percentiles. The dashed vertical line marks midnight on 22 Dece
 \fill[umber] (10,1.44) circle (1.5pt);
 \draw[middle,line width=1pt] (10,1.44)--(11,19.07);
 \fill[umber] (11,19.07) circle (1.5pt);
+\draw[middle,line width=1pt] (11,19.07)--(12,15.91);
+\fill[umber] (12,15.91) circle (1.5pt);
 \fill[umber] (0,-8.1) circle (1.5pt);
 \draw[high,line width=1pt] (0,-8.1)--(1,-9.88);
 \fill[umber] (1,-9.88) circle (1.5pt);
@@ -957,6 +966,8 @@ the 10th to 90th percentiles. The dashed vertical line marks midnight on 22 Dece
 \fill[umber] (10,18.46) circle (1.5pt);
 \draw[high,line width=1pt] (10,18.46)--(11,18.18);
 \fill[umber] (11,18.18) circle (1.5pt);
+\draw[high,line width=1pt] (11,18.18)--(12,14.67);
+\fill[umber] (12,14.67) circle (1.5pt);
 \end{tikzpicture}\end{center}
 \captionline{Local hour (PST). Each line uses one assumed sunspot number.
 The gap at \vlu{00:26} marks an excluded visit. Each point represents the visit at 26 minutes past the hour.}
@@ -970,8 +981,8 @@ daily pattern. Measure burst SNR during the attended trial.}
 
 \leaf{40 m results}{Hourly noise floor and predicted SNR}
 The first three visits took place on 21 December and the rest on 22 December
-2026. Times are scheduled starts in PST. At \MHz{7.100}, the eleven usable
-blocks yielded \vlu{1,588} valid readings. Each block carries equal weight
+2026. Times are scheduled starts in PST. At \MHz{7.100}, the twelve usable
+blocks yielded \vlu{1,732} valid readings. Each block carries equal weight
 in the survey median.
 {\tbl
 \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrrr@{}}
@@ -994,6 +1005,7 @@ PST & Valid & P10 & Median & P90 & SSN 25 & SSN 75 & SSN 125\\
 06:26 & 143 & −98.3 & −96.6 & −94.7 & −17.1 & −11.9 & −7.0\\
 07:26 & 145 & −97.7 & −95.0 & −92.4 & −7.4 & +1.4 & +18.5\\
 08:26 & 144 & −97.5 & −95.7 & −93.6 & +3.2 & +19.1 & +18.2\\
+09:26 & 144 & −96.2 & −94.0 & −91.7 & +17.2 & +15.9 & +14.7\\
 \bottomrule
 \end{tabular*}\par}
 \captionline{At 00:26 a polling gap of 1.014 seconds exceeded the one-second limit.
@@ -1004,19 +1016,17 @@ Require at least 30 valid readings, a 29–31\,s observed span and no polling ga
 over one second. The initial reference on page~7 is separate.}
 \subsection{What changed between the last two visits}
 The quietest median at \MHz{7.100} was \vlu{−98.1\,dBm} at \vlu{22:26}.
-The highest was \vlu{−95.0\,dBm} at \vlu{07:26}. Across twelve visits
-the comparison medians were \vlu{−96.7\,dBm} at \MHz{7.098} and
-\vlu{−96.9\,dBm} at \MHz{7.102}. Only the primary channel enters the
-SNR estimates.
-
+The highest was \vlu{−94.0\,dBm} at \vlu{09:26}. Across 13 visits the medians
+on the two comparison channels were \vlu{−96.6\,dBm} at \MHz{7.098} and
+\vlu{−96.8\,dBm} at \MHz{7.102}. Only the primary enters the SNR estimates.
 \begin{notice}
-\textbf{Latest visit · 08:26 PST}\quad For SSN 75 the modeled signal was
-\vlu{−76.58\,dBm}. Subtracting the measured \vlu{−95.65\,dBm} gives
-\vlu{+19.07\,dB}, about \vlu{2.3\,dB} below the original 08:00 estimate.
+\textbf{Latest visit · 09:26 PST}\quad For SSN 75 the modeled signal was
+\vlu{−78.09\,dBm}. Subtracting the measured \vlu{−94.00\,dBm} gives
+\vlu{+15.91\,dB}, about \vlu{4.0\,dB} below the original 09:00 estimate.
 \end{notice}
-All three scenarios now predict positive SNR. Most of the increase since
-07:26 comes from the modeled signal. The measured background fell only
-0.65\,dB. No received Linkwise frame has confirmed the forecast.
+The SSN 75 estimate fell 3.16\,dB from 08:26. The modeled signal weakened
+by 1.51\,dB and the measured background rose 1.65\,dB. All three scenarios
+predict positive SNR. A transmitted signal is needed to test the forecast.
 
 \leaf{20 m survey}{Background at the UCSD receiver}
 \begin{notice}
@@ -1071,65 +1081,131 @@ show whether it reached UCSD. The meter can include traffic and local
 interference. Its absolute calibration remains unverified. The plan has
 no \band{20} signal model, so these levels alone give no Linkwise SNR.
 
-\leaf{Receiver timing}{WWV calibration across a 40 m visit}
+\leaf{Receiver timing}{WWV and Julian’s Starlink clock}
 \begin{notice}
-\textbf{Relative timing passed.}\quad On 22 December the UCSD receiver
-delivered 5,101 consecutive packets across two retunes. The estimated
-delay at the simulated sounding time was \vlu{146.5\,ms}. No Julian
-signal was sent and no UCSD audio was saved.
+\textbf{The two decoded UTC times agreed with Julian.}\quad The Sounder
+read 17:16 and 17:20 UTC on 22 December 2026. UCSD reported zero GPS
+fixes, so the exact time its receiver sampled the signal remains unverified.
 \end{notice}
-\tagline{One continuous receiver session\quad / \quad UTC}
+\tagline{One receiver connection\quad / \quad UTC on 22 December}
 \begin{center}
 \begin{tikzpicture}[x=1cm,y=1cm,every node/.style={font=\sffamily\small,text=ink}]
-\draw[hair,line width=1pt] (1.28,0)--(13.1,0);
-\filldraw[fill=wash,draw=hair] (3.91,-.34) rectangle (11.78,.34);
-\node at (7.84,0){7.0985 MHz USB\enspace ·\enspace 40 m};
-\foreach \x/\t/\lab in {1.28/16:59:00/WWV,7.19/17:00:30/Planned onset,13.10/17:02:00/WWV}{
- \draw[umber,thin] (\x,-.33)--(\x,-.58);
- \node[below] at (\x,-.58){\t};
- \node[above,text=umber,font=\sffamily\bfseries\small] at (\x,.5){\lab};}
-\foreach \x in {1.28,13.1}{\fill[umber] (\x,0) circle (2.7pt);\draw[umber] (\x,0)--(\x,-.33);}
+\draw[hair,line width=.9pt] (.75,0)--(14.25,0);
+\foreach \start/\end in {.75/3.45,11.55/14.25}{
+ \filldraw[fill=umber,draw=umber] (\start,-.35) rectangle (\end,.35);
+ \node[text=field] at ({(\start+\end)/2},0){WWV};}
+\filldraw[fill=wash,draw=hair] (5.25,-.35) rectangle (10.65,.35);
+\node at (7.95,0){40 m\enspace ·\enspace 7.0985 MHz USB};
+\foreach \x/\stamp in {.75/17:16,3.45/17:17,6.15/17:18,8.85/17:19,11.55/17:20,14.25/17:21}{
+\draw[hair] (\x,-.37)--(\x,-.54);
+\node[below] at (\x,-.54){\stamp};}
 \end{tikzpicture}
 \end{center}
-\captionline{Both reference checks used 10 MHz WWV. The shaded interval marks
-the nominal 120-second recording window. This test collected metadata only.}
+\captionline{The two 10 MHz reference minutes surrounded a 120-second listening
+window. Julian sent no test burst. Only timing data and tone levels were retained.}
+
+The KK6UC KiwiSDR delivered 7,890 consecutive packets through both
+retunes. A search with timestamps hidden found the same four minute
+markers as the clock-guided search. The first reference minute had 56
+of 57 expected second ticks above threshold. The second had 55 of 57.
+
 {\tbl
-\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrr@{}}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrr@{}}
 \toprule
-Timing check & Before & After\\
+UTC marker & Sample index & Effective delay (ms) & Packet arrival lag (ms)\\
 \midrule
-Starlink minus station clock (ms) & −0.78 & −1.02\\
-NTP round trip (ms) & 4.58 & 3.87\\
-WWV minute tone contrast (dB) & 30 & 26\\
-Second ticks passing & 9 of 9 & 9 of 9\\
-Marker sample index & 297,780 & 2,457,600\\
-\textbf{Clock-adjusted delay (ms)} & \textbf{148.6} & \textbf{144.5}\\
+17:16 & 286,440 & 157.2 & 178.2\\
+17:17 & 1,006,380 & 152.9 & 185.9\\
+17:20 & 3,166,240 & 161.9 & 176.9\\
+17:21 & 3,886,180 & 156.3 & 226.3\\
 \bottomrule
 \end{tabular*}\par}
-\subsection{What the timing checks establish}
-The Sounder used Julian’s \href{https://starlink.com/na/support/article/0873e885-831a-9f4e-4808-2838a28f2e69}{Starlink time source}
-to label the \href{https://www.nist.gov/pml/time-and-frequency-division/time-distribution/radio-station-wwv/wwv-and-wwvh-digital-time-code}{WWV minute markers}.
-At 12,000 samples per second, the markers were 179.985 seconds apart,
-15\,ms short of three minutes. The measured delay fell by 4.1\,ms.
-Both differences passed the 50\,ms limits. The first target sample
-mapped to 16:59:39.828 UTC on this timeline. Tone resolution was 5\,ms.
+\captionline{Effective delay uses the median packet timing adjusted for clock offset.
+Arrival lag measures when Julian received the packet containing the marker.
+Both include propagation, receiver processing and network delivery.}
 
-\side{Rejected visit · 16:54–16:57 UTC}{The spread between browser clock
-readings reached 28\,ms, above the 25\,ms limit. The revised observer took
-closely paired clock readings. The repeat spread was 3.5\,ms. Both visits
-are documented in the \href{https://github.com/8r4n/linkwise/blob/7eb61f92f361f987d8828b905658476d1c193d8f/lab-notes/2026-12-22-ucsd-qualification.md}{receiver lab notes}.}
-\side{Software tests}{All 34 tests passed. A synthetic recording yielded an exact
-frame. Removing the calibration file caused the scorer to exclude it on replay.}
-\subsection{Conditions for field use}
-The delay includes the WWV radio path, receiver filtering, buffering and
-network delivery. Repeat both checks for every sounding. Interpolate by
-sample index between the markers. Never reuse this visit’s delay.
+\subsection{How the time was recovered}
+The first amplitude test failed on both minutes. The revised decoder
+measured changes in both sidebands of the
+\href{https://www.nist.gov/pml/time-and-frequency-division/time-distribution/radio-station-wwv/wwv-and-wwvh-digital-time-code}{100 Hz WWV time code}.
+Each frame supplied its own hour and minute. Combining readable day and
+year bits from the two frames gave day 356 of 2026. Julian’s clock
+supplied no missing bits. The decoder was developed on these data.
 
-\smallskip
-The repeat’s screening allowance was 28\,ms. Total uncertainty must stay within 250\,ms. Before recording,
-confirm KK6UC permission and independently bound the remaining errors,
-including local RF monitor timing. Exclude a failed calibration from
-reception statistics. See the \href{https://github.com/8r4n/linkwise/blob/7eb61f92f361f987d8828b905658476d1c193d8f/tools/hf-sounder/qualification.md}{calibration procedure}.
+\side{Clock check}{Four stratum-1 queries to the
+\href{https://starlink.com/na/support/article/0873e885-831a-9f4e-4808-2838a28f2e69}{GPS-backed Starlink gateway}
+gave offsets of −0.836 to −0.134\,ms relative to Julian, with round trips
+of 2.034–4.199\,ms. A separate check at 17:18:31 UTC gave +0.393\,ms.}
+
+The two decoded starts place the first 40\,m sample at
+\vlu{17:17:39.913 UTC}. Its packet reached Julian at \vlu{17:17:40.108}.
+Both end markers fell 0.83\,ms early on the fitted timeline. This is
+smaller than the 5\,ms analysis interval and cannot demonstrate
+submillisecond accuracy. See the \href{https://github.com/8r4n/linkwise/blob/5370ca62bd7c21fa792d19ae245401607524fb78/lab-notes/evidence/2026-12-22-sounder/kk6uc-wwv-epoch.json}{timing measurements}.
+
+\leaf{Timing limits}{Can UCSD meet the 250 ms requirement?}
+\begin{notice}
+\textbf{Keep absolute timing qualification open.}\quad The modeled range
+fits the 250\,ms limit under the assumptions below. Neither independent
+control yielded a complete UTC time. Both results are excluded.
+\end{notice}
+\tagline{Conditional sample timing error\quad / \quad milliseconds}
+\begin{center}
+\begin{tikzpicture}[x=.026cm,y=1cm,every node/.style={font=\sffamily\small,text=ink}]
+\fill[wash] (-250,-.32) rectangle (250,.32);
+\draw[hair,line width=.55pt] (-250,-.32) rectangle (250,.32);
+\draw[umber,line width=3.4pt] (-196,0)--(193,0);
+\foreach \x/\lab in {-196/−196,193/+193}{
+\fill[umber] (\x,0) circle (3pt);
+\node[above,text=umber,font=\sffamily\bfseries\small] at (\x,.37){\lab};}
+\foreach \x/\lab in {-250/−250,0/0,250/+250}{
+\draw[ink,line width=.55pt] (\x,-.40)--(\x,.40);
+\node[below] at (\x,-.43){\lab};}
+\end{tikzpicture}
+\end{center}
+\captionline{Shading marks the acceptance limits. The dark line shows the calculated
+range relative to the fitted WWV timeline across 2,813 target packets.
+The endpoints depend on assumptions about the receiver and clocks.}
+
+The calculation assumes a maximum rate of 12,012 samples per second,
+no invented or reordered samples, and at most 25\,ms of error each for
+the station clock and marker identification. The preceding WWV marker
+limits how early a sample could occur. Packet arrival limits how late
+it could occur. These inputs yield \vlu{−196 to +193\,ms}. The receiver
+has no independent timestamp to confirm this range.
+
+\subsection{Independent checks on fresh connections}
+Each check required the full date and time from a single minute.
+The UTC labels below come from the station clock. The decoder left
+unreadable bits blank.
+{\tbl
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llrrl@{}}
+\toprule
+Start (UTC) & WWV & Packets & Ticks & Reason for rejection\\
+\midrule
+17:23 & 10 MHz & 2,283 & 56 of 57 & Minute bit 15 unreadable\\
+17:29 & 15 MHz & 2,302 & 57 of 57 & Bits 15–31 unreadable\\
+\bottomrule
+\end{tabular*}\par}
+\captionline{Both \href{https://github.com/8r4n/linkwise/blob/5370ca62bd7c21fa792d19ae245401607524fb78/lab-notes/evidence/2026-12-22-sounder/kk6uc-wwv-controls.json}{control sessions}
+delivered continuous packets. Clear ticks alone cannot establish the minute.}
+
+\side{Earlier visits}{The 16:54–16:57 UTC visit failed the browser clock check
+at 28\,ms against a 25\,ms limit. The 16:59–17:02 repeat passed with
+5,101 packets and 3.5\,ms clock spread. Effective delays of 148.6 and
+144.5\,ms gave 146.5\,ms at the simulated onset. Never reuse that correction.}
+
+\subsection{Before scoring a field recording}
+Obtain KK6UC recording permission. Verify receiver sample times against
+documented GPS timestamps or an independently timed signal at the
+receiver input. Include local RF monitor error in the 250\,ms budget.
+Exclude failed timing checks from the count of propagation misses.
+
+\side{Reproduction}{All 41 software tests passed. The
+\href{https://github.com/8r4n/linkwise/blob/5370ca62bd7c21fa792d19ae245401607524fb78/tools/hf-sounder/qualification.md}{test procedure} and
+\href{https://github.com/8r4n/linkwise/blob/5370ca62bd7c21fa792d19ae245401607524fb78/lab-notes/2026-12-22-ucsd-qualification.md}{lab notes}
+describe the longer UTC diagnostic and the shorter checks required for
+each sounding. Autonomous recording remains unqualified.}
 
 \leaf{Sampling design}{Choose comparable windows}
 \side{Local time}{Add eight hours to PST. The UTC date advances at 16:00 PST.}
@@ -1210,9 +1286,9 @@ Use documented, unencrypted test data.
 \checkline{safety} Check site clearance, exposure limits and access to the
 wires. Bypass the amplifier. Remove the analyzer. Confirm
 the stop control, power ceiling and approved SWR limit.
-\checkline{capture} Verify receiver permissions, clocks, storage, deadlines and
-local monitor. Check the USB dial, occupied RF edges and
-passband. Confirm continuous audio without clipping.
+\checkline{capture} Verify permissions, storage and deadlines. Confirm the \go{12}{timing budget}
+for UCSD and the local monitor. Check RF coverage, passband and
+continuous audio without clipping.
 \checkline{match} Listen locally. Select a clear channel and confirm the
 match under operator control. Record settings and approval.
 \end{checks}
@@ -1229,7 +1305,7 @@ the fault before considering another attempt.
 
 \leaf{Attended trial}{Run the trial}
 \side{UCSD profile}{Use uncompressed 12\,kHz USB audio, fixed gain 50 and
-300–2,600\,Hz cuts. Reserve both \go{11}{WWV checks} and the target window.
+300–2,600\,Hz cuts. Reserve both \go{12}{WWV checks} and the target window.
 Use the 500\,Hz band for SNR analysis.}
 \textbf{Before keying,} start the independent local RF monitor and
 each approved recording. Check that samples arrive. Preserve at

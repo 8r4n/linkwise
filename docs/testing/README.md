@@ -5,12 +5,13 @@ Tree A antenna layout, a public terrain profile on page 3, the modeled
 radiation pattern on page 4 and December SNR plots and hourly values on
 pages 5–6. Page 7 gives the [six initial KK6UC measurements](data/kk6uc-noise-2026-12-22.csv).
 Pages 8–9 show the interim 40 m readings and revised predictions through
-08:26 PST on 22 December 2026. Page 10 compares the [initial 20 m visit](data/kk6uc-20m-20261222T1537Z.csv)
+09:26 PST on 22 December 2026. Page 10 compares the [initial 20 m visit](data/kk6uc-20m-20261222T1537Z.csv)
 and the [first hourly repeat](data/kk6uc-20m-hourly-20261222T1637Z.csv).
-Page 11 records the WWV timing checks. Use pages 12–15 to plan, clear,
-run and score an attended trial. Save a fresh copy of the worksheet on
-page 16 for each receiver and band block. The terrain and SNR estimates use the
-Julian town reference and Atkinson Hall. Keep site-specific copies local.
+Pages 11–12 compare the WWV time code with Julian’s Starlink clock,
+explain the conditional timing range and list both rejected controls.
+Use pages 13–16 to plan, clear, run and score an attended trial.
+Save a fresh copy of the worksheet on page 17 for each receiver and band block.
+The terrain and SNR estimates use the Julian town reference and Atkinson Hall. Keep site-specific copies local.
 The [standalone source](julian-ucsd.tex)
 includes the plotted data and drawings. See the [field procedure](julian-ucsd.md)
 for the evidence schema and the [model guide](../../tools/nvis.md) for

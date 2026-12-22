@@ -1,6 +1,6 @@
 # Julian to La Jolla · One-way Linkwise HF test
 
-**Interim report 3.3 and field procedure, 22 December 2026 · [Issue #180](https://github.com/8r4n/linkwise/issues/180)**
+**Interim report 3.4 and field procedure, 22 December 2026 · [Issue #180](https://github.com/8r4n/linkwise/issues/180)**
 
 Can the [UCSD KK6UC KiwiSDR](https://kiwisdr.kk6uc.org/) recover a known
 native BW500 frame from the Julian IC-7200? If it misses, can we distinguish
@@ -30,19 +30,19 @@ median differed by only 0.05 dB. The receiver sampled these channels
 sequentially. Recheck for changing conditions and local activity.
 No Linkwise burst was sent. Pages 5–6 preserve the original model.
 
-## 40 m interim results through 08:26 PST
+## 40 m interim results through 09:26 PST
 
-The [survey snapshot](data/kk6uc-hourly-20261222T1626Z.csv) covers twelve
-visits from 21:26 PST on 21 December to 08:26 PST on 22 December 2026.
-Twelve visits are pending. Eleven primary blocks passed the checks.
-The median of their 7.100 MHz medians was **−96.90 dBm in 500 Hz**.
+The [survey snapshot](data/kk6uc-hourly-20261222T1726Z.csv) covers thirteen
+visits from 21:26 PST on 21 December to 09:26 PST on 22 December 2026.
+Eleven visits are pending. Twelve primary blocks passed the checks.
+The median of their 7.100 MHz medians was **−96.85 dBm in 500 Hz**.
 The 00:26 block had a 1.014-second polling gap, above the one-second
 limit. Its readings remain in the CSV and its revised SNR fields are blank.
 
-The [revised public forecasts](data/kk6uc-snr-20261222T1626Z.csv) use each
-eligible median and that hour’s modeled received power at 10 W. At 08:26
-the SSN 75 estimate was +19.07 dB. The change from +1.44 dB at 07:26
-comes mainly from the modeled signal. The measured median fell by 0.65 dB.
+The [revised public forecasts](data/kk6uc-snr-20261222T1726Z.csv) use each
+eligible median and that hour’s modeled received power at 10 W. At 09:26
+the SSN 75 estimate was +15.91 dB, down 3.16 dB since 08:26. The modeled
+signal weakened by 1.51 dB and the measured background rose by 1.65 dB.
 Use [interim mode](../../tools/kiwi_hourly.md)
 to reproduce the calculation against the public December model.
 
@@ -76,18 +76,34 @@ primary and comparison blocks independently. The combined plan will
 report medians, primary percentiles, valid counts and missing coverage.
 An S-meter survey cannot determine Linkwise SNR without a signal estimate.
 
-## Receiver timing at 17:02 UTC
+## Receiver timing through 17:30 UTC
 
-The [WWV checks](https://github.com/8r4n/linkwise/blob/7eb61f92f361f987d8828b905658476d1c193d8f/lab-notes/2026-12-22-ucsd-qualification.md#automatic-paired-wwv-calibration)
-tested one 40 m window between two 10 MHz markers. The first session
-exceeded the 25 ms browser clock limit. The repeat passed with 5,101
-consecutive packets and clock-adjusted delays of 148.6 and 144.5 ms.
-The 146.5 ms estimate at the simulated onset includes propagation and
-network delivery. No Julian burst was sent or UCSD audio saved in these
-checks. Absolute timing and autonomous recording remain unqualified.
+**WWV agreed with Julian’s Starlink clock. Absolute sample timing at
+UCSD remains unverified.** The receiver reported no GPS fixes. The
+[paired time-code check](https://github.com/8r4n/linkwise/blob/5370ca62bd7c21fa792d19ae245401607524fb78/lab-notes/evidence/2026-12-22-sounder/kk6uc-wwv-epoch.json)
+delivered 7,890 consecutive packets through a 40 m visit and two retunes.
+Each frame supplied its own hour and minute, 17:16 and 17:20 UTC.
+Combining the readable day and year bits gave 22 December 2026.
+The search with station timestamps hidden found the same four markers.
+
+The four effective delays ranged from 152.9 to 161.9 ms. Packet arrival
+lags ranged from 176.9 to 226.3 ms. Neither isolates receiver hardware
+delay. The earlier 146.5 ms estimate applied to a separate session.
+The two end markers fell 0.83 ms early on the fitted timeline, below
+the 5 ms analysis interval. This does not establish submillisecond accuracy.
+
+The calculated range of −196 to +193 ms depends on a rate ceiling of
+12,012 samples/s, continuous samples without substitution or reordering,
+and at most 25 ms error each for marker identification and the host clock.
+The [single-minute controls](https://github.com/8r4n/linkwise/blob/5370ca62bd7c21fa792d19ae245401607524fb78/lab-notes/evidence/2026-12-22-sounder/kk6uc-wwv-controls.json)
+failed at 10 and 15 MHz due to missing time bits. Neither validates the
+paired result. Verify time against documented receiver GPS timestamps or
+an independently timed signal at the receiver input. Include local RF
+monitor timing in the total uncertainty. No UCSD audio was retained and
+Julian sent no test burst during these checks.
 
 For each authorized UCSD burst, reserve a separate continuous window
-including both markers. Follow the [calibration procedure](https://github.com/8r4n/linkwise/blob/7eb61f92f361f987d8828b905658476d1c193d8f/tools/hf-sounder/qualification.md#automatic-wwv-calibration-at-ucsd).
+including both markers. Follow the [calibration procedure](https://github.com/8r4n/linkwise/blob/5370ca62bd7c21fa792d19ae245401607524fb78/tools/hf-sounder/qualification.md#automatic-wwv-calibration-at-ucsd).
 Record both delays and the total uncertainty on the worksheet. Exclude
 a failed check or a total uncertainty above 250 ms. Never carry the
 correction to another visit.
