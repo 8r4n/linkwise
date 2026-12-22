@@ -9,6 +9,7 @@
 \usepackage[protrusion=true,expansion=true]{microtype}
 \usepackage{xcolor,booktabs,tabularx,longtable,fancyhdr,tikz,lastpage,colortbl}
 \usepackage{enumitem,mdframed}
+\usetikzlibrary{arrows.meta}
 \definecolor{paper}{HTML}{F6EBD6}
 \definecolor{ink}{HTML}{25231F}
 \definecolor{umber}{HTML}{755635}
@@ -31,7 +32,7 @@
 \newcommand{\topic}{Test objective}
 \lhead{\small\textsc{Linkwise}\enspace / \enspace LW–UCSD–01}
 \rhead{\small\textsc{HF field test}\enspace · \enspace\topic}
-\lfoot{\small Linkwise\quad Interim 3.5\quad Public reference}
+\lfoot{\small Linkwise\quad Interim 3.6\quad Public reference}
 \rfoot{\small 22 December 2026\qquad\textbf{\thepage}\,/\,\pageref*{LastPage}}
 \renewcommand{\headrulewidth}{0.72pt}
 \renewcommand{\footrulewidth}{0.45pt}
@@ -85,7 +86,7 @@ Confirm the complete Julian burst on a local RF monitor. Count success when
 UCSD recovers the exact BW500 level, control byte and payload, including padding.
 \begin{notice}
 \textbf{UCSD recovered all ten WWVB minutes.} WWV and Starlink agreed.
-The attended transmission was deferred. No Julian test burst was sent.
+No Julian burst was sent. The 19:07 UTC recording contains background only.
 \end{notice}
 \subsection{22 December 2026 · Timing and field readiness}
 Check WWVB before and after each 40\,m visit. The 09:30 PST noise snapshot
@@ -97,29 +98,96 @@ direct ray. Whether HF skips over UCSD remains open.
 \toprule
 Open section & Purpose & Page\\
 \midrule
-\navrow{2}{Station}{Preserve the Tree A geometry}
-\navrow{3}{Terrain}{Locate the obstructions}
-\navrow{4}{Antenna}{Read the elevation pattern and link budget}
-\navrow{5}{Baseline curves}{Compare December scenarios}
-\navrow{6}{Baseline table}{Look up a modeled SNR}
-\navrow{7}{First survey}{Review six measured backgrounds}
-\navrow{8}{40 m survey}{Compare background and revised SNR}
-\navrow{9}{40 m results}{Look up the hourly measurements}
-\navrow{10}{20 m survey}{Review the UCSD background measurements}
-\navrow{11}{Receiver timing}{Compare decoded WWV time with Starlink}
-\navrow{12}{Timing limits}{Review the error range and failed controls}
-\navrow{13}{WWVB timing}{Check the 60 kHz phase decodes}
-\navrow{14}{Field decision}{Review the live timing test and RF decision}
-\navrow{15}{Windows}{Select the time and comparison sites}
-\navrow{16}{Checklist}{Clear the station for an attended trial}
-\navrow{17}{Procedure}{Record the burst and both quiet intervals}
-\navrow{18}{Scoring}{Classify reception and exclusions}
-\navrow{19}{Worksheet}{Save one copy per receiver and band block}
+\navrow{2}{Station diagram}{Trace control, power, RF and receiver audio}
+\navrow{3}{Antenna layout}{Preserve the Tree A geometry}
+\navrow{4}{Terrain}{Locate the obstructions}
+\navrow{5}{Radiation pattern}{Read the elevation pattern and link budget}
+\navrow{6}{Baseline curves}{Compare December scenarios}
+\navrow{7}{Baseline table}{Look up a modeled SNR}
+\navrow{8}{First survey}{Review six measured backgrounds}
+\navrow{9}{40 m survey}{Compare background and revised SNR}
+\navrow{10}{40 m results}{Look up the hourly measurements}
+\navrow{11}{20 m survey}{Review the UCSD background measurements}
+\navrow{12}{Receiver timing}{Compare decoded WWV time with Starlink}
+\navrow{13}{Timing limits}{Review the error range and failed controls}
+\navrow{14}{WWVB timing}{Check the 60 kHz phase decodes}
+\navrow{15}{Field decision}{Review the live timing test and RF decision}
+\navrow{16}{Windows}{Select the time and comparison sites}
+\navrow{17}{Checklist}{Clear the station for an attended trial}
+\navrow{18}{Procedure}{Record the burst and both quiet intervals}
+\navrow{19}{Scoring}{Classify reception and exclusions}
+\navrow{20}{Worksheet}{Save one copy per receiver and band block}
 \bottomrule
 \end{tabular*}\par}
-\side{Field copies}{Print pages~\pageref{leaf:16}–\pageref{leaf:19}. Keep worksheets private. A licensed operator must attend.}
+\side{Field copies}{Print pages~\pageref{leaf:17}–\pageref{leaf:20}. Keep worksheets private. A licensed operator must attend.}
+\leaf{Station configuration}{Julian station and UCSD receiver}
+The IC-7200 uses USB for CI-V control and audio. The operator selects the
+dummy load or the antenna. The KiwiSDR sends audio back to Julian over
+the Internet.
+
+\vspace{10pt}
+\noindent\begin{tikzpicture}[x=1mm,y=-1mm,
+  box/.style={draw=hair,fill=field,line width=.65pt,rounded corners=1.2mm,
+    inner sep=0pt,minimum width=43mm,minimum height=16mm,align=center,
+    font=\sffamily\fontsize{9.3}{11.5}\selectfont,text=ink},
+  core/.style={box,draw=umber,fill=wash,minimum width=47mm,line width=.85pt},
+  wire/.style={draw=ink,line width=.75pt,-{Stealth[length=2.1mm,width=1.65mm]}},
+  plan/.style={wire,draw=umber,dash pattern=on 3pt off 2pt},
+  lab/.style={font=\sffamily\fontsize{8.3}{10}\selectfont,inner sep=1pt,text=ink},
+  band/.style={anchor=west,inner sep=0pt,text=umber,font=\sffamily\bfseries\fontsize{8.7}{10}\selectfont}]
+\path[use as bounding box] (0,0) rectangle (158,155);
+\draw[wire] (0,3) -- (10,3);
+\node[lab,anchor=west] at (12,3) {Station connection};
+\draw[plan] (56,3) -- (66,3);
+\node[lab,anchor=west] at (68,3) {Proposed link};
+\node[lab,anchor=east,text=umber] at (158,3) {Arrows show signal or power flow};
+\draw[hair,line width=.5pt] (0,9)--(158,9);
+\node[band] at (0,15) {\textls[90]{A\quad JULIAN\enspace /\enspace CONTROL AND POWER}};
+\node[box] (ntp) at (22,29) {\textbf{Starlink gateway}\\GPS clock reference};
+\node[core] (host) at (79,29) {\textbf{Jetson AGX Xavier}\\Linkwise MCP · 120 s WDT};
+\node[box,dashed,draw=umber] (ups) at (136,29) {\textbf{APC BE550G}\\Simulated cutoff};
+\draw[wire] (ntp) -- node[lab,above=1mm]{NTP} (host);
+\draw[plan] (host) -- node[lab,above=1mm,text=umber]{USB} (ups);
+\node[box] (operator) at (22,58) {\textbf{Local operator}\\Manual power stop};
+\node[core] (rig) at (79,58) {\textbf{Icom IC-7200}\\7.0985 MHz USB};
+\node[box] (supply) at (136,58) {\textbf{Bench supply}\\Radio DC power};
+\draw[wire] (operator) -- node[lab,above=1mm]{Panel} (rig);
+\draw[wire] (supply) -- node[lab,above=1mm]{DC} (rig);
+\draw[plan] (ups) -- node[lab,right=1mm,text=umber]{AC bank} (supply);
+\draw[draw=ink,line width=.75pt,{Stealth[length=2.1mm,width=1.65mm]}-{Stealth[length=2.1mm,width=1.65mm]}] (rig.north) -- (host.south);
+\node[lab,anchor=east] at (77,43.5) {USB · CI-V};
+\node[lab,anchor=west] at (81,43.5) {Audio};
+\node[band] at (0,74) {\textls[90]{B\quad JULIAN\enspace /\enspace RF ROUTING}};
+\draw[wire] (rig) -- node[lab,right=1mm]{RF} (79,79);
+\node[box] (load) at (22,87) {\textbf{Dummy load}\\Conducted test};
+\node[core] (select) at (79,87) {\textbf{Manual RF switch}\\Select one output};
+\node[box] (tuner) at (136,87) {\textbf{LDG Z-100A}\\Antenna tuner};
+\draw[wire] (select) -- node[lab,above=1mm]{Test} (load);
+\draw[wire] (select) -- node[lab,above=1mm]{Field} (tuner);
+\node[band] at (0,103) {\textls[90]{C\quad LA JOLLA\enspace /\enspace RECEPTION AND TIMING}};
+\node[box] (time) at (22,117) {\textbf{WWVB · 60 kHz}\\UTC before and after};
+\node[core] (kiwi) at (79,117) {\textbf{KK6UC KiwiSDR}\\UC San Diego · La Jolla};
+\node[box] (ant) at (136,117) {\textbf{EMCOMM III Portable}\\Tree A sloper · Julian};
+\draw[wire] (tuner) -- node[lab,right=1mm]{Coax} (ant);
+\draw[wire] (time) -- node[lab,above=1mm]{LF} (kiwi);
+\draw[plan] (ant) -- node[lab,above=1mm,text=umber]{40 m} (kiwi);
+\draw[wire] (kiwi) -- node[lab,right=1mm]{Internet · 12 kHz audio} (79,138);
+\node[box,minimum width=113mm] at (79,146)
+ {\textbf{Julian · Jetson recorder}\\Check continuity, decode WWVB and search for the BW500 frame.};
+\end{tikzpicture}\par
+\captionline{The Jetson handles both station control and recording. Confirm the RF switch
+and wattmeter positions at the bench. The transmit path is untested.}
+\begin{notice}
+\textbf{Keep the Jetson on separate power.}\quad Its watchdog timer (WDT) is set
+to 120\,s. In all 21 \href{https://github.com/8r4n/linkwise/pull/195}{simulated freezes},
+the cutoff request came after restart. The host cannot send it while frozen.
+Physical power loss and RF release remain unverified.
+\end{notice}
+\side{Operating state}{The 40\,m dial is the proposed test setting.
+See the \go{3}{antenna layout}, \go{15}{receiver trial} and \go{17}{operator checklist}.}
+
 \leaf{Station geometry}{The path and the antenna}
-\side{Receiver location}{\href{https://kk6uc.ucsd.edu/history/}{KK6UC} places its shack on the roof of Atkinson Hall. Confirm which antenna feeds the KiwiSDR and its actual height.}
+\side{Receiver location}{The model uses Atkinson Hall as the receiver site. Confirm the KiwiSDR location, antenna and height with \href{https://studentorg.ucsd.edu/Home/Details/21645}{KK6UC}.}
 The path runs about \vlu{63\,km} at \vlu{250°} true. Terrain near
 Julian and at Iron Mountain blocks the direct ray, even when the
 model uses the high tie as the transmitting point. Diffraction
@@ -1015,7 +1083,7 @@ The receiver reported a median of −96.1\,dBm in that block. It is excluded fro
 the summary and all three predictions.}
 \side{Quality checks}{Use distinct samples without buffering or overload.
 Require at least 30 valid readings, a 29–31\,s observed span and no polling gap
-over one second. The initial reference on page~7 is separate.}
+over one second. The initial reference on page~\pageref{leaf:8} is separate.}
 \subsection{What changed between the last two visits}
 The quietest median at \MHz{7.100} was \vlu{−98.1\,dBm} at \vlu{22:26}.
 The highest was \vlu{−94.0\,dBm} at \vlu{09:26}. Across 13 visits the medians
@@ -1302,7 +1370,7 @@ short of 240\,s, within the 50\,ms diagnostic tolerance. A passing interval
 check cannot establish absolute sample timing.
 
 \subsection{What must happen before a burst}
-\textbf{Receiver.}\quad Obtain KK6UC approval for the recording window,
+\textbf{Receiver.}\quad Confirm the scope of KK6UC approval for the window,
 client and storage. Verify the receiver’s absolute sample timestamps using
 a known timed input or documented GPS timing. The Kiwi reported no GPS
 fixes. Include independent local RF monitor error in the 250\,ms limit.
@@ -1312,11 +1380,11 @@ fixes. Include independent local RF monitor error in the 250\,ms limit.
 a dummy load. The installed control interface denies key-up. Confirm
 live operator readiness, a clear frequency, the antenna match, permitted
 power and identification before using an approved transmit path.
-The Julian receiver stayed on its 20\,m watch.
-\side{Offline preflight}{Two replays each recovered all six source frames from four
-files. A simulated burst produced all five expected outcomes, including
-a gap exclusion and a missing observation. Neither test involved RF.
-}
+The 20\,m watch resumed at 19:08 UTC.
+\side{19:07 UTC control}{No Julian burst was sent. MCP denied key-up.
+The \href{https://github.com/8r4n/linkwise/pull/187}{background recording}
+contained 7,788 consecutive packets. The WWVB interval was 17.3\,ms
+short. No matching frame was found.}
 \side{Repeat rule}{Use one continuous session. Decode a complete WWVB
 minute on each side of the target, outside the six-minute extended
 sequences starting at minutes 10 and 40. Check against fresh Starlink
@@ -1325,7 +1393,7 @@ Never transfer the 153.5\,ms median to a later visit.}
 \leaf{Sampling design}{Choose comparable windows}
 \side{Local time}{Add eight hours to PST. The UTC date advances at 16:00 PST.}
 \begin{notice}
-\textbf{Using the survey}\quad Review the \go{9}{hourly results} for \band{40}.
+\textbf{Using the survey}\quad Review the \go{10}{hourly results} for \band{40}.
 Each visit targets \MHz{7.100} for \vlu{30\,s}, then \MHz{7.102} and
 \MHz{7.098} for \vlu{15\,s} each, using the same \vlu{500\,Hz} USB
 settings as the first survey. Repeat the check if the selected hour lacks
@@ -1362,7 +1430,7 @@ survey disagree, record the discrepancy and the reason for the
 operator’s choice.
 
 \subsection{Listen at three sites}
-\side{Permissions}{Confirm the client, antenna, slot, recording window, deadline and retention terms with each owner. Contact \href{https://kk6uc.ucsd.edu/contact/}{KK6UC} at \texttt{kk6uc@ucsd.edu}.}
+\side{Permissions}{Confirm the client, antenna, slot, recording window, deadline and retention terms with each owner. Use the \href{https://studentorg.ucsd.edu/Home/Details/21645}{UC San Diego club directory} to contact KK6UC.}
 {\tbl
 \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llr@{}}
 \toprule
@@ -1401,7 +1469,7 @@ Use documented, unencrypted test data.
 \checkline{safety} Check site clearance, exposure limits and access to the
 wires. Bypass the amplifier. Remove the analyzer. Confirm
 the stop control, power ceiling and approved SWR limit.
-\checkline{capture} Verify permissions, storage and deadlines. Confirm the \go{12}{timing budget}
+\checkline{capture} Verify permissions, storage and deadlines. Confirm the \go{13}{timing budget}
 for UCSD and the local monitor. Check RF coverage, passband and
 continuous audio without clipping.
 \checkline{match} Listen locally. Select a clear channel and confirm the
@@ -1420,7 +1488,7 @@ the fault before considering another attempt.
 
 \leaf{Attended trial}{Run the trial}
 \side{UCSD profile}{Use uncompressed 12\,kHz USB audio, fixed gain 50 and
-300–2,600\,Hz cuts. Reserve both \go{14}{WWVB checks} and the target window.
+300–2,600\,Hz cuts. Reserve both \go{15}{WWVB checks} and the target window.
 Use the 500\,Hz band for SNR analysis.}
 \textbf{Before keying,} start the independent local RF monitor and
 each approved recording. Check that samples arrive. Preserve at

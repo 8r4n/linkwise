@@ -1,17 +1,19 @@
 # Linkwise test documents
 
-[Julian to La Jolla · HF test report and field plan](julian-ucsd.pdf) includes the
-Tree A antenna layout, a public terrain profile on page 3, the modeled
-radiation pattern on page 4 and December SNR plots and hourly values on
-pages 5–6. Page 7 gives the [six initial KK6UC measurements](data/kk6uc-noise-2026-12-22.csv).
-Pages 8–9 show the interim 40 m readings and revised predictions through
-09:26 PST on 22 December 2026. Page 10 compares the [initial 20 m visit](data/kk6uc-20m-20261222T1537Z.csv)
+[Julian to La Jolla · HF test report and field plan](julian-ucsd.pdf) opens
+with a field guide and a [TikZ station diagram](julian-ucsd.pdf#page=2).
+Dashed arrows identify the proposed APC connections and the untested
+40 m path. Pages 3–5 show the Tree A layout, public terrain profile
+and modeled radiation pattern. Pages 6–7 give the December SNR plots
+and hourly estimates. Page 8 covers the [six initial KK6UC measurements](data/kk6uc-noise-2026-12-22.csv).
+Pages 9–10 show the interim 40 m readings and revised predictions through
+09:26 PST on 22 December 2026. Page 11 compares the [initial 20 m visit](data/kk6uc-20m-20261222T1537Z.csv)
 and the [first hourly repeat](data/kk6uc-20m-hourly-20261222T1637Z.csv).
-Pages 11–12 compare the WWV time code with Julian’s Starlink clock,
+Pages 12–13 compare the WWV time code with Julian’s Starlink clock,
 explain the conditional timing range and list both rejected controls.
-Pages 13–14 cover WWVB as the primary reference, the 40 m timing visit
-and the decision to defer RF. Use pages 15–18 to plan, clear, run and
-score an attended trial. Save a fresh copy of the worksheet on page 19 for each receiver and band block.
+Pages 14–15 cover WWVB, the 40 m timing visit and the 19:07 UTC background
+control. Use pages 16–19 to plan, clear, run and score an attended trial.
+Save a fresh copy of the worksheet on page 20 for each receiver and band block.
 The terrain and SNR estimates use the Julian town reference and Atkinson Hall. Keep site-specific copies local.
 The [standalone source](julian-ucsd.tex)
 includes the plotted data and drawings. See the [field procedure](julian-ucsd.md)
@@ -127,5 +129,5 @@ contain clickable PDF annotations. Recheck candidate HTTP access with
 `data/kiwisdr-access-check.json` report and do not open audio streams.
 
 The [ten-minute WWVB check](../../lab-notes/2026-12-22-ucsd.md#ten-minutes-of-wwvb-at-kk6uc)
-is now in interim 3.5. See the [offline decoder](../../tools/wwvb/README.md)
+appears on page 14 of Interim 3.6. See the [offline decoder](../../tools/wwvb/README.md)
 for input requirements and timing limits.

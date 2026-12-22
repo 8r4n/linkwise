@@ -1,6 +1,6 @@
 # Julian to La Jolla · One-way Linkwise HF test
 
-**Interim report 3.5 and field procedure, 22 December 2026 · [Issue #180](https://github.com/8r4n/linkwise/issues/180)**
+**Interim report 3.6 and field procedure, 22 December 2026 · [Issue #180](https://github.com/8r4n/linkwise/issues/180)**
 
 Can the [UCSD KK6UC KiwiSDR](https://kiwisdr.kk6uc.org/) recover a known
 native BW500 frame from the Julian IC-7200? If it misses, can we distinguish
@@ -11,6 +11,15 @@ Start with the **40 m midday window** if background levels, regional foF2
 and the operator checks support a trial. This extension of
 [LW-MODEM-KIWI-001](../../rust/docs/kiwisdr-test-plan.md) does not authorize a
 transmission, reserve a receiver or change the registered K2 campaign.
+
+## Station diagram
+
+[Page 2](julian-ucsd.pdf#page=2) shows the Julian control and power paths,
+the choice of dummy load or antenna and the UCSD audio return. The proposed
+UPS connections and HF path have dashed arrows. The [21 freeze simulations](https://github.com/8r4n/linkwise/pull/195)
+exercised software recovery after restart. Physical power loss and RF
+release remain unverified. At [19:07 UTC](https://github.com/8r4n/linkwise/pull/187)
+Julian sent no frame. The recording provides a background control.
 
 ## First receive survey
 
@@ -28,7 +37,7 @@ give the comparison frequencies and quality checks.
 The 7.098 MHz median was 3.7 dB above 7.100 MHz. The 7.102 MHz
 median differed by only 0.05 dB. The receiver sampled these channels
 sequentially. Recheck for changing conditions and local activity.
-No Linkwise burst was sent. Pages 5–6 preserve the original model.
+No Linkwise burst was sent. Pages 6–7 preserve the original model.
 
 ## 40 m interim results through 09:26 PST
 
@@ -201,7 +210,7 @@ change one at a time and repeat the baseline in comparable conditions.
 ## Conduct the test in stages
 
 1. **Confirm access.** Arrange capture terms, slot limits, operating
-   antenna, permitted client and a stop time with [KK6UC](https://kk6uc.ucsd.edu/contact/).
+   antenna, permitted client and a stop time with [KK6UC](https://studentorg.ucsd.edu/Home/Details/21645).
    Check for masking, overload and local interference. Verify USB dial
    versus actual occupied RF, passband, sample rate, gain and continuity
    on uncompressed audio. Disable squelch and optional processing. Release
