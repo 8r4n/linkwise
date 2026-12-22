@@ -1,5 +1,5 @@
-// Observe a single Kiwi socket through WWV, the sounding and WWV again.
-// The caller sets retainPcm only for a permitted field recording.
+// Observe a single Kiwi socket through both time references and the sounding.
+// The caller sets retainPcm only for a permitted recording.
 (() => {
     const socket = ws_snd;
     if (window.lwSession || !socket.url.startsWith('wss://kiwisdr.kk6uc.org/'))
@@ -7,7 +7,8 @@
     const state = window.lwSession = {socket, packets: [], levels: [], pcm: [],
         phase: 'before', index: 0, retained: 0, fault: false};
     // A 1 kHz tuning offset places the two time-code sidebands at 900/1100 Hz.
-    const coded = typeof timeCode !== 'undefined' && timeCode;
+    const lf = typeof wwvbTime !== 'undefined' && wwvbTime;
+    const coded = lf || (typeof timeCode !== 'undefined' && timeCode);
     const scale = coded ? 2 : 1;
     const codeWeights = Array.from({length: 120}, (_, i) => [900,1000,1100].flatMap(f =>
         [Math.cos(i*Math.PI*f/6000), Math.sin(i*Math.PI*f/6000)]));
@@ -60,7 +61,9 @@
                         for (let k = 0; k < 6; k++) sums[k] += u[k]*v;
                         if (sub === 120) {
                             const level = k => db((sums[k]**2+sums[k+1]**2)/3600);
-                            state.code.push([phase,level(0),level(2),level(4)]);
+                            // Preserve the signed 1 kHz phasor for WWVB phase decoding.
+                            state.code.push(lf ? [phase,sums[2],sums[3]] :
+                                [phase,level(0),level(2),level(4)]);
                             sub = 0;
                             sums.fill(0);
                         }
