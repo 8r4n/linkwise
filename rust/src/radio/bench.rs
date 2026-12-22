@@ -1,6 +1,8 @@
 //! A process-local one-shot PTT exercise. There is deliberately no device route.
+mod recovery;
 use super::{PttAction, PttObservation, PttRequest, RadioError, RadioState, SimulatedRadio};
 use chrono::Utc;
+use recovery::{Recovery, RecoveryState};
 use std::time::Duration;
 use tokio::time::Instant;
 use uuid::Uuid;
@@ -40,9 +42,12 @@ pub enum StopCause {
     KeyDown,
     Watchdog,
     OperatorCutoff,
+    WatchdogRecovery,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, schemars::JsonSchema)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
+)]
 #[serde(rename_all = "snake_case")]
 pub enum CutoffOutcome {
     OffRequestAccepted,
@@ -50,7 +55,8 @@ pub enum CutoffOutcome {
     OutcomeUnknown,
 }
 
-#[derive(Debug, Clone, Copy, serde::Serialize, schemars::JsonSchema)]
+#[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct SimulatedCutoff {
     pub outcome: CutoffOutcome,
     /// Independent simulated load observation. No real hardware is queried.
@@ -73,6 +79,7 @@ pub struct BenchStatus {
     pub phase: String,
     pub scenario: BenchScenario,
     pub stop: Option<BenchStop>,
+    pub recovery: Option<RecoveryState>,
     pub state_revision: u64,
     pub remaining_ms: u64,
     pub max_key_up_ms: u64,
@@ -97,6 +104,7 @@ pub(super) struct Bench {
     phase: Phase,
     scenario: BenchScenario,
     stop: Option<BenchStop>,
+    recovery: Option<Recovery>,
     off_requests: u8,
 }
 
@@ -122,6 +130,7 @@ impl Bench {
             phase: Phase::Ready,
             scenario,
             stop: None,
+            recovery: None,
             off_requests: 0,
         }
     }
@@ -155,10 +164,10 @@ impl Bench {
 
     // This models the off-only utility's three outcomes entirely in memory.
     // The fake load can remain energized even when the request is accepted.
-    fn cut(&mut self) -> SimulatedCutoff {
+    fn cut(&mut self, scenario: BenchScenario) -> SimulatedCutoff {
         use BenchScenario::*;
         use CutoffOutcome::*;
-        let (outcome, simulated_bank_on) = match self.scenario {
+        let (outcome, simulated_bank_on) = match scenario {
             HostFreeze => (NoCommandSent, None),
             CutoffUnavailable => (NoCommandSent, Some(true)),
             CutoffTimeout => (OutcomeUnknown, None),
@@ -174,6 +183,19 @@ impl Bench {
             power_verified: false,
             off_requests: self.off_requests,
         }
+    }
+}
+
+impl SimulatedCutoff {
+    fn valid_recovery_result(&self) -> bool {
+        use CutoffOutcome::*;
+        !self.power_verified
+            && matches!(
+                (self.outcome, self.off_requests, self.simulated_bank_on),
+                (NoCommandSent, 0, Some(true))
+                    | (OffRequestAccepted, 1, Some(_))
+                    | (OutcomeUnknown, 1, None)
+            )
     }
 }
 
@@ -201,7 +223,8 @@ impl Simulation {
             self.radio.ptt_asserted
         };
         let failed = observed != Some(false);
-        let cutoff = (failed || cause == StopCause::OperatorCutoff).then(|| bench.cut());
+        let cutoff =
+            (failed || cause == StopCause::OperatorCutoff).then(|| bench.cut(bench.scenario));
         bench.phase = if failed || cutoff.is_some() {
             Phase::Faulted
         } else {
@@ -261,6 +284,7 @@ impl Simulation {
             session_id: bench.session.clone(),
             scenario: bench.scenario,
             stop: bench.stop,
+            recovery: bench.recovery.as_ref().map(|r| r.state),
             phase: match bench.phase {
                 Phase::Ready => "ready",
                 Phase::Issued { .. } => "issued",
@@ -312,6 +336,27 @@ impl Simulation {
 }
 
 impl SimulatedRadio {
+    /// Start an offline freeze exercise or recover its interrupted assertion
+    /// before serving MCP. There is no path from here to a device.
+    pub fn freeze_bench(
+        path: &std::path::Path,
+        apc: BenchScenario,
+    ) -> Result<Self, crate::olm::Error> {
+        let radio = Self::bench_scenario(BenchScenario::HostFreeze);
+        {
+            let mut sim = radio
+                .state
+                .try_lock()
+                .expect("new simulator is exclusively owned");
+            let bench = sim.bench.as_mut().expect("host-freeze simulator");
+            Recovery::attach(bench, path, apc)?;
+            if matches!(bench.phase, Phase::Faulted) {
+                sim.transition(None);
+            }
+        }
+        Ok(radio)
+    }
+
     pub(super) async fn simulate_ptt(
         &self,
         request: PttRequest,
@@ -334,6 +379,20 @@ impl SimulatedRadio {
                 if Some(id) == request.transmit_permit_id.as_ref())
             {
                 return Err(denied("missing, expired or consumed simulated permit"));
+            }
+            let bench = sim.bench.as_mut().unwrap();
+            if let Some(recovery) = &mut bench.recovery {
+                if let Err(error) = recovery.arm(&bench.session) {
+                    bench.phase = Phase::Faulted;
+                    return Err(denied(&format!(
+                        "unable to persist bench recovery: {error}"
+                    )));
+                }
+                // A slow journal must not extend the permit or burst.
+                if bench.deadline().is_none_or(|end| Instant::now() >= end) {
+                    bench.phase = Phase::Faulted;
+                    return Err(denied("permit expired during recovery journal write"));
+                }
             }
             let release = now + BURST;
             let state = self.state.clone();

@@ -277,6 +277,18 @@ async fn main() {
         (None, None, None) => {
             let backend = env::var("LINKWISE_RADIO_BACKEND").unwrap_or_else(|_| "simulated".into());
             let scenario = env::var_os("LINKWISE_BENCH_SCENARIO");
+            let recovery_dir = env::var_os("LINKWISE_BENCH_RECOVERY_DIR");
+            let recovery_apc = env::var_os("LINKWISE_BENCH_RECOVERY_APC");
+            if (recovery_dir.is_some()
+                && (backend != "simulated-bench"
+                    || scenario.as_deref() != Some(std::ffi::OsStr::new("host_freeze"))))
+                || (recovery_apc.is_some() && recovery_dir.is_none())
+            {
+                eprintln!(
+                    "bench recovery requires simulated-bench, host_freeze and LINKWISE_BENCH_RECOVERY_DIR"
+                );
+                std::process::exit(2);
+            }
             if scenario.is_some() && backend != "simulated-bench" {
                 eprintln!("LINKWISE_BENCH_SCENARIO requires simulated-bench");
                 std::process::exit(2);
@@ -298,7 +310,25 @@ async fn main() {
                         eprintln!("invalid LINKWISE_BENCH_SCENARIO");
                         std::process::exit(2);
                     };
-                    Arc::new(SimulatedRadio::bench_scenario(scenario))
+                    if let Some(dir) = recovery_dir {
+                        let apc = recovery_apc.unwrap_or_else(|| "normal".into());
+                        let Some(apc) = apc.to_str().and_then(|name| {
+                            serde_json::from_value(serde_json::Value::String(name.into())).ok()
+                        }) else {
+                            eprintln!("invalid LINKWISE_BENCH_RECOVERY_APC");
+                            std::process::exit(2);
+                        };
+                        Arc::new(
+                            SimulatedRadio::freeze_bench(Path::new(&dir), apc).unwrap_or_else(
+                                |error| {
+                                    eprintln!("bench recovery failed: {error}");
+                                    std::process::exit(2);
+                                },
+                            ),
+                        )
+                    } else {
+                        Arc::new(SimulatedRadio::bench_scenario(scenario))
+                    }
                 }
                 "rigctld" => Arc::new(RigctldRadio::from_env()),
                 other => {

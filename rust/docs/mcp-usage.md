@@ -219,7 +219,8 @@ The audit records request and result pairs. The normal PTT audit omits the
 permit value. An unavailable log blocks issuance and assertion. Release
 precedes audit I/O, so an audit error can accompany confirmed release.
 The timer runs inside Tokio and state reads also check expiry. Scheduling
-delays remain possible. A process exit discards all simulated state.
+delays remain possible. Ordinarily a process exit discards the simulated
+state. The optional freeze exercise below retains its recovery journal.
 `watchdog_active` remains false. This exercise cannot establish physical
 inhibition, power, antenna match, RF timing, emission or hardware release.
 See the [qualification worksheet](../../tools/ic7200-qualification/bench.md)
@@ -280,6 +281,74 @@ expiry alone updates in-memory state. Read it before closing the process.
 The host-freeze case models lost control while the test harness continues
 to run. It does not hang or reboot the computer. None of these exercises
 qualify an independent watchdog or provide measured RF release times.
+
+### Simulated Jetson freeze and automatic cutoff on recovery
+
+Run the Linux process test from the checkout root with cached dependencies,
+a working Rust toolchain, the `kill` executable and a readable `/proc`.
+It uses a temporary directory and the locally built MCP binary.
+
+```sh
+cargo test --locked --offline --manifest-path rust/Cargo.toml \
+    --test olm_station stdio_bench_complete_freeze_recovers_before_mcp
+```
+
+The harness suspends only its own simulated child process for at least
+1.2 seconds. This exceeds the one-second PTT deadline. The harness then
+kills the stopped child, starts its replacement and checks the cutoff
+record **before sending MCP initialization**. There is no APC action while
+the child is frozen. The harness stands in for the watchdog and boot
+process. It neither measures the Jetson reset interval nor operates a UPS.
+
+For a private manual exercise, use these environment settings for the
+initial launch and every simulated restart. Use a new, empty directory
+on local storage for each independent exercise. Keep the same absolute
+path across the restarts of one exercise.
+
+```sh
+umask 077
+work=$(mktemp -d) || exit 1
+mkdir "$work/recovery" || exit 1
+unset LINKWISE_OLM_CONFIG
+export LINKWISE_RADIO_BACKEND=simulated-bench
+export LINKWISE_BENCH_SCENARIO=host_freeze
+export LINKWISE_BENCH_RECOVERY_DIR="$work/recovery"
+export LINKWISE_BENCH_RECOVERY_APC=normal
+export LINKWISE_AUDIT_PATH="$work/bench.jsonl"
+```
+
+Use the stdio launch and one-use permit sequence above. The first
+process locks the journal. Before asserting PTT it saves `before_key_up`
+with the session UUID and no permit. A failed write prevents assertion.
+A permit alone leaves no interruption record. The host-freeze scenario
+always leaves release unconfirmed after assertion.
+
+On the next launch with this journal, the simulator assumes a reset and
+immediately records `dispatching`, requests simulated bank shutoff, then
+saves `completed`. This is triggered by an interrupted assertion on any
+restart of the exercise. It does not check a hardware reset-cause register.
+No MCP client, additional permit, system service or real NUT credentials
+are required for the decision. The three numbered JSON records survive
+process exit. Never reuse an OLM station journal or edit the records.
+
+Read `link_get_ptt_session` after recovery. Expect `phase = faulted`,
+`stop.cause = watchdog_recovery` and an unknown PTT observation. Inspect
+`stop.cutoff` and `recovery`. The optional `LINKWISE_BENCH_RECOVERY_APC`
+setting selects the simulated response at dispatch time.
+
+| Recovery setting | Expected recorded result | Simulated bank |
+| --- | --- | --- |
+| `normal` (default) | One request accepted | Off |
+| `accepted_still_on` | One request accepted | On |
+| `cutoff_timeout` | One request, unknown outcome | Unknown |
+| `cutoff_unavailable` | No command sent | On |
+
+A later restart reuses the receipt. A second crash between dispatch
+intent and receipt leaves `dispatch_uncertain` and a null cutoff record.
+The simulator never retries an uncertain command or re-arms this session.
+A busy, missing or malformed journal directory prevents startup. Losing
+or replacing the journal defeats continuity. There is no physical
+inhibit, boot service, USB operation or evidence of RF cessation here.
 
 ## Tool reference
 

@@ -3,7 +3,7 @@
 #[cfg(feature = "station-evaluation")]
 pub mod evaluation;
 mod inventory;
-mod journal;
+pub(crate) mod journal;
 mod replay;
 mod virtual_bench;
 

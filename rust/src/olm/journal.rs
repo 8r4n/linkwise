@@ -10,7 +10,7 @@ use std::{
 use tempfile::NamedTempFile;
 
 #[derive(Deserialize, Serialize)]
-pub(super) struct Record<T> {
+pub(crate) struct Record<T> {
     pub version: u8,
     pub profile_id: String,
     pub at: DateTime<Utc>,
@@ -28,7 +28,7 @@ impl Drop for JournalLock {
     }
 }
 
-pub(super) struct Journal {
+pub(crate) struct Journal {
     dir: PathBuf,
     _lock: JournalLock,
     sequence: u64,

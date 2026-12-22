@@ -1308,3 +1308,212 @@ fn stdio_bench_operator_cutoff_distinguishes_power_failure_and_audit_failure() {
         );
     }
 }
+
+fn recovery_command(fixture: &Fixture, apc: &str) -> Command {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_linkwise"));
+    command
+        .env_remove("LINKWISE_OLM_CONFIG")
+        .env("LINKWISE_RADIO_BACKEND", "simulated-bench")
+        .env("LINKWISE_BENCH_SCENARIO", "host_freeze")
+        .env("LINKWISE_BENCH_RECOVERY_DIR", fixture.path("recovery"))
+        .env("LINKWISE_BENCH_RECOVERY_APC", apc)
+        .env("LINKWISE_AUDIT_PATH", fixture.path("freeze.jsonl"));
+    command
+}
+
+fn recovery_client(fixture: &Fixture, apc: &str) -> Mcp {
+    let mut client = Mcp::spawn(recovery_command(fixture, apc));
+    client.initialize();
+    client
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn stdio_bench_complete_freeze_recovers_before_mcp_and_never_replays() {
+    let fixture = Fixture::new(json!({}));
+    let dir = fixture.path("recovery");
+    fs::create_dir(&dir).unwrap();
+    let entry = |number: u32| dir.join(format!("{number:020}.json"));
+    let mut client = recovery_client(&fixture, "normal");
+    let key = bench_key(&mut client);
+    assert!(!entry(1).exists());
+    let assertion = client.tool("radio_ptt_request", key.clone(), "ok");
+    assert_eq!(assertion["observed_ptt_asserted"], true);
+    // Stop only this test's isolated MCP child. All of its threads, including
+    // the one-second Tokio release task, must remain stopped past expiry.
+    let pid = client.child.id().to_string();
+    assert!(
+        Command::new("kill")
+            .args(["-STOP", &pid])
+            .status()
+            .unwrap()
+            .success()
+    );
+    let stopped = || {
+        fs::read_to_string(format!("/proc/{pid}/status"))
+            .unwrap()
+            .lines()
+            .any(|line| line.starts_with("State:") && line.contains("T (stopped)"))
+    };
+    let limit = Instant::now() + Duration::from_secs(3);
+    while !stopped() {
+        assert!(Instant::now() < limit);
+        thread::sleep(Duration::from_millis(5));
+    }
+    let first = fs::read_to_string(entry(1)).unwrap();
+    assert!(first.contains("before_key_up"));
+    assert!(!first.contains(key["transmit_permit_id"].as_str().unwrap()));
+    thread::sleep(Duration::from_millis(1200));
+    assert!(stopped());
+    assert!(!entry(2).exists());
+    // A competing process cannot take over while the stopped owner exists.
+    let competing = recovery_command(&fixture, "normal").output().unwrap();
+    assert_eq!(competing.status.code(), Some(2));
+    assert!(!entry(2).exists());
+    client.child.kill().unwrap();
+    client.child.wait().unwrap();
+    drop(client);
+
+    // Model the watchdog reboot. No initialize, tool call or credentials.
+    let mut recovered = Mcp::spawn(recovery_command(&fixture, "normal"));
+    let limit = Instant::now() + Duration::from_secs(5);
+    while !entry(3).exists() {
+        assert!(Instant::now() < limit, "no automatic power-off decision");
+        thread::sleep(Duration::from_millis(10));
+    }
+    let receipt = fs::read_to_string(entry(3)).unwrap();
+    assert!(receipt.contains("off_request_accepted"));
+    recovered.initialize();
+    let state = recovered.tool("link_get_ptt_session", json!({}), "ok");
+    let bench = &state["simulated_bench"];
+    assert_eq!(state["physical_key_up_enabled"], false);
+    assert_eq!(state["independent_watchdog_active"], false);
+    assert_ne!(bench["session_id"], key["session_id"]);
+    assert_eq!(
+        bench["recovery"]["cutoff_recorded"]["interrupted_session"],
+        key["session_id"]
+    );
+    assert_eq!(bench["phase"], "faulted");
+    assert_eq!(bench["stop"]["cause"], "watchdog_recovery");
+    assert!(bench["stop"]["ptt_after_release"].is_null());
+    assert_eq!(bench["stop"]["cutoff"]["off_requests"], 1);
+    assert_eq!(bench["stop"]["cutoff"]["simulated_bank_on"], false);
+    assert_eq!(bench["stop"]["cutoff"]["power_verified"], false);
+    recovered.tool("radio_ptt_request", key, "denied");
+    recovered.tool(
+        "link_request_ptt_permit",
+        json!({"session_id":bench["session_id"],
+        "expected_state_revision":bench["state_revision"]}),
+        "denied",
+    );
+    recovered.tool(
+        "radio_ptt_request",
+        json!({"action":"key_down"}),
+        "ptt_release_unconfirmed",
+    );
+    recovered.close();
+
+    let mut again = recovery_client(&fixture, "accepted_still_on");
+    let status = again.tool("link_get_ptt_session", json!({}), "ok");
+    assert_eq!(status["simulated_bench"]["stop"], bench["stop"]);
+    assert_eq!(fs::read_to_string(entry(3)).unwrap(), receipt);
+    assert!(!entry(4).exists());
+    again.close();
+}
+
+#[test]
+fn stdio_bench_recovery_outcomes_lock_out_without_retry() {
+    for (apc, outcome, requests, bank) in [
+        ("cutoff_timeout", "outcome_unknown", 1, Value::Null),
+        ("accepted_still_on", "off_request_accepted", 1, json!(true)),
+        ("cutoff_unavailable", "no_command_sent", 0, json!(true)),
+    ] {
+        let fixture = Fixture::new(json!({}));
+        fs::create_dir(fixture.path("recovery")).unwrap();
+        let mut client = recovery_client(&fixture, apc);
+        let key = bench_key(&mut client);
+        client.tool("radio_ptt_request", key, "ok");
+        client.child.kill().unwrap();
+        client.child.wait().unwrap();
+        drop(client);
+        for mode in [apc, "normal"] {
+            let mut recovered = recovery_client(&fixture, mode);
+            let state = recovered.tool("link_get_ptt_session", json!({}), "ok");
+            let bench = &state["simulated_bench"];
+            let cut = &bench["stop"]["cutoff"];
+            assert_eq!(bench["phase"], "faulted");
+            assert_eq!(cut["outcome"], outcome);
+            assert_eq!(cut["off_requests"], requests);
+            assert_eq!(cut["simulated_bank_on"], bank);
+            assert_eq!(cut["power_verified"], false);
+            recovered.tool(
+                "link_simulate_apc_cutoff",
+                json!({"session_id":bench["session_id"]}),
+                "ptt_release_unconfirmed",
+            );
+            recovered.close();
+        }
+    }
+}
+
+#[test]
+fn stdio_bench_no_cutoff_before_assertion_and_invalid_setup_fails_closed() {
+    let fixture = Fixture::new(json!({}));
+    assert_eq!(
+        recovery_command(&fixture, "normal")
+            .output()
+            .unwrap()
+            .status
+            .code(),
+        Some(2)
+    );
+    fs::create_dir(fixture.path("recovery")).unwrap();
+    let mut client = recovery_client(&fixture, "normal");
+    let unused = bench_key(&mut client);
+    client.close();
+    let mut again = recovery_client(&fixture, "normal");
+    let state = again.tool("link_get_ptt_session", json!({}), "ok");
+    assert_eq!(state["simulated_bench"]["phase"], "ready");
+    assert!(state["simulated_bench"]["stop"].is_null());
+    again.tool("radio_ptt_request", unused, "denied");
+    again.close();
+    for (name, value) in [
+        ("LINKWISE_RADIO_BACKEND", "rigctld"),
+        ("LINKWISE_BENCH_SCENARIO", "normal"),
+        ("LINKWISE_BENCH_RECOVERY_APC", "host_freeze"),
+    ] {
+        let output = recovery_command(&fixture, "normal")
+            .env(name, value)
+            .output()
+            .unwrap();
+        assert_eq!(output.status.code(), Some(2));
+    }
+    fs::write(fixture.path("recovery/00000000000000000001.json"), b"{").unwrap();
+    assert_eq!(
+        recovery_command(&fixture, "normal")
+            .output()
+            .unwrap()
+            .status
+            .code(),
+        Some(2)
+    );
+}
+
+#[test]
+fn stdio_bench_blocked_recovery_record_prevents_key_up() {
+    let fixture = Fixture::new(json!({}));
+    let dir = fixture.path("recovery");
+    fs::create_dir(&dir).unwrap();
+    let mut client = recovery_client(&fixture, "normal");
+    let key = bench_key(&mut client);
+    // Occupy the publication path after admission. The journal must not clobber it.
+    let path = dir.join("00000000000000000001.json");
+    fs::write(&path, b"occupied").unwrap();
+    client.tool("radio_ptt_request", key, "denied");
+    let state = client.tool("radio_get_state", json!({}), "ok");
+    assert_eq!(state["ptt_asserted"], false);
+    assert_eq!(fs::read(path).unwrap(), b"occupied");
+    let session = client.tool("link_get_ptt_session", json!({}), "ok");
+    assert_eq!(session["simulated_bench"]["phase"], "faulted");
+    client.close();
+}
