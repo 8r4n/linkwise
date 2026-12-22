@@ -7,6 +7,7 @@ on:
       - 'docs/testing/data/ic7200-offline-*/**'
       - 'rust/src/radio.rs'
       - 'rust/src/radio/bench.rs'
+      - 'rust/src/radio/bench/**'
       - 'rust/src/main.rs'
       - 'rust/src/mcp.rs'
       - 'rust/tests/olm_station.rs'
