@@ -54,13 +54,13 @@
   afterindent=false]{section,subsection}
 \renewcommand{\sectionformat}{\textcolor{wine}{\thesection}\enskip}
 \renewcommand{\subsectionformat}{\textcolor{wine}{\thesubsection}\enskip}
-\newcommand{\topic}{Field protocol}
+\newcommand{\topic}{Public reference}
 \newcommand{\leaf}[2]{\clearpage\renewcommand{\topic}{#1}\section{#2}}
 \clearpairofpagestyles
 \setkomafont{pageheadfoot}{\normalfont\sffamily\footnotesize\color{slate}}
 \ihead{\textbf{LINKWISE}\enspace / \enspace HF field trials}
 \ohead{\topic}
-\ifoot{LW–UCSD–01\enspace · \enspace Draft 1\enspace · \enspace 22 December 2026}
+\ifoot{LW–UCSD–01\enspace · \enspace Draft 2\enspace · \enspace 22 December 2026}
 \ofoot{\textbf{\thepage}\enspace / \enspace\pageref*{last}}
 \pagestyle{scrheadings}
 \raggedbottom
@@ -96,12 +96,12 @@ terrain, noise, fading, antenna response or a recording fault.
 Even an exact decode leaves the propagation mechanism open.
 
 \subsection{How to use this plan}
-\side{Field copies}{Print pages 5–7 for the operator. Make one copy of page 8 for each receiver and band block. Keep the completed sheets private.}
-Review the station and model on pages~2–3. Choose a window on page~4, check readiness on page~5 and run the trial on page~6. Score each recording on page~7. Enter UTC dates on the field sheet.
+\side{Field copies}{Print pages 8–10 for the operator. Make one copy of page 11 for each receiver and band block. Keep the completed sheets private.}
+Review the station and model on pages~2–6. Choose a window on page~7, check readiness on page~8 and run the trial on page~9. Score each recording on page~10. Enter UTC dates on the field sheet.
 
 \leaf{Station geometry}{The path and the antenna}
 \side{Receiver location}{\href{https://kk6uc.ucsd.edu/history/}{KK6UC} places its shack on the roof of Atkinson Hall. Confirm which antenna feeds the KiwiSDR and its actual height.}
-The path runs about \vlu{65\,km} at \vlu{250°} true. Terrain near
+The path runs about \vlu{63\,km} at \vlu{250°} true. Terrain near
 Julian and at Iron Mountain blocks the direct ray, even when the
 model uses the high tie as the transmitting point. Diffraction
 and surface waves remain possible. A blocked view alone does
@@ -145,8 +145,453 @@ After the operator clears the station for RF, check the match at
 the radio with the LDG Z-100A as needed. Record forward and
 reflected power. A good match cannot establish radiation efficiency.
 
+\leaf{Terrain profile}{Where the direct path is blocked}
+\side{Public reference}{This 63.03 km profile starts at the Julian town reference and ends at Atkinson Hall. Moving the origin changes local ridge clearance. Use the station copy for site estimates.}
+The line from Julian to Atkinson Hall crosses the Iron Mountain
+ridge near Poway. At that crossing the ground stands roughly
+\vlu{197\,m} above the modeled direct ray. The obstruction
+remains even if we ignore Earth curvature.
+
+\begin{tikzpicture}[x=.157cm,y=.00348cm,every node/.style={font=\sffamily\footnotesize,text=slate}]
+\foreach \v in {0,300,600,900,1200,1500}{
+ \draw[slate,opacity=.22] (0,\v)--(63.031,\v);
+ \node[left] at (0,\v){\v};}
+\foreach \v in {0,10,20,30,40,50,60}{
+ \node[below] at (\v,0){\v};}
+\node[rotate=90] at (-8.6,750){Elevation (m)};
+\node at (32,-247){Distance from Julian (km)};
+\filldraw[fill=slate!14,draw=slate,line width=.7pt,line join=round]
+ (0,0) -- (0.000,1286.9) --
+ (0.325,1276.1) --
+ (0.425,1287.2) --
+ (0.800,1229.0) --
+ (0.825,1229.2) --
+ (0.875,1256.0) --
+ (0.925,1272.8) --
+ (1.050,1275.8) --
+ (1.100,1270.1) --
+ (1.250,1227.0) --
+ (1.525,1204.6) --
+ (2.274,1204.1) --
+ (2.674,1216.6) --
+ (2.799,1212.5) --
+ (3.024,1237.4) --
+ (3.149,1240.8) --
+ (3.299,1231.5) --
+ (3.399,1239.5) --
+ (3.574,1232.0) --
+ (3.799,1199.2) --
+ (3.974,1186.8) --
+ (4.074,1196.3) --
+ (4.324,1191.9) --
+ (4.424,1172.7) --
+ (4.549,1117.6) --
+ (4.649,1103.9) --
+ (4.674,1103.7) --
+ (4.724,1129.6) --
+ (4.824,1160.6) --
+ (4.898,1159.4) --
+ (4.973,1182.5) --
+ (5.048,1185.9) --
+ (5.198,1126.8) --
+ (5.348,1114.2) --
+ (5.548,1018.5) --
+ (5.773,970.2) --
+ (5.873,962.2) --
+ (6.098,986.4) --
+ (6.198,976.9) --
+ (6.423,1004.6) --
+ (6.648,979.0) --
+ (6.873,896.5) --
+ (6.923,904.8) --
+ (6.998,938.5) --
+ (7.173,963.6) --
+ (7.248,962.7) --
+ (7.373,1009.4) --
+ (7.523,1022.2) --
+ (7.548,1019.0) --
+ (7.573,1003.3) --
+ (7.698,911.6) --
+ (7.723,901.6) --
+ (7.798,894.2) --
+ (7.923,830.7) --
+ (8.023,811.9) --
+ (8.098,759.2) --
+ (8.147,709.5) --
+ (8.172,706.8) --
+ (8.297,731.2) --
+ (8.422,717.4) --
+ (8.472,721.2) --
+ (8.547,705.9) --
+ (8.647,752.0) --
+ (8.697,753.5) --
+ (8.847,673.1) --
+ (8.972,652.8) --
+ (9.247,546.0) --
+ (9.272,543.1) --
+ (9.347,561.3) --
+ (9.422,544.8) --
+ (9.497,540.6) --
+ (9.572,504.6) --
+ (9.597,503.2) --
+ (9.672,526.1) --
+ (9.822,555.4) --
+ (10.022,655.1) --
+ (10.147,678.8) --
+ (10.222,710.7) --
+ (10.347,743.6) --
+ (10.522,735.1) --
+ (10.697,799.7) --
+ (10.797,845.0) --
+ (10.847,855.4) --
+ (10.897,848.0) --
+ (11.022,796.2) --
+ (11.072,790.0) --
+ (11.222,820.5) --
+ (11.471,844.5) --
+ (11.596,879.7) --
+ (11.646,884.4) --
+ (11.721,880.2) --
+ (11.871,843.4) --
+ (11.996,854.8) --
+ (12.071,847.3) --
+ (12.171,810.9) --
+ (12.271,762.9) --
+ (12.321,746.9) --
+ (12.396,741.2) --
+ (12.496,745.5) --
+ (12.771,788.8) --
+ (12.896,798.2) --
+ (13.046,824.4) --
+ (13.221,842.9) --
+ (13.396,835.7) --
+ (13.596,812.8) --
+ (13.771,814.3) --
+ (13.846,802.4) --
+ (13.971,769.0) --
+ (14.021,774.4) --
+ (14.196,817.2) --
+ (14.346,827.0) --
+ (14.471,823.1) --
+ (14.670,836.3) --
+ (14.820,831.6) --
+ (15.070,801.7) --
+ (15.170,798.8) --
+ (15.420,804.1) --
+ (15.695,825.0) --
+ (15.770,823.9) --
+ (15.920,785.6) --
+ (16.070,761.6) --
+ (16.320,773.5) --
+ (16.545,799.0) --
+ (16.770,799.0) --
+ (17.145,750.6) --
+ (17.420,741.6) --
+ (17.545,716.3) --
+ (17.620,689.4) --
+ (17.645,689.6) --
+ (17.770,647.1) --
+ (17.895,590.2) --
+ (17.969,564.9) --
+ (18.044,574.7) --
+ (18.119,561.7) --
+ (18.144,573.8) --
+ (18.244,581.5) --
+ (18.394,563.1) --
+ (18.569,615.1) --
+ (18.619,619.3) --
+ (18.719,599.1) --
+ (18.844,589.3) --
+ (18.944,543.7) --
+ (19.094,490.0) --
+ (19.219,509.9) --
+ (19.444,517.0) --
+ (19.594,485.4) --
+ (19.719,472.5) --
+ (20.244,448.7) --
+ (21.718,426.2) --
+ (22.268,435.3) --
+ (22.443,455.8) --
+ (22.593,522.2) --
+ (22.643,523.1) --
+ (22.693,513.4) --
+ (22.793,533.7) --
+ (22.893,567.3) --
+ (22.943,572.9) --
+ (23.118,529.0) --
+ (23.368,519.1) --
+ (23.568,463.1) --
+ (23.593,448.6) --
+ (23.793,479.6) --
+ (23.893,481.6) --
+ (23.993,459.9) --
+ (24.043,458.1) --
+ (24.143,472.8) --
+ (24.268,524.4) --
+ (24.318,534.7) --
+ (24.417,498.3) --
+ (24.542,467.1) --
+ (24.667,461.3) --
+ (24.867,433.3) --
+ (25.092,453.5) --
+ (25.192,448.6) --
+ (25.317,416.5) --
+ (25.467,436.1) --
+ (25.617,413.8) --
+ (25.742,414.7) --
+ (25.842,436.7) --
+ (25.967,446.7) --
+ (26.042,438.4) --
+ (26.842,438.0) --
+ (27.092,474.5) --
+ (27.392,428.3) --
+ (27.592,428.6) --
+ (27.666,440.0) --
+ (27.766,432.0) --
+ (27.866,440.0) --
+ (28.116,424.3) --
+ (28.191,396.2) --
+ (28.241,362.1) --
+ (28.316,329.1) --
+ (28.391,343.0) --
+ (28.441,362.8) --
+ (28.466,360.9) --
+ (28.491,348.6) --
+ (28.516,351.8) --
+ (28.591,389.3) --
+ (28.741,423.2) --
+ (28.866,423.8) --
+ (29.041,441.7) --
+ (29.191,466.7) --
+ (29.316,503.7) --
+ (29.391,511.9) --
+ (29.466,509.3) --
+ (29.616,531.8) --
+ (29.741,569.0) --
+ (29.866,561.5) --
+ (29.991,581.1) --
+ (30.091,571.0) --
+ (30.191,582.4) --
+ (30.466,509.8) --
+ (30.566,491.4) --
+ (30.691,485.6) --
+ (30.965,449.7) --
+ (31.190,433.2) --
+ (31.390,398.6) --
+ (31.465,410.4) --
+ (31.565,390.1) --
+ (31.765,386.6) --
+ (31.815,393.9) --
+ (31.865,416.0) --
+ (32.015,437.1) --
+ (32.165,443.1) --
+ (32.490,440.0) --
+ (32.915,465.1) --
+ (33.015,482.6) --
+ (33.215,562.3) --
+ (33.340,597.5) --
+ (33.490,591.0) --
+ (33.640,601.3) --
+ (33.740,592.3) --
+ (33.865,598.4) --
+ (33.965,575.8) --
+ (34.015,574.4) --
+ (34.189,626.8) --
+ (34.289,628.1) --
+ (34.364,652.5) --
+ (34.539,641.8) --
+ (34.639,657.0) --
+ (34.714,658.8) --
+ (34.989,719.2) --
+ (35.114,778.9) --
+ (35.164,788.2) --
+ (35.214,768.0) --
+ (35.289,722.4) --
+ (35.339,678.3) --
+ (35.364,664.4) --
+ (35.539,619.0) --
+ (35.614,589.3) --
+ (36.014,510.5) --
+ (36.089,518.9) --
+ (36.114,515.1) --
+ (36.214,486.8) --
+ (36.289,474.4) --
+ (36.364,478.3) --
+ (36.439,494.0) --
+ (36.764,435.6) --
+ (36.939,446.5) --
+ (37.039,440.4) --
+ (37.114,456.0) --
+ (37.214,453.5) --
+ (37.339,486.3) --
+ (37.513,508.2) --
+ (37.813,409.0) --
+ (38.163,365.3) --
+ (38.313,290.9) --
+ (38.563,353.9) --
+ (38.763,305.7) --
+ (38.913,289.7) --
+ (39.088,324.9) --
+ (39.188,306.9) --
+ (39.288,319.1) --
+ (39.413,306.8) --
+ (39.463,311.8) --
+ (39.538,292.3) --
+ (39.588,291.2) --
+ (39.838,202.4) --
+ (39.988,182.8) --
+ (40.163,175.4) --
+ (41.487,177.7) --
+ (41.662,170.6) --
+ (41.862,190.7) --
+ (41.962,223.0) --
+ (42.087,218.0) --
+ (42.237,256.2) --
+ (42.312,246.6) --
+ (42.512,195.9) --
+ (42.612,183.5) --
+ (42.887,229.7) --
+ (42.987,263.1) --
+ (43.037,268.0) --
+ (43.112,264.5) --
+ (43.212,233.1) --
+ (43.387,229.0) --
+ (43.462,219.8) --
+ (43.887,217.5) --
+ (44.011,234.0) --
+ (44.111,222.8) --
+ (44.186,230.0) --
+ (44.511,227.0) --
+ (44.561,216.5) --
+ (44.936,207.3) --
+ (45.336,221.1) --
+ (45.561,168.3) --
+ (45.836,147.9) --
+ (46.136,178.9) --
+ (46.261,215.8) --
+ (46.386,204.3) --
+ (46.586,215.8) --
+ (46.661,201.3) --
+ (46.911,215.3) --
+ (47.011,189.3) --
+ (47.061,202.3) --
+ (47.210,215.9) --
+ (47.310,248.9) --
+ (47.460,237.3) --
+ (47.610,235.9) --
+ (47.710,221.0) --
+ (47.860,225.3) --
+ (47.985,249.7) --
+ (48.085,247.8) --
+ (48.185,223.2) --
+ (48.285,231.9) --
+ (48.335,221.7) --
+ (48.410,220.3) --
+ (48.485,236.0) --
+ (48.660,240.5) --
+ (48.760,256.0) --
+ (48.885,235.5) --
+ (49.010,230.0) --
+ (49.360,280.6) --
+ (49.610,281.4) --
+ (49.685,298.1) --
+ (49.935,292.4) --
+ (50.135,275.9) --
+ (50.260,284.9) --
+ (50.410,259.6) --
+ (50.584,203.3) --
+ (50.759,201.2) --
+ (50.909,167.7) --
+ (51.484,148.3) --
+ (54.333,130.6) --
+ (55.383,114.4) --
+ (55.608,123.2) --
+ (55.658,115.8) --
+ (55.783,124.8) --
+ (56.508,123.0) --
+ (56.633,93.4) --
+ (56.683,104.5) --
+ (56.982,112.9) --
+ (57.332,108.7) --
+ (57.557,99.5) --
+ (57.707,72.4) --
+ (57.857,78.0) --
+ (57.982,115.6) --
+ (58.007,116.3) --
+ (58.107,106.2) --
+ (58.182,108.5) --
+ (58.232,89.6) --
+ (58.307,95.8) --
+ (58.482,87.6) --
+ (58.682,94.5) --
+ (58.957,88.2) --
+ (59.107,96.0) --
+ (59.382,91.9) --
+ (59.707,63.3) --
+ (60.057,49.9) --
+ (60.206,51.9) --
+ (60.481,29.5) --
+ (60.681,22.9) --
+ (60.806,29.2) --
+ (60.906,87.3) --
+ (60.956,108.1) --
+ (61.006,98.7) --
+ (61.081,66.7) --
+ (61.106,64.6) --
+ (61.181,92.9) --
+ (61.281,108.0) --
+ (61.331,106.7) --
+ (61.581,46.0) --
+ (61.681,91.2) --
+ (61.831,91.8) --
+ (61.931,104.1) --
+ (62.256,103.2) --
+ (62.331,82.5) --
+ (62.431,97.9) --
+ (62.531,99.1) --
+ (62.581,93.9) --
+ (62.631,73.1) --
+ (62.731,100.9) --
+ (63.031,107.1) -- (63.031,0) -- cycle;
+\draw[wine,line width=1.15pt,dash pattern=on 4pt off 2pt] plot coordinates {(0.000,1294.5) (2.499,1239.7) (5.023,1185.1) (7.548,1131.2) (10.072,1078.1) (12.596,1025.8) (15.120,974.2) (17.645,923.4) (20.169,873.3) (22.668,824.4) (25.192,775.8) (27.716,727.9) (30.241,680.8) (32.765,634.5) (35.289,588.9) (37.813,544.0) (40.338,499.9) (42.837,457.0) (45.361,414.4) (47.885,372.5) (50.410,331.4) (52.934,291.0) (55.458,251.4) (57.982,212.6) (60.506,174.4) (63.031,137.1)};
+\draw[wine,line width=1.3pt] (1.050,1275.8)--(1.050,1271.4);
+\fill[wine] (1.050,1275.8) circle (1.5pt);
+\draw[wine,thin] (1.050,1275.8)--(2,1480) node[above,text=wine,font=\sffamily\bfseries\small]{A};
+\draw[wine,line width=1.3pt] (3.399,1239.5)--(3.399,1220.1);
+\fill[wine] (3.399,1239.5) circle (1.5pt);
+\draw[wine,thin] (3.399,1239.5)--(9,1390) node[above,text=wine,font=\sffamily\bfseries\small]{B};
+\draw[wine,line width=1.3pt] (35.164,788.2)--(35.164,591.1);
+\fill[wine] (35.164,788.2) circle (1.5pt);
+\draw[wine,thin] (35.164,788.2)--(40,1030) node[above,text=wine,font=\sffamily\bfseries\small]{C};
+\node[above left] at (63.031,175){UCSD};
+\end{tikzpicture}
+\captionline{The dashed line shows the direct ray above sea level.
+The vertical scale exaggerates relief. The letters identify the
+sampled crossings below.}
+
+\side{Geometry}{Julian high tie at 25 ft. UCSD receive height assumed at 30 m above ground. The effective Earth radius is four thirds of the physical radius. Buildings and foliage are omitted.}
+{\tbl
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llrrrr@{}}
+\toprule
+& Crossing & Range & Ground & Ray & Excess\\
+& & km & m & m & ft\\
+\midrule
+A & Julian ridge & 1.05 & 1276 & 1271 & 14\\
+B & Western ridge & 3.40 & 1239 & 1220 & 63\\
+C & Iron Mountain & 35.16 & 788 & 591 & 647\\
+\bottomrule
+\end{tabular*}\par}
+\captionline{Excess is the height of the terrain above the ray at each
+crossing. Values are rounded after subtraction.}
+\subsection{What the profile can tell us}
+\side{Elevation sources}{\href{https://github.com/tilezen/joerd/blob/master/docs/formats.md}{Mapzen Skadi} terrain sampled at about 25 m intervals. Near-zero clearances depend on the terrain grid and antenna positions.}
+Changing the wire angle cannot clear the ridge. A received
+frame could still arrive by diffraction, surface wave or high-angle
+skywave. Use the paired recordings to investigate short skip.
+Do not assign a propagation mode from the profile alone.
+
 \leaf{Planning estimates}{When to expect a signal}
-\side{Why so steep?}{For a 65 km path and a virtual reflection height of 200–300 km, the launch angle is about 81–84°. This is near vertical incidence skywave (NVIS).}
+\side{Why so steep?}{For a 63 km path and a virtual reflection height of 200–300 km, the launch angle is about 81–84°. This is near vertical incidence skywave (NVIS).}
 On \band{40}, the sloper radiates close to its modeled peak
 toward UCSD. On \band{80}, the same wire has about
 \vlu{8.5\,dB} less gain at \vlu{83°}. The lower frequency may still reach
@@ -225,6 +670,94 @@ low-sunspot case at noon on \band{40} gives a median near
 \vlu{+18\,dB}, yet the lower decile reaches \vlu{0\,dB}. Judge
 reception by recovered bytes, even when the forecast looks strong.
 
+\leaf{December forecasts}{Hourly signal-to-noise ratios}
+\side{Reading the curves}{Each line connects hourly December medians for one assumed sunspot number (SSN). Both time axes use PST.}
+At midday, \band{40} offers the strongest signal relative to noise
+in all three scenarios. By \vlu{18:00} the \band{40} estimates
+diverge sharply. The \band{80} estimates stay within about
+\vlu{2.4\,dB} of each other at that hour.
+
+\newcommand{\snrkey}[2]{\tikz[baseline=.55ex]\draw[#1,line width=1.2pt] (0,.25)--(.88,.25);\enspace #2}
+\tikzset{low/.style={slate,solid},middle/.style={wine,dash pattern=on 4pt off 2pt},
+ high/.style={ink,dash pattern=on .75pt off 2.5pt,line cap=round}}
+{\sffamily\small\snrkey{low}{SSN 25}\hfill\snrkey{middle}{SSN 75}\hfill\snrkey{high}{SSN 125}\par}
+\newcommand{\houraxes}{%
+\foreach \v in {-20,-10,0,10,20}{
+ \draw[slate,opacity=.22] (0,\v)--(23,\v);
+ \node[left] at (0,\v){\v};}
+\draw[slate,opacity=.55] (0,0)--(23,0);
+\foreach \v in {0,3,6,9,12,15,18,21,23}{
+ \node[below] at (\v,-25){\ifnum\v<10 0\fi\v};}
+\node[rotate=90] at (-2.5,0){SNR (dB)};}
+\tagline{40 m\enspace / \enspace 7.10 MHz}\par
+\begin{tikzpicture}[x=.438cm,y=.073cm,every node/.style={font=\sffamily\footnotesize,text=slate}]
+\houraxes
+\draw[low,line width=1.15pt] plot coordinates {(0,-19.23) (1,-17.63) (2,-17.24) (3,-19.23) (4,-22.67) (5,-23.08) (6,-16.52) (7,-4.78) (8,5.54) (9,21.11) (10,19.71) (11,18.51) (12,17.83) (13,17.60) (14,17.89) (15,9.86) (16,-0.06) (17,-8.60) (18,-16.48) (19,-21.09) (20,-21.72) (21,-21.07) (22,-21.09) (23,-20.75)};
+\draw[middle,line width=1.15pt] plot coordinates {(0,-16.35) (1,-14.90) (2,-14.36) (3,-16.32) (4,-19.94) (5,-19.82) (6,-11.24) (7,4.01) (8,21.38) (9,19.86) (10,18.09) (11,16.56) (12,15.63) (13,15.27) (14,15.63) (15,16.48) (16,17.73) (17,10.96) (18,-0.71) (19,-6.72) (20,-10.76) (21,-13.65) (22,-16.12) (23,-17.17)};
+\draw[high,line width=1.15pt] plot coordinates {(0,-13.64) (1,-12.37) (2,-11.69) (3,-13.63) (4,-17.34) (5,-16.70) (6,-6.38) (7,21.03) (8,20.48) (9,18.61) (10,16.48) (11,14.56) (12,13.34) (13,12.87) (14,13.27) (15,14.42) (16,16.00) (17,17.76) (18,19.46) (19,9.07) (20,-0.74) (21,-6.90) (22,-11.48) (23,-13.79)};
+\end{tikzpicture}
+
+\side{Model inputs}{10 W at the transmitter, 3 dB matching and feed loss, 0 dBi receiver, residential noise in 500 Hz. Both panels use the same vertical scale.}
+\tagline{80 m\enspace / \enspace 3.55 MHz}\par
+\begin{tikzpicture}[x=.438cm,y=.073cm,every node/.style={font=\sffamily\footnotesize,text=slate}]
+\houraxes
+\draw[low,line width=1.15pt] plot coordinates {(0,8.78) (1,9.24) (2,9.38) (3,9.18) (4,-6.18) (5,-7.54) (6,10.09) (7,11.12) (8,9.14) (9,5.21) (10,0.50) (11,-3.83) (12,-6.71) (13,-7.30) (14,-5.44) (15,-1.86) (16,2.43) (17,6.41) (18,9.48) (19,-3.11) (20,-3.82) (21,-0.99) (22,-0.82) (23,-0.17)};
+\draw[middle,line width=1.15pt] plot coordinates {(0,8.08) (1,8.43) (2,8.49) (3,8.27) (4,8.06) (5,8.44) (6,9.31) (7,10.36) (8,7.63) (9,2.29) (10,-4.25) (11,-10.89) (12,-15.29) (13,-15.89) (14,-13.58) (15,-7.93) (16,-1.53) (17,4.08) (18,8.32) (19,9.08) (20,8.37) (21,7.96) (22,7.68) (23,7.74)};
+\draw[high,line width=1.15pt] plot coordinates {(0,7.38) (1,7.60) (2,7.58) (3,7.33) (4,7.15) (5,7.59) (6,8.51) (7,9.59) (8,6.12) (9,-0.74) (10,-9.75) (11,-17.58) (12,-13.10) (13,-13.67) (14,-23.91) (15,-15.07) (16,-5.81) (17,1.65) (18,7.15) (19,8.30) (20,7.72) (21,7.39) (22,7.14) (23,7.15)};
+\end{tikzpicture}
+\captionline{Local hour (PST). Zero dB means equal signal and noise power
+in the selected bandwidth. Linkwise acceptance requires an exact frame.}
+
+\side{At 5 W}{Subtract about 3 dB from every estimate if other conditions remain unchanged. Retain actual measured power in the log.}
+For a second \band{80} observation, try the morning window near
+\vlu{07:00}. Record the actual noise floor and \fo{} before deciding
+which band to use. A deep fade may obscure an otherwise
+promising signal.
+
+\leaf{Hourly reference}{December SNR by hour}
+\side{Table key}{All six columns give modeled median SNR in dB, rounded to one decimal place. Column headings give assumed sunspot numbers. The sign indicates whether signal power exceeds noise power.}
+Use the local start hour to select a row. Record the UTC date and
+time independently on the field sheet. At \vlu{16:00} PST the UTC
+date advances to the following day.
+
+{\tbl
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
+\toprule
+& \multicolumn{3}{c}{40 m\enspace ·\enspace SSN} & \multicolumn{3}{c}{80 m\enspace ·\enspace SSN}\\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+PST & 25 & 75 & 125 & 25 & 75 & 125\\
+\midrule
+00:00 & −19.2 & −16.4 & −13.6 & +8.8 & +8.1 & +7.4\\
+01:00 & −17.6 & −14.9 & −12.4 & +9.2 & +8.4 & +7.6\\
+02:00 & −17.2 & −14.4 & −11.7 & +9.4 & +8.5 & +7.6\\
+03:00 & −19.2 & −16.3 & −13.6 & +9.2 & +8.3 & +7.3\\
+04:00 & −22.7 & −19.9 & −17.3 & −6.2 & +8.1 & +7.2\\
+05:00 & −23.1 & −19.8 & −16.7 & −7.5 & +8.4 & +7.6\\\addlinespace[4pt]
+06:00 & −16.5 & −11.2 & −6.4 & +10.1 & +9.3 & +8.5\\
+07:00 & −4.8 & +4.0 & +21.0 & +11.1 & +10.4 & +9.6\\
+08:00 & +5.5 & +21.4 & +20.5 & +9.1 & +7.6 & +6.1\\
+09:00 & +21.1 & +19.9 & +18.6 & +5.2 & +2.3 & −0.7\\
+10:00 & +19.7 & +18.1 & +16.5 & +0.5 & −4.3 & −9.8\\
+11:00 & +18.5 & +16.6 & +14.6 & −3.8 & −10.9 & −17.6\\\addlinespace[4pt]
+12:00 & +17.8 & +15.6 & +13.3 & −6.7 & −15.3 & −13.1\\
+13:00 & +17.6 & +15.3 & +12.9 & −7.3 & −15.9 & −13.7\\
+14:00 & +17.9 & +15.6 & +13.3 & −5.4 & −13.6 & −23.9\\
+15:00 & +9.9 & +16.5 & +14.4 & −1.9 & −7.9 & −15.1\\
+16:00 & −0.1 & +17.7 & +16.0 & +2.4 & −1.5 & −5.8\\
+17:00 & −8.6 & +11.0 & +17.8 & +6.4 & +4.1 & +1.7\\\addlinespace[4pt]
+18:00 & −16.5 & −0.7 & +19.5 & +9.5 & +8.3 & +7.2\\
+19:00 & −21.1 & −6.7 & +9.1 & −3.1 & +9.1 & +8.3\\
+20:00 & −21.7 & −10.8 & −0.7 & −3.8 & +8.4 & +7.7\\
+21:00 & −21.1 & −13.7 & −6.9 & −1.0 & +8.0 & +7.4\\
+22:00 & −21.1 & −16.1 & −11.5 & −0.8 & +7.7 & +7.1\\
+23:00 & −20.8 & −17.2 & −13.8 & −0.2 & +7.7 & +7.2\\
+\bottomrule
+\end{tabular*}\par}
+\side{Interpretation}{The difference between columns measures sensitivity to solar activity. Each scenario also has day-to-day variability.}
+\captionline{Source data come from the December ITURHFProp run with
+NEC-2 transmit gain at 83°. The calculation holds gain fixed even
+when the predicted dominant mode shifts to another elevation.}
+
 \leaf{Sampling design}{Choose comparable windows}
 \side{Local time}{In December, add eight hours to Pacific standard time. At 16:00 PST the UTC date advances by one day.}
 On two days, listen for five minutes per band in each available
@@ -262,7 +795,7 @@ operator’s choice.
 \toprule
 Receiver & Role & Approximate range\\
 \midrule
-\href{https://kiwisdr.kk6uc.org/}{KK6UC, La Jolla} & Primary observation & 65 km\\
+\href{https://kiwisdr.kk6uc.org/}{KK6UC, La Jolla} & Primary observation & 63 km\\
 \href{http://kiwisdr.ka9q.net:8073}{R01, San Diego} & Nearby comparison & 60 km\\
 \href{http://kiwisdr.kfsdr.com:8073}{R02, KFS Omni} & Distant comparison & 713 km\\
 \bottomrule

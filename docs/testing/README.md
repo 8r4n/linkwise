@@ -1,8 +1,12 @@
 # Linkwise test documents
 
 [Julian to La Jolla · HF field test plan](julian-ucsd.pdf) includes the
-Tree A antenna layout, modeled elevation patterns, operator checklist
-and a printable receiver worksheet. The [standalone source](julian-ucsd.tex)
+Tree A antenna layout, a public terrain profile on page 3, the modeled
+radiation pattern on page 4 and December SNR plots and hourly values on
+pages 5–6. The operator checklist starts on page 8. Print page 11 for
+each receiver and band block. The terrain and SNR estimates use the
+Julian town reference and Atkinson Hall. Keep site-specific copies local.
+The [standalone source](julian-ucsd.tex)
 includes the plotted data and drawings. See the [field procedure](julian-ucsd.md)
 for the evidence schema and the [model guide](../../tools/nvis.md) for
 the numerical assumptions.
