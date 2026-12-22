@@ -124,3 +124,7 @@ map, because PDF graphic inclusion drops source annotations. PNG previews cannot
 contain clickable PDF annotations. Recheck candidate HTTP access with
 `python3 tools/check-kiwisdr-candidates.py`; results overwrite the dated
 `data/kiwisdr-access-check.json` report and do not open audio streams.
+
+The [ten-minute WWVB check](../../lab-notes/2026-12-22-ucsd.md#ten-minutes-of-wwvb-at-kk6uc)
+followed the PDF cutoff. See the [offline decoder](../../tools/wwvb/README.md)
+for input requirements and timing limits.
