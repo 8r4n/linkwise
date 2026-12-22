@@ -6,11 +6,37 @@ Can the [UCSD KK6UC KiwiSDR](https://kiwisdr.kk6uc.org/) recover a known
 native BW500 frame from the Julian IC-7200? If it misses, can we distinguish
 a short-path propagation gap from a station, receiver or decoder problem?
 
-Start with a **40 m midday receive survey** and an **80 m late-afternoon
-comparison**. Choose the first RF window from the survey. This is a small
-extension of [LW-MODEM-KIWI-001](../../rust/docs/kiwisdr-test-plan.md).
-It does not authorize a transmission, reserve a receiver or change the
-registered K2 campaign.
+Use the [field plan](julian-ucsd.pdf) and [editable source](julian-ucsd.tex).
+Start with the **40 m midday window** if background levels, regional foF2
+and the operator checks support a trial. This extension of
+[LW-MODEM-KIWI-001](../../rust/docs/kiwisdr-test-plan.md) does not authorize a
+transmission, reserve a receiver or change the registered K2 campaign.
+
+## First receive survey
+
+At 20:26–20:28 PST on 21 December 2026 (04:26–04:28 UTC on 22 December),
+the KK6UC browser meter reported the following levels in a 500 Hz USB
+passband. The [six-block summary](data/kk6uc-noise-2026-12-22.csv) and
+[lab record](../../lab-notes/2026-12-22-ucsd.md#kk6uc-evening-noise-survey)
+give the comparison frequencies and quality checks.
+
+| RF center | Valid readings | P10 (dBm) | Median (dBm) | P90 (dBm) |
+|---|---:|---:|---:|---:|
+| 7.100 MHz | 150 | −96.62 | −94.90 | −92.60 |
+| 3.550 MHz | 150 | −88.91 | −85.85 | −83.00 |
+
+The 7.098 MHz median was 3.7 dB above 7.100 MHz. The 7.102 MHz
+median differed by only 0.05 dB. The receiver sampled these channels
+sequentially. Recheck for changing conditions and local activity.
+No Linkwise burst was sent. Keep the modeled SNR curves unchanged.
+
+**Hourly follow-up, 40 m only.** The station is scheduled for 24 hourly
+attempts from 05:26 UTC on 22 December through 04:26 UTC on 23 December.
+Each visit checks availability, then samples 7.100 MHz for 30 seconds
+and 7.102 and 7.098 MHz for 15 seconds each. Allow five seconds to
+settle after each tuning. Use USB cuts of 1250–1750 Hz with the dial
+1500 Hz below each RF center. Release the slot and flag gaps or failed
+attempts. The 80 m comparison below is a possible later attended trial.
 
 ## Where skip is plausible
 
@@ -30,17 +56,16 @@ F2 critical frequency. Use the [foF2 map](https://prop.kc2g.com/fof2/)
 near 33° N, 116.9° W, rather than the [3,000 km MUF](https://prop.kc2g.com/about/).
 See the [calculation and evening snapshot](../../lab-notes/2026-12-22-ucsd.md).
 
-On two or more days, sample each window for five minutes with permission.
+For later attended trials, listen for five minutes per selected channel on two days.
 Record UTC, map time, nearby sounder coverage, noise, interference and
-whether ordinary traffic is audible. Sample both bands in both windows
-where available. A signal from a known nearby station is a better local
+whether ordinary traffic is audible. Compare bands only in separately approved windows. A signal from a known nearby station is a better local
 check than distant traffic alone.
 
 | December window in Julian | First choice | Decision before an attended test |
 |---|---|---|
-| 11 am–1 pm PST (19–21 UTC) | 40 m | Prefer when regional foF2 is comfortably above the occupied RF frequencies near 7 MHz. If low, check 80 m. |
-| 3–5 pm PST (23–01 UTC, crossing UTC midnight) | 80 m | Look for declining absorption while foF2 still supports the actual channel near 3.5–3.6 MHz. Check noise and match. |
-| After dark | Receive comparison | Recheck foF2. If both bands look poor, defer RF. Keep 20 m for a separate distant-path experiment. |
+| 10 am–1 pm PST (18–21 UTC) | 40 m | Prefer when regional foF2 is comfortably above the occupied RF frequencies near 7 MHz. If low, check 80 m. |
+| 4–6 pm PST (00–02 UTC next day) | 80 m | Look for declining absorption while foF2 still supports the actual channel near 3.5–3.6 MHz. Check noise and match. |
+| 6–8 am PST (14–16 UTC) | 80 m | Recheck foF2 and noise. If both bands look poor, defer RF. |
 
 Use fresh data before and after each block. Mark stale, poorly sampled or
 borderline estimates uncertain. The model omits magnetic splitting, other
@@ -111,7 +136,7 @@ change one at a time and repeat the baseline in comparable conditions.
    each under 20 seconds, with at least two seconds of quiet between them.
    Keep the same recording margins. Repeat on a second day. Where both
    bands qualify, test both in the same window and reverse order on day two.
-   Record UCSD, [R01 San Diego](http://kiwisdr.ka9q.net:8073) (60 km)
+   Record UCSD, [R01 San Diego](data/kiwisdr-candidates.csv) (60 km, access unconfirmed)
    and [R02 KFS Omni](http://kiwisdr.kfsdr.com:8073) (713 km) simultaneously
    with separate permissions. Verify independent feeds. Log missing controls
    and leave weaker comparisons inconclusive. Use distinct source frames

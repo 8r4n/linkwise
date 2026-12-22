@@ -3,8 +3,10 @@
 [Julian to La Jolla · HF field test plan](julian-ucsd.pdf) includes the
 Tree A antenna layout, a public terrain profile on page 3, the modeled
 radiation pattern on page 4 and December SNR plots and hourly values on
-pages 5–6. The operator checklist starts on page 8. Print page 11 for
-each receiver and band block. The terrain and SNR estimates use the
+pages 5–6. Page 7 gives the [six initial KK6UC measurements](data/kk6uc-noise-2026-12-22.csv).
+Page 8 separates the hourly 40 m survey from future attended trials.
+Use the interactive checklist on page 9. Save a fresh copy of page 12
+for each receiver and band block. The terrain and SNR estimates use the
 Julian town reference and Atkinson Hall. Keep site-specific copies local.
 The [standalone source](julian-ucsd.tex)
 includes the plotted data and drawings. See the [field procedure](julian-ucsd.md)
@@ -12,9 +14,9 @@ for the evidence schema and the [model guide](../../tools/nvis.md) for
 the numerical assumptions.
 
 Build from this directory with a current full TeX Live installation.
-LuaLaTeX uses Libertinus Serif and Fira Sans, with Fira Mono as a fallback
-when the Fira Code OpenType file is unavailable. Compile twice to place
-the margin notes and resolve the page count.
+The A4 source uses Latin Modern, TikZ and hyperref forms. Compile twice
+to resolve the field guide links and page count. Use a PDF viewer with
+AcroForm support to save the checklist and burst records.
 
 ```sh
 lualatex -halt-on-error julian-ucsd.tex
