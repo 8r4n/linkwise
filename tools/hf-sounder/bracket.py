@@ -1,4 +1,4 @@
-"""One continuous, receive-only WWV bracket on the public KK6UC web interface."""
+"""One continuous, receive-only WWV or WWVB bracket on the public KK6UC web interface."""
 import base64
 from datetime import timezone
 import json
@@ -70,26 +70,46 @@ def windows(onset):
     return pre, post
 
 
-def observe(browser, onset, center, retain=False, coded=False, control_mhz=None):
+def observe(browser, onset, center, retain=False, coded=False, control_mhz=None, *, wwvb=False):
     """Return clock and packet evidence and, only on opt-in, the central PCM."""
-    pre, post = windows(onset)
+    if wwvb:
+        import wwvb_time
+        pre, post = wwvb_time.windows(onset)
+        check(not coded and control_mhz is None, "mixed timing references")
+    else:
+        pre, post = windows(onset)
     check(control_mhz is None or (coded and control_mhz in (10, 15)),
           "only 10 or 15 MHz WWV controls are supported")
     check(not (coded and retain), "time code probe is metadata only")
     dial = (control_mhz or 10) * 1000000 - 1000 if coded else WWV
+    if wwvb:
+        dial = wwvb_time.DIAL
     guard = 60 if coded else 0
     started = time.monotonic()
     epoch = time.time()
     trace = dict(onset=onset, center_hz=center, packets=[], levels=[], clocks=[])
     if coded:
         trace.update(code=[], reference_hz=dial, extra_clocks=[])
+    if wwvb:
+        trace.update(code=[], reference_hz=dial, timing="WWVB", clock_failures=[])
     audio = bytearray()
+
+    def record_clock():
+        for attempt in range(3):
+            try:
+                trace["clocks"].append(clock_sample())
+                return
+            except (ValueError, OSError) as error:
+                if not wwvb or attempt == 2:
+                    raise
+                trace["clock_failures"].append(str(error))
+                time.sleep(0.4)
 
     def until(target):
         while True:
             now = time.time()
             check(abs(now - epoch - (time.monotonic() - started)) < .025, "host clock step")
-            check(now < post + guard + 25, "visit deadline")
+            check(now < post + (75 if wwvb else guard + 25), "visit deadline")
             out = browser.js("""
                 const r=window.lwSession;
                 return [r.fault || r.socket!==ws_snd || r.socket.readyState!==1,
@@ -97,8 +117,10 @@ def observe(browser, onset, center, retain=False, coded=False, control_mhz=None)
             check(not out[0], "socket, format or settings changed")
             trace["packets"].extend(out[1])
             trace["levels"].extend(out[2])
-            if coded:
+            if coded or wwvb:
                 trace["code"].extend(out[4])
+            if wwvb and now * 1000 - trace["clocks"][-1]["utc_ms"] >= 60000:
+                record_clock()
             for block in out[3]:
                 audio.extend(base64.b64decode(block, validate=True))
             delay = target - time.time()
@@ -124,18 +146,21 @@ def observe(browser, onset, center, retain=False, coded=False, control_mhz=None)
     tune(dial)
     browser.js("toggle_or_set_compression(toggle_e.SET,0);manGain=50;toggle_or_set_agc(0);return true;")
     time.sleep(5)
-    trace["clocks"].append(clock_sample())
+    record_clock()
     check(time.time() <= pre - guard - 3, "late start")
     script = Path(__file__).with_name("bracket.js").read_text()
+    script = "const wwvbTime=" + json.dumps(wwvb) + ";\n" + script
     script = "const timeCode=" + json.dumps(coded) + ";\n" + script
     browser.js("const retainPcm=" + json.dumps(retain) + ";\n" + script + "\nreturn true;")
-    until(pre + 13)
+    until(pre + (64 if wwvb else 13))
     if control_mhz is not None:
-        trace["clocks"].append(clock_sample())
+        record_clock()
         trace["reference_only"] = True
         return trace, audio
     # Release the channel early if there is no usable first time reference.
-    if coded:
+    if wwvb:
+        wwvb_time.word(trace, "before", pre)
+    elif coded:
         trace["extra_clocks"].append(clock_sample())
     else:
         marker(trace["packets"], [r[1:] for r in trace["levels"]], pre, trace["clocks"][0])
@@ -150,8 +175,8 @@ def observe(browser, onset, center, retain=False, coded=False, control_mhz=None)
     browser.js("window.lwSession.phase='after';return true;")
     if coded:
         trace["extra_clocks"].append(clock_sample())
-    until(post + guard + 13)
-    trace["clocks"].append(clock_sample())
+    until(post + (65 if wwvb else guard + 13))
+    record_clock()
     check(len(audio) == (BLOCKS * 1024 if retain else 0), "incomplete PCM")
     return trace, audio
 
@@ -173,20 +198,8 @@ def marker(rows, bins, minute, clock):
                 delay_ms=round(mark["apparent_delay_ms"] + clock["offset_ms"], 3))
 
 
-def calibrate(trace, *, coded=False):
-    """Map stream samples to WWV epochs. No absolute path bound is inferred."""
-    pre, post = windows(trace["onset"])
-    guard = 60 if coded else 0
-    dial = WWV - 1000 if coded else WWV
-    check(trace.get("reference_hz", WWV) == dial, "wrong reference profile")
-    clocks = trace["clocks"]
-    check(len(clocks) == 2, "need two Starlink checks")
-    for c in clocks:
-        check(c["peer"] == PEER and c["stratum"] == 1 and abs(c["offset_ms"]) <= 10
-              and 0 <= c["delay_ms"] <= 25, "clock quality")
-    c0, c1 = clocks
-    check(abs((c1["utc_ms"] - c0["utc_ms"]) -
-              (c1["monotonic_ms"] - c0["monotonic_ms"])) < 25, "host clock step")
+def check_packets(trace, dial):
+    """Validate the continuous socket independently of reference decoding."""
     rows = trace["packets"]
     phases = []
     residuals = []
@@ -214,12 +227,30 @@ def calibrate(trace, *, coded=False):
     check(retunes == [(2, trace["center_hz"] - 1500), (4, dial)], "unconfirmed retune")
     clock_range = max(residuals) - min(residuals)
     check(clock_range < 25, "browser clock step")
+    target = [r for r in rows if r[6] == "target"]
+    check(len(target) >= BLOCKS, "short target")
+    return rows, target, clock_range
+
+
+def calibrate(trace, *, coded=False):
+    """Map stream samples to WWV epochs. No absolute path bound is inferred."""
+    pre, post = windows(trace["onset"])
+    guard = 60 if coded else 0
+    dial = WWV - 1000 if coded else WWV
+    check(trace.get("reference_hz", WWV) == dial, "wrong reference profile")
+    clocks = trace["clocks"]
+    check(len(clocks) == 2, "need two Starlink checks")
+    for c in clocks:
+        check(c["peer"] == PEER and c["stratum"] == 1 and abs(c["offset_ms"]) <= 10
+              and 0 <= c["delay_ms"] <= 25, "clock quality")
+    c0, c1 = clocks
+    check(abs((c1["utc_ms"] - c0["utc_ms"]) -
+              (c1["monotonic_ms"] - c0["monotonic_ms"])) < 25, "host clock step")
+    rows, target, clock_range = check_packets(trace, dial)
     check(c0["utc_ms"] - 2 <= rows[0][1] <= (pre - 2) * 1000 and
           (post + 11) * 1000 <= rows[-1][1] <= c1["utc_ms"] + 2 and
           c0["utc_ms"] >= (pre - guard - 51) * 1000 and c1["utc_ms"] <= (post + guard + 25) * 1000,
           "invalid arrival timeline")
-    target = [r for r in rows if r[6] == "target"]
-    check(len(target) >= BLOCKS, "short target")
     marks = []
     for phase, minute, clock in zip(("before", "after"), (pre, post), clocks):
         group = [r for r in rows if r[6] == phase]
@@ -244,22 +275,26 @@ def calibrate(trace, *, coded=False):
                 absolute_timing_verified=False)
 
 
-def acquire(onset, center):
+def acquire(onset, center, *, wwvb=False):
     """One authorized attempt in the single-threaded listener process."""
     import signal
     import kiwi_browser
 
     def expire(*_):
-        raise TimeoutError("WWV session deadline")
+        raise TimeoutError("reference session deadline")
 
-    pre, post = windows(onset)
-    check(pre - 50 <= time.time() <= pre - 47, "outside WWV launch window")
+    if wwvb:
+        import wwvb_time
+        pre, post = wwvb_time.windows(onset)
+    else:
+        pre, post = windows(onset)
+    check(pre - 50 <= time.time() <= pre - 47, "outside reference launch window")
     old = signal.signal(signal.SIGALRM, expire)
     try:
-        signal.setitimer(signal.ITIMER_REAL, post + 20 - time.time())
+        signal.setitimer(signal.ITIMER_REAL, post + (75 if wwvb else 20) - time.time())
         with kiwi_browser.browser() as session:
             check(kiwi_browser.available(session), "no free KK6UC channel")
-            return observe(session, onset, center, retain=True)
+            return observe(session, onset, center, retain=True, wwvb=wwvb)
     finally:
         signal.setitimer(signal.ITIMER_REAL, 0)
         signal.signal(signal.SIGALRM, old)

@@ -146,9 +146,10 @@ continuity and release. A file digest alone cannot establish those facts.
 
 ### Optional receiver acquisition
 
-For **UCSD** the listener automatically runs [paired WWV calibration](qualification.md#automatic-wwv-calibration-at-ucsd)
-for every eligible sounding. Reserve the entire session, including both
-WWV visits. A separate agreement must cover automated browser operation,
+For **UCSD** select the [WWVB profile](wwvb.md) for Julian soundings.
+The [WWV profile](qualification.md#automatic-wwv-calibration-at-ucsd)
+remains available for explicit comparison. Reserve the entire session,
+including both time words. A separate agreement must cover automated browser operation,
 both frequencies and retention. The listener refuses a generic KiwiClient
 profile for this host. No RF command is issued.
 

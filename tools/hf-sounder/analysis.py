@@ -44,7 +44,7 @@ def pcm(samples):
     return out.getvalue()
 
 
-def read_audio(data, reference=False):
+def read_audio(data, reference=False, *, headroom=False):
     with warnings.catch_warnings():
         warnings.simplefilter("error", wavfile.WavFileWarning)
         rate, raw = wavfile.read(io.BytesIO(data))
@@ -59,6 +59,11 @@ def read_audio(data, reference=False):
         x /= 32768
     if not np.isfinite(x).all() or np.max(np.abs(x)) >= 32767 / 32768:
         raise ValueError("nonfinite or full-scale audio")
+    if headroom:
+        # Reserve one bit on a derived copy, only after validating the raw input.
+        if reference or rate != 12000 or raw.dtype != np.int16:
+            raise ValueError("expected 12 kHz PCM16 WWVB visit")
+        x *= 0.5
     if rate != RATE:
         x = signal.resample_poly(x, RATE // rate, 1)
         if np.max(np.abs(x)) >= 1:
@@ -175,8 +180,8 @@ def estimate(y, start, length, attributable):
     return dict(result, snr_db=10 * math.log10((total - noise) / noise), reason="estimated")
 
 
-def analyze(binary, ref, oracle, audio, offset_ms):
-    rate, x = read_audio(audio)
+def analyze(binary, ref, oracle, audio, offset_ms, *, headroom=False):
+    rate, x = read_audio(audio, headroom=headroom)
     _, template = read_audio(ref, reference=True)
     if len(template) != oracle["samples"] or digest(ref) != oracle["sha256"]:
         raise ValueError("reference mismatch")
@@ -203,5 +208,5 @@ def analyze(binary, ref, oracle, audio, offset_ms):
     snr = estimate(y, t, len(reference), detected or exact)
     return dict(outcome="exact" if exact else "detected_only" if detected else "miss",
                 decoder=report, frame_checks=decisions, detection=detection, signal=snr,
-                original_rate=rate, derived_sha256=digest(derived),
+                original_rate=rate, input_gain=0.5 if headroom else 1.0, derived_sha256=digest(derived),
                 derived_start_48k=start - RATE, profile=PROFILE)

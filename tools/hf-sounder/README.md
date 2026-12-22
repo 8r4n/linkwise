@@ -2,8 +2,8 @@
 
 See the [campaign guide](campaign.md) for the synthetic demonstration,
 receiver scheduling, evidence formats, band ranking and scoring commands.
-The separate field listener runs [paired WWV checks](qualification.md#automatic-wwv-calibration-at-ucsd)
-for authorized UCSD visits. The [UTC comparison](qualification.md#absolute-utc-comparison-at-ucsd)
+For Julian to UCSD, use the [WWVB timing profile](wwvb.md) before and
+after each authorized receiver visit. The [UTC comparison](qualification.md#absolute-utc-comparison-at-ucsd)
 uses longer WWV windows to check the broadcast date and minute. The
 passive watcher never opens a receiver.
 
