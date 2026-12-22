@@ -9,8 +9,9 @@ Pages 8–9 show the interim 40 m readings and revised predictions through
 and the [first hourly repeat](data/kk6uc-20m-hourly-20261222T1637Z.csv).
 Pages 11–12 compare the WWV time code with Julian’s Starlink clock,
 explain the conditional timing range and list both rejected controls.
-Use pages 13–16 to plan, clear, run and score an attended trial.
-Save a fresh copy of the worksheet on page 17 for each receiver and band block.
+Pages 13–14 cover WWVB as the primary reference, the 40 m timing visit
+and the decision to defer RF. Use pages 15–18 to plan, clear, run and
+score an attended trial. Save a fresh copy of the worksheet on page 19 for each receiver and band block.
 The terrain and SNR estimates use the Julian town reference and Atkinson Hall. Keep site-specific copies local.
 The [standalone source](julian-ucsd.tex)
 includes the plotted data and drawings. See the [field procedure](julian-ucsd.md)
@@ -126,5 +127,5 @@ contain clickable PDF annotations. Recheck candidate HTTP access with
 `data/kiwisdr-access-check.json` report and do not open audio streams.
 
 The [ten-minute WWVB check](../../lab-notes/2026-12-22-ucsd.md#ten-minutes-of-wwvb-at-kk6uc)
-followed the PDF cutoff. See the [offline decoder](../../tools/wwvb/README.md)
+is now in interim 3.5. See the [offline decoder](../../tools/wwvb/README.md)
 for input requirements and timing limits.

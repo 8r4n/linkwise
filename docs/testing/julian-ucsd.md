@@ -1,6 +1,6 @@
 # Julian to La Jolla · One-way Linkwise HF test
 
-**Interim report 3.4 and field procedure, 22 December 2026 · [Issue #180](https://github.com/8r4n/linkwise/issues/180)**
+**Interim report 3.5 and field procedure, 22 December 2026 · [Issue #180](https://github.com/8r4n/linkwise/issues/180)**
 
 Can the [UCSD KK6UC KiwiSDR](https://kiwisdr.kk6uc.org/) recover a known
 native BW500 frame from the Julian IC-7200? If it misses, can we distinguish
@@ -76,7 +76,7 @@ primary and comparison blocks independently. The combined plan will
 report medians, primary percentiles, valid counts and missing coverage.
 An S-meter survey cannot determine Linkwise SNR without a signal estimate.
 
-## Receiver timing through 17:30 UTC
+## Earlier WWV checks through 17:30 UTC
 
 **WWV agreed with Julian’s Starlink clock. Absolute sample timing at
 UCSD remains unverified.** The receiver reported no GPS fixes. The
@@ -102,11 +102,38 @@ an independently timed signal at the receiver input. Include local RF
 monitor timing in the total uncertainty. No UCSD audio was retained and
 Julian sent no test burst during these checks.
 
-For each authorized UCSD burst, reserve a separate continuous window
-including both markers. Follow the [calibration procedure](https://github.com/8r4n/linkwise/blob/5370ca62bd7c21fa792d19ae245401607524fb78/tools/hf-sounder/qualification.md#automatic-wwv-calibration-at-ucsd).
-Record both delays and the total uncertainty on the worksheet. Exclude
-a failed check or a total uncertainty above 250 ms. Never carry the
-correction to another visit.
+## WWVB as the primary time reference
+
+The [UCSD visit](data/kk6uc-wwvb-20261222T1746Z.json) recovered all ten
+UTC minutes starting at 17:46 through 17:55 on 22 December. The
+[phase decoder](../../tools/wwvb/README.md) checked each time word
+without correction or station clock input. All ten matched the
+Starlink-synchronized clock. WWV independently decoded 17:57, 33 ms
+early against the nominal sample timeline. The next WWV frame failed
+framing. The 153.5 ms median effective delay belongs to that visit only.
+
+For an approved window use a single continuous connection. At 59 kHz USB
+place the 60 kHz reference at 1 kHz audio and retain complex tone sums.
+Decode a full WWVB minute before the target and a fresh minute after it.
+Avoid extended sequences at minutes 10–15 and 40–45. Check packet
+continuity and both retunes. Compare to fresh Starlink samples. Use WWV
+as a separate cross-check. The existing automatic WWV procedure remains
+a separate diagnostic. The WWVB decoder is offline.
+
+Record both delays and total uncertainty on the worksheet. Exclude a
+failed check, an unverified bound or a combined uncertainty above 250 ms.
+The public web receiver reported zero GPS fixes. Obtain KK6UC capture
+permission, independent UTC sample evidence and monitored conducted RF
+checks before a field attempt. The installed Linkwise MCP interface
+[denies key-up](../../rust/src/mcp.rs#L356).
+
+**18:04–18:09 UTC preflight.** Both WWVB time words passed on one
+[continuous 40 m receiver visit](data/kk6uc-wwvb-40m-20261222T1804Z.json).
+The two markers were 26.7 ms closer together than expected at 12 kHz.
+The station and recording prerequisites above remained unresolved.
+No Julian RF was sent. This observation has no propagation score.
+See [lab notes](../../lab-notes/2026-12-22-ucsd.md#wwvb-before-and-after-the-40-m-visit)
+for offline test results.
 
 ## Where skip is plausible
 

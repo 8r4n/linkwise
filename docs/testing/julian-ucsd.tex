@@ -31,7 +31,7 @@
 \newcommand{\topic}{Test objective}
 \lhead{\small\textsc{Linkwise}\enspace / \enspace LW–UCSD–01}
 \rhead{\small\textsc{HF field test}\enspace · \enspace\topic}
-\lfoot{\small Linkwise\quad Interim 3.4\quad Public reference}
+\lfoot{\small Linkwise\quad Interim 3.5\quad Public reference}
 \rfoot{\small 22 December 2026\qquad\textbf{\thepage}\,/\,\pageref*{LastPage}}
 \renewcommand{\headrulewidth}{0.72pt}
 \renewcommand{\footrulewidth}{0.45pt}
@@ -84,15 +84,15 @@
 Confirm the complete Julian burst on a local RF monitor. Count success when
 UCSD recovers the exact BW500 level, control byte and payload, including padding.
 \begin{notice}
-\textbf{WWV agreed with Julian’s clock at 17:16 and 17:20 UTC.}
-Both single-minute checks failed. Absolute timing at UCSD remains unverified.
+\textbf{UCSD recovered all ten WWVB minutes.} WWV and Starlink agreed.
+The attended transmission was deferred. No Julian test burst was sent.
 \end{notice}
-\subsection{Results through 09:30 PST on 22 December}
-The 40\,m median was −96.85\,dBm across 12 usable visits. The first 20\,m
-repeat gave −95.00\,dBm. Both used 500\,Hz. No Julian test burst was sent.
-Terrain blocks the direct ray. The skip-zone question remains open.
+\subsection{22 December 2026 · Timing and field readiness}
+Check WWVB before and after each 40\,m visit. The 09:30 PST noise snapshot
+gave −96.85\,dBm on 40\,m across 12 usable visits. Terrain blocks the
+direct ray. Whether HF skips over UCSD remains open.
 \subsection{Field guide}
-{\tbl
+{\tbl\renewcommand{\arraystretch}{1.13}
 \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llr@{}}
 \toprule
 Open section & Purpose & Page\\
@@ -108,14 +108,16 @@ Open section & Purpose & Page\\
 \navrow{10}{20 m survey}{Review the UCSD background measurements}
 \navrow{11}{Receiver timing}{Compare decoded WWV time with Starlink}
 \navrow{12}{Timing limits}{Review the error range and failed controls}
-\navrow{13}{Windows}{Select the time and comparison sites}
-\navrow{14}{Checklist}{Clear the station for an attended trial}
-\navrow{15}{Procedure}{Record the burst and both quiet intervals}
-\navrow{16}{Scoring}{Classify reception and exclusions}
-\navrow{17}{Worksheet}{Save one copy per receiver and band block}
+\navrow{13}{WWVB timing}{Check the 60 kHz phase decodes}
+\navrow{14}{Field decision}{Review the live timing test and RF decision}
+\navrow{15}{Windows}{Select the time and comparison sites}
+\navrow{16}{Checklist}{Clear the station for an attended trial}
+\navrow{17}{Procedure}{Record the burst and both quiet intervals}
+\navrow{18}{Scoring}{Classify reception and exclusions}
+\navrow{19}{Worksheet}{Save one copy per receiver and band block}
 \bottomrule
 \end{tabular*}\par}
-\side{Field copies}{Print pages~\pageref{leaf:14}–\pageref{leaf:17}. Keep worksheets private. A licensed operator must attend.}
+\side{Field copies}{Print pages~\pageref{leaf:16}–\pageref{leaf:19}. Keep worksheets private. A licensed operator must attend.}
 \leaf{Station geometry}{The path and the antenna}
 \side{Receiver location}{\href{https://kk6uc.ucsd.edu/history/}{KK6UC} places its shack on the roof of Atkinson Hall. Confirm which antenna feeds the KiwiSDR and its actual height.}
 The path runs about \vlu{63\,km} at \vlu{250°} true. Terrain near
@@ -1081,7 +1083,7 @@ show whether it reached UCSD. The meter can include traffic and local
 interference. Its absolute calibration remains unverified. The plan has
 no \band{20} signal model, so these levels alone give no Linkwise SNR.
 
-\leaf{Receiver timing}{WWV and Julian’s Starlink clock}
+\leaf{Receiver timing}{Earlier WWV comparison with Starlink}
 \begin{notice}
 \textbf{The two decoded UTC times agreed with Julian.}\quad The Sounder
 read 17:16 and 17:20 UTC on 22 December 2026. UCSD reported zero GPS
@@ -1207,6 +1209,119 @@ Exclude failed timing checks from the count of propagation misses.
 describe the longer UTC diagnostic and the shorter checks required for
 each sounding. Autonomous recording remains unqualified.}
 
+\leaf{Primary UTC reference}{WWVB at 60 kHz}
+\begin{notice}
+\textbf{Ten of ten UTC minutes decoded.}\quad Select WWVB phase timing for
+the UCSD trials. Julian’s Starlink clock agreed with each minute.
+Use WWV as a separate check. The absolute timing of the receiver samples
+still needs an independent measurement.
+\end{notice}
+\subsection{What the receiver measured}
+On 22 December the KiwiSDR delivered 14,569 consecutive packets over
+621.61\,s, including guards. At 59\,kHz USB, the 60\,kHz carrier falls
+at 1\,kHz. The observer saved its complex amplitude every 10\,ms.
+Earlier power-only visits showed second pulses but failed to decode UTC.
+{\tbl
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llrrr@{}}
+\toprule
+UTC & Short fit & Edge shift (ms) & Delay (ms) & Packet lag (ms)\\
+\midrule
+17:46 & 17:46 & +40 & 134.8 & 206.8\\
+17:47 & 17:47 & −10 & 132.2 & 168.5\\
+17:48 & 17:48 & 0 & 140.9 & 281.3\\
+17:49 & 17:49 & +30 & 153.5 & 163.5\\
+17:50 & 17:50 & −10 & 150.1 & 191.1\\
+17:51 & 17:51 & +10 & 153.6 & 146.9\\
+17:52 & 17:52 & −10 & 170.5 & 236.2\\
+17:53 & 17:53 & −10 & 162.3 & 136.3\\
+17:54 & 17:54 & 0 & 169.0 & 188.3\\
+17:55 & 17:55 & −30 & 172.0 & 242.4\\
+\bottomrule
+\end{tabular*}\par}
+\captionline{Each short fit used the same minute with three seconds of padding
+on either side. Positive shifts mark later edges than the common grid.
+Delay uses the median arrival time projected to the edge over nearby packets,
+adjusted for the Starlink offset. Packet lag uses the packet containing the edge.}
+\subsection{How the time was checked}
+The \href{https://github.com/8r4n/linkwise/blob/872824b5e0408d1c414aacdc38f0562acd98486a/tools/wwvb/README.md}{decoder}
+used the \href{https://www.nist.gov/system/files/documents/2017/05/09/NIST-Enhanced-WWVB-Broadcast-Format-1_01-2013-11-06.pdf}{NIST phase format}.
+It checked synchronization, parity, the repeated low bit and the minute
+count in 2000–2099. Every frame passed without correction or host clock
+input. The median delay of 153.5\,ms belongs to this visit alone.
+\side{WWV}{On the same connection, the 10\,MHz time code gave
+17:57 UTC. Its marker fell 33\,ms early against the WWVB grid at the nominal
+12\,kHz sample rate. The 17:58 frame failed its final position mark. Reject
+that time code and the paired result.}
+\side{Starlink}{Fifteen valid gateway replies gave a median offset of
++2.320\,ms from Julian. One probe failed. Its retry passed. The
+\href{https://github.com/8r4n/linkwise/blob/872824b5e0408d1c414aacdc38f0562acd98486a/docs/testing/data/kk6uc-wwvb-20261222T1746Z.json}{visit record}
+covers 18,876 consecutive packets including the retune and WWV.}
+
+\leaf{Field decision}{WWVB before and after a 40 m visit}
+\begin{notice}
+\textbf{Attended transmission deferred.}\quad No Julian RF was sent.
+The 40\,m visit tested the receiver clock and sample sequence. It provides
+no evidence of a propagation miss or a decoded Linkwise frame.
+\end{notice}
+\tagline{Receive-only sequence\quad / \quad 22 December 2026 UTC}
+\begin{center}
+\begin{tikzpicture}[x=.047cm,y=1cm,every node/.style={font=\small\sffamily,text=ink}]
+\fill[wash] (0,0) rectangle (300,.88);
+\fill[umber] (0,0) rectangle (60,.88) (240,0) rectangle (300,.88);
+\draw[hair] (0,0) rectangle (300,.88);
+\draw[hair,thick] (70,0) rectangle (194,.88);
+\node[text=field] at (30,.44) {WWVB};
+\node[text=field] at (270,.44) {WWVB};
+\node at (132,.44) {40 m · receive only};
+\foreach \x/\stamp in {0/18:04,60/18:05,120/18:06,180/18:07,240/18:08,300/18:09}{
+ \draw[hair] (\x,0)--(\x,-.12);
+ \node[below] at (\x,-.14) {\stamp};}
+\end{tikzpicture}
+\end{center}
+\captionline{Measured sequence, rounded to seconds. Unmarked intervals allow retuning and
+settling. Only timing observations and packet metadata were kept.}
+\subsection{Receiver checks}
+The unchanged decoder recovered both minutes without host clock input.
+Seven Starlink replies gave offsets from +2.852 to +4.523\,ms. The
+connection delivered 7,369 consecutive packets through both retunes.
+{\tbl
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llrrr@{}}
+\toprule
+Stage & UTC start & USB dial (kHz) & Packets & Delay (ms)\\
+\midrule
+WWVB & 18:04 & 59.0 & 1,755 & 145.4\\
+40\,m & 18:05:10 & 7,098.5 & 2,915 & ---\\
+WWVB & 18:08 & 59.0 & 2,444 & 136.5\\
+\bottomrule
+\end{tabular*}\par}
+\captionline{Reference times identify decoded minutes. The 124.37\,s target
+start is a fitted estimate rounded to the second. Counts include guards
+and omit 255 transition packets.}
+The two edges were 2,879,680 samples apart. At 12\,kHz this is 26.7\,ms
+short of 240\,s, within the 50\,ms diagnostic tolerance. A passing interval
+check cannot establish absolute sample timing.
+
+\subsection{What must happen before a burst}
+\textbf{Receiver.}\quad Obtain KK6UC approval for the recording window,
+client and storage. Verify the receiver’s absolute sample timestamps using
+a known timed input or documented GPS timing. The Kiwi reported no GPS
+fixes. Include independent local RF monitor error in the 250\,ms limit.
+
+\smallskip
+\textbf{Station.}\quad Demonstrate monitored RF decode, PTT and release on
+a dummy load. The installed control interface denies key-up. Confirm
+live operator readiness, a clear frequency, the antenna match, permitted
+power and identification before using an approved transmit path.
+The Julian receiver stayed on its 20\,m watch.
+\side{Offline preflight}{Two replays each recovered all six source frames from four
+files. A simulated burst produced all five expected outcomes, including
+a gap exclusion and a missing observation. Neither test involved RF.
+}
+\side{Repeat rule}{Use one continuous session. Decode a complete WWVB
+minute on each side of the target, outside the six-minute extended
+sequences starting at minutes 10 and 40. Check against fresh Starlink
+replies. Reject gaps, failed decodes or an unresolved clock discrepancy.
+Never transfer the 153.5\,ms median to a later visit.}
 \leaf{Sampling design}{Choose comparable windows}
 \side{Local time}{Add eight hours to PST. The UTC date advances at 16:00 PST.}
 \begin{notice}
@@ -1305,7 +1420,7 @@ the fault before considering another attempt.
 
 \leaf{Attended trial}{Run the trial}
 \side{UCSD profile}{Use uncompressed 12\,kHz USB audio, fixed gain 50 and
-300–2,600\,Hz cuts. Reserve both \go{12}{WWV checks} and the target window.
+300–2,600\,Hz cuts. Reserve both \go{14}{WWVB checks} and the target window.
 Use the 500\,Hz band for SNR analysis.}
 \textbf{Before keying,} start the independent local RF monitor and
 each approved recording. Check that samples arrive. Preserve at
@@ -1339,7 +1454,7 @@ correctly tuned recording with documented settings. A failed
 decode can still pass K1. Correct acquisition faults before
 continuing.
 
-\side{Timing}{Use one continuous UCSD session per burst. Verify the two WWV markers,
+\side{Timing}{Use one continuous UCSD session per burst. Verify both WWVB times,
 sample sequence and total timing uncertainty of at most 250\,ms. Match the
 calibrated recording to the local RF monitor. Exclude any unresolved timing fault.}
 \subsection{Optional comparisons after K1}
@@ -1347,7 +1462,7 @@ calibrated recording to the local RF monitor. Exclude any unresolved timing faul
 For each eligible band in a selected window, record UCSD,
 San Diego and KFS together. Send one new level-1 frame and one
 new level-2 frame. Each burst must stay below \vlu{20\,s}.
-Use separate reservations for the two bursts, with both WWV checks
+Use separate reservations for the two bursts, with both WWVB checks
 and full background margins for each.
 
 \smallskip
@@ -1444,7 +1559,7 @@ Observation & Burst A & Burst B\\
 \rowblank{stop}{RF stop (UTC)}
 \rowblank{watts}{Forward / reflected W}
 \rowblank{record}{Local RF record}
-\rowblank{delays}{WWV before / after (ms)}
+\rowblank{delays}{WWVB before / after (ms)}
 \rowblank{bound}{Total uncertainty (ms)}
 \rowblank{valid}{Capture valid?}
 \rowblank{snr}{SNR in 500 Hz (dB)}
