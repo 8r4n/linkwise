@@ -27,6 +27,8 @@ integration.
 - [Winlink link inventory and tracking](winlink-link-tracking-design.md) — the
   definitions, data model, counters, MCP tools, refresh strategy, and acceptance
   checks for managing gateway/channel opportunities and actual session history.
+- [HF Sounder implementation plan](hf-sounder-plan.md) — known BW500 probes,
+  passive receiver logs, detection, exact delivery and field readiness.
 - [RF and AI link-management simulation](rf-agent-simulation-design.md) — the
   proposed fidelity ladder, agent/truth isolation, scenarios, baselines,
   metrics, and validation gates for evaluating link-selection decisions.
