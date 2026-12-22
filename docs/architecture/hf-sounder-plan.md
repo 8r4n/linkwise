@@ -148,6 +148,12 @@ and missing file. Each must have its own diagnostic and zero extra successes.
   Allow enough capture bandwidth for the waveform and tuning uncertainty.
   Preserve the original and derive 48 kHz mono PCM16 with a pinned conversion
   recipe, sample mapping, clock uncertainty and gap log.
+- For UCSD use the [paired WWV procedure](../../tools/hf-sounder/qualification.md#automatic-wwv-calibration-at-ucsd).
+  Schedule both reference minutes and the target in a single connection.
+  Interpolate the sample timeline from the two markers, monitor arrival
+  delay against Julian’s Starlink clock and reject broken or inconsistent
+  sessions. Require an independently documented residual timing budget.
+  Never reuse a previous visit's measured delay.
 
 **Acceptance.** Import both survey formats. Retain pending, busy and missing
 visits and reject duplicate keys. A meter-only visit can never create a frame

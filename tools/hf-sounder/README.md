@@ -2,6 +2,8 @@
 
 See the [campaign guide](campaign.md) for the synthetic demonstration,
 receiver scheduling, evidence formats, band ranking and scoring commands.
+The separate field listener runs [paired WWV checks](qualification.md#automatic-wwv-calibration-at-ucsd)
+for authorized UCSD visits. The passive watcher never opens a receiver.
 
 Use `watch.py` to follow the local files produced by the two existing
 [KK6UC survey jobs](https://github.com/8r4n/linkwise/pull/181). It updates

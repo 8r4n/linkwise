@@ -17,6 +17,7 @@ import sys
 import tempfile
 import time
 
+import bracket
 from analysis import PROFILE, RATE, SIZES, analyze, decode, digest, generate, read_audio
 from watch import UTC
 
@@ -112,6 +113,24 @@ def load_json(path):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def verify_timing(base, receipt, meta, slot):
+    require(receipt["slot"] == slot and receipt["receiver"] == meta["receiver"] and
+            bracket.ucsd(receipt["host"]) and meta.get("timing") == "WWV-Starlink" and
+            meta["kind"] == "field", "missing WWV session")
+    raw = (base / "trace.json").read_bytes()
+    summary = (base / "calibration.json").read_bytes()
+    require(digest(raw) == receipt["trace_sha256"] and
+            digest(summary) == receipt["calibration_sha256"], "WWV evidence changed")
+    fit = bracket.field_result(json.loads(raw), bracket.epoch_seconds(stamp(slot["utc"])),
+                               slot["center_hz"], receipt["residual_bound_ms"])
+    require(fit == json.loads(summary) and meta["start_utc"] == fit["start_utc"] and
+            meta["uncertainty_ms"] == fit["uncertainty_ms"] and meta["low_hz"] == 300 and
+            meta["high_hz"] == 2600, "WWV calibration mismatch")
+    return dict(wwv_before_ms=fit["before"]["delay_ms"], wwv_after_ms=fit["after"]["delay_ms"],
+                wwv_effective_ms=fit["effective_delay_ms"], wwv_slip_ms=fit["sample_slip_ms"],
+                calibration_sha256=receipt["calibration_sha256"], trace_sha256=receipt["trace_sha256"])
+
+
 def observation(root, slot, node, kind, binary, binary_hash, now):
     token = slot["token"]
     ref_dir = root / "references" / token
@@ -132,6 +151,10 @@ def observation(root, slot, node, kind, binary, binary_hash, now):
         reference = (ref_dir / "reference.wav").read_bytes()
         require(oracle["sha256"] == digest(reference), "reference hash mismatch")
         row.update(level=oracle["expected"]["level"], reference_sha256=oracle["sha256"])
+        marker = root / "listening" / node / (token + ".json")
+        receipt = load_json(marker) if marker.exists() else None
+        if receipt and receipt["state"] == "failed" and bracket.ucsd(receipt["host"]):
+            return dict(row, outcome="excluded", reason=receipt["reason"])
         if not (visit / "proof.json").is_file() or not (base / "capture.json").is_file():
             return dict(row, outcome="missing" if now >= deadline else "pending",
                         reason="missing proof or capture")
@@ -170,11 +193,13 @@ def observation(root, slot, node, kind, binary, binary_hash, now):
         audio = (base / "audio.wav").read_bytes()
         require(meta["sha256"] == digest(audio), "capture hash mismatch")
         require(meta["sha256"] != row.get("monitor_sha256"), "reused local monitor")
-        marker = root / "listening" / node / (token + ".json")
-        if marker.exists():
-            receipt = load_json(marker)
+        if receipt is not None:
             require(receipt["state"] == "recorded" and receipt["sha256"] == meta["sha256"],
                     "incomplete or unconfirmed receiver session")
+        if (meta.get("timing") == "WWV-Starlink" or
+                receipt and bracket.ucsd(receipt["host"]) or (base / "calibration.json").exists()):
+            require(receipt is not None, "WWV receipt missing")
+            row.update(verify_timing(base, receipt, meta, slot))
         row.update(capture_sha256=meta["sha256"], offset_ms=offset,
                    proof_sha256=digest(proof_bytes),
                    metadata_sha256=digest(meta_bytes))

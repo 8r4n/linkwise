@@ -126,3 +126,61 @@ demonstrate an independent sample-to-UTC tie within the same recording.
 Until then keep the autonomous field recorder disabled for this site.
 Track the field decision under [#180](https://github.com/8r4n/linkwise/issues/180)
 and implementation under [#182](https://github.com/8r4n/linkwise/issues/182).
+
+## Automatic paired WWV calibration
+
+[Implementation and replay](../tools/hf-sounder/qualification.md#automatic-wwv-calibration-at-ucsd)
+· [Commissioning checklist](https://github.com/8r4n/linkwise/issues/180)
+
+I tested two receive-only sessions with 10 MHz WWV on either side of a
+40 m listening window. Each visit kept one WSS connection, 12 kHz mono
+samples, manual gain 50 and USB cuts of 300–2,600 Hz. The target dial was
+7.0985 MHz. The probes retained packet metadata, Starlink clock checks and
+WWV tone powers. Neither retained UCSD audio or sent a Julian signal.
+The software now checks the first marker before proceeding to the target
+and rechecks both markers when committing a recording.
+
+**Rejected first session.** At 16:54 and 16:57 UTC both WWV minute tones
+and 18 of 18 short ticks passed. All 5,024 packet numbers were consecutive.
+The browser wall time minus monotonic time spanned 28 ms, exceeding the
+25 ms limit. Sequence 2572 had an isolated discrepancy of about 27 ms.
+The cause is unresolved. A scheduling pause between clock reads can
+produce this behavior. I kept the rejection and the limit. The revised
+observer bounds each wall-clock read with two monotonic timestamps,
+retries a spread above 3 ms at most twice and fails on an unresolved pair.
+
+**Repeat passed the relative timing checks.** The new browser adapter
+opened the second session and released it at 17:02:13 UTC. Offline replay
+with the final code also confirmed both retune flags and the first marker.
+[Results for both visits](evidence/2026-12-22-sounder/kk6uc-wwv-bracket.json)
+include hashes of the private traces. The repeat had 5,101 consecutive
+packets from 127 through 5,227, including 2,859 target packets. The clock
+spread was 3.5 ms. No overload, full-scale sample or all-zero block was
+observed.
+
+| Measurement | Before | After |
+| --- | ---: | ---: |
+| WWV minute, UTC | 16:59 | 17:02 |
+| Starlink server minus Julian, ms | −0.777 | −1.021 |
+| NTP round trip, ms | 4.583 | 3.873 |
+| WWV tone contrast, dB | 30 | 26 |
+| Short ticks passing | 9 / 9 | 9 / 9 |
+| Global marker sample | 297,780 | 2,457,600 |
+| Apparent delay adjusted for station clock, ms | 148.553 | 144.479 |
+
+At the planned center time of 17:00:30 UTC the interpolated effective
+delay was **146.5 ms**. The two markers were 2,159,820 samples apart,
+or 179.985 s at 12 kHz. The 15 ms shortfall is within the 50 ms screening
+limit. It cannot distinguish sample clock error, marker estimation error
+and changes in propagation. The first target sample mapped to 16:59:39.828
+UTC on the WWV timeline. Reported arithmetic precision exceeds the 5 ms
+tone bin resolution.
+
+This visit measures a combined path, receiver and delivery delay. The
+28 ms screening allowance excludes the independent residual bound. It
+cannot establish the total uncertainty by itself. The listener remains
+disabled for real UCSD audio pending the agreement and commissioning
+checks in [#180](https://github.com/8r4n/linkwise/issues/180). The 34-test
+suite passed with Firefox and the native modem. A synthetic 12 kHz recording
+scored an exact frame using the calibrated time. Removing its calibration
+file caused exclusion on replay. This verifies the software path only.

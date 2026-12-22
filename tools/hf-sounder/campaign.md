@@ -146,7 +146,13 @@ continuity and release. A file digest alone cannot establish those facts.
 
 ### Optional receiver acquisition
 
-Only `listen.py` opens a receiver, through the repository's
+For **UCSD** the listener automatically runs [paired WWV calibration](qualification.md#automatic-wwv-calibration-at-ucsd)
+for every eligible sounding. Reserve the entire session, including both
+WWV visits. A separate agreement must cover automated browser operation,
+both frequencies and retention. The listener refuses a generic KiwiClient
+profile for this host. No RF command is issued.
+
+For **other receivers** the listener uses the repository's
 [pinned KiwiClient launcher](../../docs/testing/procedures/capture-audio.sh).
 Use the reviewed client checkout and its Python environment, Git, a working
 clock, a local filesystem supporting hard links and an existing receiver
@@ -172,7 +178,7 @@ host per receiver ID and avoid overlapping campaigns on a single receiver.
 python3 "$tools/listen.py" "$root" /private/receiver.json
 ```
 
-The worker validates the complete window and visit budget, consumes each
+The generic KiwiClient worker validates the complete window and visit budget, consumes each
 slot durably before opening the client, skips late starts and never retries
 an uncertain launch. It starts 50 seconds before the planned burst, requests
 120 seconds of uncompressed audio at 1,000–2,000 Hz, and bounds the process

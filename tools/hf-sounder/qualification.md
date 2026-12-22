@@ -129,3 +129,132 @@ The log is expected from the pinned, uncompressed, unsquelched, single
 connection with no resampling. It cannot detect a loss before the first
 logged block or prove that every analog sample was acquired. Retain the
 original and log privately even after rejection.
+
+## Automatic WWV calibration at UCSD
+
+The field [listener](listen.py) selects the WWV procedure whenever the
+receiver host is `kiwisdr.kk6uc.org`. It uses one continuous browser
+connection per sounding. An earlier session's correction is never reused.
+It has no transmitter interface. The passive surveys remain separate.
+
+### Prerequisites and operation
+
+Use the [campaign prerequisites](campaign.md), Linux with Python 3.8+,
+NumPy, SciPy, Firefox at `/usr/bin/firefox` with local Marionette enabled
+by the launch flag, and a private writable campaign directory. The station
+must already use systemd-timesyncd with the [Starlink GPS time service](https://starlink.com/na/support/article/0873e885-831a-9f4e-4808-2838a28f2e69)
+on UDP port 123. No system configuration is changed. Run on a trusted
+single-user station. Firefox opens a temporary loopback control socket
+and a new muted profile. The observer depends on the public Kiwi page
+internals tested with v1.902. Review changes to the page before use.
+
+Keep this example disabled until the receiver operator has agreed to the
+browser client, two retunes, dates, visit budget, concurrency and recording
+terms. Keep the agreement private. Commission a residual timing bound
+independently and document the basis in the station log. Enter the bound
+as a positive number of milliseconds. Replace the example dates and
+frequencies to cover the plan. Include 10 MHz as well as each signal
+center. Avoid overlap with other receiver jobs.
+
+```json
+{
+  "authorized": false, "agreement_id": "", "receiver": "R01",
+  "host": "kiwisdr.kk6uc.org", "port": 443, "gain_db": 50,
+  "wwv_browser": true, "residual_bound_ms": null,
+  "from_utc": "2026-01-01T20:09:10Z", "until_utc": "2026-01-01T20:13:25Z",
+  "centers_hz": [10000000, 7100000], "max_visits": 1
+}
+```
+
+From the repository root set `root` to the private campaign containing
+`plan.json`. Run one listener per authorized receiver. Start it before
+the first reservation. Stop with Ctrl-C. A claimed slot cannot be reopened.
+
+```sh
+umask 077
+python3 tools/hf-sounder/listen.py "$root" /private/ucsd.json
+```
+
+The listener rejects overlapping or out-of-agreement reservations before
+opening Firefox. For an onset T, use the last whole UTC minute at least
+70 seconds before T and the first one at least 85 seconds after T.
+Move a top-of-hour marker one more minute outward. Start 50 seconds
+before the first marker and reserve through 25 seconds after the last.
+The example fits T = 20:11:30 UTC. Session timeout starts cleanup five
+seconds before the end. A late start beyond two seconds consumes the slot.
+Check the private journal even after a normal exit. The listener continues
+to later slots after a failed visit.
+
+1. [Firefox](kiwi_browser.py) checks public station status once. Require
+   an active, connected receiver with spare capacity or a server-reported
+   preemptible session and external client availability. The server decides
+   admission. No retries, credentials or forced disconnects are used.
+2. [The observer](bracket.js) taps uncompressed 12 kHz mono SND packets
+   before playback, using USB, manual gain 50 and 300–2,600 Hz cuts for
+   the entire visit. Start on 10 MHz WWV. After 13 seconds past the first
+   minute, tune to center minus 1,500 Hz. From T − 50 s retain the first
+   2,813 target blocks (120.021 s). Return to WWV at T + 72 s, settle
+   six seconds and finish 13 seconds after the second minute. Only power
+   bins and metadata are kept for the WWV windows.
+3. [The calibration](bracket.py) checks synchronization and the active
+   peer before and after, making two independent NTP queries. Require
+   matching originate stamps, server mode, normal leap status, stratum 1,
+   absolute offset at most 10 ms and round trip at most 25 ms. Abort on
+   clock steps of 25 ms or more, settings changes, socket loss, missing
+   packets, clipping, overload, all-zero blocks or unexpected flags.
+   The observer reads the monotonic clock on both sides of each browser
+   wall-clock read. If the pair spans more than 3 ms it retries immediately,
+   at most twice. Reject an unresolved pair. Allow filter and retune flags
+   only during transitions. Require one retune flag to each new carrier.
+4. At both scheduled minutes require a unique 1,000 Hz WWV candidate
+   using the tone criteria above plus at least five of the next nine
+   second ticks at 10 dB contrast. A 1,200 Hz WWVH detection cannot
+   substitute. Release the channel before the target window if the first
+   marker fails. Add the corresponding Starlink server-minus-host offset
+   to each arrival-based delay. Reject a change over 50 ms or a nominal
+   sample interval differing from elapsed UTC by over 50 ms.
+5. For marker epochs A and B at global sample numbers a and b, assign
+   sample n the time `A + (n - a) * (B - A) / (b - a)`. Apply this once
+   to the first target sample for `capture.json`. Require a start within
+   two seconds of T − 50 s. Report a separate linearly interpolated
+   arrival delay at T. Do not subtract that delay from the fitted time.
+
+These thresholds are engineering screening choices. The provisional
+allowance rounds up the sum of one 5 ms bin, absolute delay change,
+absolute sample interval error and the larger of the two absolute NTP
+offsets plus their respective half round trips. The residual bound must
+cover remaining absolute errors including WWV propagation, marker bias,
+undetected sample discontinuities, frequency-dependent receiver delay,
+clock error and local RF monitor timing. Reject totals above 250 ms.
+Agreement between endpoints cannot bound a common bias, a transient
+delay that recovers between checks, or the actual RF start. Minute labels
+depend on the station clock. The method does not decode date or time of day.
+
+### Audit and offline replay
+
+Under `visits/TOKEN/R01`, a completed trace holds both clocks, packet
+headers, quality counters and tone bins. The packet rows extend the
+six audit columns above with phase, carrier Hz, clipped count, nonzero
+indicator and stream index. Each tone row starts with its reference phase.
+Replay locally without contacting the station.
+
+```sh
+python3 tools/hf-sounder/bracket.py "$root/visits/$token/R01/trace.json"
+python3 -m unittest discover -s tools/hf-sounder -p test_bracket.py -v
+```
+
+Set `token` to the planned ID. Replay returns JSON and exit 0 when the
+relative timing checks pass. Invalid or missing evidence exits nonzero.
+Replay never writes audio or certifies the residual bound. The tests use
+generated packets, a blank local browser page if Firefox is installed,
+and optional modem replay when `LINKWISE_TEST_BINARY` is set.
+
+On field success the directory also contains `calibration.json`, the
+central `audio.wav` and the final `capture.json`. The listener records
+hashes under `listening/R01/TOKEN.json`. The scorer rechecks the fit and
+hashes before using the result, even for cached decodes. CSV and JSON
+observations include the two delays, effective delay and sample slip.
+A rejected calibration is excluded from delivery statistics. A stopped
+or failed acquisition can leave incomplete evidence. Never fill in a
+missing marker from another session. Protect all private files and
+apply the agreed retention period.
