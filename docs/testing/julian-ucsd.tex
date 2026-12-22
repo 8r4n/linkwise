@@ -32,7 +32,7 @@
 \newcommand{\topic}{Test objective}
 \lhead{\small\textsc{Linkwise}\enspace / \enspace LW–UCSD–01}
 \rhead{\small\textsc{HF field test}\enspace · \enspace\topic}
-\lfoot{\small Linkwise\quad Interim 3.6\quad Public reference}
+\lfoot{\small Linkwise\quad Interim 3.6.1\quad Public reference}
 \rfoot{\small 22 December 2026\qquad\textbf{\thepage}\,/\,\pageref*{LastPage}}
 \renewcommand{\headrulewidth}{0.72pt}
 \renewcommand{\footrulewidth}{0.45pt}
@@ -145,9 +145,9 @@ the Internet.
 \node[band] at (0,15) {\textls[90]{A\quad JULIAN\enspace /\enspace CONTROL AND POWER}};
 \node[box] (ntp) at (22,29) {\textbf{Starlink gateway}\\GPS clock reference};
 \node[core] (host) at (79,29) {\textbf{Jetson AGX Xavier}\\Linkwise MCP · 120 s WDT};
-\node[box,dashed,draw=umber] (ups) at (136,29) {\textbf{APC BE550G}\\Simulated cutoff};
+\node[box] (ups) at (136,29) {\textbf{APC BE550G}\\USB status verified};
 \draw[wire] (ntp) -- node[lab,above=1mm]{NTP} (host);
-\draw[plan] (host) -- node[lab,above=1mm,text=umber]{USB} (ups);
+\draw[wire] (ups) -- node[lab,above=1mm]{USB} node[lab,below=1mm]{Status} (host);
 \node[box] (operator) at (22,58) {\textbf{Local operator}\\Manual power stop};
 \node[core] (rig) at (79,58) {\textbf{Icom IC-7200}\\7.0985 MHz USB};
 \node[box] (supply) at (136,58) {\textbf{Bench supply}\\Radio DC power};
@@ -177,8 +177,11 @@ the Internet.
 \end{tikzpicture}\par
 \captionline{The Jetson handles both station control and recording. Confirm the RF switch
 and wattmeter positions at the bench. The transmit path is untested.}
+\side{USB check}{At 22:12 UTC the Jetson detected the APC Back-UPS ES 550G
+(\texttt{051d:0002}). UPower reported 100\% charge and no warning.
+The AC connection to the bench supply remains unconfirmed.}
 \begin{notice}
-\textbf{Keep the Jetson on separate power.}\quad Its watchdog timer (WDT) is set
+\textbf{Cutoff simulated only.}\quad Keep the Jetson on separate power. Its watchdog timer (WDT) is set
 to 120\,s. In all 21 \href{https://github.com/8r4n/linkwise/pull/195}{simulated freezes},
 the cutoff request came after restart. The host cannot send it while frozen.
 Physical power loss and RF release remain unverified.

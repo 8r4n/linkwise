@@ -2,9 +2,10 @@
 
 [Julian to La Jolla · HF test report and field plan](julian-ucsd.pdf) opens
 with a field guide and a [TikZ station diagram](julian-ucsd.pdf#page=2).
-Dashed arrows identify the proposed APC connections and the untested
-40 m path. Pages 3–5 show the Tree A layout, public terrain profile
-and modeled radiation pattern. Pages 6–7 give the December SNR plots
+The Jetson reads UPS status over USB. Dashed arrows identify the proposed
+AC feed to the bench supply and the untested 40 m path. Pages 3–5
+show the Tree A layout, public terrain profile and modeled radiation
+pattern. Pages 6–7 give the December SNR plots
 and hourly estimates. Page 8 covers the [six initial KK6UC measurements](data/kk6uc-noise-2026-12-22.csv).
 Pages 9–10 show the interim 40 m readings and revised predictions through
 09:26 PST on 22 December 2026. Page 11 compares the [initial 20 m visit](data/kk6uc-20m-20261222T1537Z.csv)
@@ -129,5 +130,5 @@ contain clickable PDF annotations. Recheck candidate HTTP access with
 `data/kiwisdr-access-check.json` report and do not open audio streams.
 
 The [ten-minute WWVB check](../../lab-notes/2026-12-22-ucsd.md#ten-minutes-of-wwvb-at-kk6uc)
-appears on page 14 of Interim 3.6. See the [offline decoder](../../tools/wwvb/README.md)
+appears on page 14 of Interim 3.6.1. See the [offline decoder](../../tools/wwvb/README.md)
 for input requirements and timing limits.
