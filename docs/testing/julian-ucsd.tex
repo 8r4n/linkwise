@@ -1,0 +1,430 @@
+% !TeX program = lualatex
+% Compile twice with LuaLaTeX (TeX Live full). No shell escape or local assets.
+% Fonts from libertinus-fonts and fira. Fira Code is used when installed.
+% All coordinates below are drawing or model coordinates. No station address.
+\providecommand{\languagename}{english}
+\documentclass[letterpaper,12pt,oneside,headings=normal]{scrartcl}
+\usepackage[left=1.42in,right=2.25in,top=1.03in,bottom=1.02in,
+  headheight=19pt,headsep=17pt,footskip=32pt,marginparsep=.22in,
+  marginparwidth=1.55in]{geometry}
+\usepackage{fontspec}
+\usepackage[protrusion=true,expansion=true]{microtype}
+\usepackage{booktabs,graphicx,xcolor,array,tabularx,enumitem}
+\usepackage{marginnote,mdframed,tikz,scrlayer-scrpage}
+\usepackage{hyperref}
+\definecolor{ink}{HTML}{1A1A1A}
+\definecolor{wine}{HTML}{7A1C1C}
+\definecolor{slate}{HTML}{2C3E50}
+\definecolor{paper}{HTML}{F7F6F2}
+\hypersetup{colorlinks=true,allcolors=wine,pdftitle={Julian to La Jolla | Linkwise HF field test plan},
+  pdfauthor={Linkwise},pdfsubject={Attended one-way BW500 reception at UC San Diego}}
+\setmainfont{LibertinusSerif}[Extension=.otf,UprightFont=*-Regular,
+  ItalicFont=*-Italic,BoldFont=*-Bold,BoldItalicFont=*-BoldItalic,
+  Scale=1.045,Numbers=OldStyle,Ligatures=TeX]
+\setsansfont{FiraSans}[Extension=.otf,UprightFont=*-Regular,BoldFont=*-SemiBold,
+  ItalicFont=*-Italic,BoldItalicFont=*-SemiBoldItalic,Scale=.91,Numbers={Lining,Monospaced}]
+\IfFontExistsTF{FiraCode-Regular.otf}
+  {\setmonofont{FiraCode-Regular.otf}[Scale=.81]}
+  {\setmonofont{FiraMono-Regular.otf}[Scale=.81]}
+\newcommand{\data}{\addfontfeatures{Numbers={Lining,Monospaced}}}
+\newcommand{\vlu}[1]{{\data #1}}
+\newcommand{\MHz}[1]{\vlu{#1\,MHz}}
+\newcommand{\band}[1]{\vlu{#1\,m}}
+\newcommand{\fo}{\mbox{foF2}}
+\newcommand{\tagline}[1]{{\sffamily\bfseries\small\color{wine}#1}}
+\newcommand{\side}[2]{\marginnote{\setlength{\parskip}{0pt}\raggedright\sffamily\fontsize{9}{11.6}\selectfont
+  \color{wine}\textbf{#1}\par\vspace{2pt}\color{slate}#2}}
+\newcommand{\smalltype}{\fontsize{9.7}{12.3}\selectfont}
+\newcommand{\tbl}{\smalltype\data\setlength{\tabcolsep}{4pt}}
+\newcommand{\captionline}[1]{\par{\smalltype\color{slate}#1\par}}
+\newcommand{\boxmark}{\tikz[baseline=0pt]\draw[slate,line width=.5pt] (0,0) rectangle (.25,.25);}
+\newenvironment{checks}{\begin{itemize}[leftmargin=1.55em,label=\boxmark,
+  itemsep=5pt,topsep=2pt,parsep=0pt]}{\end{itemize}}
+\newenvironment{notice}{\begin{mdframed}[topline=false,rightline=false,bottomline=false,
+  linewidth=1pt,linecolor=wine,backgroundcolor=paper,innerleftmargin=10pt,
+  innerrightmargin=9pt,innertopmargin=8pt,innerbottommargin=8pt,
+  skipabove=6pt,skipbelow=3pt,nobreak=true]\small}{\end{mdframed}}
+\renewcommand{\arraystretch}{1.25}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{.5\baselineskip}
+\widowpenalty=10000 \clubpenalty=10000
+\setkomafont{section}{\sffamily\bfseries\color{slate}\fontsize{20}{24}\selectfont}
+\setkomafont{subsection}{\sffamily\bfseries\color{slate}\fontsize{13}{16}\selectfont}
+\RedeclareSectionCommands[beforeskip=2\baselineskip,afterskip=.5\baselineskip,
+  afterindent=false]{section,subsection}
+\renewcommand{\sectionformat}{\textcolor{wine}{\thesection}\enskip}
+\renewcommand{\subsectionformat}{\textcolor{wine}{\thesubsection}\enskip}
+\newcommand{\topic}{Field protocol}
+\newcommand{\leaf}[2]{\clearpage\renewcommand{\topic}{#1}\section{#2}}
+\clearpairofpagestyles
+\setkomafont{pageheadfoot}{\normalfont\sffamily\footnotesize\color{slate}}
+\ihead{\textbf{LINKWISE}\enspace / \enspace HF field trials}
+\ohead{\topic}
+\ifoot{LW–UCSD–01\enspace · \enspace Draft 1\enspace · \enspace 22 December 2026}
+\ofoot{\textbf{\thepage}\enspace / \enspace\pageref*{last}}
+\pagestyle{scrheadings}
+\raggedbottom
+\begin{document}
+\color{ink}
+\side{Decision}{Can the UC San Diego receiver recover a known Linkwise frame transmitted from Julian?}\tagline{ONE-WAY HF TEST PLAN}
+
+{\sffamily\bfseries\fontsize{30}{34}\selectfont\color{slate}Julian to La Jolla\par}
+{\large The Tree A sloper and the KK6UC KiwiSDR\par}
+\section{What counts as success}
+Send one known Linkwise BW500 frame from Julian. Record it
+locally and at UC San Diego. Count a success
+only if the local monitor confirms the complete transmission and
+the UCSD recording yields the expected level, control byte and
+every payload byte, including padding.
+
+\begin{notice}
+\textbf{First choice.} Survey \band{40} near noon and \band{80} around
+dusk. Start with the better supported window. Keep the sloper
+fixed, and verify reception before increasing power.
+\end{notice}
+
+\subsection{Two questions for the trial}
+\side{Scope}{This draft authorizes no radio operation or receiver reservation. A licensed control operator must approve and attend each RF trial.}
+\textbf{Can Linkwise reach UCSD?} One exact frame answers that
+question for a specific channel and time. Repeat on another day
+before proposing a larger trial. The KiwiSDR is a receiver. It
+cannot confirm a return path or a two-way chat session.
+
+\textbf{Is UCSD in a skip zone?} Compare the same bursts at a
+second coastal receiver and a distant one. A skip zone lies beyond useful ground-wave coverage and short of the first skywave return. A miss can reflect
+terrain, noise, fading, antenna response or a recording fault.
+Even an exact decode leaves the propagation mechanism open.
+
+\subsection{How to use this plan}
+\side{Field copies}{Print pages 5–7 for the operator. Make one copy of page 8 for each receiver and band block. Keep the completed sheets private.}
+Review the station and model on pages~2–3. Choose a window on page~4, check readiness on page~5 and run the trial on page~6. Score each recording on page~7. Enter UTC dates on the field sheet.
+
+\leaf{Station geometry}{The path and the antenna}
+\side{Receiver location}{\href{https://kk6uc.ucsd.edu/history/}{KK6UC} places its shack on the roof of Atkinson Hall. Confirm which antenna feeds the KiwiSDR and its actual height.}
+The path runs about \vlu{65\,km} at \vlu{250°} true. Terrain near
+Julian and at Iron Mountain blocks the direct ray, even when the
+model uses the high tie as the transmitting point. Diffraction
+and surface waves remain possible. A blocked view alone does
+not establish a skip zone.
+
+\subsection{Preserve the Tree A layout}
+\side{Reference}{Use layout A on page 2 of the supplied EMCOMM III Portable field guide. Its impedance examples are illustrative.}
+\begin{tikzpicture}[x=.96cm,y=1cm,every node/.style={font=\sffamily\footnotesize,text=slate}]
+\draw[slate] (0,.34)--(7.4,.34);
+\draw[slate,line width=1pt] (6.95,.34)--(6.95,3.04);
+\draw[wine,line width=1.2pt] (.25,.58) .. controls (2.7,.45) and (5.05,1.44) .. (6.95,2.8);
+\fill[wine] (.25,.58) circle (2pt) (6.95,2.8) circle (2pt);
+\node[anchor=west] at (0,1.11){Feed at 2½ ft};
+\node[anchor=east] at (6.75,3.04){Tree A\enspace ·\enspace 25 ft};
+\node[rotate=15] at (3.55,1.54){73 ft radiator};
+\node at (3.6,.04){68 ft horizontal span};
+\begin{scope}[shift={(9.4,.6)}]
+\draw[slate,->] (0,0)--(0,2.3) node[above]{N};
+\draw[wine,thick] (0,0)--(1.62,1.62) node[above]{045°};
+\draw[slate,dashed,thick] (0,0)--(.49,1.84) node[above right]{015°};
+\draw[slate,->] (0,0)--(-1.2,-.44);
+\fill[wine] (0,0) circle (2pt);
+\node[anchor=west] at (.21,-.14){UCSD 250°};
+\end{scope}
+\end{tikzpicture}
+\captionline{Side view and plan view, schematic. The solid wire rises northeast. The dashed return runs north-northeast. Bearings are true.}
+
+Keep the stock matching unit about \vlu{68\,ft} southwest of
+Tree~A. Run the full \vlu{25\,ft} counterpoise toward \vlu{015°},
+with about \vlu{22–23\,ft} on the ground. Log sag, actual heights,
+choke position, coax route and soil condition. Hold them fixed.
+
+\subsection{Check each proposed channel}
+\side{Digital limit}{\href{https://chameleonantenna.com/products/cha-emcomm-iii-portable}{Chameleon} rates this antenna at 25 W for high-duty digital operation. Apply any lower limit in the station chain.}
+With the radio disconnected and tuner bypassed, sweep the
+deployed coax at the radio end. Save resistance, reactance and
+standing wave ratio (SWR) across the occupied frequencies.
+Remove the analyzer before tuning or applying transmitter power.
+
+After the operator clears the station for RF, check the match at
+the radio with the LDG Z-100A as needed. Record forward and
+reflected power. A good match cannot establish radiation efficiency.
+
+\leaf{Planning estimates}{When to expect a signal}
+\side{Why so steep?}{For a 65 km path and a virtual reflection height of 200–300 km, the launch angle is about 81–84°. This is near vertical incidence skywave (NVIS).}
+On \band{40}, the sloper radiates close to its modeled peak
+toward UCSD. On \band{80}, the same wire has about
+\vlu{8.5\,dB} less gain at \vlu{83°}. The lower frequency may still reach
+La Jolla when the ionosphere no longer returns \band{40} signals.
+
+\begin{tikzpicture}[x=.115cm,y=.123cm,every node/.style={font=\sffamily\footnotesize,text=slate}]
+\fill[slate,opacity=.10] (81,-20) rectangle (84,5);
+\foreach \v in {-20,-15,-10,-5,0,5}{
+ \draw[slate,opacity=.24] (0,\v)--(90,\v);
+ \node[left] at (0,\v){\v};}
+\foreach \v in {0,15,30,45,60,75,90}{\node[below] at (\v,-20){\v°};}
+\begin{scope}
+\clip (0,-20) rectangle (90,5);
+\draw[slate,very thick] plot coordinates {(90,0.38) (89,0.43) (88,0.48) (87,0.52) (86,0.55) (85,0.59)
+(84,0.62) (83,0.64) (82,0.66) (81,0.68) (80,0.69) (79,0.7)
+(78,0.71) (77,0.71) (76,0.71) (75,0.7) (74,0.7) (73,0.68)
+(72,0.67) (71,0.65) (70,0.63) (69,0.61) (68,0.58) (67,0.56)
+(66,0.52) (65,0.49) (64,0.45) (63,0.41) (62,0.37) (61,0.33)
+(60,0.28) (59,0.24) (58,0.19) (57,0.13) (56,0.08) (55,0.03)
+(54,-0.03) (53,-0.09) (52,-0.15) (51,-0.21) (50,-0.28) (49,-0.34)
+(48,-0.41) (47,-0.47) (46,-0.54) (45,-0.61) (44,-0.68) (43,-0.76)
+(42,-0.83) (41,-0.91) (40,-0.99) (39,-1.06) (38,-1.15) (37,-1.23)
+(36,-1.31) (35,-1.4) (34,-1.49) (33,-1.58) (32,-1.68) (31,-1.77)
+(30,-1.88) (29,-1.98) (28,-2.09) (27,-2.21) (26,-2.33) (25,-2.46)
+(24,-2.59) (23,-2.73) (22,-2.89) (21,-3.05) (20,-3.22) (19,-3.41)
+(18,-3.61) (17,-3.83) (16,-4.07) (15,-4.33) (14,-4.63) (13,-4.95)
+(12,-5.31) (11,-5.72) (10,-6.19) (9,-6.73) (8,-7.36) (7,-8.11)
+(6,-9.02) (5,-10.16) (4,-11.62) (3,-13.62) (2,-16.62) (1,-22.08)};
+\draw[wine,very thick,dashed] plot coordinates {(90,-8.43) (89,-8.35) (88,-8.26) (87,-8.18) (86,-8.1) (85,-8.01)
+(84,-7.94) (83,-7.86) (82,-7.78) (81,-7.71) (80,-7.64) (79,-7.56)
+(78,-7.49) (77,-7.43) (76,-7.36) (75,-7.3) (74,-7.23) (73,-7.17)
+(72,-7.11) (71,-7.05) (70,-7.0) (69,-6.94) (68,-6.89) (67,-6.84)
+(66,-6.79) (65,-6.74) (64,-6.7) (63,-6.65) (62,-6.61) (61,-6.57)
+(60,-6.53) (59,-6.49) (58,-6.46) (57,-6.42) (56,-6.39) (55,-6.36)
+(54,-6.33) (53,-6.31) (52,-6.28) (51,-6.26) (50,-6.24) (49,-6.22)
+(48,-6.21) (47,-6.19) (46,-6.18) (45,-6.17) (44,-6.17) (43,-6.16)
+(42,-6.16) (41,-6.16) (40,-6.17) (39,-6.17) (38,-6.18) (37,-6.2)
+(36,-6.21) (35,-6.23) (34,-6.26) (33,-6.28) (32,-6.31) (31,-6.35)
+(30,-6.39) (29,-6.44) (28,-6.49) (27,-6.55) (26,-6.61) (25,-6.69)
+(24,-6.77) (23,-6.85) (22,-6.95) (21,-7.06) (20,-7.18) (19,-7.32)
+(18,-7.47) (17,-7.63) (16,-7.82) (15,-8.03) (14,-8.26) (13,-8.53)
+(12,-8.84) (11,-9.19) (10,-9.6) (9,-10.07) (8,-10.64) (7,-11.32)
+(6,-12.15) (5,-13.21) (4,-14.59) (3,-16.51) (2,-19.42) (1,-24.79)};
+\end{scope}
+\fill[slate] (83,.64) circle (2pt);
+\fill[wine] (83,-7.86) circle (2pt);
+\node[anchor=west] at (28,2.5){40 m};
+\node[anchor=west,text=wine] at (55,-10.3){80 m};
+\node[rotate=90] at (-9,-7.5){Gain (dBi)};
+\node at (45,-26.2){Elevation toward UCSD};
+\end{tikzpicture}
+\captionline{NEC-2 elevation cut at 249.7° true. The dots mark +0.64 and
+−7.86\,dBi at 83°. Shading shows the estimated F-layer angles.}
+
+\subsection{December signal estimates}
+\side{Assumptions}{10 W transmitter, 3 dB feed and matching loss, 0 dBi receive gain, residential noise in 500 Hz. At 5 W subtract 3 dB from power in dBm and from SNR.}
+{\tbl
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrr@{}}
+\toprule
+Band & Hour (PST) & Power (dBm) & SNR (dB)\\
+\midrule
+80 m & 07:00 & −80 to −78 & +10 to +11\\
+40 m & 12:00 & −85 to −80 & +13 to +18\\
+80 m & 12:00 & −105 to −96 & −15 to −7\\
+40 m & 18:00 & −113 to −77 & −16 to +19\\
+80 m & 18:00 & −81 to −79 & +7 to +9\\
+\bottomrule
+\end{tabular*}\par}
+\captionline{Rounded ranges of monthly medians for sunspot numbers 25, 75
+and 125. SNR means signal-to-noise ratio. The \href{https://github.com/ITU-R-Study-Group-3/ITU-R-HF}{ITU model}
+uses \MHz{7.10} and \MHz{3.55} as examples. The operator selects the channel.}
+
+\side{Model limits}{\href{https://github.com/8r4n/linkwise/blob/580f8e3/tools/nvis.md}{Model notes}. NEC-2 lifts the ground return by 10 cm over uniform soil. Actual ground contact and feed losses remain unknown.}
+Fading can carry a burst outside these ranges. For example, the
+low-sunspot case at noon on \band{40} gives a median near
+\vlu{+18\,dB}, yet the lower decile reaches \vlu{0\,dB}. Judge
+reception by recovered bytes, even when the forecast looks strong.
+
+\leaf{Sampling design}{Choose comparable windows}
+\side{Local time}{In December, add eight hours to Pacific standard time. At 16:00 PST the UTC date advances by one day.}
+On two days, listen for five minutes per band in each available
+window. Sample both bands with the same receiver settings where
+possible. Log noise, interference and known nearby traffic. Release
+each receiver at its agreed deadline.
+
+{\tbl
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lll@{}}
+\toprule
+PST & UTC & First choice\\
+\midrule
+06:00–08:00 & 14:00–16:00 & 80 m morning comparison\\
+10:00–13:00 & 18:00–21:00 & 40 m primary trial\\
+16:00–18:00 & 00:00–02:00 next day & 80 m evening comparison\\
+\bottomrule
+\end{tabular*}\par}
+
+\subsection{Check the ionosphere}
+\side{Forecast source}{Use the \href{https://prop.kc2g.com/fof2/}{KC2G foF2 map} near 33° N, 117° W. Its \href{https://prop.kc2g.com/about/}{3,000 km map} describes a much longer path.}
+Record the regional F2 critical frequency (\fo), map time and
+nearby sounder coverage before and after the block. For this
+short hop, ordinary F2 return is more likely when \fo{} exceeds
+the highest occupied frequency by a comfortable margin.
+
+Flag stale, sparse or borderline data. If both bands look poor,
+continue listening and defer transmission. If the forecast and
+survey disagree, record the discrepancy and the reason for the
+operator’s choice.
+
+\subsection{Listen at three sites}
+\side{Permissions}{Confirm the client, antenna, slot, recording window, deadline and retention terms with each owner. Start with \href{https://kk6uc.ucsd.edu/contact/}{KK6UC}. A public listing cannot establish access.}
+{\tbl
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llr@{}}
+\toprule
+Receiver & Role & Approximate range\\
+\midrule
+\href{https://kiwisdr.kk6uc.org/}{KK6UC, La Jolla} & Primary observation & 65 km\\
+\href{http://kiwisdr.ka9q.net:8073}{R01, San Diego} & Nearby comparison & 60 km\\
+\href{http://kiwisdr.kfsdr.com:8073}{R02, KFS Omni} & Distant comparison & 713 km\\
+\bottomrule
+\end{tabular*}\par}
+Verify independent feeds. During comparisons, record the same
+burst at all available sites. An earlier web check returned HTTP
+403 at UCSD. Verify access from the station before scheduling
+RF. If UCSD is unavailable, defer the primary trial.
+
+\leaf{Operator checklist}{Decide whether to transmit}
+\side{K0 · Offline checks}{Attach the local report and manifest to the run log. The \href{https://github.com/8r4n/linkwise/blob/580f8e3/rust/docs/kiwisdr-test-plan.md}{parent protocol}, sections 7, 9 and 14, specifies the regression cases and preparation steps.}
+\begin{checks}
+\item Confirm that clean levels 1–3 survive import and conversion
+byte for byte. Repeat replay, detect seeded gaps and verify the
+full-recording controls against their counts, order and hashes.
+\item Freeze the software version, binary hashes, source WAVs
+and frame list. Assign distinct payloads across sessions. A fresh
+bench run reuses identifiers. Check before combining runs.
+\item With a suitable dummy load, verify IC-7200 playback,
+push-to-talk control, local RF decode, stop and release. Keep
+receive-only software isolated from transmit control.
+\end{checks}
+
+\subsection{Check the station and receivers}
+\side{Authority}{Review applicable \href{https://www.ecfr.gov/current/title-47/chapter-I/subchapter-D/part-97}{Part 97} provisions, including §§\,97.111, 97.119, 97.301, 97.305, 97.307, 97.309 and 97.313. Resolve open questions before sending.}
+\begin{checks}
+\item Name the control and recording operators. Confirm test
+purpose, privileges, emission, code, identification and power.
+Use documented, unencrypted test data.
+\item Check site clearance, exposure limits and access to the
+wires. Bypass the amplifier. Remove the analyzer. Confirm
+the stop control, power ceiling and approved SWR limit.
+\item Verify receiver permissions, clocks, storage, deadlines and
+local monitor. Check the USB dial, occupied RF edges and
+passband. Confirm continuous audio without clipping.
+\item Listen locally. Select a clear channel and confirm the
+match under operator control. Record settings and approval.
+\end{checks}
+
+\begin{notice}
+\textbf{Hold if any check remains open.} Stop immediately for
+interference, unsafe match, unexpected transmission, failed
+release, lost monitoring or expired access. Use the local stop
+procedure. Confirm RF has ceased, return to receive and log
+the fault before considering another attempt.
+\end{notice}
+
+\leaf{Attended trial}{Run the trial}
+\side{Audio profile}{Record uncompressed USB audio. Disable squelch, noise reduction and optional processing. Prefer fixed gain. If automatic gain control is necessary, log its settings.}
+\textbf{Before keying,} start the independent local RF monitor and
+each approved recording. Check that samples arrive. Preserve at
+least \vlu{30\,s} of background before the first burst and after
+the last. Set a hard stop within the agreed window.
+
+\subsection{K1 · One burst to UCSD}
+\side{Power}{Start at the minimum necessary power. The proposed first setting is 5 W. Confirm actual forward power. A radio control value is not a wattmeter reading.}
+Send one complete level-1 DATA frame lasting less than
+\vlu{20\,s}. Log the actual RF start and stop in UTC, the
+keying method and the monitor reference. Identify as required.
+Confirm release and preserve the trailing background.
+
+Review the entire UCSD capture. K1 passes when the complete
+confirmed burst and both guards appear within a continuous,
+correctly tuned recording with documented settings. A failed
+decode can still pass K1. Correct acquisition faults before
+continuing.
+
+\side{Timing}{Predeclare the clock uncertainty and allowed receiver delay. Preserve UTC offsets and playback logs.}Use the local monitor to locate the burst. Allow for receiver buffering when matching remote audio to the schedule. Flag an ambiguous association for review.
+
+\subsection{Compare the bands}
+\side{Day two}{Reverse the band order in matched windows. Keep antenna geometry, power and receiver settings fixed. List every skipped observation and its reason.}
+For each eligible band in a selected window, record UCSD,
+San Diego and KFS together. Send one new level-1 frame and one
+new level-2 frame. Each burst must stay below \vlu{20\,s}.
+Leave at least \vlu{2\,s} of quiet between bursts. Retain the same
+background margins for each band block.
+
+Repeat on another day. Compare bands in the same window
+when both qualify. If the operator elects to try \vlu{10\,W},
+open a separate block with new payloads. Keep its results
+separate from the \vlu{5\,W} observations.
+
+\begin{notice}
+\textbf{Close the station.} End capture by the deadline, release
+slots and confirm the rig is back in receive. Hash the originals,
+save the settings and record partial or aborted transmissions.
+\end{notice}
+
+\leaf{Evidence review}{Score each observation}
+\side{Validity first}{Exclude missing RF confirmation, incomplete bursts, wrong tuning and gaps across the required window. Keep a reason for every exclusion.}
+Review validity before decoding. Preserve original samples and
+the conversion log. Convert to \vlu{48\,kHz} mono PCM16 with
+a fixed scale. Retain sample offsets through conversion. Split
+at gaps. Never fill missing audio to make a capture eligible.
+
+\begin{notice}
+\texttt{linkwise decode-wav capture.wav}\par
+Save the JSON report. Compare level, control and all payload
+bytes against the frozen list within the logged time window.
+Count each transmitted frame once per receiver.
+\end{notice}
+
+\subsection{Classify the result}
+\side{SNR check}{Use the same 500 Hz band and gain for burst and background. Subtract noise in linear power. If gain changes, interference or a nonpositive result invalidates the estimate, mark SNR unknown.}
+\textbf{Exact.} The expected frame matches. Flag duplicates and
+unassociated frames separately. Repeat an exact UCSD result
+on another day before proposing the larger K2 pilot.
+
+\textbf{Detected.} The known waveform aligns in time but the bytes
+do not match. Inspect fading, clipping, tuning and acquisition.
+A waterfall trace alone cannot identify the transmitting station.
+
+\textbf{Miss.} No expected waveform or exact frame appears in an
+eligible capture. Count both misses and detected-only outcomes
+in the recovery denominator.
+
+\subsection{Compare the receivers}
+\side{Report}{Group by site, band, level, power and UTC session. Report exact frames over valid observations, and valid observations over planned observations. List exclusions separately.}
+If San Diego succeeds while UCSD misses, check the UCSD
+installation and noise first. If both coastal sites repeatedly
+miss while KFS succeeds, short skip is plausible. Look for
+coastal recovery as \fo{} rises or the frequency falls.
+
+If all three miss, review the local RF evidence and station
+configuration. Leave the cause unresolved. A small set of
+shared bursts cannot establish general reliability.
+
+\leaf{Field worksheet}{Receiver and burst record}
+\label{last}
+\side{One copy per site}{Use one sheet per receiver, band and power setting. Match records by session and burst ID. For K1 use the first burst column only.}
+\newcommand{\entry}[1]{\par\vspace{3pt}\noindent{\sffamily\small #1}\enspace
+  \leaders\hrule height .35pt\hfill\kern0pt\par}
+\newcommand{\rowblank}[1]{\rule{0pt}{21pt}#1 & \hrulefill & \hrulefill\\}
+\entry{Session ID and UTC date}
+\entry{Control operator and recording operator}
+\entry{Receiver, antenna and stop deadline (UTC)}
+\entry{Band, USB dial and occupied RF edges (Hz)}
+\entry{Passband, sample rate, gain and settings log}
+\entry{Tree A layout, measured SWR and limit}
+\entry{Sweep file, keying method and power ceiling}
+\entry{Map times and foF2 before and after (MHz)}
+\entry{Noise, interference and nearby activity}
+\entry{K0 report, approval initials and time}
+\side{Outcome key}{Exact, detected, miss or excluded. Give the reason for an exclusion below. Note partial transmissions, duplicates and missing controls.}
+{\tbl
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lp{.245\linewidth}p{.245\linewidth}@{}}
+\toprule
+Observation & Burst A & Burst B\\
+\midrule
+\rowblank{Burst ID and level}
+\rowblank{RF start (UTC)}
+\rowblank{RF stop (UTC)}
+\rowblank{Forward / reflected W}
+\rowblank{Local RF record}
+\rowblank{Capture valid?}
+\rowblank{SNR in 500 Hz (dB)}
+\rowblank{Outcome}
+\bottomrule
+\end{tabular*}\par}
+\entry{Manifest, hash list and decoder log IDs}
+\entry{Exceptions and follow-up}
+\entry{Return to receive, slot release and initials}
+\captionline{Keep identifiers and raw audio in the approved evidence store.
+File the redacted summary under \href{https://github.com/8r4n/linkwise/issues/180}{Linkwise issue 180}.}
+\end{document}

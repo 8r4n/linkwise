@@ -1,7 +1,21 @@
 # Linkwise test documents
 
-See the [Julian to UCSD field procedure](julian-ucsd.md) for the proposed
-short-path BW500 test with the Tree A sloper.
+[Julian to La Jolla · HF field test plan](julian-ucsd.pdf) includes the
+Tree A antenna layout, modeled elevation patterns, operator checklist
+and a printable receiver worksheet. The [standalone source](julian-ucsd.tex)
+includes the plotted data and drawings. See the [field procedure](julian-ucsd.md)
+for the evidence schema and the [model guide](../../tools/nvis.md) for
+the numerical assumptions.
+
+Build from this directory with a current full TeX Live installation.
+LuaLaTeX uses Libertinus Serif and Fira Sans, with Fira Mono as a fallback
+when the Fira Code OpenType file is unavailable. Compile twice to place
+the margin notes and resolve the page count.
+
+```sh
+lualatex -halt-on-error julian-ucsd.tex
+lualatex -halt-on-error julian-ucsd.tex
+```
 
 The [RMS gateway evidence contract](rms-gateway.md) covers the current
 host rejection, synthetic replay and independent delivery stages.
