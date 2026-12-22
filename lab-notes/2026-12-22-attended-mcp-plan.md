@@ -19,3 +19,25 @@ The external guard prototype in [PR 188](https://github.com/8r4n/linkwise/pull/1
 stays separate. [Issue 189](https://github.com/8r4n/linkwise/issues/189)
 tracks the design review, engineering work and bench decision. Release
 limits, physical measurements and field eligibility remain open.
+
+## Jetson watchdog inspection
+
+**Observed on 22 December 2026.** The station identifies as Jetson AGX
+Xavier (Tegra194) running Jetson Linux R35.7.0, kernel `5.10.216-tegra`.
+The platform device `30c0000.watchdog` is bound to `tegra_wdt_t18x`.
+Its live device tree reports `status = okay`, `nvidia,enable-on-init`
+and `timeout-sec = 120`. The watchdog interrupt count advanced between
+readings. Systemd reported `RuntimeWatchdogUSec=0`, which describes
+systemd's runtime configuration only.
+
+The kernel configuration includes `CONFIG_WATCHDOG_NOWAYOUT=y`.
+The [Linux watchdog API](https://docs.kernel.org/watchdog/watchdog-api.html)
+explains how opening a device can start a timer that may remain armed
+after close. Inspection left both watchdog nodes unopened. The 20 m
+receive service remained active.
+
+**Unverified.** These observations establish hardware and driver presence.
+They do not identify the current servicing path or measure effective
+timeout, reset, boot recovery, PTT state or RF release. No reset was
+induced. [Issue 189](https://github.com/8r4n/linkwise/issues/189) tracks
+separate MCP stall and inhibited host recovery tests.

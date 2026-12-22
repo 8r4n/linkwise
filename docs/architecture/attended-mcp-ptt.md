@@ -86,6 +86,26 @@ another burst and requires local review.
 **Exit** — one request produces at most one simulated burst. Replay and
 restart tests cannot create a second assertion.
 
+#### Jetson AGX Xavier watchdog and recovery
+
+Use the onboard Tegra watchdog for host recovery. NVIDIA documents a
+[system reset on watchdog expiry](https://docs.nvidia.com/jetson/archives/r35.7.0/DeveloperGuide/SO/JetsonAgxXavierSeries.html).
+The [station inspection](../../lab-notes/2026-12-22-attended-mcp-plan.md#jetson-watchdog-inspection)
+found a 120 s device-tree timeout. Actual reset timing remains unmeasured.
+The kernel can keep servicing the timer while MCP stalls. A host reset
+cannot establish that the separately powered IC-7200 released PTT.
+
+- Leave watchdog ownership and configuration with the host. Keep the
+  watchdog device out of MCP and the station supervisor. Use passive
+  diagnostics only during preflight.
+- Keep the supervisor's short release deadline independent of host
+  recovery. If control is lost, the operator stops station power
+  immediately without waiting for a reboot.
+- On restart, inhibit keying and discard pending playback. Treat any
+  interrupted session as release unknown. Require fresh RX readback,
+  local panel and RF checks, incident review and a new one-use permit
+  before another attempt.
+
 ### 3. Bound playback and handle faults
 
 For the proposed level-1 frame, verify 258,048 samples at 48 kHz
@@ -114,6 +134,14 @@ A separate process shares host power, operating system and USB failure
 modes. It cannot guarantee release after loss of the entire host. Test
 destructive faults first against virtual devices and then with positive
 hardware inhibition. Do not provoke uncontrolled RF to test a fault.
+
+Test an MCP stall with the host healthy first. Verify the supervisor
+releases the simulated PTT without a reboot. Qualify host recovery
+separately in a maintenance window with transmission physically inhibited.
+Identify who services the watchdog, measure expiry to reset and recovery
+to a locked state, and check the reset cause. Verify that stale permits
+and queued audio cannot survive restart. Record host recovery separately
+from radio release. Leave recovery unqualified if the test is deferred.
 
 **Exit** — automated fault tests and an inhibited rehearsal pass with
 timestamped events, a recorded configuration revision and no unexplained
