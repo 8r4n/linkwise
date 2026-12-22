@@ -1,12 +1,12 @@
 # Julian to La Jolla · One-way Linkwise HF test
 
-**Proposed field procedure, 22 December 2026 · [Issue #180](https://github.com/8r4n/linkwise/issues/180)**
+**Interim report 3.3 and field procedure, 22 December 2026 · [Issue #180](https://github.com/8r4n/linkwise/issues/180)**
 
 Can the [UCSD KK6UC KiwiSDR](https://kiwisdr.kk6uc.org/) recover a known
 native BW500 frame from the Julian IC-7200? If it misses, can we distinguish
 a short-path propagation gap from a station, receiver or decoder problem?
 
-Use the [field plan](julian-ucsd.pdf) and [editable source](julian-ucsd.tex).
+Use the [field report and plan](julian-ucsd.pdf) and [editable source](julian-ucsd.tex).
 Start with the **40 m midday window** if background levels, regional foF2
 and the operator checks support a trial. This extension of
 [LW-MODEM-KIWI-001](../../rust/docs/kiwisdr-test-plan.md) does not authorize a
@@ -30,19 +30,20 @@ median differed by only 0.05 dB. The receiver sampled these channels
 sequentially. Recheck for changing conditions and local activity.
 No Linkwise burst was sent. Pages 5–6 preserve the original model.
 
-## 40 m interim results through 07:26 PST
+## 40 m interim results through 08:26 PST
 
-The [survey snapshot](data/kk6uc-hourly-20261222T1526Z.csv) covers eleven
-visits from 21:26 PST on 21 December to 07:26 PST on 22 December 2026.
-Thirteen visits are pending. Ten primary blocks passed the checks.
-The median of their 7.100 MHz medians was **−96.95 dBm in 500 Hz**.
+The [survey snapshot](data/kk6uc-hourly-20261222T1626Z.csv) covers twelve
+visits from 21:26 PST on 21 December to 08:26 PST on 22 December 2026.
+Twelve visits are pending. Eleven primary blocks passed the checks.
+The median of their 7.100 MHz medians was **−96.90 dBm in 500 Hz**.
 The 00:26 block had a 1.014-second polling gap, above the one-second
 limit. Its readings remain in the CSV and its revised SNR fields are blank.
 
-The [revised public forecasts](data/kk6uc-snr-20261222T1526Z.csv) use each
-eligible median and that hour’s modeled received power at 10 W. At 07:26
-the SSN 75 scenario gives +1.44 dB. Two of three estimates are positive
-for the first time in this series. Use [interim mode](../../tools/kiwi_hourly.md)
+The [revised public forecasts](data/kk6uc-snr-20261222T1626Z.csv) use each
+eligible median and that hour’s modeled received power at 10 W. At 08:26
+the SSN 75 estimate was +19.07 dB. The change from +1.44 dB at 07:26
+comes mainly from the modeled signal. The measured median fell by 0.65 dB.
+Use [interim mode](../../tools/kiwi_hourly.md)
 to reproduce the calculation against the public December model.
 
 **Hourly follow-up, 40 m only.** The station is scheduled for 24 hourly
@@ -60,6 +61,10 @@ at 07:37 PST measured **−93.60 dBm in 500 Hz** at 14.1065 MHz.
 This is the RF center for the Julian watch dial of 14.105 MHz USB.
 The 14.115 MHz tuning carrier lay outside the sampled passbands.
 
+The [08:37 PST repeat](data/kk6uc-20m-hourly-20261222T1637Z.csv) gave
+a primary median of **−95.00 dBm** from 144 valid readings. All three blocks
+passed. At this cutoff 23 visits were pending.
+
 Repeat the primary block for 30 seconds, then sample 14.1085 and
 14.1045 MHz for 15 seconds each. Use the same USB cuts and settling
 time as on 40 m. Start once an hour from 22 December at 08:37 PST to
@@ -70,6 +75,22 @@ Use [kiwi_background.py](../../tools/kiwi_background.py) to check the
 primary and comparison blocks independently. The combined plan will
 report medians, primary percentiles, valid counts and missing coverage.
 An S-meter survey cannot determine Linkwise SNR without a signal estimate.
+
+## Receiver timing at 17:02 UTC
+
+The [WWV checks](https://github.com/8r4n/linkwise/blob/7eb61f92f361f987d8828b905658476d1c193d8f/lab-notes/2026-12-22-ucsd-qualification.md#automatic-paired-wwv-calibration)
+tested one 40 m window between two 10 MHz markers. The first session
+exceeded the 25 ms browser clock limit. The repeat passed with 5,101
+consecutive packets and clock-adjusted delays of 148.6 and 144.5 ms.
+The 146.5 ms estimate at the simulated onset includes propagation and
+network delivery. No Julian burst was sent or UCSD audio saved in these
+checks. Absolute timing and autonomous recording remain unqualified.
+
+For each authorized UCSD burst, reserve a separate continuous window
+including both markers. Follow the [calibration procedure](https://github.com/8r4n/linkwise/blob/7eb61f92f361f987d8828b905658476d1c193d8f/tools/hf-sounder/qualification.md#automatic-wwv-calibration-at-ucsd).
+Record both delays and the total uncertainty on the worksheet. Exclude
+a failed check or a total uncertainty above 250 ms. Never carry the
+correction to another visit.
 
 ## Where skip is plausible
 
@@ -166,11 +187,11 @@ change one at a time and repeat the baseline in comparable conditions.
    capture and resolve acquisition faults before any further block.
 5. **Short-path comparison.** After a valid K1 window, propose one unique
    level-1 and one unique level-2 burst per selected band and window,
-   each under 20 seconds, with at least two seconds of quiet between them.
+   each under 20 seconds, in separate calibrated UCSD visits.
    Keep the same recording margins. Repeat on a second day. Where both
    bands qualify, test both in the same window and reverse order on day two.
    Record UCSD, [R01 San Diego](data/kiwisdr-candidates.csv) (60 km, access unconfirmed)
-   and [R02 KFS Omni](http://kiwisdr.kfsdr.com:8073) (713 km) simultaneously
+   and [R02 KFS Omni](https://www.kfsdr.com/) (713 km) simultaneously
    with separate permissions. Verify independent feeds. Log missing controls
    and leave weaker comparisons inconclusive. Use distinct source frames
    across sessions. The bench generator repeats IDs on a fresh run.
