@@ -184,3 +184,87 @@ checks in [#180](https://github.com/8r4n/linkwise/issues/180). The 34-test
 suite passed with Firefox and the native modem. A synthetic 12 kHz recording
 scored an exact frame using the calibrated time. Removing its calibration
 file caused exclusion on replay. This verifies the software path only.
+
+## WWV date and UTC verification · 17:16–17:21 UTC
+
+**The decoded UTC labels agreed with Julian. Absolute ADC timing remains
+unverified.** The [paired evidence](evidence/2026-12-22-sounder/kk6uc-wwv-epoch.json)
+describes one visit, separate from the earlier 146.5 ms result. This
+[diagnostic](../tools/hf-sounder/qualification.md#absolute-utc-comparison-at-ucsd)
+did not create a field recording, transmit RF or alter survey timers.
+
+At 17:15:19 UTC the receiver reported zero good GPS channels and zero
+fixes. Julian was synchronized to the Starlink gateway. Four fresh
+stratum-1 replies showed server-minus-host offsets from −0.836 to
+−0.134 ms. A separate check at 17:18:31 UTC showed +0.393 ms with a
+3.983 ms round trip. These samples check clock agreement at their own
+epochs. They do not establish a bound on the gateway's bias against UTC.
+
+The observer offset the USB dial by 1 kHz below WWV to measure both
+sidebands of the 100 Hz time code. It then listened at 7.0985 MHz USB
+and returned to WWV. The same connection delivered 7,890 consecutive
+packets, sequence 131 through 8,020, including both retunes. No full-scale
+samples, overload flags or all-zero packets appeared. Only packet metadata
+and tone powers were retained. The browser released UCSD at 17:21:13 UTC.
+
+**Decoder development.** The initial amplitude test rejected both minutes.
+The two sidebands sometimes changed in opposite directions. I developed
+a transition detector on these data. Its thresholds and the paired
+calendar check are exploratory. Each hour and minute decoded separately.
+The 17:16 frame lacked year bit 52. The 17:20 frame lacked day bits 30 and
+33 and two position marks. Combining the repeated date bits gave day 356
+of 2026, or 22 December. No host date bits were substituted. Both minutes
+agreed with the Starlink clock. The time code is common to WWV and WWVH.
+The 1,000 Hz minute markers favored WWV over the 1,200 Hz WWVH tone.
+
+| UTC marker | Clock-adjusted effective delay | Arrival of containing packet after UTC |
+| --- | ---: | ---: |
+| 17:16 | 157.2 ms | 178.2 ms |
+| 17:17 | 152.9 ms | 185.9 ms |
+| 17:20 | 161.9 ms | 176.9 ms |
+| 17:21 | 156.3 ms | 226.3 ms |
+
+The two full minutes yielded 56 and 55 of 57 expected second ticks above
+threshold. Using the two decoded starts to map sample numbers to UTC
+placed both end markers 0.83 ms early. This residual is below the 5 ms
+bin width. It cannot establish submillisecond accuracy. Both ends also
+contributed to symbol alignment. The first 40 m sample mapped to about
+17:17:39.913 UTC. Its packet arrived on the host at 17:17:40.108 UTC.
+
+**Sensitivity only.** Assuming no substituted samples, at most 12,012
+samples/s, at most 25 ms host error and at most 25 ms marker error, the
+calculated envelope for the nominal 120 s target runs from −196 to
++193 ms relative to the fitted timeline. These are scenario limits,
+not a measured ADC uncertainty. The independent remote clock, signal
+processing delay and local RF monitor have no verified combined bound.
+Leave field scoring disabled until [#180](https://github.com/8r4n/linkwise/issues/180)
+has an independent receiver timing check and the recording agreement.
+
+**Checks against selection error.** I repeated the search across both
+complete reference windows with the timestamps hidden. Maximizing
+800 ms tone contrast for two markers 60 seconds apart within 50 ms
+recovered the same four indices as the time-guided search. The calendar
+and time decoder takes power bins and indices only. These checks used
+the same data as development and share the broadcast and receiver path.
+
+**Separate control at 10 MHz.** A fresh session checked the WWV minute
+starting near 17:23 UTC. There were 2,283 continuous packets and 56
+passing ticks out of 57. The decoder rejected the minute because bit 15
+was ambiguous. I kept this rejection. The station clock cannot fill in a
+missing bit. The receiver closed at 17:24:13 UTC, before the scheduled
+40 m survey, which finished at 17:27 UTC.
+
+**Separate control at 15 MHz.** After the survey released the receiver,
+the same decoding rules found 57 passing ticks and 2,302 consecutive
+packets in a fresh session covering 17:29–17:30 UTC. Symbols 15 through
+31 were unreadable. Both [control results](evidence/2026-12-22-sounder/kk6uc-wwv-controls.json)
+are rejected as standalone UTC decodes. The marker times in these two
+records are station-assigned search times. The cause of the missing data
+remains unresolved. Neither
+control independently validates the paired decode. The receiver was
+released before the next 20 m survey.
+
+All 41 software tests passed with Firefox and the native modem enabled.
+These include a one-minute clock error, contradictory and missing calendar
+bits, reversed changes in sideband power, a queued target stream, packet
+loss and checks against using the diagnostic for field scoring.

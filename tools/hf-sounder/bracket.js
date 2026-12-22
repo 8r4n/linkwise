@@ -6,9 +6,17 @@
         throw new Error("Expected a fresh UCSD secure receiver session");
     const state = window.lwSession = {socket, packets: [], levels: [], pcm: [],
         phase: 'before', index: 0, retained: 0, fault: false};
+    // A 1 kHz tuning offset places the two time-code sidebands at 900/1100 Hz.
+    const coded = typeof timeCode !== 'undefined' && timeCode;
+    const scale = coded ? 2 : 1;
+    const codeWeights = Array.from({length: 120}, (_, i) => [900,1000,1100].flatMap(f =>
+        [Math.cos(i*Math.PI*f/6000), Math.sin(i*Math.PI*f/6000)]));
+    const sums = new Float64Array(6);
+    state.code = [];
+    let sub = 0;
     const weights = Array.from({length: 60}, (_, i) => [
-        Math.cos(i*Math.PI/6), Math.sin(i*Math.PI/6),
-        Math.cos(i*Math.PI/5), Math.sin(i*Math.PI/5)
+        Math.cos(i*Math.PI*scale/6), Math.sin(i*Math.PI*scale/6),
+        Math.cos(i*Math.PI*(coded ? 11/30 : 1/5)), Math.sin(i*Math.PI*(coded ? 11/30 : 1/5))
     ]);
     let bin = 0, a = 0, b = 0, c = 0, h = 0, power = 0;
     const db = p => Math.round(10 * Math.log10(1 + p));
@@ -40,12 +48,23 @@
             const capture = phase === 'target' && state.retained < 2813;
             let clip = 0, nonzero = false, bytes = '';
             if (!ref) bin = a = b = c = h = power = 0;
+            if (!ref) { sub = 0; sums.fill(0); }
             for (let p = 10; p + 1 < d.byteLength; p += 2) {
                 const v = d.getInt16(p, !!(f & 128));
                 if (v) nonzero = true;
                 if (Math.abs(v) >= 32767) clip++;
                 if (capture && retainPcm) bytes += String.fromCharCode(v & 255, (v >> 8) & 255);
                 if (ref) {
+                    if (coded) {
+                        const u = codeWeights[sub++];
+                        for (let k = 0; k < 6; k++) sums[k] += u[k]*v;
+                        if (sub === 120) {
+                            const level = k => db((sums[k]**2+sums[k+1]**2)/3600);
+                            state.code.push([phase,level(0),level(2),level(4)]);
+                            sub = 0;
+                            sums.fill(0);
+                        }
+                    }
                     const z = weights[bin++];
                     a += z[0]*v; b += z[1]*v; c += z[2]*v; h += z[3]*v; power += v*v;
                     if (bin === 60) {

@@ -70,26 +70,35 @@ def windows(onset):
     return pre, post
 
 
-def observe(browser, onset, center, retain=False):
+def observe(browser, onset, center, retain=False, coded=False, control_mhz=None):
     """Return clock and packet evidence and, only on opt-in, the central PCM."""
     pre, post = windows(onset)
+    check(control_mhz is None or (coded and control_mhz in (10, 15)),
+          "only 10 or 15 MHz WWV controls are supported")
+    check(not (coded and retain), "time code probe is metadata only")
+    dial = (control_mhz or 10) * 1000000 - 1000 if coded else WWV
+    guard = 60 if coded else 0
     started = time.monotonic()
     epoch = time.time()
     trace = dict(onset=onset, center_hz=center, packets=[], levels=[], clocks=[])
+    if coded:
+        trace.update(code=[], reference_hz=dial, extra_clocks=[])
     audio = bytearray()
 
     def until(target):
         while True:
             now = time.time()
             check(abs(now - epoch - (time.monotonic() - started)) < .025, "host clock step")
-            check(now < post + 25, "visit deadline")
+            check(now < post + guard + 25, "visit deadline")
             out = browser.js("""
                 const r=window.lwSession;
                 return [r.fault || r.socket!==ws_snd || r.socket.readyState!==1,
-                        r.packets.splice(0),r.levels.splice(0),r.pcm.splice(0)];""")
+                        r.packets.splice(0),r.levels.splice(0),r.pcm.splice(0),r.code.splice(0)];""")
             check(not out[0], "socket, format or settings changed")
             trace["packets"].extend(out[1])
             trace["levels"].extend(out[2])
+            if coded:
+                trace["code"].extend(out[4])
             for block in out[3]:
                 audio.extend(base64.b64decode(block, validate=True))
             delay = target - time.time()
@@ -100,7 +109,7 @@ def observe(browser, onset, center, retain=False):
     def tune(hz):
         browser.js(f"ext_tune({hz / 1000},'usb',ext_zoom.CUR,0,300,2600);return true;")
 
-    browser.nav(URL + "?f=10000.00usbz10&pb=300,2600")
+    browser.nav(URL + f"?f={dial / 1000:.2f}usbz10&pb=300,2600")
     time.sleep(4)
     for _ in range(10):
         if "Click to start" in browser.js("return document.body.innerText.slice(-150)"):
@@ -112,26 +121,36 @@ def observe(browser, onset, center, retain=False):
         time.sleep(1)
     else:
         raise ValueError("no receiver audio")
-    tune(WWV)
+    tune(dial)
     browser.js("toggle_or_set_compression(toggle_e.SET,0);manGain=50;toggle_or_set_agc(0);return true;")
     time.sleep(5)
     trace["clocks"].append(clock_sample())
-    check(time.time() <= pre - 3, "late start")
+    check(time.time() <= pre - guard - 3, "late start")
     script = Path(__file__).with_name("bracket.js").read_text()
+    script = "const timeCode=" + json.dumps(coded) + ";\n" + script
     browser.js("const retainPcm=" + json.dumps(retain) + ";\n" + script + "\nreturn true;")
     until(pre + 13)
+    if control_mhz is not None:
+        trace["clocks"].append(clock_sample())
+        trace["reference_only"] = True
+        return trace, audio
     # Release the channel early if there is no usable first time reference.
-    marker(trace["packets"], [r[1:] for r in trace["levels"]], pre, trace["clocks"][0])
+    if coded:
+        trace["extra_clocks"].append(clock_sample())
+    else:
+        marker(trace["packets"], [r[1:] for r in trace["levels"]], pre, trace["clocks"][0])
     browser.js("window.lwSession.phase='transition';return true;")
     tune(center - 1500)
     until(onset - 50)
     browser.js("window.lwSession.phase='target';return true;")
     until(onset + 72)
     browser.js("window.lwSession.phase='transition';return true;")
-    tune(WWV)
+    tune(dial)
     until(onset + 78)
     browser.js("window.lwSession.phase='after';return true;")
-    until(post + 13)
+    if coded:
+        trace["extra_clocks"].append(clock_sample())
+    until(post + guard + 13)
     trace["clocks"].append(clock_sample())
     check(len(audio) == (BLOCKS * 1024 if retain else 0), "incomplete PCM")
     return trace, audio
@@ -154,9 +173,12 @@ def marker(rows, bins, minute, clock):
                 delay_ms=round(mark["apparent_delay_ms"] + clock["offset_ms"], 3))
 
 
-def calibrate(trace):
+def calibrate(trace, *, coded=False):
     """Map stream samples to WWV epochs. No absolute path bound is inferred."""
     pre, post = windows(trace["onset"])
+    guard = 60 if coded else 0
+    dial = WWV - 1000 if coded else WWV
+    check(trace.get("reference_hz", WWV) == dial, "wrong reference profile")
     clocks = trace["clocks"]
     check(len(clocks) == 2, "need two Starlink checks")
     for c in clocks:
@@ -184,17 +206,17 @@ def calibrate(trace):
         if flags & 4:
             retunes.append((len(phases), carrier))
         if phase != "transition":
-            check(carrier == (trace["center_hz"] - 1500 if phase == "target" else WWV),
+            check(carrier == (trace["center_hz"] - 1500 if phase == "target" else dial),
                   "tuning mismatch")
         residuals.append(wall - mono)
     check(phases == ["before", "transition", "target", "transition", "after"],
           "incomplete visit")
-    check(retunes == [(2, trace["center_hz"] - 1500), (4, WWV)], "unconfirmed retune")
+    check(retunes == [(2, trace["center_hz"] - 1500), (4, dial)], "unconfirmed retune")
     clock_range = max(residuals) - min(residuals)
     check(clock_range < 25, "browser clock step")
     check(c0["utc_ms"] - 2 <= rows[0][1] <= (pre - 2) * 1000 and
           (post + 11) * 1000 <= rows[-1][1] <= c1["utc_ms"] + 2 and
-          c0["utc_ms"] >= (pre - 51) * 1000 and c1["utc_ms"] <= (post + 25) * 1000,
+          c0["utc_ms"] >= (pre - guard - 51) * 1000 and c1["utc_ms"] <= (post + guard + 25) * 1000,
           "invalid arrival timeline")
     target = [r for r in rows if r[6] == "target"]
     check(len(target) >= BLOCKS, "short target")

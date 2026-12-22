@@ -258,3 +258,120 @@ A rejected calibration is excluded from delivery statistics. A stopped
 or failed acquisition can leave incomplete evidence. Never fill in a
 missing marker from another session. Protect all private files and
 apply the agreed retention period.
+
+## Absolute UTC comparison at UCSD
+
+Use [wwv_epoch.py](wwv_epoch.py) to test the calendar label of the audio
+sample stream against a separate clock. This receive-only diagnostic
+uses two complete WWV time codes and four Starlink checks. It never
+writes audio, keys a transmitter or creates field evidence. The ordinary
+field listener has a shorter reservation and cannot supply these codes.
+
+### Operation
+
+For offline replay use Python 3.8+ with the standard library and an
+existing private diagnostic trace. The following command makes no
+connection. Run the synthetic controls from the repository root.
+
+```sh
+python3 tools/hf-sounder/wwv_epoch.py "$trace"
+python3 -m unittest discover -s tools/hf-sounder -p test_wwv_epoch.py -v
+```
+
+Only use the following command for a permitted, attended metadata check.
+Use the same station, Firefox, receiver and clock prerequisites as the
+paired calibration above. Reserve seven minutes free of other visits
+and surveys. Set the output to a new private file. Stop with Ctrl-C.
+
+```sh
+umask 077
+python3 tools/hf-sounder/wwv_epoch.py --probe "$trace"
+```
+
+For an independent control, add `--control 10` or `--control 15` (MHz) to `--probe` with a fresh
+output path. It stays on WWV and stops 13 seconds after the second
+minute mark. It uses two NTP checks and requires every time and date
+bit from that one frame. Its timeout starts cleanup at 80 seconds
+after the first marker. The offline command auto-detects this profile.
+
+The first reference is the next UTC minute at least 53 seconds away,
+rounded using whole seconds. The tool refuses a top-of-hour marker. It
+opens Firefox 50 seconds before the first reference, checks availability
+once, measures two successive minute marks, tunes through the 40 m
+target and returns for another pair four and five minutes after the first
+mark. It closes about 13 seconds after the fourth mark. A timeout starts
+cleanup 320 seconds after the first reference. Failed acquisition can
+leave an empty file. A completed trace remains available for inspection
+even if validation fails. There is no reconnect or automatic retry.
+
+The instrument uses the normal 300–2,600 Hz USB passband at manual gain
+50. On the reference windows only, place the dial at 9.999 MHz to put
+the 10 MHz carrier at 1,000 Hz in audio. The two sidebands of the 100 Hz
+code then fall at 900 and 1,100 Hz. The WWV and WWVH upper tick sidebands
+fall at 2,000 and 2,200 Hz. The 40 m dial is 7.0985 MHz. The trace retains
+the paired observer's packet rows and 5 ms tone powers. Its additional
+`code` rows give phase name and rounded 10 ms logarithmic powers at
+900, 1,000 and 1,100 Hz. No phase angles or PCM are retained.
+
+### Interpretation
+
+Search the full reference window for the strongest two 800 ms WWV
+markers spaced 60 seconds apart within 50 ms. This search and the
+time-code decoder receive no station timestamps. Require both sample
+indices to agree with the separately clock-guided marker search. The code follows
+[NIST SP 432, table 3.13](https://www.nist.gov/system/files/documents/calibrations/sp432-02.pdf#page=53).
+Read the decimal digits least significant bit first, assume the 2000s and
+use the date and time of the start of each frame.
+
+Measure local changes in each sideband at 200, 500 and 800 ms within
+each second. Use the seven 10 ms bins on each side, omitting the two
+nearest the transition. Divide each difference of means by the square
+root of one plus the average window variance in squared dB. Combine the
+two standardized changes by root sum of squares so opposite changes
+do not cancel. A score of at least two, leading the next candidate by
+at least one, selects a pulse end. Otherwise mark an erasure. Require
+a quiet first second, at least four clear position marks out of six
+without contradictory marks, median best score of two or more and
+at least 40 of 57 second ticks above the 10 dB threshold per minute.
+These are engineering screens, not statistical confidence levels.
+
+The paired analysis requires independent hour and minute fields and
+the same calendar day in both frames. Combine a missing day or year
+bit only with its unambiguous counterpart in the other frame. Reject
+conflicts, unresolved date bits, rollovers, invalid decimal digits, wrong
+minute labels and clock or transport failures. The symbols in the output
+retain every erasure as a question mark. No bit is supplied by Julian.
+The control does not combine frames.
+
+Map the target by sample number between the two decoded starts. Require
+the unused ends of those minutes to agree with this timeline within
+50 ms. These are checks on the fitted timeline. Their spacing also
+helps locate the symbol windows. The two WWV observations share the
+same transmitter and receiver. Neither measures a common delay bias.
+
+The output reports the UTC labels, sample indices, clock offsets,
+end-marker residuals and the measured arrival lag of each packet
+containing a marker. The latter includes the rest of the 512-sample
+packet. The fitted median arrival lag removes nominal sample pacing.
+Neither isolates the ADC delay. The field and absolute ADC flags stay
+false. Exit zero means the code and continuity checks passed. Inspect
+the packet and scenario flags separately. A validation error exits
+nonzero. Use a new trace after a failure.
+
+The sensitivity calculation tests a conditional 250 ms limit on the
+first 2,813 target blocks. Assume a maximum effective rate of 12,012
+samples/s, no invented samples or reordering, a 25 ms allowance for
+marker identification and a 25 ms allowance for host clock error. The
+earliest plausible time follows from the last pre-target WWV edge and
+the minimum elapsed sampling time. Each target packet's arrival bounds
+its last sample from above. Propagate these limits backwards using
+the same rate ceiling, taking the tightest bound for each block. Report
+the extremes relative to the fitted timeline, rounded outwards.
+
+These are explicitly assumed limits for sensitivity analysis. They
+are not certified by the server. GPS-backed station NTP cannot verify
+remote sample synthesis, transient changes in the receiver clock, exact
+filter delay or the actual RF onset at Julian. For an independent ADC
+check obtain receiver-side sample timestamps with documented timing
+quality or compare the same capture with a known timed signal at the
+receiver input. Keep the original field acceptance requirements.
