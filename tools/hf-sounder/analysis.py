@@ -50,7 +50,7 @@ def read_audio(data, reference=False):
         rate, raw = wavfile.read(io.BytesIO(data))
     if (rate not in (12000, 24000, RATE) or raw.ndim != 1 or
             raw.dtype not in (np.dtype("int16"), np.dtype("float32")) or
-            not 0 < len(raw) <= rate * (20 if reference else 120)):
+            not 0 < len(raw) <= rate * (20 if reference else 121)):
         raise ValueError("unsupported mono WAV format, rate or duration")
     if reference and rate != RATE:
         raise ValueError("reference rate")

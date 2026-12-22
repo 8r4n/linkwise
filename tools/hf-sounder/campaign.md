@@ -7,6 +7,9 @@ Python 3.8.10, NumPy 1.17.4 and SciPy 1.3.3. Use a trusted local filesystem
 and binary. Keep this material private. It can contain raw samples, modem
 payloads, receiver details and timing logs.
 
+For packet continuity checks, the recorder bench and independent timing
+measurements, see [receiver qualification](qualification.md).
+
 ## Try it without radio hardware
 
 Use a Linkwise executable supporting `encode-frame` and `decode-wav`. You can
@@ -137,7 +140,7 @@ are final. Require a verified sample timeline, continuous capture, fixed
 gain, no overload and total timing uncertainty at most 250 ms. The USB
 dial plus 1,500 Hz must match the center. The passband must cover at least
 1,240–1,760 Hz. Use uncompressed 12, 24 or 48 kHz mono PCM16 or float32
-WAV up to 120 seconds. Include 30 seconds before and after the reference.
+WAV up to 121 seconds, including recorder block rounding. Include 30 seconds before and after the reference.
 The worker trusts local evidence producers for physical identity, time,
 continuity and release. A file digest alone cannot establish those facts.
 
@@ -175,7 +178,10 @@ an uncertain launch. It starts 50 seconds before the planned burst, requests
 120 seconds of uncompressed audio at 1,000–2,000 Hz, and bounds the process
 group to 155 seconds. Stop with Ctrl-C. Inspect `listening/R01/TOKEN.json`,
 the original WAV and receiver log. A successful process preserves the
-original with a hard link named `audio.wav`. The stock client alone cannot
+original with a hard link named `audio.wav`. Before accepting it the listener
+checks the logged block sequence, file shape and sample count. This launcher
+expects 119–121 seconds at 12 kHz. It still requests only 120 seconds.
+The stock client alone cannot
 establish sample timing and continuity. A qualified independent metadata
 producer must write `capture.json` before scoring. No access agreement is
 implied by a public receiver URL.

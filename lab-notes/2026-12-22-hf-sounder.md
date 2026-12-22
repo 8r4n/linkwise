@@ -142,3 +142,9 @@ the file-only priority service against the new 16:26 UTC export. The
 median of visit medians was −96.90 dBm, with one exclusion and 12
 pending visits. All 24 hourly 20 m slots were still pending. This verified
 ingestion of a new survey result while the original jobs continued.
+
+## UCSD receiver qualification
+
+The [subsequent two-session check](2026-12-22-ucsd-qualification.md)
+verified packet continuity and relative minute timing. The permitted
+autonomous recorder route and absolute sample timing remain open.

@@ -1,0 +1,105 @@
+# KK6UC receiver qualification · 22 December 2026
+
+[Field campaign #180](https://github.com/8r4n/linkwise/issues/180) ·
+[Sounder #182](https://github.com/8r4n/linkwise/issues/182) ·
+[Reproduction guide](../tools/hf-sounder/qualification.md)
+
+## Decision
+
+**Packet continuity passed for the observed 40 m window. Autonomous
+recording remains unqualified.** No audio or IQ was retained from UCSD.
+The public browser, the offline file writer and the end-to-end production
+recorder are separate evidence paths. No Julian equipment was keyed.
+
+## Receiver and 40 m stream
+
+The [KK6UC status page](https://kiwisdr.kk6uc.org/status) at 16:32 UTC
+reported v1.902 with a connected folded multiband EFHW, zero good GPS
+channels and zero fixes. The local host reported synchronized NTP with
+a last offset of +1.886 ms and jitter of 1.435 ms. Those figures describe
+the host. They do not measure the time error of the SDR ADC.
+
+Firefox negotiated WSS. An initial observer attached but captured no
+headers because of a browser-context type check. I discarded that attempt,
+replaced the check with a byte-length check and repeated in a fresh session.
+The second session used a 7.0985 MHz USB dial, 1,000–2,000 Hz cuts centered
+at 7.1000 MHz, manual gain setting 50 and compression disabled. It closed at
+16:36:11 UTC before the previously scheduled 20 m survey. The current survey
+jobs were left intact.
+
+| [Live 40 m transport](evidence/2026-12-22-sounder/kk6uc-40m-packets.json) | Result |
+| --- | ---: |
+| First and last message arrivals, UTC | 16:34:10.589 – 16:36:10.851 |
+| Unsigned sequence range | 132–2952 |
+| Packets and samples per packet | 2,821 × 512 |
+| Samples and nominal duration at 12 kHz | 1,444,352 · 120.363 s |
+| Missing, reversed, duplicated or malformed packets | 0 |
+| Overload, full-scale samples and all-zero blocks | 0 |
+| Median, 99th percentile and maximum interarrival time | 47, 167 and 366 ms |
+| Arrival residual range after nominal sample pacing | 410.333 ms |
+
+The browser read every SND message, including byte-order changes, before
+playback resampling. Only packet metadata and aggregate quality counters
+were retained. A complete sequence shows delivery at this interface.
+It cannot rule out a sample loss upstream of packet numbering. Browser
+timestamps alone do not establish the required absolute sample time.
+
+## Independent clock check
+
+After the scheduled 20 m visit released the receiver, I opened a separate
+10 MHz USB session with 300–2,600 Hz cuts and fixed gain. I measured only
+the 1,000 Hz, 1,200 Hz and total power levels in 5 ms bins. The session
+closed at 16:41:14 UTC. The [transport check](evidence/2026-12-22-sounder/kk6uc-wwv-packets.json)
+found 2,837 consecutive packets, or 1,452,544 samples. The final browser
+poll included 121.045 seconds. This was a metadata observation. It was
+not an accepted file from the 120-second recorder.
+
+The [marker analysis](evidence/2026-12-22-sounder/kk6uc-wwv-time.json)
+used the [NIST WWV and WWVH format](https://www.nist.gov/pml/time-and-frequency-division/time-distribution/radio-station-wwv/wwv-and-wwvh-digital-time-code).
+The nominal 16:40 and 16:41 UTC minute boundaries had strong 1,000 Hz
+markers at sample offsets 565,680 and 1,285,620. Their separation of
+719,940 samples corresponds to **59.995 seconds**, one analysis bin short
+of 60 seconds. Of the 57 expected short ticks in that minute, 54 met
+the 10 dB contrast threshold. Both expected omissions at seconds 29 and
+59 fell below threshold. The 1,200 Hz candidates failed the tone checks.
+
+The apparent delays from median packet arrival timing were **158 ms and
+153 ms**. These include the radio path, receiver filtering, buffering,
+transport and host processing. They are neither a calibrated delay
+correction nor an uncertainty bound. Minute labels use the synchronized
+local clock. The experiment verifies relative timing over one minute
+within the marker resolution. It cannot establish absolute UTC within
+250 ms on an independently opened 40 m session.
+
+## Recorder path
+
+The [pinned client](https://github.com/jks-prv/kiwiclient/blob/4eb733e6b6147f7fbeb97ced64cdac029b202d18/kiwi/client.py#L160)
+uses a plain socket for its handshake. The successful browser connection
+used WSS. A direct HTTP client received 403 from the HTTPS status and
+landing pages. This leaves the recorder endpoint unconfirmed.
+
+The [offline test](evidence/2026-12-22-sounder/recorder-bench.json)
+replayed synthetic big-endian blocks through the pinned audio handler and
+WAV writer. All 1,444,352 samples matched in the clean case. Skipping
+sequence 903 produced a playable WAV with 512 fewer samples. The new
+listener check rejected that file. It compares the hexadecimal block log
+and PCM frame count before linking a recording for scoring. It allows
+one second of file-duration tolerance around the 120-second request.
+The browser probe and the recorder use different transport and stop logic.
+
+The 25-test Sounder suite passed with the local modem enabled. The
+standalone JavaScript observer also handled synthetic browser events
+and rejected a time-marker claim on a constant negative control.
+The live runs used a private Firefox collector with the same packet
+layout, polling metadata in batches. Raw diagnostic logs remain private.
+
+## Open requirements
+
+Confirm the permitted automated client, dates, duration, concurrency and
+retention terms with [KK6UC](https://kk6uc.ucsd.edu/contact/). Prove a
+permitted unattended acquisition and release using that client. Match its
+saved PCM to packet evidence, verify settings and overload flags, and
+demonstrate an independent sample-to-UTC tie within the same recording.
+Until then keep the autonomous field recorder disabled for this site.
+Track the field decision under [#180](https://github.com/8r4n/linkwise/issues/180)
+and implementation under [#182](https://github.com/8r4n/linkwise/issues/182).

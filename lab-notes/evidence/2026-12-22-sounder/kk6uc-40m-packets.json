@@ -1,0 +1,42 @@
+{
+  "packet_check": "pass",
+  "errors": {},
+  "target_seconds": 120,
+  "packets": 2821,
+  "first_sequence": 132,
+  "last_sequence": 2952,
+  "payload_bytes": 2888704,
+  "samples": 1444352,
+  "sample_seconds": 120.36266666666667,
+  "first_arrival_utc": "2026-12-22T16:34:10.589+00:00",
+  "last_arrival_utc": "2026-12-22T16:36:10.851+00:00",
+  "arrival_span_ms": 120261,
+  "nominal_span_ms": 120320.0,
+  "median_spacing_ms": 47.0,
+  "p99_spacing_ms": 167,
+  "max_spacing_ms": 366,
+  "relative_arrival_range_ms": 410.333,
+  "wall_minus_monotonic_range_ms": 3,
+  "sample_origin_utc": null,
+  "uncertainty_ms": null,
+  "timing": "unverified",
+  "recording_qualified": false,
+  "trace_sha256": "72187b45b6011aa736aa31cd489ff0583dc0e776c8ad606549eb7a26a7ae28e3",
+  "settings": [
+    {
+      "displayed": 7098500,
+      "carrier": 7098500,
+      "passband_center": 7100000
+    },
+    {
+      "low": 1000,
+      "high": 2000
+    },
+    "usb",
+    12000,
+    false,
+    0,
+    50,
+    1
+  ]
+}

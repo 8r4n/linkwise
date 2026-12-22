@@ -9,6 +9,7 @@ import signal
 import subprocess
 import time
 
+from audit_stream import recorded_blocks
 from sounder import FAULTS, UTC, digest, load_json, require, save, schedule, stamp
 
 LAUNCHER = Path(__file__).resolve().parents[2] / "docs/testing/procedures/capture-audio.sh"
@@ -93,9 +94,13 @@ def listen(root, config, clock=datetime.utcnow, sleep=time.sleep, launch=record)
                 sources = list((directory / "original").glob("*.wav"))
                 require(rc == 0 and len(sources) == 1, "recorder failed or ambiguous output")
                 audio = sources[0]
-                require(audio.stat().st_size > 44, "empty recording")
+                data = audio.read_bytes()
+                blocks = recorded_blocks(data, (directory / "capture.log").read_bytes())
+                require(119 * 12000 <= blocks["samples"] <= 121 * 12000,
+                        "unexpected capture duration")
+                status["blocks"] = blocks
                 os.link(audio, directory / "audio.wav")
-                status.update(state="recorded", sha256=digest(audio.read_bytes()))
+                status.update(state="recorded", sha256=digest(data))
             except FAULTS as exc:
                 status.update(state="failed", reason=str(exc))
             save(marker, status)

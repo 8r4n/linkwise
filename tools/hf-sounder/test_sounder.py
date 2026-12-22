@@ -5,6 +5,7 @@ from pathlib import Path
 import tempfile
 import shutil
 import unittest
+import wave
 
 import numpy as np
 
@@ -78,7 +79,11 @@ class Bench(unittest.TestCase):
             self.assertEqual(env["KIWI_CAPTURE_S"], "120")
             output = Path(env["KIWI_RUN_DIR"]) / env["KIWI_NODE_ID"] / "original"
             output.mkdir(parents=True)
-            (output / "raw.wav").write_bytes(b"sample" * 30)
+            with wave.open(str(output / "raw.wav"), "wb") as wav:
+                wav.setparams((1, 2, 12000, 0, "NONE", ""))
+                wav.writeframes(b"\x01\x00" * 512 * 2813)
+            (output.parent / "capture.log").write_text(
+                "".join(f"\rBlock: {i:08x}, RSSI:  -95.0 " for i in range(2813)))
             calls.append(timeout)
             return 0
 
