@@ -110,3 +110,5 @@ on receipt. Installation and charging remain pending. Repeat the
 read-only inspection and verify stable battery presence after the
 USB handover before considering a lamp trial. Page 6 records the
 observations. This update adds no new hardware measurements.
+
+See the [23 December replacement checks and lamp trial](2026-12-23-ups-retest.md) for subsequent observations.
