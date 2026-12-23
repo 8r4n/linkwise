@@ -1,13 +1,13 @@
 # Julian to La Jolla · One-way Linkwise HF test
 
-**Interim report 3.7 and field procedure, 22 December 2026 · [Issue #180](https://github.com/8r4n/linkwise/issues/180)**
+**Report 3.8 and field procedure, 23 December 2026 · [Issue #180](https://github.com/8r4n/linkwise/issues/180)**
 
 Can the [UCSD KK6UC KiwiSDR](https://kiwisdr.kk6uc.org/) recover a known
 native BW500 frame from the Julian IC-7200? If it misses, can we distinguish
 a short-path propagation gap from a station, receiver or decoder problem?
 
 Use the [field report and plan](julian-ucsd.pdf) and [editable source](julian-ucsd.tex).
-Start with the **40 m midday window** if background levels, regional foF2
+Start with the **40 m morning window around 09:00 PST** if background levels, regional foF2
 and the operator checks support a trial. This extension of
 [LW-MODEM-KIWI-001](../../rust/docs/kiwisdr-test-plan.md) does not authorize a
 transmission, reserve a receiver or change the registered K2 campaign.
@@ -56,51 +56,54 @@ median differed by only 0.05 dB. The receiver sampled these channels
 sequentially. Recheck for changing conditions and local activity.
 No Linkwise burst was sent. Pages 6–7 preserve the original model.
 
-## 40 m interim results through 09:26 PST
+## Completed 40 m survey
 
-The [survey snapshot](data/kk6uc-hourly-20261222T1726Z.csv) covers thirteen
-visits from 21:26 PST on 21 December to 09:26 PST on 22 December 2026.
-Eleven visits are pending. Twelve primary blocks passed the checks.
-The median of their 7.100 MHz medians was **−96.85 dBm in 500 Hz**.
-The 00:26 block had a 1.014-second polling gap, above the one-second
-limit. Its readings remain in the CSV and its revised SNR fields are blank.
+The [40 m observations](data/kk6uc-hourly-20261223T0426Z.csv)
+run from 05:26 UTC on 22 December to 04:26 UTC on 23 December 2026.
+Of 24 blocks at 7.100 MHz, 23 passed. The median of their medians was
+**−94.50 dBm in 500 Hz** from 3,334 accepted readings.
+At 00:26 PST on 22 December the longest gap was 1.014 seconds, above
+the one-second limit. All 141 readings remain in the private archive.
+The summary retains the distribution and leaves the forecast blank.
+All 48 comparison blocks passed.
 
-The [revised public forecasts](data/kk6uc-snr-20261222T1726Z.csv) use each
-eligible median and that hour’s modeled received power at 10 W. At 09:26
-the SSN 75 estimate was +15.91 dB, down 3.16 dB since 08:26. The modeled
-signal weakened by 1.51 dB and the measured background rose by 1.65 dB.
-Use [interim mode](../../tools/kiwi_hourly.md)
-to reproduce the calculation against the public December model.
+The [public forecasts](data/kk6uc-snr-20261223T0426Z.csv) subtract
+each accepted median from the corresponding 10 W received power in
+the [town-reference model](data/kk6uc-december-public-2026.csv).
+All scenarios had positive predicted SNR from 08:26 through 15:26 PST.
+The lowest of the three predictions peaked at 09:26 PST. The three
+estimates were +17.17, +15.91 and +14.67 dB for sunspot numbers 25,
+75 and 125. The original midday window remains useful for comparison.
+The 80 m survey ended after the initial visit.
 
-**Hourly follow-up, 40 m only.** The station is scheduled for 24 hourly
-attempts from 05:26 UTC on 22 December through 04:26 UTC on 23 December.
-Each visit checks availability, then samples 7.100 MHz for 30 seconds
-and 7.102 and 7.098 MHz for 15 seconds each. Allow five seconds to
-settle after each tuning. Use USB cuts of 1250–1750 Hz with the dial
-1500 Hz below each RF center. Release the slot and flag gaps or failed
-attempts. The 80 m comparison below is a possible later attended trial.
-
-## 20 m receiver background
+## Completed 20 m survey
 
 The [initial visit](data/kk6uc-20m-20261222T1537Z.csv) on 22 December
 at 07:37 PST measured **−93.60 dBm in 500 Hz** at 14.1065 MHz.
-This is the RF center for the Julian watch dial of 14.105 MHz USB.
-The 14.115 MHz tuning carrier lay outside the sampled passbands.
+The Julian 14.115 MHz tuner carrier fell outside the three passbands.
+The [20 m repeats](data/kk6uc-20m-hourly-20261223T1537Z.csv) started
+at 08:37 PST and ended with the 07:37 PST visit the following day.
+All 72 blocks passed the [quality checks](data/kk6uc-20m-background-20261223T1537Z.csv).
+The median of the 24 primary medians was **−93.40 dBm** from
+3,501 readings. No 20 m signal model or measured burst SNR is available.
 
-The [08:37 PST repeat](data/kk6uc-20m-hourly-20261222T1637Z.csv) gave
-a primary median of **−95.00 dBm** from 144 valid readings. All three blocks
-passed. At this cutoff 23 visits were pending.
+Both surveys used 1,250–1,750 Hz USB audio with the dial 1,500 Hz below
+the center. The primary ran for 30 seconds, followed by 15 seconds each
+at +2 and −2 kHz. The visits were staggered and covered different hours.
+Traffic and receiver calibration affect these indicated levels.
 
-Repeat the primary block for 30 seconds, then sample 14.1085 and
-14.1045 MHz for 15 seconds each. Use the same USB cuts and settling
-time as on 40 m. Start once an hour from 22 December at 08:37 PST to
-23 December at 07:37 PST. Record 24 visits separately from the first
-observation. No Julian band change or transmission is needed.
+### Reproduce the tables
 
-Use [kiwi_background.py](../../tools/kiwi_background.py) to check the
-primary and comparison blocks independently. The combined plan will
-report medians, primary percentiles, valid counts and missing coverage.
-An S-meter survey cannot determine Linkwise SNR without a signal estimate.
+Use Python 3.8 or later from the repository root with fresh output names.
+The [offline tools](../../tools/kiwi_hourly.md) require only the standard library.
+
+```sh
+D=docs/testing/data
+python3 tools/kiwi_hourly.py "$D/kk6uc-hourly-20261223T0426Z.csv" "$D/kk6uc-december-public-2026.csv" snr.csv
+python3 tools/kiwi_background.py "$D/kk6uc-20m-hourly-20261223T1537Z.csv" background.csv
+cmp snr.csv "$D/kk6uc-snr-20261223T0426Z.csv"
+cmp background.csv "$D/kk6uc-20m-background-20261223T1537Z.csv"
+```
 
 ## Earlier WWV checks through 17:30 UTC
 
@@ -148,8 +151,8 @@ a separate diagnostic. The WWVB decoder is offline.
 
 Record both delays and total uncertainty on the worksheet. Exclude a
 failed check, an unverified bound or a combined uncertainty above 250 ms.
-The public web receiver reported zero GPS fixes. Obtain KK6UC capture
-permission, independent UTC sample evidence and monitored conducted RF
+The public web receiver reported zero GPS fixes. Confirm the scope of reported KK6UC recording
+authorization, independent UTC sample evidence and monitored conducted RF
 checks before a field attempt. The installed Linkwise MCP interface
 [denies key-up](../../rust/src/mcp.rs#L356).
 
@@ -160,6 +163,15 @@ The station and recording prerequisites above remained unresolved.
 No Julian RF was sent. This observation has no propagation score.
 See [lab notes](../../lab-notes/2026-12-22-ucsd.md#wwvb-before-and-after-the-40-m-visit)
 for offline test results.
+
+### Follow-up receiver checks
+
+The [paired timing audit](julian-ucsd.pdf#page=25) includes the 18:19–18:23
+failure. Its markers fell 65.33 ms short despite 8,117 consecutive packets.
+The 18:46 and 19:05 pairs each fell 17.33 ms short and passed the interval
+check. A separate 18:59 synchronization failure supplied no target.
+Neither the 18:35 nor the 19:07 field window had a Julian transmission.
+See the [survey closeout](../../lab-notes/2026-12-23-ucsd.md).
 
 ## Where skip is plausible
 
@@ -186,7 +198,7 @@ check than distant traffic alone.
 
 | December window in Julian | First choice | Decision before an attended test |
 |---|---|---|
-| 10 am–1 pm PST (18–21 UTC) | 40 m | Prefer when regional foF2 is comfortably above the occupied RF frequencies near 7 MHz. If low, check 80 m. |
+| 9 am–1 pm PST (17–21 UTC) | 40 m | Prefer when regional foF2 is comfortably above the occupied RF frequencies near 7 MHz. If low, check 80 m. |
 | 4–6 pm PST (00–02 UTC next day) | 80 m | Look for declining absorption while foF2 still supports the actual channel near 3.5–3.6 MHz. Check noise and match. |
 | 6–8 am PST (14–16 UTC) | 80 m | Recheck foF2 and noise. If both bands look poor, defer RF. |
 

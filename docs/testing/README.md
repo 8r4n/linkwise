@@ -7,9 +7,9 @@ AC feed to the bench supply and the untested 40 m path. Pages 3–5
 show the Tree A layout, public terrain profile and modeled radiation
 pattern. Pages 6–7 give the December SNR plots
 and hourly estimates. Page 8 covers the [six initial KK6UC measurements](data/kk6uc-noise-2026-12-22.csv).
-Pages 9–10 show the interim 40 m readings and revised predictions through
-09:26 PST on 22 December 2026. Page 11 compares the [initial 20 m visit](data/kk6uc-20m-20261222T1537Z.csv)
-and the [first hourly repeat](data/kk6uc-20m-hourly-20261222T1637Z.csv).
+Pages 9–11 show both completed 24-hour surveys and revised 40 m predictions.
+See the [initial 20 m visit](data/kk6uc-20m-20261222T1537Z.csv) and
+[all 24 repeats](data/kk6uc-20m-hourly-20261223T1537Z.csv).
 Pages 12–13 compare the WWV time code with Julian’s Starlink clock,
 explain the conditional timing range and list both rejected controls.
 Pages 14–15 cover WWVB, the 40 m timing visit and the 19:07 UTC background
@@ -17,6 +17,8 @@ control. Use pages 16–19 to plan, clear, run and score an attended trial.
 Save a fresh copy of the worksheet on page 20 for each receiver and band block.
 [Page 21](julian-ucsd.pdf#page=21) records the live NUT command list,
 conflicting battery readings and pending BE550G battery replacement.
+Pages 22–23 give the 20 m rows and 40 m comparison channels. Pages 24–26
+cover Julian observations, the four WWVB pairs and watchdog simulations.
 Physical UPS tests remain on hold under [issue 198](https://github.com/8r4n/linkwise/issues/198).
 The terrain and SNR estimates use the Julian town reference and Atkinson Hall. Keep site-specific copies local.
 The [standalone source](julian-ucsd.tex)
@@ -133,5 +135,5 @@ contain clickable PDF annotations. Recheck candidate HTTP access with
 `data/kiwisdr-access-check.json` report and do not open audio streams.
 
 The [ten-minute WWVB check](../../lab-notes/2026-12-22-ucsd.md#ten-minutes-of-wwvb-at-kk6uc)
-appears on page 14 of Interim 3.7. See the [offline decoder](../../tools/wwvb/README.md)
+appears on page 14 of version 3.8. See the [offline decoder](../../tools/wwvb/README.md)
 for input requirements and timing limits.
