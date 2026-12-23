@@ -117,7 +117,7 @@ check. An interrupted attempt keeps the lockout. To review an existing
 bench lockout without arming, launch with STAGE set to review and a
 fresh pairing code. A fault cannot become a pass through review.
 The machine verdict for independent RF release remains unverified.
-Live listeners expire after four minutes including review. No daemon
+Scheduled listeners expire after four minutes including review. No daemon
 starts at boot. Keep profiles, traces, TLS keys and reviews private.
 
 ## Separate unscored antenna check
@@ -151,6 +151,22 @@ local power stop. The phone asks the operator to verify these conditions.
 It has no telemetry from the remote receiver. The frame contains no call
 sign. The control operator handles identification separately.
 
+If the operator needs time to copy the code, generate it privately up to
+three minutes before the reception panel starts. In a private directory
+create a fresh file once and share its contents directly with the operator.
+
+```sh
+umask 077
+python3 -c 'import secrets; open("pair-once","x").write(secrets.token_hex(8))'
+```
+
+For this option only, append `--pairing-file "$PWD/pair-once"` to the launch.
+The launcher consumes a private, regular, single-link file owned by the
+station account. It removes the file before serving, without printing the
+code again. Discard any unused file. An advance code grants no additional
+time to arm and does not start a listener. Open the page only after the
+station confirms it is listening.
+
 Set STAGE to `reception-check` in the launch above. Pair with a fresh
 page showing **ON AIR · UNSCORED**. The same continuous hold, one-use
 permit, independent software heartbeat, meter polling and 6.2 second
@@ -166,6 +182,52 @@ Log capture continuity, any faults and the release result separately.
 A missing decode cannot distinguish propagation, interference, receiver
 failure or absent RF. Even successful reception cannot establish NVIS
 as the propagation mechanism.
+
+### Let the operator choose the start
+
+For the single unscored check only, replace both scheduling fields
+`from_s` and `until_s` with `"start": "operator-start"` in the approved
+reception profile. Use `operator-start` as the launch action with the
+same private TLS settings. This option prints its own fresh code.
+It waits for a single authenticated handset. Pairing and tapping
+**Prepare receiver** have no wall-clock deadline. In standby no radio device opens at pairing. STOP or shutting down the listener cancels the session.
+Close the listener and retire the profile when attendance ends.
+
+The operator must stay at the station and keep the page in the foreground.
+Preparation starts the separate receiver workflow described below.
+Alternatively the local operator may have the recorder running before
+pairing. With a fresh matching live record, the panel skips standby.
+The first hold challenge starts only after the on-screen press. No
+challenge is queued while the operator reads the ready page.
+On the hold page check live recording, channel clearance and all listed
+station conditions. The hold page has no scheduled expiry. It requires
+continuous receiver and phone connectivity. A qualifying hold opens
+a single internal 30-second authorization for the local MCP exchange.
+The five-second permit and 6.2-second maximum key interval still apply.
+A new frame or a later attempt requires a fresh profile and new pairing.
+
+#### Interface to the supervised recorder
+
+Run a trusted independent recorder as the station account. Use the
+private station directory. Replace ID below with the approved frame ID.
+The phone writes `listen-ID` exclusively after the Prepare action. It
+contains the approval ID and USB dial in Hz. Verify both before accessing
+the authorized receiver. Check the local channel and the receiver stream
+before reporting readiness. On receiver failure publish `failed-ID`.
+The preparation request fails after 100 seconds without a live receiver.
+
+Atomically publish `live-ID` with the same JSON keys `approval` and
+`dial_hz`, plus `stamp` from the same host's Python `time.monotonic()`.
+Refresh only while actual audio blocks arrive and checks pass. Remove
+the file on failure or disconnect. The supervisor requires a matching
+stamp less than three seconds old during hold. It stops passing hold
+heartbeats when readiness fails. Stale telemetry, a failed process and
+a recording gap invalidate evidence. The recorder has no PTT command.
+Limit retention to the authorized duration, for example with a rolling
+buffer saved around `spent-ID`. That file records consumption of the
+permit and cannot establish that RF was emitted. Verify the session log,
+receiver audio and exact decode independently. The station account
+remains a trust boundary.
 
 ## Tests
 

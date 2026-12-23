@@ -237,3 +237,86 @@ All 46 tests passed both in the checkout and using the installed modules
 with simulated devices. An offline rendering verified the antenna
 instructions, disabled initial hold and unscored review with no meter
 entry. The new scaled reference passed the native file decode.
+
+## Operator-started 40 m check and outcome
+
+**UCSD did not decode the frame.** The IC-7200 and MCP completed a
+modulated playback sequence on the second attended attempt. Actual RF
+output was not independently observed. The result cannot determine
+whether the path was in the skip zone. All timestamps below use UTC
+on 23 December 2026.
+
+### Control recordings and phone changes
+
+The first 7.096500 MHz USB session expired during phone preflight.
+The next paired session cancelled before the hold opened. Neither
+obtained a permit. The two UCSD controls each retained 120.021 seconds
+of 12 kHz audio. Their median 500 Hz levels were −49.13 and −49.10 dBFS.
+Neither yielded its unused ID. The latter visit had 7,792 continuous
+packets and decoded WWVB at 23:16 and 23:20. Estimated sample slip was
+−19.333 ms and apparent delay changed by +6.607 ms. Those timing checks
+belong to the control only.
+
+The first operator-started panel timed out waiting for a heartbeat before
+the press. No permit was spent. The revised panel can pair with the
+recorder already running and waits for an explicit press before it starts
+hold challenges. No fixed schedule constrains the operator in this mode.
+The burst timeout, meter trips, receiver freshness check and the three
+RX replies remain in force. The unscored profile cannot qualify another
+stage.
+
+### First key-up and audio repair
+
+At 23:25 UTC the first phone-held MCP key-up stopped 26.8 ms after
+the playback command. Three RX replies took 132.969 ms after the stop
+request. The 91.093-second UCSD recording contained no exact frame.
+After the operator reviewed release, the original dial was restored.
+
+A repeat with all-zero samples and PTT off reproduced player exit 6.
+The codec accepted only 128 of 256 samples on write eight. Submitting
+the remaining 128 immediately returned EAGAIN. The player now advances
+by the accepted count, waits briefly for buffer space and submits only
+the unsent suffix. Zero progress, an underrun or exceeding the bounded
+wait trips release. The installed player completed the all-zero stream
+in 5.3962 s with 126 progress indications and PTT off. All 49 offline
+tests passed, including the simulated short write and EAGAIN.
+
+### Separately authorized retry
+
+The local 15-second screen passed at 23:28:33 with persistent peak
+0.796 dB above median. The control operator held the phone control
+for one attempt. Both stations used 7.096500 MHz USB. A 1500 Hz audio
+offset placed the intended signal at the 7.098000 MHz match frequency.
+The operator selected minimum power and a 25 W ceiling. The PCM scale
+was 0.050. These settings establish no wattage.
+
+| Evidence | Observation |
+| --- | --- |
+| MCP key request | Approximately 23:29:36.331 |
+| TX readback | 41.641 ms after key request |
+| Audio start command | Approximately 23:29:36.475 |
+| Playback to drain indication | 5.398665 s for 5.376 s of audio |
+| PTT readbacks while playing | 43 of 43 TX |
+| Forward code | 39 at 0000 and four at 0001 |
+| SWR code | 43 at 0000 |
+| Release to three RX replies | 132.456 ms, within 500 ms |
+| Operator review | Panel RX and audio stopped at 23:29:57 |
+| Dial restoration | 7.098500 MHz USB, filter 2, tuner engaged and PTT off at 23:30:24 |
+
+UCSD saved 1,931 consecutive 512-sample packets, 988,672 mono samples
+at 12 kHz, or 82.389 s. There were no clipped samples or sequence gaps.
+The largest packet arrival interval was 391 ms. The original PCM had a
+median level of −48.74 dBFS in 500 Hz across 82 whole seconds. Two
+Starlink checks indicated −3.51 and −3.60 ms offsets. The recording
+had no independent WWVB bracket. The timestamps locate the search
+approximately. Absolute delay remains unknown.
+
+The full BW500 decode returned zero exact matches. The strongest
+full-recording correlation score was 0.0771. In the local playback
+window the score was 0.0664 against the short-window threshold of
+0.60. No signal could be attributed to the frame and no link SNR was
+assigned. The forward code also seen during the earlier silent trial
+cannot distinguish weak modulation from a meter offset.
+[Issue #205](https://github.com/8r4n/linkwise/issues/205) tracks local
+modulation verification. Receiver audio and operational credentials
+remain private. No automatic retry was scheduled.

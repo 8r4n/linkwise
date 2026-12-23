@@ -56,6 +56,14 @@ the Rust integration tests are skipped. Fault cases deliberately print
 the local power-stop warning. No test opens a physical audio or CAT device.
 Never deploy the virtual player.
 
+The player submits 256 mono samples at a time. Positive short writes
+advance the sample pointer by the accepted count. On EAGAIN it waits
+up to 40 ms for space at most three times per block. Zero progress,
+an underrun or a failed wait ends playback. The supervisor still
+checks progress every 250 ms or less and retains the original hard
+deadline. The virtual device exercises a partial eighth write followed
+by EAGAIN and verifies the exact unsent suffix before proceeding.
+
 ## Read-only station inspection
 
 With the transceiver already in receive and other serial owners stopped,

@@ -33,7 +33,80 @@ def pair():
     return socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
 
 
+def manual_profile():
+    p = dict(reception_profile(), start="operator-start")
+    del p["from_s"], p["until_s"]
+    return p
+
+
 class Transport(unittest.IsolatedAsyncioTestCase):
+    async def test_no_prepress_heartbeat(self):
+        from phone_run import wait_for_press
+        import asyncio
+
+        p = manual_profile()
+
+        class Slow:
+            n = 0
+
+            async def recv(self):
+                self.n += 1
+                if self.n < 8:
+                    raise asyncio.TimeoutError()
+                return '{"op":"press"}'
+
+        with patch("phone_run.live_capture") as capture:
+            device = Slow()
+            await wait_for_press(device, p, Path("."))
+            self.assertEqual(device.n, 8)
+            self.assertEqual(capture.call_count, 9)
+
+    async def test_idle_phone_requests_no_ptt(self):
+        from phone_run import prepare_receiver, start_on_hold
+        from station import validate
+
+        p = manual_profile()
+        validate(p)
+        with self.assertRaises(ValueError):
+            validate(dict(p, from_s=1, until_s=50))
+        with self.assertRaises(ValueError):
+            validate(dict(p, purpose="field-frame"))
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            path = root / ("live-" + p["frame_id"])
+            req = root / ("listen-" + p["frame_id"])
+
+            class Peer:
+                async def send(self, value):
+                    self.last = json.loads(value)
+
+                async def recv(self):
+                    self.before = req.exists()
+                    return '{"op":"prepare"}'
+
+            peer = Peer()
+            state = dict(stamp=time.monotonic(), approval=p["approval"], dial_hz=p["dial_hz"])
+            for wrong in (
+                dict(state, stamp=0),
+                dict(state, approval="wrong"),
+                dict(state, dial_hz=1),
+            ):
+                path.write_text(json.dumps(wrong))
+                with self.assertRaises(ValueError):
+                    start_on_hold(p, root)
+            path.write_text(json.dumps(state))
+            await prepare_receiver(peer, p, root)
+            self.assertFalse(peer.before)
+            self.assertTrue(req.exists())
+            self.assertEqual(peer.last["op"], "standby")
+            q = start_on_hold(p, root)
+            self.assertEqual(q["until_s"] - q["from_s"], 30)
+            self.assertNotIn("until_s", p)
+            self.assertNotIn("start", q)
+            with self.assertRaises(ValueError):
+                start_on_hold(q, root)
+            self.assertFalse((root / "LOCKOUT").exists())
+
     async def test_hosts_origins_and_page(self):
         panel = Panel("127.0.0.1", 8743, "practice")
         head = {"Host": panel.host, "Origin": panel.origin}
@@ -114,6 +187,25 @@ class Control(unittest.TestCase):
         self.addCleanup(self.local.close)
         self.addCleanup(self.remote.close)
         self.op = Operator(self.local)
+
+    def test_advance_pairing(self):
+        from phone import consume_pairing
+
+        path = self.j.root / "pair"
+        code = "b" * 16
+        path.write_text(code)
+        path.chmod(0o644)
+        with self.assertRaises(ValueError):
+            consume_pairing(path, "reception-check")
+        path.chmod(0o600)
+        with self.assertRaises(ValueError):
+            consume_pairing(path, "dummy-silent")
+        os.utime(path, (1, 1))
+        with self.assertRaises(ValueError):
+            consume_pairing(path, "reception-check")
+        os.utime(path, None)
+        self.assertEqual(consume_pairing(path, "reception-check"), code)
+        self.assertFalse(path.exists())
 
     def test_held_and_cancel(self):
         h = Hold()

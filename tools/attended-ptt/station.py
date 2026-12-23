@@ -25,6 +25,7 @@ MODEM = Path("/usr/local/libexec/linkwise-attended-modem")
 WAV = Path("/etc/linkwise/attended.wav")
 DIAL = 7098500
 CHECK = "reception-check"
+ON_DEMAND = "operator-start"
 CHECK_DIALS = (7096500, DIAL)
 
 
@@ -86,6 +87,10 @@ def validate(p):
         )
         del limits["load_watts"], limits["meter_watts"]
         limits["dial_hz"] = (min(CHECK_DIALS), max(CHECK_DIALS))
+    ready = reception and p.get("start") == ON_DEMAND
+    if ready:
+        strings += ("start",)
+        del limits["from_s"], limits["until_s"]
     require(set(p) == set(strings) | set(limits), "profile fields")
     for k in strings:
         require(type(p[k]) is str and re.fullmatch(r"[A-Za-z0-9._/+:-]{1,120}", p[k]), k)
@@ -105,7 +110,8 @@ def validate(p):
         p["power_code"] != 0 or p["purpose"] != "field-frame",
         "minimum forbidden for qualified field stage",
     )
-    require(10 <= p["until_s"] - p["from_s"] <= 60, "approval interval")
+    if not ready:
+        require(10 <= p["until_s"] - p["from_s"] <= 60, "approval interval")
     if reception:
         require(
             p["power_code"] == 0

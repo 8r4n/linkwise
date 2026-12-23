@@ -10,6 +10,8 @@ import json
 import os
 from pathlib import Path
 import secrets
+import re
+import stat
 import ssl
 import time
 
@@ -156,8 +158,9 @@ class Panel:
                 data.get("op") == "pair"
                 and (
                     self.action not in ("reception-check", "check-review")
-                    or data.get("ui") == "antenna-v1"
+                    or data.get("ui") in ("antenna-v1", "operator-v3")
                 )
+                and (self.action != "operator-start" or data.get("ui") == "operator-v3")
                 and isinstance(data.get("code"), str)
                 and hmac.compare_digest(self.code.encode(), data["code"].encode())
             ):
@@ -191,6 +194,26 @@ class Panel:
                 self.done.set()
 
 
+def consume_pairing(path, action):
+    """Consume an advance code only from a private single-use local file."""
+    require(action == "reception-check", "advance pairing is for reception only")
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(fd, "rb") as f:
+        meta = os.fstat(fd)
+        require(
+            stat.S_ISREG(meta.st_mode)
+            and meta.st_uid == os.getuid()
+            and not meta.st_mode & 0o077
+            and meta.st_nlink == 1
+            and 0 <= time.time() - meta.st_mtime < 180,
+            "invalid pairing file",
+        )
+        code = f.read(17)
+        require(re.fullmatch(b"[0-9a-f]{16}", code), "bad pairing code")
+        path.unlink()
+    return code.decode("ascii")
+
+
 async def run(args):
     addr = ipaddress.IPv4Address(args.bind)
     require(
@@ -222,6 +245,8 @@ async def run(args):
         ):
             trusted(PAGE.resolve().with_name(name))
     panel = Panel(str(addr), args.port, args.action)
+    if args.pairing_file:
+        panel.code = consume_pairing(args.pairing_file, args.action)
     gateway = Gateway(panel)
     server = await asyncio.start_server(
         gateway.connection,
@@ -233,9 +258,13 @@ async def run(args):
     )
     async with server:
         print(panel.origin, args.action, "SHA256", fingerprint, flush=True)
-        print("Pair once", panel.code, flush=True)
+        if not args.pairing_file:
+            print("Pair once", panel.code, flush=True)
         try:
-            await asyncio.wait_for(panel.done.wait(), 480 if args.action == "practice" else 240)
+            if args.action == "operator-start":
+                await panel.done.wait()
+            else:
+                await asyncio.wait_for(panel.done.wait(), 480 if args.action == "practice" else 240)
         except asyncio.TimeoutError:
             panel.done.set()
             print("Panel expired", flush=True)
@@ -254,8 +283,10 @@ def main():
             "review",
             "reception-check",
             "check-review",
+            "operator-start",
         ],
     )
+    parser.add_argument("--pairing-file", type=Path)
     parser.add_argument("--bind", required=True)
     parser.add_argument("--port", type=int, default=8743)
     parser.add_argument("--cert", type=Path, required=True)

@@ -2,6 +2,7 @@
 // fd 1 reports readiness and progress. The last argument names a sealed
 // in-memory PCM descriptor inherited from the station supervisor.
 #include <alsa/asoundlib.h>
+#include <errno.h>
 #include <signal.h>
 #include <stdint.h>
 #include <sys/prctl.h>
@@ -21,8 +22,21 @@ int main(int argc, char **argv) {
     if (write(1, "R", 1) != 1 || read(0, &go, 1) != 1 || go != 'G') return 5;
     int16_t block[256];
     for (int i = 0; i < 1008; i++) {
-        if (read(fd, block, sizeof block) != sizeof block ||
-            snd_pcm_writei(pcm, block, 256) != 256) return 6;
+        if (read(fd, block, sizeof block) != sizeof block) return 6;
+        // A positive short write accepted a prefix. Submit only the suffix.
+        // Some USB drivers still signal EAGAIN after switching to blocking mode.
+        // Bound backpressure per block. Never restart after an underrun.
+        int waits = 0;
+        for (int offset = 0; offset < 256;) {
+            int left = 256 - offset;
+            snd_pcm_sframes_t n = snd_pcm_writei(pcm, block + offset, left);
+            if (n == -EAGAIN) {
+                if (++waits > 3 || snd_pcm_wait(pcm, 40) != 1) return 10;
+                continue;
+            }
+            if (n <= 0 || n > left) return 6;
+            offset += (int)n;
+        }
         if (i % 8 == 7 && write(1, ".", 1) != 1) return 7;
     }
     if (snd_pcm_drain(pcm) < 0 || snd_pcm_close(pcm) < 0) return 8;

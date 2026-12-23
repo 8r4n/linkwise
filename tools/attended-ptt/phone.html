@@ -17,6 +17,9 @@ section{border-top:1px solid #42606a;margin-top:12px;padding-top:6px}footer{colo
 <header>LINKWISE / IC-7200 <b id="mode">OFFLINE</b></header>
 <h1 id="title">Station pairing</h1><p id="detail"></p>
 <form id="login"><label>One-time pairing code<input id="code" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="24" required></label><button id="pair">Connect to station</button></form>
+<section id="standby" hidden>
+<button id="prepare">Prepare receiver · no transmission</button>
+</section>
 <section id="control" hidden>
 <label><input type="checkbox" id="ready"><span id="setup">Antenna disconnected, dummy load selected, amp bypassed, meters and manual power stop ready.</span></label>
 <label><input type="checkbox" id="panel">Authorized, at controls. Verified active VFO, USB filter 2, split and RIT off. I approve only the shown attempt.</label>
@@ -39,7 +42,7 @@ section{border-top:1px solid #42606a;margin-top:12px;padding-top:6px}footer{colo
 <script nonce="RANDOM">
 "use strict";
 const el=id=>document.getElementById(id);
-let ws,phase="login",pointer=null,done=false,pressed=false,watch;
+let ws,phase="login",pointer=null,done=false,pressed=false,watch,onDemand=false;
 const show=(title,detail)=>{el("title").textContent=title;el("detail").textContent=detail};
 async function send(value){
  if(!ws)return;
@@ -51,7 +54,7 @@ async function send(value){
  }catch(_){if(!done)stop(phase==="login"?"Pairing connection failed":"Connection lost · check RX")}
 }
 function disable(){
- el("login").hidden=el("control").hidden=el("review").hidden=el("stop").hidden=true;
+ el("login").hidden=el("standby").hidden=el("control").hidden=el("review").hidden=el("stop").hidden=true;
 }
 function stop(reason){
  if(done||!ws)return;
@@ -62,12 +65,17 @@ function cancel(){stop("Connection or hold ended")}
 function release(){if(pressed&&phase==="hold")cancel()}
 function check(){el("hold").disabled=!(el("ready").checked&&el("panel").checked)}
 el("ready").onchange=el("panel").onchange=check;
+el("prepare").onclick=e=>{
+ if(!e.isTrusted||phase!=="standby")return;
+ el("prepare").disabled=true;send({op:"prepare"});
+};
 el("stop").onclick=()=>stop("Stop requested");
 el("hold").oncontextmenu=e=>e.preventDefault();
 el("hold").onpointerdown=e=>{
  if(!e.isTrusted||!e.isPrimary||e.button!==0||phase!=="hold"||el("hold").disabled||pressed)return;
  e.preventDefault();el("hold").setPointerCapture(e.pointerId);pointer=e.pointerId;pressed=true;
  el("hold").textContent="Keep holding · release to stop";
+ if(onDemand){send({op:"press"});watch=setTimeout(cancel,1000)}
 };
 el("hold").onpointermove=e=>{
  if(pressed&&e.pointerId===pointer&&document.elementFromPoint(e.clientX,e.clientY)!==el("hold"))release();
@@ -86,7 +94,7 @@ el("accept").onclick=()=>review(true);el("reject").onclick=()=>review(false);
 el("login").onsubmit=e=>{
  e.preventDefault();el("pair").disabled=true;
  ws=Array.from(crypto.getRandomValues(new Uint8Array(24)),x=>x.toString(16).padStart(2,"0")).join("");
- send({op:"pair",ui:"antenna-v1",code:el("code").value.trim()});el("code").value="";
+ send({op:"pair",ui:"operator-v3",code:el("code").value.trim()});el("code").value="";
 };
 function display(m){
   if(done)return;
@@ -107,10 +115,12 @@ function display(m){
   if(phase==="hold"&&m.mode==="ON AIR · UNSCORED"){
     el("panel").parentNode.lastChild.textContent="At controls with data privileges. VFO, USB filter 2, split and RIT off checked. Channel clear, UCSD recording, CW ID ready. I authorize this one frame.";
   }
-  if(phase==="hold"){el("control").hidden=false;el("stop").hidden=false;check();watch=setTimeout(cancel,pressed?600:3300)}
+  if(phase==="standby"){el("standby").hidden=false;el("stop").hidden=false}
+  if(phase==="waiting")el("stop").hidden=false;
+  if(phase==="hold"){onDemand=m.onDemand===true;el("control").hidden=false;el("stop").hidden=false;check();if(!onDemand)watch=setTimeout(cancel,3300)}
   else if(phase==="review"){pressed=false;el("review").hidden=false;el("meters").hidden=!m.eligible;el("traceText").textContent=m.trace||""}
   else if(phase==="end"){done=true;ws=null}
-  if(phase==="hold"||phase==="waiting")send({op:"pull"});
+  if((phase==="hold"&&!onDemand)||phase==="waiting")send({op:"pull"});
 
 };
 </script></html>

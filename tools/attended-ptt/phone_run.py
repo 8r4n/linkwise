@@ -13,7 +13,7 @@ import time
 
 from ic7200 import connection, require
 from phone import GAP, Hold, LIVE, beat, receive, send
-from station import CHECK, Journal, ROOT, trusted, validate
+from station import CHECK, ON_DEMAND, PROFILE, Journal, ROOT, trusted, validate
 from supervisor import confirm_recovery_rx, prepare, readings, run_armed
 
 CLIENT = Path(__file__).resolve().with_name("client.py")
@@ -45,12 +45,17 @@ def authorize(p, action):
 
 def summary(p):
     if p["purpose"] == CHECK:
+        end = (
+            "No start countdown"
+            if p.get("start") == ON_DEMAND
+            else "expires " + time.strftime("%H:%M:%S", time.gmtime(p["until_s"])) + " UTC"
+        )
         return (
             f"{p['frame_id']} · {p['dial_hz'] / 1e6:.6f} MHz USB · "
             f"{(p['dial_hz'] + 1500) / 1e6:.6f} MHz center\n"
             f"Minimum power · {p['max_watts']} W limit · SWR ≤ {p['swr_hundredths'] / 100:g}\n"
             f"Raw trips above {p['max_forward_code']} forward / {p['max_swr_code']} SWR\n"
-            f"RX ≤ {p['release_ms']} ms · expires {time.strftime('%H:%M:%S', time.gmtime(p['until_s']))} UTC"
+            f"RX ≤ {p['release_ms']} ms · {end}"
         )
 
     return (
@@ -232,6 +237,60 @@ def wait_window(sock, p):
     require(p["from_s"] <= time.time() < p["until_s"] - 10, "window")
 
 
+def live_capture(p, root):
+    state = json.loads((root / ("live-" + p["frame_id"])).read_text())
+    require(
+        state["dial_hz"] == p["dial_hz"]
+        and state["approval"] == p["approval"]
+        and 0 <= time.monotonic() - state["stamp"] < 3,
+        "receiver unavailable",
+    )
+
+
+def start_on_hold(p, root):
+    validate(p)
+    require(p.get("start") == ON_DEMAND, "operator start not approved")
+    live_capture(p, root)
+    now = int(time.time())
+    bounded = dict(p, from_s=now, until_s=now + 30)
+    del bounded["start"]
+    validate(bounded)
+    return bounded
+
+
+async def prepare_receiver(ws, p, root):
+    require(p.get("start") == ON_DEMAND, "expected operator start")
+    validate(p)
+    await send(
+        ws,
+        "standby",
+        "RX ONLY",
+        "Paired · take your time",
+        summary(p)
+        + "\nTap Prepare when ready. Keep this page open. Wait for live recording before holding.",
+    )
+    require(await receive(ws, None) == {"op": "prepare"}, "preparation cancelled")
+    request = root / ("listen-" + p["frame_id"])
+    with request.open("x") as f:
+        json.dump(dict(approval=p["approval"], dial_hz=p["dial_hz"]), f)
+    print("Receiver requested", flush=True)
+    deadline = time.monotonic() + 100
+    while time.monotonic() < deadline:
+        if (root / ("live-" + p["frame_id"])).exists():
+            live_capture(p, root)
+            return
+        require(not (root / ("failed-" + p["frame_id"])).exists(), "receiver preflight failed")
+        await send(
+            ws,
+            "waiting",
+            "RX ONLY",
+            "Preparing receiver",
+            "Checking UCSD audio and the local channel. Stay on this page. No RF.",
+        )
+        await asyncio.sleep(1.5)
+    raise TimeoutError("no receiver")
+
+
 def worker(sock, action):
     """The process owning the radio has no network listener."""
     os.umask(0o077)
@@ -241,15 +300,24 @@ def worker(sock, action):
             if action in ("review", "check-review"):
                 return review(sock, j, radio, identity, reception=action == "check-review")
             p, pcm = prepare(j, radio, identity)
-            authorize(p, action)
-            wait_window(sock, p)
+            manual = action == ON_DEMAND
+            authorize(p, CHECK if manual else action)
+            require((p.get("start") == ON_DEMAND) == manual, "wrong start mode")
+            if manual:
+                live_capture(p, ROOT)
+            else:
+                wait_window(sock, p)
             report(sock, phase="ready", purpose=action, detail=summary(p))
             op = Operator(sock)
             require(
-                select.select([sock], [], [], max(0, p["until_s"] - time.time() - 8))[0],
+                select.select(
+                    [sock], [], [], None if manual else max(0, p["until_s"] - time.time() - 8)
+                )[0],
                 "arm expired",
             )
             op.check()
+            if manual:
+                p = start_on_hold(p, ROOT)
             try:
                 session = run_armed(j, radio, p, pcm, operator=op)
             finally:
@@ -260,7 +328,7 @@ def worker(sock, action):
                 and (op.client.returncode == 0 or session.phase == "faulted"),
                 "check RX and review lockout",
             )
-            review(sock, j, radio, identity, reception=action == CHECK)
+            review(sock, j, radio, identity, reception=action in (CHECK, ON_DEMAND))
 
 
 async def read_worker(sock, limit):
@@ -269,8 +337,31 @@ async def read_worker(sock, limit):
     return json.loads(raw)
 
 
+async def wait_for_press(ws, p, root):
+    # No hold deadline or queued challenges while reading the page.
+    while True:
+        live_capture(p, root)
+        try:
+            msg = await receive(ws, 1)
+        except asyncio.TimeoutError:
+            continue
+        require(msg == {"op": "press"}, "press required")
+        live_capture(p, root)
+        return
+
+
 async def operate(ws, action):
-    reception = action in (CHECK, "check-review")
+    manual = action == ON_DEMAND
+    reception = action in (CHECK, "check-review", ON_DEMAND)
+    if manual:
+        trusted(PROFILE)
+        request = json.loads(PROFILE.read_text())
+        validate(request)
+        require(request.get("start") == ON_DEMAND, "wrong mode")
+        if (ROOT / ("live-" + request["frame_id"])).exists():
+            live_capture(request, ROOT)
+        else:
+            await prepare_receiver(ws, request, ROOT)
     mode = "ON AIR · UNSCORED" if reception else LIVE
     channel, child = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
     channel.setblocking(False)
@@ -292,7 +383,9 @@ async def operate(ws, action):
                 "unexpected stage",
             )
             label = (
-                "Silent PTT · no playback"
+                "UCSD recording · one frame"
+                if manual
+                else "Silent PTT · no playback"
                 if action == "dummy-silent"
                 else "Transmit one 5.376 s frame"
             )
@@ -302,13 +395,18 @@ async def operate(ws, action):
                 mode,
                 label,
                 info["detail"] + "\nHold until the RX review appears.",
+                onDemand=manual,
             )
+            if manual:
+                await wait_for_press(ws, request, ROOT)
             hold = Hold()
             while True:
                 armed, stamp = await beat(ws, hold)
                 if select.select([channel], [], [], 0)[0]:
                     info = await read_worker(channel, 1)
                     break
+                if manual:
+                    live_capture(request, ROOT)
                 if armed:
                     channel.send(repr(stamp).encode())
         require(info["phase"] == "review", "missing result")
