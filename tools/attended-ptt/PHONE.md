@@ -79,7 +79,7 @@ pairing, scaled decode, radio checks and the burst within that interval.
 The supervisor rechecks time before arming, after journal writes and
 immediately before keying. A missed window requires a new authorization.
 
-The phone accepts only minimum radio power code 0, a release limit at
+The bench interface accepts only minimum radio power code 0, a release limit at
 most 500 ms, audio multiplier at most 100/1000, and meter trip codes at
 most 83 forward and 80 SWR. These are conservative commissioning bounds
 on top of the existing limits. The nominal Hamlib table gives 20 W and
@@ -135,7 +135,8 @@ dial and center. The MCP client compares the dial from the approved
 profile with the reported station state before requesting a permit.
 No dial changes are issued by this mode. Omit exactly `calibration`,
 `power_calibration`, `analyzer_floor`, `load_watts` and `meter_watts`.
-Keep the minimum setting, phone limits above, a fresh approval and a
+Use the minimum setting unless the nominal quarter-power option below
+was approved. Keep the meter and timing limits, a fresh approval and a
 unique waveform. The watt and SWR limits are operator ceilings. Raw trips
 are additional guards and cannot establish actual watts or ratio.
 The radio must report RX, zero idle meter codes and the tuner engaged.
@@ -205,6 +206,24 @@ continuous receiver and phone connectivity. A qualifying hold opens
 a single internal 30-second authorization for the local MCP exchange.
 The five-second permit and 6.2-second maximum key interval still apply.
 A new frame or a later attempt requires a fresh profile and new pairing.
+
+#### Nominal quarter-power option
+
+Only the unscored, operator-started check at 7.096500 MHz USB supports
+the optional nominal quarter-scale control. With explicit approval use
+`nominal_percent` 25, `power_code` 63, `max_watts` 25 and `gain_permille` 50.
+The code follows the integer conversion of 0.25 times 255 in Hamlib.
+The station reads and verifies this setpoint. The phone displays
+**Nominal 25% · watts unverified**. This setting cannot establish 25 W.
+The forward trip stays at or below 83 and the SWR trip at or below 80.
+Hamlib's nominal meter table associates 83 with 20 W. A trip ends the
+attempt. There is no automatic output adjustment or retry.
+
+The station operator controls the USB playback mixer separately.
+Record and verify both channels before the attempt and restore them
+after release. The profile cannot detect a change to that mixer.
+Never infer RF power from an audio setting. All other stages retain
+their prior restrictions.
 
 #### Interface to the supervised recorder
 

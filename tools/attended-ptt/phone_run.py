@@ -45,6 +45,7 @@ def authorize(p, action):
 
 def summary(p):
     if p["purpose"] == CHECK:
+        setting = "Minimum power" if p["power_code"] == 0 else "Nominal 25% · watts unverified"
         end = (
             "No start countdown"
             if p.get("start") == ON_DEMAND
@@ -53,7 +54,7 @@ def summary(p):
         return (
             f"{p['frame_id']} · {p['dial_hz'] / 1e6:.6f} MHz USB · "
             f"{(p['dial_hz'] + 1500) / 1e6:.6f} MHz center\n"
-            f"Minimum power · {p['max_watts']} W limit · SWR ≤ {p['swr_hundredths'] / 100:g}\n"
+            f"{setting} · {p['max_watts']} W limit · SWR ≤ {p['swr_hundredths'] / 100:g}\n"
             f"Raw trips above {p['max_forward_code']} forward / {p['max_swr_code']} SWR\n"
             f"RX ≤ {p['release_ms']} ms · {end}"
         )
@@ -302,6 +303,7 @@ def worker(sock, action):
             p, pcm = prepare(j, radio, identity)
             manual = action == ON_DEMAND
             authorize(p, CHECK if manual else action)
+            require(manual or action != CHECK or p["power_code"] == 0, "operator start required")
             require((p.get("start") == ON_DEMAND) == manual, "wrong start mode")
             if manual:
                 live_capture(p, ROOT)

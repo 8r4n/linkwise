@@ -320,3 +320,52 @@ cannot distinguish weak modulation from a meter offset.
 [Issue #205](https://github.com/8r4n/linkwise/issues/205) tracks local
 modulation verification. Receiver audio and operational credentials
 remain private. No automatic retry was scheduled.
+
+## Nominal 25% repeat at 23:36 UTC
+
+**The MCP playback completed. UCSD recorded the interval but found no
+matching frame.** The control setting and forward meter do not establish
+a 25 W transmission.
+
+The operator approved one phone-held frame with the original trips,
+5% audio scaling and a temporary 10 dB increase to the codec mixer.
+The installed Hamlib 4.7.2 Icom conversion truncates 0.25 times 255
+to control code 63. Three receive queries confirmed 0063. This is a
+setpoint. The separate nominal forward meter table associates code
+83 with 20 W and 95 with 25 W. The trip above 83 was retained, so
+the experiment could stop before reaching the requested power.
+The software does not infer wattage from this table.
+
+Both USB playback channels moved from −20 to −10 dB. The scaled PCM
+peak was 819 counts, about −32 dBFS before the mixer. The RF power
+control and mixer changed together, so this comparison cannot isolate
+the effect of either change. The local channel check passed with a
+persistent peak 1.23 dB above the median. Both stations used 7.096500
+MHz USB for a signal centered on 7.098000 MHz.
+
+| Observation | LOW run | Nominal 25% repeat |
+| --- | ---: | ---: |
+| Playback command UTC | 23:29:36.475 | 23:36:31.561 |
+| Audio duration in source | 5.376 s | 5.376 s |
+| TX replies during polling | 43 / 43 | 43 / 43 |
+| Forward samples at 0001 | 4 / 43 | 2 / 43 |
+| Peak raw SWR code | 0000 | 0000 |
+| Release to three RX replies | 132.456 ms | 133.095 ms |
+| Continuous UCSD samples at 12 kHz | 988,672 | 1,005,056 |
+| Median level in 500 Hz | −48.74 dBFS | −49.36 dBFS |
+| Full recording exact matches | 0 | 0 |
+
+The second recording held 1,963 consecutive packets and 83.755 seconds
+of audio with no clips. Two checks against Starlink were −3.84 and
+−4.15 ms. The largest packet arrival gap was 356 ms. There was no
+WWVB bracket on this recording. A search around the estimated start
+at 42.102 seconds gave 0.0716 against a 0.60 threshold. The strongest
+alignment anywhere was 0.0783. No attributable SNR, path delay or
+skip-zone determination follows. No calibrated output was measured.
+
+The operator reviewed panel RX and stopped audio. Both mixer channels
+returned to −20 dB. Readback confirmed LOW, 7.098500 MHz USB, filter 2,
+tuner engaged and PTT off. The phone server closed, station audio service
+resumed and the spent profile was retired. No further attempt was armed.
+[Issue #205](https://github.com/8r4n/linkwise/issues/205) remains open
+for independent verification of the modulation path.

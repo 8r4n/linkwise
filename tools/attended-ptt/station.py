@@ -87,6 +87,9 @@ def validate(p):
         )
         del limits["load_watts"], limits["meter_watts"]
         limits["dial_hz"] = (min(CHECK_DIALS), max(CHECK_DIALS))
+    if reception and p.get("power_code") == 63:
+        # Explicit opt-in for a nominal percentage, never a watts conversion.
+        limits["nominal_percent"] = (25, 25)
     ready = reception and p.get("start") == ON_DEMAND
     if ready:
         strings += ("start",)
@@ -114,7 +117,15 @@ def validate(p):
         require(10 <= p["until_s"] - p["from_s"] <= 60, "approval interval")
     if reception:
         require(
-            p["power_code"] == 0
+            (
+                p["power_code"] == 0
+                or (
+                    p["power_code"] == 63
+                    and p["max_watts"] == 25
+                    and p["gain_permille"] == 50
+                    and p["dial_hz"] == 7096500
+                )
+            )
             and p["release_ms"] <= 500
             and p["max_forward_code"] <= 83
             and p["max_swr_code"] <= 80

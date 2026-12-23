@@ -406,7 +406,13 @@ class McpTests(unittest.TestCase):
         if self._testMethodName == "test_unscored_player_and_mcp":
             from test_phone import reception_profile
 
-            self.p = dict(reception_profile(), dial_hz=7096500)
+            self.p = dict(
+                reception_profile(),
+                dial_hz=7096500,
+                nominal_percent=25,
+                power_code=63,
+                gain_permille=50,
+            )
         else:
             self.p = fixture()
         self.radio = Fake(self.p)

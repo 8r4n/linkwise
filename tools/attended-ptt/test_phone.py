@@ -276,6 +276,39 @@ class Control(unittest.TestCase):
             verify(self.r, p)
         self.assertEqual(self.r.writes, [])
 
+    def test_nominal_quarter_power_requires_explicit_setting(self):
+        from phone_run import authorize, summary
+        from station import CHECK, expected, validate, verify
+
+        p = dict(
+            manual_profile(), nominal_percent=25, power_code=63, dial_hz=7096500, gain_permille=50
+        )
+        validate(p)
+        self.assertEqual(expected(p)["power"], "0063")
+        self.assertIn("Nominal 25%", summary(p))
+        self.assertIn("watts unverified", summary(p))
+        fake = Fake(p)
+        fake.fields["tuner"] = "01"
+        verify(fake, p)
+        fake.fields["power"] = "0064"
+        with self.assertRaises(ValueError):
+            verify(fake, p)
+        for k, v in [
+            ("power_code", 64),
+            ("nominal_percent", 24),
+            ("dial_hz", 7098500),
+            ("max_watts", 20),
+            ("gain_permille", 51),
+            ("max_forward_code", 84),
+            ("max_swr_code", 81),
+        ]:
+            with self.subTest(k=k), self.assertRaises(ValueError):
+                authorize(dict(p, **{k: v}), CHECK)
+        del p["nominal_percent"]
+        with self.assertRaises(ValueError):
+            validate(p)
+        self.assertEqual(fake.writes, [])
+
     def test_profile_binds_antenna_dial(self):
         from station import CHECK, validate, verify, expected
         from phone_run import summary
