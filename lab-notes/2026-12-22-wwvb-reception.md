@@ -2,10 +2,11 @@
 
 ## Evidence categories
 
-The operator reported a visual analyzer check, forward and reflected
-power checks, release and automatic cutoff verification. There was no
-independent timestamped monitor file. The station software did not
-assert PTT or play audio. Any locally operated check remains separate
+**Correction on 23 December.** The only analyzer was an AA-600, isolated
+from the transmitter during the subsequent dummy-load check. The operator
+reported no available wattmeter and withdrew the 20 W reading. No independent
+measurement substantiates the earlier report of RF release or power.
+The station software did not assert PTT or play audio on this visit. Any locally operated check remains separate
 from the scored K1 test. The Julian 20 m receive watch shut down cleanly
 at 18:59:49 UTC for local control.
 
@@ -72,3 +73,19 @@ control, consistent with no transmission. The strongest alignment score
 was 0.0793. The largest arrival step was +78.592 ms during the second
 reference. This again shows why arrival behavior alone cannot establish
 sample loss. The raw audio and private trace remain local.
+
+## 23 December 2026 · Optional wattmeter readings
+
+[Report 3.9](https://github.com/8r4n/linkwise/pull/196) treats measured
+transmitter watts as optional. The [offline scorer](../tools/hf-sounder/campaign.md#interpreting-unmeasured-power)
+records unmeasured watts as missing and can group trials by a separate
+radio setting. The operator reported reconnecting the antenna to the
+tuner after the [AA-600 sweeps](https://github.com/8r4n/linkwise/pull/204).
+Tuned SWR remains unknown.
+
+In generated WWV and WWVB fixtures the modem recovered the exact frame
+with no wattage fields. An absent source confirmation, unverified release,
+unarmed monitor or loss of continuity still excluded the observation.
+These are offline results. No new on-air recording or transmitter action
+was involved. The [bench investigation](https://github.com/8r4n/linkwise/issues/203)
+remains open.

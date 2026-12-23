@@ -163,12 +163,21 @@ class Calibration(unittest.TestCase):
             save(visit / "proof.json", dict(kind="field", token=token, confirmed=True,
                  reference_sha256=digest(ref), center_hz=7100000, start_utc=slot["utc"],
                  end_utc=(onset + timedelta(seconds=len(x)/RATE)).isoformat() + "Z",
-                 forward_w=1, reflected_w=0, armed_monitor=True, continuous=True,
+                 power_setting="raw 0000", armed_monitor=True, continuous=True,
                  monitor_sha256=digest(monitor), release_verified=True))
             def score():
                 return run(root, binary, clock=lambda: onset + timedelta(hours=1))[0]
             row = score()
             self.assertEqual(row["outcome"], "exact", row)
+            self.assertIsNone(row["forward_w"])
+            self.assertIsNone(row["reflected_w"])
+            self.assertEqual(row["power_setting"], "raw 0000")
+            original = load_json(visit / "proof.json")
+            for change in (dict(confirmed=False), dict(release_verified=False),
+                           dict(armed_monitor=False), dict(continuous=False)):
+                save(visit / "proof.json", dict(original, **change))
+                self.assertEqual(score()["outcome"], "excluded")
+            save(visit / "proof.json", original)
             if config.get("wwvb_browser"):
                 self.assertEqual(row["timing"], "WWVB")
                 self.assertEqual(row["wwvb_before_utc"], "2026-12-22T18:46:00Z")
