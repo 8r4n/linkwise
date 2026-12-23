@@ -42,12 +42,12 @@ requires the operator's meter and analyzer observations.
 
 ## Physical evidence
 
-**Qualification failed.** The operator confirmed that the external
-wattmeter indicated **20 W forward during the silent pulse**. The
-phone also displayed a 20 W commissioning ceiling. The operator
-explicitly distinguished the instrument reading from that limit.
-The supervisor did not start playback. The external reading and the
-internal meter code remain unreconciled. No cause has been established.
+**Correction on 23 December 2026.** The operator retracted the
+reported 20 W wattmeter reading as false. Actual forward power during
+the pulse is unknown. The 20 W commissioning ceiling remains a setting.
+The supervisor saw raw code `0001` with playback stopped and aborted
+the trial. The code alone establishes neither the presence nor the
+absence of RF. The silent stage remains unqualified.
 
 Reflected watts, SWR and numeric analyzer levels during and after the
 pulse are unknown. The earlier report of 3 dB had no confirmed reference.
@@ -70,8 +70,8 @@ and a practice receipt for comparison. The revised local browser test
 completed the hold and review. All 38 offline tests passed against
 the installed modules, including 25 original tests and 13 interface
 tests with virtual hardware. The default MCP server was unchanged.
-No physical keying, playback or antenna transmission followed these
-offline checks.
+These offline checks used virtual hardware. The physical attempt is
+documented below.
 
 ### Confirmed phone and physical silent trial
 
