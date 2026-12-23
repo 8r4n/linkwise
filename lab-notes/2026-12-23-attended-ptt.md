@@ -1,6 +1,6 @@
 # 23 December 2026 · Attended MCP transmit backend
 
-**Receive-only station run.** The antenna remained connected. No live
+**Receive-only station run.** The antenna was connected during the UCSD visit. No live
 profile was installed. No RF, key-up, tuning or UPS command was requested.
 The operator specified maximums of 25 W and 3:1 SWR. These are limits,
 not measurements or permission to transmit. The two automatic returns
@@ -91,8 +91,50 @@ unused reference, which was retired after this control. Julian sent no
 frame. This control supplies no link SNR, path delay or skip-zone verdict.
 
 The operator reported manual calibration and readiness at the controls.
-The last reported load was the antenna. The calibration values and
+The antenna was still connected at that time. The calibration values and
 conducted release records for this new backend were unavailable.
+
+## Attended bench preflight after the receiver visit
+
+The operator subsequently reported disconnecting the antenna, selecting
+a rated dummy load, bypassing the amplifier and attending with meters,
+an analyzer and manual power stop. This updates the earlier load report.
+Neither CAT nor the software can independently identify the connected
+load. The operator reported manual calibration. No numeric calibration
+record was available to the software at preflight.
+
+The attended binaries and four Python
+modules were installed under root ownership on the Jetson. The existing radio server was unchanged.
+No boot service, live profile or waveform was installed. File comparisons
+and ownership checks passed. Starting the new MCP transport without an
+armed supervisor refused the connection and exited with status 2. The
+25 attended tests passed again using the installed modules and binary
+with virtual devices. This repeats the earlier suite. Three distinct
+file-only level-1 references each decoded exactly before gain scaling.
+
+The physical IC-7200 reported RX on 14.105 MHz USB, filter 2, with dial
+lock off at 21:53:07 and 21:55:20 UTC. Between these readings, ten groups
+of three CI-V PTT queries with 25 ms spacing returned RX throughout.
+The elapsed minimum, median and maximum were 109.500, 111.576 and
+111.904 ms. This measures the readback portion in steady receive. No
+release command or TX transition was involved.
+
+### Receiver configuration
+
+At the operator's request the radio acknowledged split off, a change
+to 7.098500 MHz and dial lock on between 21:56:04 and 21:56:06 UTC.
+The follow-up readback confirmed USB filter 2, lock on, PTT off, VOX
+and automatic tuning off and an idle tuner. USB playback stayed closed.
+The split query was rejected again and the active VFO and RIT require
+a panel check. These three settings were applied over CI-V, separately
+from the MCP transmit path. No tuner cycle was requested.
+
+The operator clarified that no code-to-meter calibration was recorded.
+The local Hamlib 4.7.2 IC-7200 source at rigs/icom/ic7200.c lines 65–95
+lists nominal meter codes 95 at 25 W and 120 at 3:1 SWR. The power
+control setting is a separate value. A model table cannot establish
+the actual forward power or SWR of this unit. Keep the instrument
+observations separate from model data.
 
 ## Remaining evidence
 
