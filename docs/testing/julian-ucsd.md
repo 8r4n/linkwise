@@ -1,6 +1,6 @@
 # Julian to La Jolla · One-way Linkwise HF test
 
-**Report 3.8 and field procedure, 23 December 2026 · [Issue #180](https://github.com/8r4n/linkwise/issues/180)**
+**Report 3.9 and field procedure, 23 December 2026 · [Issue #180](https://github.com/8r4n/linkwise/issues/180)**
 
 Can the [UCSD KK6UC KiwiSDR](https://kiwisdr.kk6uc.org/) recover a known
 native BW500 frame from the Julian IC-7200? If it misses, can we distinguish
@@ -20,7 +20,7 @@ Jetson detected the APC Back-UPS ES 550G over USB (`051d:0002`).
 The solid USB arrow shows
 status flowing to the Jetson. The proposed AC feed to the radio supply
 and the untested HF path have dashed arrows. The [21 freeze simulations](https://github.com/8r4n/linkwise/pull/195)
-exercised software recovery after restart. Physical power loss and RF
+exercised software recovery after restart. Sustained power removal and independent RF
 release remain unverified. At [19:07 UTC](https://github.com/8r4n/linkwise/pull/187)
 Julian sent no frame. The recording provides a background control.
 
@@ -33,10 +33,23 @@ UPower subsequently reported 100% charge with the battery absent.
 Two direct USB reads also showed utility present and battery absent.
 See the [verification record](julian-ucsd.pdf#page=21).
 
-The operator reported an order on 22 December. Confirm the APCRBC110
-part on receipt. Installation and verification are pending. Keep
-physical trials on hold until battery presence is consistent and
-[issue 198](https://github.com/8r4n/linkwise/issues/198) is resolved.
+After the operator replaced the battery, the lamp went dark and returned
+without intervention in both isolated trials. The UPS did not keep the
+backup outlets off. See the [trial log](https://github.com/8r4n/linkwise/blob/5b32a389b3f09d6bec4be6af96643d477b48b2ed/lab-notes/2026-12-23-ups-retest.md).
+The [dummy-load check](https://github.com/8r4n/linkwise/issues/203)
+remains unqualified.
+
+## RigExpert measurements on 23 December
+
+[Page 27](julian-ucsd.pdf#page=27) compares the six UCSD survey frequencies.
+[Page 28](julian-ucsd.pdf#page=28) shows 40 m and [page 29](julian-ucsd.pdf#page=29)
+shows 20 m. Each plot uses either the full band at 2 kHz spacing or
+three 10 kHz sweeps at 500 Hz spacing. The [453 observations](https://github.com/8r4n/linkwise/blob/5db36db420f7304d27d9f01a1c5290f47934666b/lab-notes/evidence/2026-12-23-aa600.csv)
+measure the untuned coax input. The narrow sweeps gave median SWR
+of 3.046 at 7.1000 MHz and 2.088 at 14.1065 MHz. The antenna was
+isolated from the radio. The operator reconnected the antenna to the tuner
+afterward. These values cannot establish tuned SWR or
+radiated power. No wattmeter is available at the station. The existing model and hourly SNR estimates are unchanged.
 
 ## First receive survey
 
@@ -228,12 +241,12 @@ change one at a time and repeat the baseline in comparable conditions.
    Leave its illustrative series components out of this baseline.
 2. Remove the analyzer before tuning or transmitting. Verify the match
    presented to the radio at the actual operating frequency, with the
-   station tuner if needed. Log forward and reflected power. A match
+   station tuner if needed. Forward and reflected wattage are optional. A match
    alone cannot establish radiation efficiency or high-angle coverage.
 3. Keep the amplifier bypassed. Use minimum necessary power, capped at
    the lowest applicable limit, including the [manufacturer's 25 W
    high-duty-cycle digital rating](https://chameleonantenna.com/products/cha-emcomm-iii-portable).
-   Hold measured power fixed across paired trials. Verify site clearance,
+   Hold the radio setting fixed across paired trials. Verify site clearance,
    exposure limits and exclusion of people from the wire and return.
 
 ## Conduct the test in stages
@@ -296,6 +309,14 @@ change one at a time and repeat the baseline in comparable conditions.
 For each receiver, band, level and UTC window report exact matches over
 confirmed complete transmissions with valid captures. List excluded and
 aborted attempts separately. Keep raw audio private per capture terms.
+Transmitter power measurement is optional for both conducting and
+scoring this reception test. Log the selected setting or raw code in
+the settings log. Leave the numeric fields `forward_w` and `reflected_w`
+empty when unmeasured. Never substitute a nominal setting or zero.
+Missing wattage alone is no reason to exclude an observation.
+The independent RF monitor verifies the presence and timing of the
+burst without needing to report absolute watts.
+
 Record one row per receiver and burst using the following fields.
 
 ```csv

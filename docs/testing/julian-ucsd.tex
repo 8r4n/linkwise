@@ -9,7 +9,7 @@
 \usepackage[protrusion=true,expansion=true]{microtype}
 \usepackage{xcolor,booktabs,tabularx,longtable,fancyhdr,tikz,lastpage,colortbl}
 \usepackage{enumitem,mdframed}
-\usetikzlibrary{arrows.meta}
+\usetikzlibrary{arrows.meta,plotmarks}
 \definecolor{paper}{HTML}{F6EBD6}
 \definecolor{ink}{HTML}{25231F}
 \definecolor{umber}{HTML}{755635}
@@ -32,7 +32,7 @@
 \newcommand{\topic}{Test objective}
 \lhead{\small\textsc{Linkwise}\enspace / \enspace LW–UCSD–01}
 \rhead{\small\textsc{HF field test}\enspace · \enspace\topic}
-\lfoot{\small Linkwise\quad Version 3.8\quad Public reference}
+\lfoot{\small Linkwise\quad Version 3.9\quad Public reference}
 \rfoot{\small 23 December 2026\qquad\textbf{\thepage}\,/\,\pageref*{LastPage}}
 \renewcommand{\headrulewidth}{0.72pt}
 \renewcommand{\footrulewidth}{0.45pt}
@@ -81,13 +81,14 @@
 \vspace{5pt}
 {\large Tree A sloper\enspace · \enspace IC-7200\enspace · \enspace KK6UC KiwiSDR at UC San Diego\par}
 \vspace{18pt}
-\section{What the surveys established}\label{leaf:1}
+\section{What the station measured}\label{leaf:1}
 Both 24-hour surveys are complete. The direct ray crosses terrain.
 The HF skip question remains open because Julian sent no Linkwise burst.
 \begin{notice}
-\textbf{Transmission and UPS switching remain on hold.}\quad
-UCSD decoded all ten WWVB minutes. Absolute timing and RF release
-remain unverified. The BE550G battery replacement is pending.
+\textbf{The 40 m antenna needs a match check.}\quad
+The \go{27}{RigExpert measurements} gave 3.046:1 at 7.1000 MHz and
+2.088:1 at 14.1065 MHz without the tuner. Wattage readings are optional.
+RF release and timing remain unverified. Transmission stays on hold.
 \end{notice}
 \tagline{UCSD background in 500 Hz\quad /\quad 22–23 December 2026 UTC}
 {\tbl
@@ -123,7 +124,8 @@ Open section & Purpose & Page\\
 \navrow{22}{Survey detail}{Review 20 m rows and \go{23}{40 m comparisons}}
 \navrow{24}{Julian log}{Review the tuner and receive watches}
 \navrow{25}{Receiver audit}{Check every paired WWVB result}
-\navrow{26}{Watchdog tests}{Separate simulated and physical evidence}
+\navrow{26}{Watchdog tests}{Compare simulation and bench evidence}
+\navrow{27}{RigExpert AA-600}{Review impedance, \go{28}{40 m SWR} and \go{29}{20 m SWR}}
 \bottomrule
 \end{tabular*}\par}
 
@@ -152,7 +154,7 @@ the Internet.
 \node[band] at (0,15) {\textls[90]{A\quad JULIAN\enspace /\enspace CONTROL AND POWER}};
 \node[box] (ntp) at (22,29) {\textbf{Starlink gateway}\\GPS clock reference};
 \node[core] (host) at (79,29) {\textbf{Jetson AGX Xavier}\\Linkwise MCP · 120 s WDT};
-\node[box] (ups) at (136,29) {\textbf{APC BE550G}\\Battery change pending};
+\node[box] (ups) at (136,29) {\textbf{APC BE550G}\\Load restarted};
 \draw[wire] (ntp) -- node[lab,above=1mm]{NTP} (host);
 \draw[wire] (ups) -- node[lab,above=1mm]{USB} node[lab,below=1mm]{Status} (host);
 \node[box] (operator) at (22,58) {\textbf{Local operator}\\Manual power stop};
@@ -182,16 +184,16 @@ the Internet.
 \node[box,minimum width=113mm] at (79,146)
  {\textbf{Julian · Jetson recorder}\\Check continuity, decode WWVB and search for the BW500 frame.};
 \end{tikzpicture}\par
-\captionline{The Jetson handles both station control and recording. Confirm the RF switch
-and wattmeter positions at the bench. The Linkwise transmit path is untested.}
-\side{USB check}{The Jetson read the APC via USB (\texttt{051d:0002}).
-NUT listed \texttt{load.off}. Later readings showed no battery despite
-100\% charge. See the \go{21}{verification record} before any UPS trial.}
+\captionline{The Jetson controls the station and records receiver audio. No wattmeter
+is available. The \go{27}{AA-600 setup} is used only with the transmitter isolated.}
+\side{Power control}{The BE550G has a replacement battery. In two \go{21}{lamp trials}
+the lamp went dark and came back on by itself. The UPS cannot be relied
+on to keep the radio supply off.}
 \begin{notice}
-\textbf{\go{26}{Cutoff simulated only.}}\quad Keep the Jetson on separate power. Its watchdog timer (WDT) is set
-to 120\,s. In all 21 \href{https://github.com/8r4n/linkwise/pull/195}{simulated freezes},
+\textbf{\go{26}{Watchdog recovery.}}\quad Keep the Jetson on separate power.
+Its watchdog timer is set to 120\,s. In all 21 \href{https://github.com/8r4n/linkwise/pull/195}{simulated freezes},
 the cutoff request came after restart. The host cannot send it while frozen.
-Physical power loss and RF release remain unverified.
+Independent RF release remains unverified.
 \end{notice}
 \side{Operating state}{The 40\,m dial is the proposed test setting.
 See the \go{3}{antenna layout}, \go{15}{receiver trial} and \go{17}{operator checklist}.}
@@ -234,15 +236,15 @@ choke position, coax route and soil condition. Hold them fixed.
 
 \subsection{Check each proposed channel}
 \side{Digital limit}{\href{https://chameleonantenna.com/products/cha-emcomm-iii-portable}{Chameleon} rates this antenna at 25 W for high-duty digital operation. Apply any lower limit in the station chain.}
-With the radio disconnected and tuner bypassed, sweep the
-deployed coax at the radio end. Save resistance, reactance and
-standing wave ratio (SWR) across the occupied frequencies.
-Remove the analyzer before tuning or applying transmitter power.
+The \go{27}{AA-600 survey} measured the deployed coax with the IC-7200
+and station tuner disconnected. Review the \go{28}{40 m} and \go{29}{20 m}
+plots before selecting a channel. The drawing describes the modeled layout.
+The exact dimensions during the sweeps remain unverified.
 
 \smallskip
-After the operator clears the station for RF, check the match at
-the radio with the LDG Z-100A as needed. Record forward and
-reflected power. A good match cannot establish radiation efficiency.
+Remove the analyzer before tuning or transmitting. Once cleared for RF,
+check the match at the radio with the LDG Z-100A as needed. Log the
+radio setting. Forward and reflected wattage readings are optional.
 
 \leaf{Terrain profile}{Where the direct path is blocked}
 \side{Public reference}{This 63.03 km profile starts at the Julian town reference and ends at Atkinson Hall. Moving the origin changes local ridge clearance. Use the station copy for site estimates.}
@@ -1486,7 +1488,7 @@ fixes. Include independent local RF monitor error in the 250\,ms limit.
 
 \smallskip
 \textbf{Station.}\quad Demonstrate monitored RF decode, PTT and release on
-a dummy load. The installed control interface denies key-up. Confirm
+a dummy load. The \go{26}{bench trial} did not qualify the radio. Confirm
 live operator readiness, a clear frequency, the antenna match, permitted
 power and identification before using an approved transmit path.
 The \go{24}{20 m watch} ended at 23:18 UTC.
@@ -1582,15 +1584,15 @@ the stop control, power ceiling and approved SWR limit.
 for UCSD and the local monitor. Check RF coverage, passband and
 continuous audio without clipping.
 \checkline{match} Listen locally. Select a clear channel and confirm the
-match under operator control. Record settings and approval.
+match at the radio. Log the SWR separately from the \go{27}{AA-600 readings}.
 \end{checks}
 
 \begin{notice}
-\textbf{Hold if any check remains open.} Keep the \go{21}{UPS cutoff} out of service pending battery checks. Stop immediately for
-interference, unsafe match, unexpected transmission, failed
-release, lost monitoring or expired access. Use the local stop
-procedure. Confirm RF has ceased, return to receive and log
-the fault before considering another attempt.
+\textbf{Wattmeter readings are optional.} Record the radio setting.
+Confirm the SWR limit, RF onset and release separately. Stop for
+interference, unsafe SWR, unexpected RF, failed release or lost
+monitoring or access. Use the local stop and verify RF has ceased.
+The \go{21}{UPS} can restart.
 \end{notice}
 
 \side{Readiness record}{Complete each item for this session. Save the checklist with the field worksheet. A checked box records an operator decision and cannot enable the transmitter.}
@@ -1618,7 +1620,9 @@ the last. Set a hard stop within the agreed window.
 \end{tikzpicture}
 \end{center}
 \subsection{K1 · One burst to UCSD}
-\side{Power}{Start at the minimum necessary power. The proposed first setting is 5 W. Confirm actual forward power. A radio control value is not a wattmeter reading.}
+\side{Power setting}{Use the minimum necessary setting within the approved limit.
+The proposed first setting is 5 W. If no wattmeter is available, record
+the setting or raw code and enter “unmeasured” for output power.}
 Send one complete level-1 DATA frame lasting less than
 \vlu{20\,s}. Log the actual RF start and stop in UTC, the
 keying method and the monitor reference. Identify as required.
@@ -1635,7 +1639,7 @@ continuing.
 sample sequence and total timing uncertainty of at most 250\,ms. Match the
 calibrated recording to the local RF monitor. Exclude any unresolved timing fault.}
 \subsection{Optional comparisons after K1}
-\side{Day two}{Reverse the band order in matched windows. Keep antenna geometry, power and receiver settings fixed. List every skipped observation and its reason.}
+\side{Day two}{Reverse the band order in matched windows. Keep antenna geometry and radio and receiver settings fixed. List every skipped observation and its reason.}
 For each eligible band in a selected window, record UCSD,
 San Diego and KFS together. Send one new level-1 frame and one
 new level-2 frame. Each burst must stay below \vlu{20\,s}.
@@ -1644,9 +1648,9 @@ and full background margins for each.
 
 \smallskip
 Repeat on another day. Compare bands in the same window
-when both qualify. If the operator elects to try \vlu{10\,W},
+when both qualify. For a nominal \vlu{10\,W} setting,
 open a separate block with new payloads. Keep its results
-separate from the \vlu{5\,W} observations.
+separate from the nominal \vlu{5\,W} block.
 
 \begin{notice}
 \textbf{Close the station.} End capture by the deadline, release
@@ -1655,7 +1659,9 @@ save the settings and record partial or aborted transmissions.
 \end{notice}
 
 \leaf{Evidence review}{Score each observation}
-\side{Validity first}{Exclude missing RF confirmation, incomplete bursts, wrong tuning and gaps across the required window. Keep a reason for every exclusion.}
+\side{Validity first}{Missing wattage alone never excludes a trial. Confirm RF start
+and stop independently. Exclude incomplete bursts, wrong tuning or gaps
+across the required window. Record each reason.}
 Review validity before decoding. Preserve original samples and
 the conversion log. Convert to \vlu{48\,kHz} mono PCM16 with
 a fixed scale. Retain sample offsets through conversion. Split
@@ -1695,7 +1701,7 @@ in the recovery denominator.
 \textbf{Excluded.} Record the failed check and keep the attempt outside the
 recovery denominator. Report aborted transmissions separately.
 \subsection{Compare the receivers}
-\side{Report}{Group by site, band, level, power and UTC session. Report exact frames over valid observations, and valid observations over planned observations. List exclusions separately.}
+\side{Report}{Group by site, band, level, radio setting and UTC session. Report exact frames over valid observations, and valid observations over planned observations. List exclusions separately.}
 If San Diego succeeds while UCSD misses, check the UCSD
 installation and noise first. If both coastal sites repeatedly
 miss while KFS succeeds, short skip is plausible. Look for
@@ -1707,8 +1713,8 @@ configuration. Leave the cause unresolved. A small set of
 shared bursts cannot establish general reliability.
 
 \leaf{Field worksheet}{Receiver and burst record}
-Save a fresh copy for each receiver, band and power setting. Match recordings
-by session and burst ID. For K1, use the first burst column only.
+Use one copy per receiver, band and setting. For K1 use column A only.
+If watts are unknown, enter “unmeasured” or leave the optional field blank.
 \newcommand{\entry}[2]{#2 & \answer{#1}{.527\linewidth}\\}
 \newcommand{\rowblank}[2]{#2 & \answer{#1A}{.268\linewidth} & \answer{#1B}{.268\linewidth}\\}
 {\tbl
@@ -1720,7 +1726,7 @@ by session and burst ID. For K1, use the first burst column only.
 \entry{channel}{Band, USB dial and RF edges (Hz)}
 \entry{settings}{Filter, sample rate, gain and log ID}
 \entry{station}{Tree A layout, measured SWR and limit}
-\entry{sweep}{Sweep file, keying and power ceiling}
+\entry{sweep}{Sweep ID, keying, setting and ceiling}
 \entry{fof}{Map times and foF2 before / after (MHz)}
 \entry{noise}{Background (dBm in 500 Hz) and traffic}
 \entry{approval}{K0 report, approval initials and UTC}
@@ -1734,7 +1740,7 @@ Observation & Burst A & Burst B\\
 \rowblank{burst}{Burst ID and level}
 \rowblank{start}{RF start (UTC)}
 \rowblank{stop}{RF stop (UTC)}
-\rowblank{watts}{Forward / reflected W}
+\rowblank{watts}{Forward / reflected W (optional)}
 \rowblank{record}{Local RF record}
 \rowblank{delays}{WWVB before / after (ms)}
 \rowblank{bound}{Total uncertainty (ms)}
@@ -1755,10 +1761,9 @@ Observation & Burst A & Burst B\\
 \href{https://github.com/8r4n/linkwise/issues/180}{Linkwise issue 180}.}
 \leaf{UPS verification}{APC BE550G command and battery checks}
 \begin{notice}
-\textbf{Battery replacement pending.}\quad The station verified that
-Network UPS Tools (NUT) lists \texttt{load.off}. No outlet or self-test
-command was sent. Keep utility power connected and defer physical
-trials until the battery status is resolved.
+\textbf{The backup outlets did not stay off.}\quad After battery replacement,
+the operator saw the lamp return on its own in two isolated trials on
+utility power. Keep automatic transmitter control disabled.
 \end{notice}
 \tagline{Live inspection\quad / \quad 22 December 2026 at 22:24:59 UTC}
 {\tbl
@@ -1773,12 +1778,9 @@ Command list & \texttt{load.off} and \texttt{load.off.delay}\\
 Linkwise inspection & Exit 0, \texttt{inspect\_only}, \texttt{power\_verified} false\\
 \bottomrule
 \end{tabular*}\par}
-\side{Scope}{The temporary NUT server listened only on the Jetson's
-loopback interface and had no command accounts. Both services stopped
-after inspection. The original USB permissions and Linux HID driver
-were restored. Physical cutoff, restart behavior and RF release remain
-unverified.}
-\subsection{Why the battery reading remains unresolved}
+\side{Scope}{The 22 December inspection used a read-only Network UPS Tools
+(NUT) server. No switching command was sent during this inspection.}
+\subsection{Battery indications on 22 December}
 {\tbl
 \begin{tabularx}{\linewidth}{@{}llX@{}}
 \toprule
@@ -1789,20 +1791,24 @@ UTC & Source & Observation\\\midrule
 22:26:44 and 22:26:55 & Direct USB & Both reports (\texttt{0x16}, \texttt{0x7a}) indicated utility power present and battery absent on both reads.\\
 \bottomrule
 \end{tabularx}\par}
-\side{Interpretation}{The readings conflict. The charge display cannot
-establish backup availability. The cause is still unknown.
+\side{Battery status}{The original discrepancy remains unexplained.
 See the \href{https://github.com/8r4n/linkwise/blob/85b999394b1adf9f4879383569ccaf78b88e3dff/lab-notes/2026-12-22-ups-test-plan.md}{inspection log}
 and \href{https://github.com/8r4n/linkwise/issues/198}{issue 198}.}
-\subsection{Before any physical cutoff trial}
-The operator ordered a replacement on 22 December. Confirm the part
-on arrival against Schneider Electric's
-\href{https://www.se.com/us/en/product/BE550G/apc-backups-es-550va-120v-8-nema-outlets-4-surge/}{APCRBC110 specification for the BE550G}.
-Installation and post-replacement checks are pending.
-\side{Next check}{After installation and charging, repeat the read-only
-inspection. Confirm stable battery presence across the USB handover
-and check the front panel for alarms. Record the results before
-seeking approval for an isolated lamp trial. Keep the radio supply
-disconnected during that trial.}
+\subsection{Three attended trials on 23 December}
+The operator confirmed battery replacement. At 20:58 UTC direct USB
+reads showed the battery present. The \href{https://github.com/8r4n/linkwise/blob/5b32a389b3f09d6bec4be6af96643d477b48b2ed/lab-notes/2026-12-23-ups-retest.md}{trial log}
+records three \texttt{load.off} requests on utility power.
+{\tbl
+\begin{tabularx}{\linewidth}{@{}llX@{}}
+\toprule
+Start (UTC) & Backup load & Operator observation\\\midrule
+21:08:31 & Lamp and radio supply & Lamp went dark. Operator restored power.\\
+21:13:55 & Lamp only & Lamp went dark and returned on its own.\\
+21:20:58 & Lamp only & Lamp went dark and returned on its own.\\
+\bottomrule
+\end{tabularx}\par}
+\captionline{Times identify command launches, not time to darkness.
+No trial established RF release or battery runtime.}
 
 \leaf{20 m results}{Hourly measurements at 14.1065 MHz}
 The first 16 rows fall on 22 December 2026 and the remaining eight
@@ -1943,12 +1949,12 @@ Beacon counts are observations and may include repeats.}
 The audio input disappeared during a read at 22:10 UTC. Its cause is
 unknown. No data fill the gaps between sessions. Only the two original
 UCSD schedules continued to completion.
-\subsection{What the operator verified}
-The operator reported a visual spectrum check, power checks, release
-and cutoff. No time-stamped monitor trace or paired forward and reflected
-wattmeter readings accompanied the report. The separate 30 W response
-has no recorded measurement context. The manual switch routes RF to
-a dummy load. Automatic cutoff remains unverified.
+\subsection{What the analyzer can verify}
+The operator identified the \go{27}{RigExpert AA-600} as the only analyzer.
+It was disconnected from the radio during the \go{26}{dummy-load trial}.
+The operator withdrew the initial 20\,W reading and reported that no wattmeter is available. Forward and
+reflected power remain unknown. The later antenna sweeps measure
+impedance and cannot establish when transmitter RF stopped.
 \leaf{Receiver audit}{Which timing checks passed?}
 \begin{notice}
 \textbf{Three of four complete WWVB pairs passed the interval checks.}\quad
@@ -1997,7 +2003,7 @@ Neither window enters a delivery rate or establishes a skip zone.
 \begin{notice}
 \textbf{21 simulated freezes produced 21 single cutoff requests.}\quad
 Each simulated bank ended off with the fault latched. The host sent
-the request only after recovery. No test established physical power loss.
+the request only after recovery. These were software tests.
 \end{notice}
 \tagline{Offline recovery\quad /\quad Jetson AGX Xavier}
 {\tbl
@@ -2041,8 +2047,713 @@ response. A command acknowledgment alone cannot prove RF release.}
 \side{Software checks}{The cutoff exercise passed 24 radio tests, 10 MCP interface
 tests, 59 IC-7200 fixture checks and 11 APC utility tests. These counts apply
 to the offline test runs.}
-See the \go{21}{live USB inspection} for the battery discrepancy. Keep the
-transmission and switching hold in effect. \go{1}{Return to the field guide.}
+\side{Physical check}{The \go{21}{lamp returned} after each isolated cutoff.
+At 22:17 UTC on 23 December a dummy-load check stopped on forward meter code
+\texttt{0001} without audio playback. The radio reported RX three times
+within 134\,ms. No independent RF measurement was available.
+\href{https://github.com/8r4n/linkwise/issues/203}{The trial remains unqualified.}}
+\go{1}{Return to the field guide.}\hfill\go{27}{Open the antenna measurements.}
+
+\leaf{RigExpert AA-600}{The match at the station end of the coax}
+\tagline{Julian\quad / \quad 23 December 2026\quad / \quad 22:33–22:34 UTC}
+\begin{notice}
+\textbf{40 m exceeded the 3:1 limit in all three narrow sweeps.}\quad
+The median at \MHz{7.1000} was 3.046:1. The 20 m median at
+\MHz{14.1065} was 2.088:1. Both readings describe the untuned system.
+A separate check must establish the SWR presented to the radio.
+\end{notice}
+\begin{center}
+\begin{tikzpicture}[x=1mm,y=1mm,box/.style={draw=hair,fill=field,rounded corners=1.4mm,minimum height=15mm,minimum width=44mm,align=center,font=\small\sffamily},every node/.style={text=ink}]
+\node[box] (pc) at (23,0) {\textbf{Jetson}\\USB acquisition};
+\node[box,fill=wash] (aa) at (78,0) {\textbf{AA-600}\\Firmware 415};
+\node[box] (ant) at (133,0) {\textbf{EMCOMM III}\\Deployed feed line};
+\draw[<->,umber,thick] (pc)--node[above,font=\scriptsize\sffamily]{USB}(aa);
+\draw[<->,umber,thick] (aa)--node[above,font=\scriptsize\sffamily]{RF}(ant);
+\end{tikzpicture}
+\end{center}
+\captionline{The AA-600 supplied the test signal with the radio isolated. The operator
+reconnected the antenna to the LDG tuner after the sweeps. The tuned SWR remains unknown.}
+\subsection{The six UCSD survey frequencies}
+The shaded rows mark the two primary signal centers. For USB operation
+the dial is 1.5\,kHz below each center. Each row uses one reading from each of the three
+narrow sweeps. The separate wide scans appear on the following pages.
+{\tbl
+\setlength{\tabcolsep}{8pt}
+\begin{tabularx}{\linewidth}{Xrrrrr}
+\toprule
+Band & Center (MHz) & $R$ ($\Omega$) & $X$ ($\Omega$) & SWR & Observed range\\
+\midrule
+40 m & 7.0980 & 36.95 & +48.65 & 3.046 & 3.012–3.049\\
+\rowcolor{wash}\go{28}{40 m} & \textbf{7.1000} & 37.10 & +48.81 & \textbf{3.046} & 3.009–3.048\\
+40 m & 7.1020 & 37.29 & +48.94 & 3.043 & 3.016–3.047\\
+\midrule
+20 m & 14.1045 & 23.98 & +2.19 & 2.090 & 2.089–2.091\\
+\rowcolor{wash}\go{29}{20 m} & \textbf{14.1065} & 24.01 & +2.28 & \textbf{2.088} & 2.087–2.090\\
+20 m & 14.1085 & 24.03 & +2.38 & 2.087 & 2.085–2.087\\
+\bottomrule
+\end{tabularx}\par}
+\captionline{Resistance, reactance and SWR are separate medians. The final column
+shows minimum and maximum SWR. The spread describes repeatability only.}
+\subsection{From impedance to SWR}
+For each complex impedance $Z=R+jX$, the magnitude of the reflection
+coefficient is $\rho=|(Z-50)/(Z+50)|$ with $Z$ in ohms.
+The standing wave ratio is $(1+\rho)/(1-\rho)$.
+The \href{https://github.com/8r4n/linkwise/blob/5db36db420f7304d27d9f01a1c5290f47934666b/lab-notes/evidence/2026-12-23-aa600.csv}{453 readings}
+come from two wide and six narrow sweeps. Each frequency and impedance
+was checked against the original USB response.
+\side{Limits}{No reference load check was recorded. Coax type and length,
+choke position and soil conditions remain unverified. The data cannot
+establish radiation efficiency, elevation pattern or reception at UCSD.}
+\go{3}{Antenna layout}\hfill\go{28}{40 m plots}\qquad\go{29}{20 m plots}
+
+\leaf{40 m antenna}{40 m SWR at the proposed NVIS frequency}
+The \MHz{7.0985} USB dial places the signal center at \MHz{7.1000}.
+The dotted vertical line marks that center. The horizontal dashed line
+marks the operator's 3:1 SWR limit.
+\subsection{Across the band · 151 samples at 2 kHz spacing}
+\par\smallskip\noindent\begin{tikzpicture}[x=1mm,y=1mm,every node/.style={font=\sffamily\fontsize{9}{10}\selectfont,text=ink,inner sep=1pt}]
+\path[use as bounding box] (-18,-14) rectangle (140,43);
+\fill[field] (0,0) rectangle (136,40);
+\node[rotate=90] at (-15,20) {SWR};
+\node at (68,-11) {Frequency (MHz)};
+\draw[hair!46!field,line width=.32pt](0,0.0000)--(136,0.0000);
+\node[anchor=east] at (-1,0.0000) {2.970};
+\draw[hair!46!field,line width=.32pt](0,6.6667)--(136,6.6667);
+\node[anchor=east] at (-1,6.6667) {2.985};
+\draw[hair!46!field,line width=.32pt](0,13.3333)--(136,13.3333);
+\node[anchor=east] at (-1,13.3333) {3.000};
+\draw[hair!46!field,line width=.32pt](0,20.0000)--(136,20.0000);
+\node[anchor=east] at (-1,20.0000) {3.015};
+\draw[hair!46!field,line width=.32pt](0,26.6667)--(136,26.6667);
+\node[anchor=east] at (-1,26.6667) {3.030};
+\draw[hair!46!field,line width=.32pt](0,33.3333)--(136,33.3333);
+\node[anchor=east] at (-1,33.3333) {3.045};
+\draw[hair!46!field,line width=.32pt](0,40.0000)--(136,40.0000);
+\node[anchor=east] at (-1,40.0000) {3.060};
+\draw[hair](0.00000,0)--++(0,-1.2) node[below=1.4pt]{7.00};
+\draw[hair](22.66667,0)--++(0,-1.2) node[below=1.4pt]{7.05};
+\draw[hair](45.33333,0)--++(0,-1.2) node[below=1.4pt]{7.10};
+\draw[hair](68.00000,0)--++(0,-1.2) node[below=1.4pt]{7.15};
+\draw[hair](90.66667,0)--++(0,-1.2) node[below=1.4pt]{7.20};
+\draw[hair](113.33333,0)--++(0,-1.2) node[below=1.4pt]{7.25};
+\draw[hair](136.00000,0)--++(0,-1.2) node[below=1.4pt]{7.30};
+\draw[hair,densely dotted,line width=.9pt](45.33333,0)--++(0,40);
+\draw[hair,line width=.45pt](0,0)rectangle(136,40);
+\draw[ink,dash pattern=on 3pt off 2.6pt,line width=.75pt](0,13.3333)--++(136,0);
+% 40m run 1
+\draw[umber,line width=.85pt,line join=round,mark options={solid}] plot coordinates {
+(0.00000,38.54667)
+(0.90667,38.37778)
+(1.81333,37.07111)
+(2.72000,38.58222)
+(3.62667,37.24000)
+(4.53333,38.44444)
+(5.44000,38.47556)
+(6.34667,37.75111)
+(7.25333,37.45778)
+(8.16000,36.80889)
+(9.06667,37.38667)
+(9.97333,35.49778)
+(10.88000,38.68889)
+(11.78667,34.92000)
+(12.69333,36.08000)
+(13.60000,34.72000)
+(14.50667,34.36000)
+(15.41333,32.90222)
+(16.32000,34.86667)
+(17.22667,31.91556)
+(18.13333,31.11111)
+(19.04000,29.54667)
+(19.94667,28.76889)
+(20.85333,27.58667)
+(21.76000,26.64000)
+(22.66667,27.57778)
+(23.57333,27.63111)
+(24.48000,26.88444)
+(25.38667,26.01333)
+(26.29333,25.76889)
+(27.20000,24.76889)
+(28.10667,24.43111)
+(29.01333,23.00000)
+(29.92000,23.28889)
+(30.82667,24.60444)
+(31.73333,21.41778)
+(32.64000,22.77333)
+(33.54667,22.04889)
+(34.45333,22.41778)
+(35.36000,21.47556)
+(36.26667,22.43556)
+(37.17333,20.24889)
+(38.08000,24.16444)
+(38.98667,23.86222)
+(39.89333,20.18667)
+(40.80000,17.88889)
+(41.70667,23.39111)
+(42.61333,23.20444)
+(43.52000,22.28444)
+(44.42667,21.13778)
+(45.33333,22.04889)
+(46.24000,21.76444)
+(47.14667,21.00444)
+(48.05333,20.18667)
+(48.96000,20.79111)
+(49.86667,22.03111)
+(50.77333,22.67111)
+(51.68000,21.53778)
+(52.58667,21.65778)
+(53.49333,20.13333)
+(54.40000,20.13333)
+(55.30667,21.10667)
+(56.21333,20.40000)
+(57.12000,20.34222)
+(58.02667,22.59556)
+(58.93333,21.91556)
+(59.84000,24.60444)
+(60.74667,23.79111)
+(61.65333,23.29778)
+(62.56000,23.91556)
+(63.46667,25.35556)
+(64.37333,25.05333)
+(65.28000,23.83111)
+(66.18667,23.94222)
+(67.09333,27.52889)
+(68.00000,26.80889)
+(68.90667,25.52444)
+(69.81333,28.51556)
+(70.72000,27.99556)
+(71.62667,27.40889)
+(72.53333,29.10222)
+(73.44000,28.32889)
+(74.34667,29.96000)
+(75.25333,30.05333)
+(76.16000,30.00000)
+(77.06667,29.11556)
+(77.97333,29.51556)
+(78.88000,29.50667)
+(79.78667,28.96889)
+(80.69333,29.90222)
+(81.60000,30.09333)
+(82.50667,30.94222)
+(83.41333,29.48444)
+(84.32000,30.28000)
+(85.22667,30.48444)
+(86.13333,30.90667)
+(87.04000,29.40444)
+(87.94667,31.00444)
+(88.85333,28.47556)
+(89.76000,26.84444)
+(90.66667,28.53778)
+(91.57333,27.41333)
+(92.48000,25.77778)
+(93.38667,26.63556)
+(94.29333,23.90222)
+(95.20000,26.67111)
+(96.10667,25.82667)
+(97.01333,23.11556)
+(97.92000,24.45778)
+(98.82667,24.51111)
+(99.73333,23.88000)
+(100.64000,21.27556)
+(101.54667,22.16000)
+(102.45333,21.91556)
+(103.36000,21.87111)
+(104.26667,20.40000)
+(105.17333,21.58667)
+(106.08000,20.77778)
+(106.98667,17.98667)
+(107.89333,19.21778)
+(108.80000,16.98222)
+(109.70667,16.48444)
+(110.61333,17.70667)
+(111.52000,17.85778)
+(112.42667,14.96000)
+(113.33333,15.40889)
+(114.24000,13.34222)
+(115.14667,12.22222)
+(116.05333,12.94222)
+(116.96000,13.00444)
+(117.86667,10.55556)
+(118.77333,9.18667)
+(119.68000,9.96444)
+(120.58667,9.28444)
+(121.49333,8.48444)
+(122.40000,9.22222)
+(123.30667,7.95111)
+(124.21333,7.24000)
+(125.12000,7.61778)
+(126.02667,8.30667)
+(126.93333,6.46667)
+(127.84000,9.87111)
+(128.74667,8.86667)
+(129.65333,6.06222)
+(130.56000,5.51556)
+(131.46667,9.78667)
+(132.37333,10.98222)
+(133.28000,7.68444)
+(134.18667,9.64889)
+(135.09333,7.81778)
+(136.00000,7.43111)
+};
+\end{tikzpicture}\par
+\captionline{The wide scan measured 3.020 at 7.1000 MHz. The lowest sampled SWR
+was 2.982 at 7.288 MHz, well outside the proposed channel.}
+\subsection{Within 5 kHz of center · 500 Hz spacing}
+\par\smallskip\noindent\begin{tikzpicture}[x=1mm,y=1mm,every node/.style={font=\sffamily\fontsize{9}{10}\selectfont,text=ink,inner sep=1pt}]
+\path[use as bounding box] (-18,-14) rectangle (140,43);
+\fill[field] (0,0) rectangle (136,40);
+\node[rotate=90] at (-15,20) {SWR};
+\node at (68,-11) {Offset from 7.1000 MHz (kHz)};
+\draw[hair!46!field,line width=.32pt](0,0.0000)--(136,0.0000);
+\node[anchor=east] at (-1,0.0000) {2.99};
+\draw[hair!46!field,line width=.32pt](0,5.7143)--(136,5.7143);
+\node[anchor=east] at (-1,5.7143) {3.00};
+\draw[hair!46!field,line width=.32pt](0,11.4286)--(136,11.4286);
+\node[anchor=east] at (-1,11.4286) {3.01};
+\draw[hair!46!field,line width=.32pt](0,17.1429)--(136,17.1429);
+\node[anchor=east] at (-1,17.1429) {3.02};
+\draw[hair!46!field,line width=.32pt](0,22.8571)--(136,22.8571);
+\node[anchor=east] at (-1,22.8571) {3.03};
+\draw[hair!46!field,line width=.32pt](0,28.5714)--(136,28.5714);
+\node[anchor=east] at (-1,28.5714) {3.04};
+\draw[hair!46!field,line width=.32pt](0,34.2857)--(136,34.2857);
+\node[anchor=east] at (-1,34.2857) {3.05};
+\draw[hair!46!field,line width=.32pt](0,40.0000)--(136,40.0000);
+\node[anchor=east] at (-1,40.0000) {3.06};
+\draw[hair](0.00000,0)--++(0,-1.2) node[below=1.4pt]{−5};
+\draw[hair](13.60000,0)--++(0,-1.2) node[below=1.4pt]{−4};
+\draw[hair](27.20000,0)--++(0,-1.2) node[below=1.4pt]{−3};
+\draw[hair](40.80000,0)--++(0,-1.2) node[below=1.4pt]{−2};
+\draw[hair](54.40000,0)--++(0,-1.2) node[below=1.4pt]{−1};
+\draw[hair](68.00000,0)--++(0,-1.2) node[below=1.4pt]{0};
+\draw[hair](81.60000,0)--++(0,-1.2) node[below=1.4pt]{+1};
+\draw[hair](95.20000,0)--++(0,-1.2) node[below=1.4pt]{+2};
+\draw[hair](108.80000,0)--++(0,-1.2) node[below=1.4pt]{+3};
+\draw[hair](122.40000,0)--++(0,-1.2) node[below=1.4pt]{+4};
+\draw[hair](136.00000,0)--++(0,-1.2) node[below=1.4pt]{+5};
+\draw[hair,densely dotted,line width=.9pt](68.00000,0)--++(0,40);
+\draw[hair,line width=.45pt](0,0)rectangle(136,40);
+\draw[ink,dash pattern=on 3pt off 2.6pt,line width=.75pt](0,5.7143)--++(136,0);
+% 40m-center run 1
+\draw[umber,solid,mark=*,mark size=1.4pt,line width=.85pt,line join=round,mark options={solid}] plot coordinates {
+(0.00000,16.51429)
+(6.80000,15.89143)
+(13.60000,14.64000)
+(20.40000,17.31429)
+(27.20000,16.05714)
+(34.00000,15.74857)
+(40.80000,12.53714)
+(47.60000,19.72571)
+(54.40000,17.52000)
+(61.20000,14.59429)
+(68.00000,10.77143)
+(74.80000,15.44000)
+(81.60000,15.06286)
+(88.40000,14.86857)
+(95.20000,14.92000)
+(102.00000,14.70857)
+(108.80000,15.74286)
+(115.60000,14.83429)
+(122.40000,15.59429)
+(129.20000,15.96571)
+(136.00000,16.04571)
+};
+% 40m-center run 2
+\draw[ink,dash pattern=on 5pt off 2pt,mark=square,mark size=1.7pt,line width=.85pt,line join=round,mark options={solid}] plot coordinates {
+(0.00000,32.14857)
+(6.80000,33.17714)
+(13.60000,35.22857)
+(20.40000,30.92000)
+(27.20000,33.96000)
+(34.00000,32.64571)
+(40.80000,32.01714)
+(47.60000,31.36000)
+(54.40000,30.13143)
+(61.20000,31.78286)
+(68.00000,32.16571)
+(74.80000,31.56000)
+(81.60000,29.63429)
+(88.40000,32.35429)
+(95.20000,30.36000)
+(102.00000,28.83429)
+(108.80000,29.24571)
+(115.60000,28.63429)
+(122.40000,25.76571)
+(129.20000,26.45714)
+(136.00000,28.18286)
+};
+% 40m-center run 3
+\draw[hair,solid,mark=triangle*,mark size=2pt,line width=.85pt,line join=round,mark options={solid}] plot coordinates {
+(0.00000,32.12571)
+(6.80000,32.85714)
+(13.60000,33.18286)
+(20.40000,34.89714)
+(27.20000,33.24000)
+(34.00000,32.93143)
+(40.80000,33.97714)
+(47.60000,34.34857)
+(54.40000,32.09143)
+(61.20000,32.11429)
+(68.00000,33.13714)
+(74.80000,31.87429)
+(81.60000,31.24571)
+(88.40000,31.95429)
+(95.20000,32.73143)
+(102.00000,32.41714)
+(108.80000,30.83429)
+(115.60000,29.88571)
+(122.40000,28.01143)
+(129.20000,31.35429)
+(136.00000,28.48571)
+};
+\end{tikzpicture}\par\par\noindent\hspace{18mm}\begin{tikzpicture}[x=1mm,y=1mm,every node/.style={font=\small\sffamily,anchor=west}]
+\draw[umber,thick](0,0)--(12,0) node[right,text=ink]{Scan 1};\fill[umber](6,0)circle(1.5pt);
+\draw[ink,thick,dashed](47,0)--(59,0) node[right]{Scan 2};\draw[ink,fill=field](52.3,-.7)rectangle(53.7,.7);
+\draw[hair,thick](94,0)--(106,0)node[right,text=ink]{Scan 3};\fill[hair](99,-.6)--(101,-.6)--(100,1)--cycle;
+\end{tikzpicture}\par\medskip
+At center, the three readings were 3.009, 3.046 and 3.048. The first
+trace sits below the later pair. The cause of the shift is unknown.
+\begin{notice}
+\textbf{No demonstrated margin at 40 m.}\quad All 63 narrow readings
+exceeded 3:1. Instrument uncertainty remains unknown.
+Check the match at the radio before any field attempt. Keep the
+\go{10}{hourly SNR forecasts} separate from these measurements.
+\end{notice}
+\go{27}{Impedance table}\hfill\go{29}{20 m plots}\qquad\go{1}{Field guide}
+\leaf{20 m antenna}{20 m SWR at the comparison frequency}
+The \MHz{14.1050} USB dial places the signal center at \MHz{14.1065}.
+The dotted vertical line marks the center. The scales differ from the \go{28}{40 m plots} to show small changes near the channel.
+\subsection{Across the band · 176 samples at 2 kHz spacing}
+\par\smallskip\noindent\begin{tikzpicture}[x=1mm,y=1mm,every node/.style={font=\sffamily\fontsize{9}{10}\selectfont,text=ink,inner sep=1pt}]
+\path[use as bounding box] (-18,-14) rectangle (140,43);
+\fill[field] (0,0) rectangle (136,40);
+\node[rotate=90] at (-15,20) {SWR};
+\node at (68,-11) {Frequency (MHz)};
+\draw[hair!46!field,line width=.32pt](0,0.0000)--(136,0.0000);
+\node[anchor=east] at (-1,0.0000) {1.85};
+\draw[hair!46!field,line width=.32pt](0,6.6667)--(136,6.6667);
+\node[anchor=east] at (-1,6.6667) {1.91};
+\draw[hair!46!field,line width=.32pt](0,13.3333)--(136,13.3333);
+\node[anchor=east] at (-1,13.3333) {1.97};
+\draw[hair!46!field,line width=.32pt](0,20.0000)--(136,20.0000);
+\node[anchor=east] at (-1,20.0000) {2.03};
+\draw[hair!46!field,line width=.32pt](0,26.6667)--(136,26.6667);
+\node[anchor=east] at (-1,26.6667) {2.09};
+\draw[hair!46!field,line width=.32pt](0,33.3333)--(136,33.3333);
+\node[anchor=east] at (-1,33.3333) {2.15};
+\draw[hair!46!field,line width=.32pt](0,40.0000)--(136,40.0000);
+\node[anchor=east] at (-1,40.0000) {2.21};
+\draw[hair](0.00000,0)--++(0,-1.2) node[below=1.4pt]{14.00};
+\draw[hair](19.42857,0)--++(0,-1.2) node[below=1.4pt]{14.05};
+\draw[hair](38.85714,0)--++(0,-1.2) node[below=1.4pt]{14.10};
+\draw[hair](58.28571,0)--++(0,-1.2) node[below=1.4pt]{14.15};
+\draw[hair](77.71429,0)--++(0,-1.2) node[below=1.4pt]{14.20};
+\draw[hair](97.14286,0)--++(0,-1.2) node[below=1.4pt]{14.25};
+\draw[hair](116.57143,0)--++(0,-1.2) node[below=1.4pt]{14.30};
+\draw[hair](136.00000,0)--++(0,-1.2) node[below=1.4pt]{14.35};
+\draw[hair,densely dotted,line width=.9pt](41.38286,0)--++(0,40);
+\draw[hair,line width=.45pt](0,0)rectangle(136,40);
+% 20m run 1
+\draw[umber,line width=.85pt,line join=round,mark options={solid}] plot coordinates {
+(0.00000,36.82444)
+(0.77714,36.53444)
+(1.55429,37.12778)
+(2.33143,36.63222)
+(3.10857,36.05444)
+(3.88571,35.78333)
+(4.66286,35.32222)
+(5.44000,35.26000)
+(6.21714,35.74222)
+(6.99429,35.28222)
+(7.77143,35.24111)
+(8.54857,34.98556)
+(9.32571,34.63778)
+(10.10286,34.40444)
+(10.88000,34.14778)
+(11.65714,34.12444)
+(12.43429,33.99000)
+(13.21143,33.65111)
+(13.98857,33.52222)
+(14.76571,33.29333)
+(15.54286,33.17111)
+(16.32000,32.74667)
+(17.09714,32.62222)
+(17.87429,32.40778)
+(18.65143,32.29444)
+(19.42857,31.98000)
+(20.20571,31.87111)
+(20.98286,31.46000)
+(21.76000,31.25556)
+(22.53714,31.25444)
+(23.31429,30.85222)
+(24.09143,30.85556)
+(24.86857,30.45778)
+(25.64571,30.26667)
+(26.42286,30.27778)
+(27.20000,29.88778)
+(27.97714,29.90222)
+(28.75429,29.51889)
+(29.53143,29.24111)
+(30.30857,29.45889)
+(31.08571,28.98889)
+(31.86286,28.72000)
+(32.64000,28.53889)
+(33.41714,28.28111)
+(34.19429,28.30778)
+(34.97143,28.14222)
+(35.74857,27.86333)
+(36.52571,27.72222)
+(37.30286,27.37778)
+(38.08000,27.12556)
+(38.85714,27.14889)
+(39.63429,26.99667)
+(40.41143,26.66000)
+(41.18857,26.22889)
+(41.96571,26.48222)
+(42.74286,26.24444)
+(43.52000,26.01556)
+(44.29714,25.87222)
+(45.07429,25.54000)
+(45.85143,25.51000)
+(46.62857,25.21000)
+(47.40571,24.79889)
+(48.18286,25.05333)
+(48.96000,24.74889)
+(49.73714,24.45667)
+(50.51429,24.33889)
+(51.29143,24.13889)
+(52.06857,23.83000)
+(52.84571,23.62667)
+(53.62286,23.42556)
+(54.40000,23.13444)
+(55.17714,23.05000)
+(55.95429,22.94000)
+(56.73143,22.85111)
+(57.50857,22.47889)
+(58.28571,22.48667)
+(59.06286,22.41667)
+(59.84000,21.85889)
+(60.61714,21.95556)
+(61.39429,21.51778)
+(62.17143,21.43667)
+(62.94857,21.28889)
+(63.72571,21.17778)
+(64.50286,21.18111)
+(65.28000,20.93889)
+(66.05714,20.37778)
+(66.83429,20.05444)
+(67.61143,20.22000)
+(68.38857,20.14333)
+(69.16571,19.93000)
+(69.94286,19.68000)
+(70.72000,19.53556)
+(71.49714,19.23000)
+(72.27429,18.84000)
+(73.05143,18.89222)
+(73.82857,18.86000)
+(74.60571,18.40778)
+(75.38286,18.43889)
+(76.16000,18.29667)
+(76.93714,17.98333)
+(77.71429,17.79000)
+(78.49143,17.75667)
+(79.26857,17.19444)
+(80.04571,16.97889)
+(80.82286,16.81333)
+(81.60000,16.72111)
+(82.37714,16.51222)
+(83.15429,16.27222)
+(83.93143,16.15444)
+(84.70857,15.95333)
+(85.48571,15.87444)
+(86.26286,15.63000)
+(87.04000,15.37111)
+(87.81714,15.34778)
+(88.59429,14.92889)
+(89.37143,14.68000)
+(90.14857,14.61667)
+(90.92571,14.43667)
+(91.70286,14.21444)
+(92.48000,14.04000)
+(93.25714,14.03000)
+(94.03429,13.67333)
+(94.81143,13.48667)
+(95.58857,13.20000)
+(96.36571,13.03778)
+(97.14286,12.89778)
+(97.92000,12.60111)
+(98.69714,12.56333)
+(99.47429,12.25556)
+(100.25143,11.84889)
+(101.02857,11.84222)
+(101.80571,11.93222)
+(102.58286,11.45556)
+(103.36000,11.11667)
+(104.13714,11.09889)
+(104.91429,10.83000)
+(105.69143,10.73000)
+(106.46857,10.44667)
+(107.24571,10.20778)
+(108.02286,10.21111)
+(108.80000,10.00222)
+(109.57714,9.63111)
+(110.35429,9.63222)
+(111.13143,9.34222)
+(111.90857,9.25000)
+(112.68571,9.28667)
+(113.46286,9.00000)
+(114.24000,8.79111)
+(115.01714,8.53889)
+(115.79429,8.38667)
+(116.57143,8.21333)
+(117.34857,8.16333)
+(118.12571,7.97111)
+(118.90286,7.82778)
+(119.68000,7.61667)
+(120.45714,7.57778)
+(121.23429,7.39778)
+(122.01143,6.98333)
+(122.78857,7.16000)
+(123.56571,6.91889)
+(124.34286,6.56000)
+(125.12000,6.39667)
+(125.89714,6.39444)
+(126.67429,6.11556)
+(127.45143,5.89889)
+(128.22857,5.82778)
+(129.00571,5.70667)
+(129.78286,5.44111)
+(130.56000,5.50667)
+(131.33714,5.24556)
+(132.11429,5.32667)
+(132.89143,4.82667)
+(133.66857,4.80444)
+(134.44571,4.57889)
+(135.22286,4.46556)
+(136.00000,4.34333)
+};
+\end{tikzpicture}\par
+\captionline{The measured SWR fell from 2.184 at 14.000 MHz to 1.889 at
+14.350 MHz. A minimum at the scan boundary does not locate resonance.}
+\subsection{Within 5 kHz of center · 500 Hz spacing}
+\par\smallskip\noindent\begin{tikzpicture}[x=1mm,y=1mm,every node/.style={font=\sffamily\fontsize{9}{10}\selectfont,text=ink,inner sep=1pt}]
+\path[use as bounding box] (-18,-14) rectangle (140,43);
+\fill[field] (0,0) rectangle (136,40);
+\node[rotate=90] at (-15,20) {SWR};
+\node at (68,-11) {Offset from 14.1065 MHz (kHz)};
+\draw[hair!46!field,line width=.32pt](0,0.0000)--(136,0.0000);
+\node[anchor=east] at (-1,0.0000) {2.078};
+\draw[hair!46!field,line width=.32pt](0,6.6667)--(136,6.6667);
+\node[anchor=east] at (-1,6.6667) {2.081};
+\draw[hair!46!field,line width=.32pt](0,13.3333)--(136,13.3333);
+\node[anchor=east] at (-1,13.3333) {2.084};
+\draw[hair!46!field,line width=.32pt](0,20.0000)--(136,20.0000);
+\node[anchor=east] at (-1,20.0000) {2.087};
+\draw[hair!46!field,line width=.32pt](0,26.6667)--(136,26.6667);
+\node[anchor=east] at (-1,26.6667) {2.090};
+\draw[hair!46!field,line width=.32pt](0,33.3333)--(136,33.3333);
+\node[anchor=east] at (-1,33.3333) {2.093};
+\draw[hair!46!field,line width=.32pt](0,40.0000)--(136,40.0000);
+\node[anchor=east] at (-1,40.0000) {2.096};
+\draw[hair](0.00000,0)--++(0,-1.2) node[below=1.4pt]{−5};
+\draw[hair](13.60000,0)--++(0,-1.2) node[below=1.4pt]{−4};
+\draw[hair](27.20000,0)--++(0,-1.2) node[below=1.4pt]{−3};
+\draw[hair](40.80000,0)--++(0,-1.2) node[below=1.4pt]{−2};
+\draw[hair](54.40000,0)--++(0,-1.2) node[below=1.4pt]{−1};
+\draw[hair](68.00000,0)--++(0,-1.2) node[below=1.4pt]{0};
+\draw[hair](81.60000,0)--++(0,-1.2) node[below=1.4pt]{+1};
+\draw[hair](95.20000,0)--++(0,-1.2) node[below=1.4pt]{+2};
+\draw[hair](108.80000,0)--++(0,-1.2) node[below=1.4pt]{+3};
+\draw[hair](122.40000,0)--++(0,-1.2) node[below=1.4pt]{+4};
+\draw[hair](136.00000,0)--++(0,-1.2) node[below=1.4pt]{+5};
+\draw[hair,densely dotted,line width=.9pt](68.00000,0)--++(0,40);
+\draw[hair,line width=.45pt](0,0)rectangle(136,40);
+% 20m-center run 1
+\draw[umber,solid,mark=*,mark size=1.4pt,line width=.85pt,line join=round,mark options={solid}] plot coordinates {
+(0.00000,29.60000)
+(6.80000,28.04444)
+(13.60000,32.33333)
+(20.40000,28.66667)
+(27.20000,25.00000)
+(34.00000,29.17778)
+(40.80000,25.31111)
+(47.60000,23.60000)
+(54.40000,23.91111)
+(61.20000,26.28889)
+(68.00000,20.48889)
+(74.80000,22.97778)
+(81.60000,21.15556)
+(88.40000,15.71111)
+(95.20000,15.84444)
+(102.00000,10.53333)
+(108.80000,14.37778)
+(115.60000,11.24444)
+(122.40000,13.04444)
+(129.20000,9.66667)
+(136.00000,9.80000)
+};
+% 20m-center run 2
+\draw[ink,dash pattern=on 5pt off 2pt,mark=square,mark size=1.7pt,line width=.85pt,line join=round,mark options={solid}] plot coordinates {
+(0.00000,35.31111)
+(6.80000,33.66667)
+(13.60000,33.97778)
+(20.40000,28.35556)
+(27.20000,30.60000)
+(34.00000,28.86667)
+(40.80000,29.08889)
+(47.60000,29.60000)
+(54.40000,27.46667)
+(61.20000,24.46667)
+(68.00000,22.64444)
+(74.80000,20.93333)
+(81.60000,24.91111)
+(88.40000,25.35556)
+(95.20000,19.68889)
+(102.00000,27.75556)
+(108.80000,18.22222)
+(115.60000,7.51111)
+(122.40000,15.31111)
+(129.20000,21.20000)
+(136.00000,19.28889)
+};
+% 20m-center run 3
+\draw[hair,solid,mark=triangle*,mark size=2pt,line width=.85pt,line join=round,mark options={solid}] plot coordinates {
+(0.00000,33.66667)
+(6.80000,33.77778)
+(13.60000,30.08889)
+(20.40000,30.48889)
+(27.20000,26.93333)
+(34.00000,21.13333)
+(40.80000,27.35556)
+(47.60000,21.66667)
+(54.40000,21.44444)
+(61.20000,25.53333)
+(68.00000,25.95556)
+(74.80000,18.44444)
+(81.60000,16.97778)
+(88.40000,19.33333)
+(95.20000,21.04444)
+(102.00000,17.42222)
+(108.80000,17.86667)
+(115.60000,20.02222)
+(122.40000,16.17778)
+(129.20000,12.68889)
+(136.00000,15.06667)
+};
+\end{tikzpicture}\par\par\noindent\hspace{18mm}\begin{tikzpicture}[x=1mm,y=1mm,every node/.style={font=\small\sffamily,anchor=west}]
+\draw[umber,thick](0,0)--(12,0) node[right,text=ink]{Scan 1};\fill[umber](6,0)circle(1.5pt);
+\draw[ink,thick,dashed](47,0)--(59,0) node[right]{Scan 2};\draw[ink,fill=field](52.3,-.7)rectangle(53.7,.7);
+\draw[hair,thick](94,0)--(106,0)node[right,text=ink]{Scan 3};\fill[hair](99,-.6)--(101,-.6)--(100,1)--cycle;
+\end{tikzpicture}\par\medskip
+At center, SWR measured 2.087, 2.088 and 2.090. All 63 narrow readings
+fell between 2.081 and 2.094. The expanded scale shows the small
+differences between successive sweeps.
+\begin{notice}
+\textbf{20 m had the lower untuned SWR.}\quad That comparison alone
+cannot tell us which band will reach UCSD. The \go{22}{receiver survey}
+establishes background levels. No transmitted frame or measured
+link SNR is available for either band.
+\end{notice}
+\go{27}{Impedance table}\hfill\go{28}{40 m plots}\qquad\go{1}{Field guide}
 
 \clearpage
 \end{Form}

@@ -16,10 +16,12 @@ Pages 14–15 cover WWVB, the 40 m timing visit and the 19:07 UTC background
 control. Use pages 16–19 to plan, clear, run and score an attended trial.
 Save a fresh copy of the worksheet on page 20 for each receiver and band block.
 [Page 21](julian-ucsd.pdf#page=21) records the live NUT command list,
-conflicting battery readings and pending BE550G battery replacement.
+battery replacement and the two automatic returns during lamp trials.
 Pages 22–23 give the 20 m rows and 40 m comparison channels. Pages 24–26
 cover Julian observations, the four WWVB pairs and watchdog simulations.
-Physical UPS tests remain on hold under [issue 198](https://github.com/8r4n/linkwise/issues/198).
+[Pages 27–29](julian-ucsd.pdf#page=27) compare six RigExpert channel
+measurements and plot the wide and narrow SWR sweeps on 40 m and 20 m.
+The [dummy-load trial](https://github.com/8r4n/linkwise/issues/203) remains unqualified.
 The terrain and SNR estimates use the Julian town reference and Atkinson Hall. Keep site-specific copies local.
 The [standalone source](julian-ucsd.tex)
 includes the plotted data and drawings. See the [field procedure](julian-ucsd.md)
@@ -135,5 +137,5 @@ contain clickable PDF annotations. Recheck candidate HTTP access with
 `data/kiwisdr-access-check.json` report and do not open audio streams.
 
 The [ten-minute WWVB check](../../lab-notes/2026-12-22-ucsd.md#ten-minutes-of-wwvb-at-kk6uc)
-appears on page 14 of version 3.8. See the [offline decoder](../../tools/wwvb/README.md)
+appears on page 14 of version 3.9. See the [offline decoder](../../tools/wwvb/README.md)
 for input requirements and timing limits.
