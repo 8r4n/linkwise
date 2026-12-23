@@ -63,6 +63,13 @@ pub struct PttState {
 
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
+struct Heartbeat {
+    session_id: String,
+    nonce: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 struct PermitRequest {
     session_id: String,
     expected_state_revision: u64,
@@ -70,6 +77,8 @@ struct PermitRequest {
 
 #[derive(serde::Serialize, JsonSchema)]
 struct PttReadiness {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    attended: Option<crate::radio::AttendedStatus>,
     physical_key_up_enabled: bool,
     independent_watchdog_active: bool,
     simulated_bench: Option<BenchStatus>,
@@ -186,8 +195,8 @@ impl RadioMcp {
         }
     }
 
-    // Only a successful simulated reservation or assertion can reach here.
-    async fn cancel_simulation(&self) {
+    // Cancel a reservation or assertion after an audit error.
+    async fn cancel_burst(&self) {
         let _ = self
             .radio
             .request_ptt(PttRequest {
@@ -300,7 +309,9 @@ impl RadioMcp {
     async fn radio_get_ptt_state(&self) -> Json<ApiResult<PttState>> {
         match self.radio.control("ptt").await {
             Ok(ControlValue::PttState(observed_state)) => Json(ApiResult::ok(PttState {
-                route: if self.radio.bench_status().await.is_some() {
+                route: if self.radio.attended() {
+                    "attended"
+                } else if self.radio.bench_status().await.is_some() {
                     "simulated_bench"
                 } else {
                     "radio_backend"
@@ -383,18 +394,40 @@ impl RadioMcp {
 
     #[tool(
         annotations(read_only_hint = true),
-        description = "Inspect the local PTT inhibit and any simulated bench session. Does not contact a device, authorize RF or return a permit."
+        description = "Inspect the local PTT inhibit and one-shot session. This does not arm the station or refresh the heartbeat."
     )]
     async fn link_get_ptt_session(&self) -> Json<ApiResult<PttReadiness>> {
+        let attended = match self.radio.attended_status().await {
+            Ok(s) => s,
+            Err(e) => return error_result(e),
+        };
         Json(ApiResult::ok(PttReadiness {
-            physical_key_up_enabled: false,
+            physical_key_up_enabled: attended.as_ref().is_some_and(|s| s.phase == "permitted"),
+            attended,
             independent_watchdog_active: false,
             simulated_bench: self.radio.bench_status().await,
         }))
     }
 
     #[tool(
-        description = "Reserve the sole simulated burst in an existing simulated-bench session. Requires session_id from link_get_ptt_session and the observed state revision. No physical key-up."
+        description = "Answer the attended supervisor's current challenge. Cannot extend the hard stop or arm a session."
+    )]
+    async fn link_attended_heartbeat(
+        &self,
+        Parameters(request): Parameters<Heartbeat>,
+    ) -> Json<ApiResult<crate::radio::AttendedStatus>> {
+        match self
+            .radio
+            .attended_heartbeat(&request.session_id, &request.nonce)
+            .await
+        {
+            Ok(s) => Json(ApiResult::ok(s)),
+            Err(e) => error_result(e),
+        }
+    }
+
+    #[tool(
+        description = "Reserve one burst in the selected simulator or locally armed attended session. Requires session ID and current revision."
     )]
     async fn link_request_ptt_permit(
         &self,
@@ -424,7 +457,7 @@ impl RadioMcp {
         };
         if let Err(error) = audit("ptt_permit_completed", &result.status) {
             if result.data.is_some() {
-                self.cancel_simulation().await;
+                self.cancel_burst().await;
             }
             result = ApiResult::failed(format!("permit result audit failed: {error}"));
             result.status = "audit_failure".into();
@@ -439,7 +472,7 @@ impl RadioMcp {
             read_only_hint = false,
             open_world_hint = true
         ),
-        description = "Request release without a permit, or exercise one bounded key-up on simulated-bench only. Key-down cancels pending simulation permits. Physical key-up is disabled."
+        description = "Release without a permit, or start one permitted burst. Attended key-up emits RF. Query the session for completion and separate PTT release evidence."
     )]
     async fn radio_ptt_request(
         &self,
@@ -506,7 +539,7 @@ impl RadioMcp {
             "data": result.data
         })) {
             if requested_action == PttAction::KeyUp && result.data.is_some() {
-                self.cancel_simulation().await;
+                self.cancel_burst().await;
                 result.data = None;
             }
             result.status = "audit_failure".into();

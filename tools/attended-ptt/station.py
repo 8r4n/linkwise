@@ -1,0 +1,314 @@
+"""Local attended station policy, one-use records, and exclusive audio."""
+
+import array
+import datetime
+import fcntl
+import hashlib
+import io
+import json
+import os
+from pathlib import Path
+import re
+import select
+import stat
+import subprocess
+import tempfile
+import time
+import wave
+
+from ic7200 import require
+
+PROFILE = Path("/etc/linkwise/attended.json")
+ROOT = Path("/var/lib/linkwise/attended")
+PLAYER = Path("/usr/local/libexec/linkwise-attended-player")
+MODEM = Path("/usr/local/libexec/linkwise-attended-modem")
+WAV = Path("/etc/linkwise/attended.wav")
+DIAL = 7098500
+
+
+def utc():
+    return datetime.datetime.now(datetime.timezone.utc).isoformat()
+
+
+def trusted(path):
+    for p in (path, *path.parents):
+        meta = p.lstat()
+        require(
+            meta.st_uid == 0
+            and not meta.st_mode & 0o022
+            and (stat.S_ISREG(meta.st_mode) if p == path else stat.S_ISDIR(meta.st_mode)),
+            "untrusted installation " + str(p),
+        )
+
+
+def validate(p):
+    strings = (
+        "approval",
+        "calibration",
+        "device_sha256",
+        "frame_id",
+        "sha256",
+        "purpose",
+        "analyzer_floor",
+        "power_calibration",
+        "rehearsal",
+    )
+    limits = dict(
+        power_code=(1, 255),
+        usb_gain=(1, 255),
+        max_forward_code=(1, 254),
+        max_swr_code=(1, 254),
+        max_watts=(1, 25),
+        swr_hundredths=(101, 300),
+        release_ms=(100, 800),
+        lead_ms=(10, 300),
+        gain_permille=(1, 1000),
+        load_watts=(1, 100000),
+        meter_watts=(1, 100000),
+        from_s=(1, 9999999999),
+        until_s=(1, 9999999999),
+    )
+    require(isinstance(p, dict) and set(p) == set(strings) | set(limits), "profile fields")
+    for k in strings:
+        require(type(p[k]) is str and re.fullmatch(r"[A-Za-z0-9._/+:-]{1,120}", p[k]), k)
+    for k, (low, high) in limits.items():
+        require(type(p[k]) is int and low <= p[k] <= high, k)
+    require(p["purpose"] in ("dummy-silent", "dummy-frame", "field-frame"), "purpose")
+    require(
+        (p["purpose"] == "dummy-silent" and p["rehearsal"] == "none")
+        or (p["purpose"] != "dummy-silent" and re.fullmatch("[0-9a-f]{32}", p["rehearsal"])),
+        "missing prior conducted session",
+    )
+    require(10 <= p["until_s"] - p["from_s"] <= 60, "approval interval")
+    require(min(p["load_watts"], p["meter_watts"]) >= p["max_watts"], "rating")
+    require(re.fullmatch("H[A-F0-9]{8}", p["frame_id"]), "frame ID")
+    for k in ("device_sha256", "sha256"):
+        require(re.fullmatch("[0-9a-f]{64}", p[k]), k)
+
+
+def waveform(p, data, modem):
+    require(hashlib.sha256(data).hexdigest() == p["sha256"], "waveform changed")
+    with wave.open(io.BytesIO(data)) as w:
+        require(w.getparams()[:4] == (1, 2, 48000, 258048), "expected 5.376 s mono PCM16")
+        samples = array.array("h", w.readframes(258048))
+    require(len(samples) == 258048 and 0 < max(map(abs, samples)) < 32767, "waveform level")
+    # Verify exactly the audio to be played, after scaling.
+    pcm = array.array("h", (round(x * p["gain_permille"] / 1000) for x in samples)).tobytes()
+    with tempfile.TemporaryDirectory() as directory:
+        f = Path(directory) / "burst.wav"
+        with wave.open(str(f), "wb") as w:
+            w.setparams((1, 2, 48000, 0, "NONE", ""))
+            w.writeframes(pcm)
+        result = subprocess.run(
+            [str(modem), "decode-wav", "--bandwidth", "500", str(f)],
+            capture_output=True,
+            timeout=30,
+            check=True,
+            env={},
+        )
+    report = json.loads(result.stdout)
+    (frame,) = report["bw500_data_frames"]
+    require(
+        report["sample_count"] == 258048
+        and report["sample_rate_hz"] == 48000
+        and frame["control"] == 153
+        and frame["level"] == 1
+        and bytes.fromhex(frame["payload_hex"]) == p["frame_id"].encode(),
+        "decode mismatch",
+    )
+    return pcm
+
+
+class Journal:
+    """Closed by default on interrupted writes. Keep spent IDs across recovery."""
+
+    def __init__(self, root):
+        meta = root.lstat()
+        require(
+            stat.S_ISDIR(meta.st_mode) and meta.st_uid == os.geteuid() and not meta.st_mode & 0o077,
+            "private station directory required",
+        )
+        self.root = root
+        self.latch = root / "LOCKOUT"
+        self.owner = (root / "owner").open("a")
+        fcntl.flock(self.owner, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+    def save(self, name, value):
+        with (self.root / name).open("x") as f:
+            json.dump(dict(utc=utc(), **value), f, allow_nan=False)
+            f.flush()
+            os.fsync(f.fileno())
+        self.sync()
+
+    def sync(self):
+        fd = os.open(self.root, os.O_DIRECTORY)
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+
+    def completed(self, session):
+        try:
+            first = json.loads((self.root / ("result-" + session)).read_text())["status"]
+            last = json.loads((self.root / ("complete-" + session)).read_text())["status"]
+        except FileNotFoundError:
+            return False
+        return all(
+            status["session_id"] == session
+            and status["phase"] == "closed"
+            and status["ptt_released"] is True
+            and status["fault"] is None
+            for status in (first, last)
+        )
+
+    def check_prior(self, profile):
+        """Only a successful and reviewed preceding stage can qualify the next."""
+        if profile["purpose"] == "dummy-silent":
+            return
+        prior = profile["rehearsal"]
+        stage = "dummy-silent" if profile["purpose"] == "dummy-frame" else "dummy-frame"
+        review = json.loads((self.root / ("review-" + prior)).read_text())
+        result = json.loads((self.root / ("result-" + prior)).read_text())
+        status = result["status"]
+        old = review["profile"]
+        require(
+            self.completed(prior)
+            and review["session"] == prior == status["session_id"]
+            and status["phase"] == "closed"
+            and status["ptt_released"] is True
+            and status["purpose"] == old["purpose"] == stage
+            and status["frame_id"] == old["frame_id"]
+            and status["sha256"] == old["sha256"]
+            and review["accepted"] is True
+            and review["operator_rf_quiet"] is True
+            and (stage == "dummy-silent" or status["audio_complete"] is True),
+            "prior session not qualified",
+        )
+        changing = {"from_s", "until_s", "frame_id", "sha256", "purpose", "approval", "rehearsal"}
+        require(
+            all(old[k] == v for k, v in profile.items() if k not in changing),
+            "bench setup or calibration changed",
+        )
+
+    def consume(self, session, p):
+        self.save(self.latch, dict(session=session, profile=p))
+        self.save("spent-" + p["frame_id"], dict(session=session))
+        self.save(
+            "approval-" + hashlib.sha256(p["approval"].encode()).hexdigest(), dict(session=session)
+        )
+
+    def recover(self, session, observations):
+        record = json.loads(self.latch.read_text())
+        require(record["session"] == session, "different incident")
+        require(
+            (self.root / ("spent-" + record["profile"]["frame_id"])).exists(),
+            "incomplete journal needs manual incident review",
+        )
+        self.save("review-" + session, dict(observations, profile=record["profile"]))
+        self.latch.unlink()
+        self.sync()
+
+
+class Audio:
+    """The player owns the exclusive ALSA handle before any PTT assertion."""
+
+    def __init__(self, pcm):
+        self.progress = 0
+        self.done = False
+        trusted(PLAYER)
+        fd = os.memfd_create("burst", os.MFD_ALLOW_SEALING)
+        try:
+            require(os.write(fd, pcm) == len(pcm), "short waveform")
+            os.lseek(fd, 0, 0)
+            fcntl.fcntl(
+                fd,
+                fcntl.F_ADD_SEALS,
+                fcntl.F_SEAL_WRITE | fcntl.F_SEAL_GROW | fcntl.F_SEAL_SHRINK | fcntl.F_SEAL_SEAL,
+            )
+            self.child = subprocess.Popen(
+                [str(PLAYER), str(os.getpid()), str(fd)],
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                bufsize=0,
+                pass_fds=(fd,),
+                env={},
+            )
+        finally:
+            os.close(fd)
+        try:
+            require(
+                select.select([self.child.stdout], [], [], 2)[0]
+                and self.child.stdout.read(1) == b"R",
+                "audio unavailable",
+            )
+            os.set_blocking(self.child.stdout.fileno(), False)
+        except BaseException:
+            self.abort()
+            raise
+
+    def start(self):
+        require(self.child.poll() is None, "player exited")
+        require(self.child.stdin.write(b"G") == 1, "player did not start")
+        self.started = self.last = time.monotonic()
+
+    def complete(self):
+        chunk = self.child.stdout.read(256) or b""
+        if chunk:
+            require(not self.done and re.fullmatch(rb"\.*D?", chunk), "player protocol")
+            self.progress += chunk.count(b".")
+            self.last = time.monotonic()
+            self.done = chunk.endswith(b"D")
+        rc = self.child.poll()
+        require(time.monotonic() - self.last < 0.25 and rc in (None, 0), "audio stall or exit")
+        if self.done and rc == 0:
+            require(
+                self.progress == 126 and time.monotonic() - self.started >= 5.30,
+                "early playback completion",
+            )
+            return True
+        return False
+
+    def abort(self):
+        if self.child.poll() is None:
+            self.child.kill()
+
+    def closed(self):
+        try:
+            self.child.wait(timeout=0.1)
+            self.child.stdin.close()
+            self.child.stdout.close()
+            return True
+        except subprocess.TimeoutExpired:
+            return False
+
+
+def expected(p):
+    return dict(
+        model="76",
+        frequency="0085090700",
+        mode="0102",
+        data="0000",
+        dial_lock="01",
+        vox="00",
+        compressor="00",
+        auto_tune="00",
+        ptt_tune="00",
+        normal_input="03",
+        data_input="03",
+        power="%04d" % p["power_code"],
+        usb_gain="%04d" % p["usb_gain"],
+    )
+
+
+def verify(radio, p):
+    require(not radio.asserted(), "radio already keyed")
+    for field, value in expected(p).items():
+        require(radio.read(field) == value, "wrong " + field)
+    require(radio.read("tuner") in ("00", "01"), "tuner busy")
+    try:
+        require(radio.read("split") == "00", "split active")
+    except ValueError as e:
+        # IC-7200 rejects the query. A local panel check is required at arm.
+        if str(e) != "rejected query 0f":
+            raise
+    require(not radio.asserted(), "lost RX")
