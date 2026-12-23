@@ -156,6 +156,17 @@ No PTT request, RF output test, UPS operation or field visit followed.
 The operator interface is tracked in
 [#201](https://github.com/8r4n/linkwise/issues/201).
 
+### Field readiness check
+
+At 22:00:00 UTC a fresh CI-V query confirmed receive on 7.098500 MHz
+USB with filter 2 and dial lock on. Playback was closed. No armed
+operator socket or transmit profile was present. The dummy load was
+the last reported selection. The manual switch has no remote readback.
+At 22:00:15 UTC the UCSD status page reported an active receiver with
+its antenna connected and four of four channels occupied, all marked
+preemptible. Only the status page was queried. No receiver channel was
+reserved, no frame was sent or recorded and no path result was scored.
+
 ## Remaining evidence
 
 Keep [#189](https://github.com/8r4n/linkwise/issues/189) open for the
