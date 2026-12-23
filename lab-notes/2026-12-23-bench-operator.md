@@ -50,7 +50,9 @@ absence of RF. The silent stage remains unqualified.
 
 Reflected watts, SWR and numeric analyzer levels during and after the
 pulse are unknown. The earlier report of 3 dB had no confirmed reference.
-The operator identified the RigExpert AA-600 as the only analyzer.
+The operator identified the RigExpert AA-600 as the only analyzer
+and confirmed that its antenna jack was disconnected from the radio
+during the 22:17 UTC pulse.
 The earlier description of a spectrum analyzer was incorrect.
 No independent measurement establishes whether RF was present during
 the pulse or when it stopped. No Linkwise frame was attempted.
