@@ -4,7 +4,7 @@
 configuration failed the sustained-off check. Keep the radio supply
 separate from the UPS and leave automatic transmitter control disabled.
 The operator reported manual restoration during the earlier mixed-load
-trial. Only the isolated trial establishes an unexpected return.
+trial. Both subsequent lamp trials showed an unexpected return.
 
 ## First trial · Conditions and method
 
@@ -114,12 +114,36 @@ stopped and the loopback listener closed. USB permissions and the Linux
 HID driver were restored. At 21:19:23 both status features showed
 AC present, battery present and charging at a reported 38%.
 
-### Disposition
+## Third trial · Same NUT server throughout
+
+On request we repeated the lamp cutoff with one change. The same NUT
+server and driver ran from preflight through the observed return of
+light. The radio hub, audio codec and serial bridge remained absent
+at both preflight checks. The UPS reported 122 V input and 38% charge.
+The server logged exactly one `load.off`. Linkwise issued no power-on
+command.
+
+| UTC | Observation |
+| --- | --- |
+| 21:20:58.890 | Launch marker. |
+| 21:20:59.119 | Utility had returned `off_request_accepted`. |
+| 21:21:01.224 | First sample containing `OFF`. |
+| 21:21:02.304 and 21:21:03.384 | NUT reported `OL OFF`. |
+| 21:21:04.468 | NUT reported `OL CHRG` again. |
+
+The operator saw the lamp go dark and come back on by itself. This
+reproduces the failure without restarting the NUT server. The
+[query log](../docs/testing/data/watchdog-2026-12-23/continuous-server.csv)
+does not measure the duration of darkness. We stopped after the
+observed return, removed temporary credentials, stopped the driver
+and server and restored USB permissions and Linux HID ownership.
+
+## Disposition
 
 [Issue 199](https://github.com/8r4n/linkwise/issues/199) tracks the
 unexpected return. The evidence does not identify its cause. Review
 whether a documented way exists to keep the load off until a manual
-reset, including the effect of restarting the NUT server. Do not
+reset. Do not
 treat the current setup as a shutdown interlock. Further qualification
 under [#191](https://github.com/8r4n/linkwise/issues/191) remains on
 hold. There is no measured DC decay, RF release or battery-mode cutoff.
