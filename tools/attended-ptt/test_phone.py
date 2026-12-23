@@ -129,6 +129,19 @@ class Control(unittest.TestCase):
             with self.subTest(k=k), self.assertRaises(ValueError):
                 bench(dict(self.p, **{k: v}), "dummy-silent")
 
+    def test_early_pairing_cannot_advance_window(self):
+        from phone_run import wait_window
+
+        now = time.time()
+        wait_window(self.local, self.p)
+        for moment in (now + 60, now - 55):
+            with self.assertRaises(ValueError):
+                wait_window(self.local, dict(self.p, from_s=moment, until_s=moment + 60))
+        self.remote.close()
+        with self.assertRaises(ValueError):
+            wait_window(self.local, dict(self.p, from_s=now + 10))
+        self.assertFalse(self.r.writes)
+
     def test_expired_lease(self):
         self.remote.send(repr(time.monotonic() - 1).encode())
         with self.assertRaises(ValueError):
@@ -151,6 +164,32 @@ class Control(unittest.TestCase):
         self.assertTrue(self.s.released)
         self.assertFalse(self.j.completed(self.s.sid))
         self.assertTrue(self.j.latch.exists())
+
+    def test_meter_trip_reports_fault_without_losing_review(self):
+        permit = self.s.command(dict(op="permit", session=self.s.sid, revision=1))
+        self.s.command(dict(op="start", session=self.s.sid, permit=permit["transmit_permit_id"]))
+        self.r.fields["forward"] = "0001"
+        self.s.checks = iter(["forward"])
+        self.remote.send(repr(time.monotonic()).encode())
+        a, b = socket.socketpair()
+        with a, b:
+            b.sendall(b'{"op":"status"}\n')
+            b.shutdown(socket.SHUT_WR)
+            serve(a, self.s, operator=self.op)
+            status = json.loads(b.recv(2048))["data"]
+        self.assertEqual(status["phase"], "faulted")
+        self.assertTrue(status["ptt_released"])
+        self.assertTrue(self.j.latch.exists())
+        self.assertFalse(self.j.completed(self.s.sid))
+        self.remote.send(
+            json.dumps(dict(op="review", quiet=True, accept=False, readings=[])).encode()
+        )
+        review(self.local, self.j, self.r, self.p["device_sha256"])
+        info = json.loads(self.remote.recv(2048))
+        self.assertIn("unexpected forward", info["detail"])
+        self.assertFalse(info["eligible"])
+        self.assertFalse(json.loads(self.remote.recv(2048))["accepted"])
+        self.assertEqual(self.r.writes, [True, False, False])
 
     def test_no_recovery_without_measurements(self):
         self.j.consume(self.s.sid, self.p)

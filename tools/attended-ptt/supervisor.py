@@ -303,7 +303,14 @@ def serve(sock, session, console=None, operator=None):
         while not session.stopping:
             if operator is not None and session.phase not in ("closed", "faulted"):
                 operator.check()
-            session.tick()
+            try:
+                session.tick()
+            except ValueError as exc:
+                if operator is None or not session.active:
+                    raise
+                # Release before returning the trip to the MCP monitor.
+                # Keep the phone connected for a non-qualifying review.
+                session.stop(str(exc))
             if session.phase in ("closed", "faulted") and time.monotonic() - last > 10:
                 break
             ready = select.select(readers, [], [], 0.005)[0]

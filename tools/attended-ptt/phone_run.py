@@ -130,6 +130,13 @@ def review(sock, journal, radio, identity):
                 detail += "\nUnexpected meter response. Cannot qualify."
     else:
         detail += "\nInterrupted or failed. Cannot qualify."
+        previous = journal.root / ("result-" + sid)
+        if previous.exists():
+            result = json.loads(previous.read_text())
+            detail += "\n" + (result["status"]["fault"] or "No clean completion")[:120]
+            for ev in result["events"]:
+                if ev["event"] == "rx_check_complete":
+                    detail += f"\nRX check {ev['elapsed_ms']:.1f} ms"
     report(
         sock,
         phase="review",
@@ -183,6 +190,16 @@ def review(sock, journal, radio, identity):
     raise TimeoutError("expired review")
 
 
+def wait_window(sock, p):
+    # The operator can pair early. Never move the approved interval or start
+    # a hold countdown before it opens. An early disconnect cancels the wait.
+    delay = p["from_s"] - time.time()
+    require(delay <= 30, "window too far ahead")
+    if delay > 0:
+        require(not select.select([sock], [], [], delay)[0], "cancelled before window")
+    require(p["from_s"] <= time.time() < p["until_s"] - 10, "window")
+
+
 def worker(sock, action):
     """The process owning the radio has no network listener."""
     os.umask(0o077)
@@ -193,7 +210,7 @@ def worker(sock, action):
                 return review(sock, j, radio, identity)
             p, pcm = prepare(j, radio, identity)
             bench(p, action)
-            require(p["from_s"] <= time.time() < p["until_s"] - 10, "window")
+            wait_window(sock, p)
             report(sock, phase="ready", purpose=action, detail=summary(p))
             op = Operator(sock)
             require(
@@ -206,7 +223,9 @@ def worker(sock, action):
             finally:
                 op.finish()
             require(
-                session is not None and session.released and op.client.returncode == 0,
+                session is not None
+                and session.released
+                and (op.client.returncode == 0 or session.phase == "faulted"),
                 "check RX and review lockout",
             )
             review(sock, j, radio, identity)

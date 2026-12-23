@@ -58,3 +58,44 @@ the installed modules, including 25 original tests and 13 interface
 tests with virtual hardware. The default MCP server was unchanged.
 No physical keying, playback or antenna transmission followed these
 offline checks.
+
+### Confirmed phone and physical silent trial
+
+The replacement HTTPS practice received a real handset connection,
+continuous hold and review. The operator returned the matching receipt.
+A separate single-use session paired the phone for the silent trial.
+The installed client requested PTT through MCP on the selected dummy
+load at 22:17:19 UTC. No audio start event occurred. The transmitter
+reported TX and then a raw forward meter code of 0001. That tripped
+the zero-code silent rule immediately. The release request occurred
+87.826 ms after the key request. The raw code cannot be converted to
+a measured wattage from this observation.
+
+| Event from the monotonic supervisor log | Time |
+| --- | ---: |
+| TX readback after assertion request | 41.579 ms |
+| First RX readback after release request | 41.787 ms |
+| Second RX readback after release request | 87.880 ms |
+| Third RX readback after release request | 133.382 ms |
+| Completed three-read check after release request | 133.403 ms |
+
+The CI-V release check passed within 500 ms. The silent trial failed.
+A separate query at 22:17:25 UTC showed receive, minimum power setting,
+forward and SWR meter codes 0000 and closed audio playback. The live
+profile and waveform were removed. The persistent lockout remained.
+Neither the actual RF duration nor an independent timed RF release
+can be inferred from the CI-V timestamps.
+
+The first trip led to a generic connection reset on the phone. The
+follow-up software change retains the original trip, releases before
+reporting the fault and allows only a nonqualifying incident review.
+The revised suite passed 40 tests using virtual hardware, including
+a regression for forward code 0001. The software also allows early
+pairing to wait for the existing approval window. It cannot move that
+window or extend the hold deadline.
+
+At 22:19:03 UTC a fresh phone pairing completed release-only recovery.
+The operator confirmed panel RX, audio stopped and analyzer quiet.
+The software recorded the attempt as unaccepted and cleared the lockout
+after fresh RX readbacks. The spent approval and frame ID remain
+unusable. A later readback at 22:19:15 UTC confirmed PTT off.
