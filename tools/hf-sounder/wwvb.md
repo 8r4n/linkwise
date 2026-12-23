@@ -108,3 +108,76 @@ python3 -m unittest discover -s tools/hf-sounder -v
 Set LINKWISE_TEST_BINARY to the absolute path of a trusted Linkwise
 executable for waveform tests. A local Firefox installation enables the
 browser packet fixture. It uses a synthetic socket on a blank page.
+
+## Separate manual reception check
+
+Use this only for a supervised, unscored observation. It can identify a
+known frame without an independent local RF recording. The operator
+handles the transmitter separately. The tools below never key a radio,
+play a file, establish clearance or generate transmitter evidence.
+
+Use the same software and recording permission as above. On a shared
+station, isolate browser playback from all transmitter inputs. With a
+PulseAudio server, set PULSE_SINK for the receiver process to an existing
+muted null sink and verify its routing. Keep the server running through
+the visit. The optional analysis needs a trusted local Linkwise binary
+and its verified reference directory as described in the
+[campaign guide](campaign.md). Keep the input files private.
+
+From the repository root, set ANCHOR and an unused output path VISIT.
+Set REFERENCE to the directory with the unique reference.wav and
+oracle.json, and DECODER to the pinned executable.
+
+```sh
+umask 077
+tools=tools/hf-sounder
+python3 "$tools/wwvb_visit.py" "$VISIT" "$ANCHOR" \
+  --center-hz 7100000 --supervised-recording-permitted --reception-only
+```
+
+The progress messages show the first decoded word or its error and the
+number of verified target blocks after approximately 5, 15, 30, 45, 60,
+90 and 120 seconds. They describe data already received. The session
+can still fail. Check the actual dial, elapsed time, last arrival and
+current errors. A missing first word in this mode allows the recording
+to continue. The time check still fails and returns a nonzero exit code.
+No host timestamp can repair the missing code. Other acquisition errors
+can leave an incomplete folder. The standard timing visit and the field
+listener still stop early on a failed first word. The field scorer always
+rejects a reception-only trace, even if both words decode.
+
+For a complete visit with result.json, target.wav and trace.json, run
+
+```sh
+python3 "$tools/reception.py" "$VISIT" "$REFERENCE" "$DECODER" > review.json
+```
+
+The review checks the audio digest, format, packet sequence, retunes,
+reference and executable hashes. It replays the timing outcome. It then
+searches the complete recording for the strongest waveform alignment.
+The score is exploratory. The short-window detection threshold is
+unsuitable after searching so many potential start times.
+
+Three parallel native decoder processes each handle one third of the
+recording with an extra frame plus a second of context on either side
+where available. Each retains matches starting in its own third.
+Allow memory and temporary disk for all three clips. The result lists
+exact level, control and payload matches by decoded sample position at
+48 kHz. Exit zero means analysis completed. Check the outcome separately.
+A negative result cannot establish whether a transmission occurred.
+Even exact bytes cannot identify the propagation mode or establish RF
+power, onset, release, path delay or an absolute sample timestamp.
+
+For diagnostics, subtract nominal packet pacing from monotonic arrival
+times. Compare the fifth percentile in adjacent 250-packet windows at
+every boundary. Report the largest absolute change with sign, the
+largest interarrival time and the loudest retained block relative to
+the median block power. Indices are zero-based. Negative relative
+positions precede the target. Browser scheduling, receiver buffering
+and network delays affect these measurements. They are not sample-loss
+proof and never correct the WWVB result.
+
+For an offline check, run
+`python3 -m unittest discover -s tools/hf-sounder -p test_reception.py`.
+The fixtures cover failed words, scoring rejection, progress validation,
+packet timing, overlapping clips and alignment at an unknown start.

@@ -127,12 +127,13 @@ Place a `proof.json` in `visits/TOKEN/`. The demonstration writes a working
 synthetic example. Bind the exact source digest and actual times to the
 planned burst. Use UTC ending in Z with optional fractional seconds.
 Measured onset must be within two seconds of the scheduled time and
-duration within 50 ms of the source. The following keys are required.
+duration within 50 ms of the source. The table identifies required evidence and optional metadata.
 
 | Evidence | Fields |
 | --- | --- |
 | All proof files | `kind`, `token`, `confirmed` true, `center_hz`, `reference_sha256`, `start_utc`, `end_utc` |
-| Conducted and field proof | `forward_w`, `reflected_w`, `release_verified`, `armed_monitor`, `continuous`, `monitor_sha256`. All three flags must be true. Supply the independent 48 kHz `monitor.wav` in the same folder. Its decode must contain the expected frame. |
+| Conducted and field proof | `release_verified`, `armed_monitor`, `continuous`, `monitor_sha256`. All three flags must be true. Supply the independent 48 kHz `monitor.wav` in the same folder. Its decode must contain the expected frame. |
+| Optional transmitter metadata | Omit `forward_w` and `reflected_w` or use JSON null for unmeasured values. Use numeric watts only for actual readings. The optional `power_setting` label (for example, “raw 0000”) groups observations separately from measured watts. |
 | Each receiver | `visits/TOKEN/R01/audio.wav` and `capture.json` with `kind`, `token`, `receiver`, `sha256`, `start_utc`, `mode` USB, `dial_hz`, `low_hz`, `high_hz`, `continuous`, `overload`, `fixed_gain`, `uncertainty_ms` |
 
 Only publish complete sidecars by atomic rename after the referenced files
@@ -242,3 +243,14 @@ The sample grant is an in-memory test value. No signature, rig, emergency
 stop, station service, watchdog hardware or actual PTT line is exercised.
 This is a regression model for the proposed station contract. It cannot
 issue a live permit.
+
+## Interpreting unmeasured power
+
+The offline scorer accepts independent RF evidence without absolute
+power measurements. Empty CSV cells, null JSON values and dashes in
+the report denote missing readings. Zero reflected watts is a measurement.
+Keep the radio setting in the session log. For automatic grouping, use
+a `power_setting` string of up to 48 characters, beginning with an ASCII
+letter or digit and containing letters, digits, spaces, periods, underscores,
+hyphens or slashes. Do not infer absolute path loss from a nominal setting.
+These rules change no transmitter interlocks or operating permissions.

@@ -34,6 +34,25 @@ def require(condition, reason):
         raise ValueError(reason)
 
 
+def power_observations(proof):
+    """Keep missing watts distinct from zero and radio control settings."""
+    forward, reflected = proof.get("forward_w"), proof.get("reflected_w")
+    for value in (forward, reflected):
+        if value is not None:
+            require(type(value) in (int, float) and math.isfinite(value) and value >= 0,
+                    "invalid power readings")
+    if forward is not None:
+        require(forward > 0 and (reflected is None or reflected <= forward),
+                "invalid power readings")
+    values = dict(forward_w=forward, reflected_w=reflected)
+    setting = proof.get("power_setting")
+    if setting is not None:
+        require(isinstance(setting, str) and re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9 ._/-]{0,47}", setting),
+                "invalid power setting label")
+        values["power_setting"] = setting
+    return values
+
+
 def save(path, data):
     """Replace a derived file atomically in a private campaign directory."""
     if not isinstance(data, str):
@@ -180,15 +199,11 @@ def observation(root, slot, node, kind, binary, binary_hash, now):
                 and stop <= now, "RF timing mismatch")
         if kind != "synthetic":
             monitor = (visit / "monitor.wav").read_bytes()
-            require(type(proof["forward_w"]) in (int, float) and
-                    math.isfinite(proof["forward_w"]) and proof["forward_w"] > 0 and
-                    proof["release_verified"] is True and
+            require(proof["release_verified"] is True and
                     proof["armed_monitor"] is True and proof["continuous"] is True and
                     digest(monitor) == proof["monitor_sha256"] != oracle["sha256"],
                     "invalid local monitor or release evidence")
-            require(0 <= proof["reflected_w"] <= proof["forward_w"], "invalid power readings")
-            row.update(forward_w=proof["forward_w"], reflected_w=proof["reflected_w"],
-                       monitor_sha256=proof["monitor_sha256"])
+            row.update(power_observations(proof), monitor_sha256=proof["monitor_sha256"])
         require(meta["mode"] == "USB" and meta["dial_hz"] + 1500 == slot["center_hz"]
                 and 0 <= meta["low_hz"] <= 1240 and 1760 <= meta["high_hz"] <= 6000,
                 "passband or tuning mismatch")
@@ -253,15 +268,15 @@ def aggregate(rows):
     groups = {}
     for row in rows:
         key = (row["receiver"], row["band"], row["utc"][:13], row.get("level"),
-               row.get("forward_w"))
+               row.get("forward_w"), row.get("power_setting"))
         groups.setdefault(key, []).append(row)
-    for (receiver, band, hour, level, power), group in groups.items():
+    for (receiver, band, hour, level, power, setting), group in groups.items():
         counts = {k: sum(r["outcome"] == k for r in group)
                   for k in (*VALID, "excluded", "missing", "pending")}
         total = sum(counts[k] for k in VALID)
         snrs = [r["snr_db"] for r in group if r.get("snr_db") is not None]
         yield dict(receiver=receiver, band=band, utc_hour=hour, level=level,
-                   forward_w=power, valid=total, counts=counts, snr_count=len(snrs),
+                   forward_w=power, power_setting=setting, valid=total, counts=counts, snr_count=len(snrs),
                    median_snr_db=statistics.median(snrs) if snrs else None,
                    detector_hits=sum(r.get("detected", False) for r in group),
                    wilson95_independent=wilson(counts["exact"], total),
@@ -277,14 +292,14 @@ def publish(root, plan, rows, binary_hash):
     writer.writerows(rows)
     save(root / "observations.csv", data.getvalue())
     lines = [f"# BW500 campaign · {plan['kind']}", "",
-             "| UTC hour | Receiver | Band | Level | W | Exact / valid | Detected only | Miss | Excluded | Missing | Pending | Median SNR (dB) |",
-             "|---|---|---|---|---|---|---|---|---|---|---|---|"]
+             "| UTC hour | Receiver | Band | Level | Setting | Forward W | Exact / valid | Detected only | Miss | Excluded | Missing | Pending | Median SNR (dB) |",
+             "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for g in groups:
         c = g["counts"]
         snr = g["median_snr_db"]
         lines.append("| " + " | ".join(map(str, [
             g["utc_hour"], g["receiver"], g["band"], g["level"] or "—",
-            g["forward_w"] or "—", f"{c['exact']} / {g['valid']}", c["detected_only"],
+            g["power_setting"] or "—", g["forward_w"] or "—", f"{c['exact']} / {g['valid']}", c["detected_only"],
             c["miss"], c["excluded"], c["missing"], c["pending"],
             "—" if snr is None else round(snr, 2)])) + " |")
     lines.extend(["", "A zero denominator means no valid observation. "

@@ -14,7 +14,7 @@ from demo import fixture
 from listen import LEAD, eligible, listen
 from priority import rank
 from rehearsal import exercise
-from sounder import UTC, aggregate, load_json, run, save, schedule, prepare
+from sounder import UTC, aggregate, power_observations, load_json, run, save, schedule, prepare
 
 NOW = datetime(2026, 1, 1, 20)
 TOKEN = "HTEST0001"
@@ -36,6 +36,22 @@ class Bench(unittest.TestCase):
                            until_utc="2026-01-01T20:02:00Z", centers_hz=[7100000],
                            max_visits=1)
         save(self.root / "plan.json", plan())
+
+    def test_optional_watts(self):
+        self.assertEqual(power_observations({}), dict(forward_w=None, reflected_w=None))
+        self.assertEqual(power_observations(dict(forward_w=None, reflected_w=0))["reflected_w"], 0)
+        for value in [False, 0, -1, float("inf"), float("nan"), "5"]:
+            with self.assertRaises(ValueError):
+                power_observations(dict(forward_w=value))
+        for value in [True, -1, 3, float("nan")]:
+            with self.assertRaises(ValueError):
+                power_observations(dict(forward_w=2, reflected_w=value))
+        rows = [dict(receiver="R01", band="40m", utc="2026-12-23T20:00:00Z",
+                     outcome="exact", **power_observations(dict(power_setting=label)))
+                for label in ("raw 0000", "nominal 5 W")]
+        groups = list(aggregate(rows))
+        self.assertEqual(len(groups), 2)
+        self.assertTrue(all(g["valid"] == 1 and g["forward_w"] is None for g in groups))
 
     def test_virtual_campaign(self):
         report = exercise(self.root / "station.db")
