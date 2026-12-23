@@ -189,3 +189,27 @@ lamp command used the separate operator utility. MCP recovery to physical
 cutoff remains unverified under [#189](https://github.com/8r4n/linkwise/issues/189).
 No RF was requested. [#49](https://github.com/8r4n/linkwise/issues/49)
 tracks independent RF release evidence.
+
+## NVIS preflight after reconnecting the radio supply
+
+**23 December, 21:26–21:28 UTC. Zero transmissions.** The operator
+reported connecting the radio supply to the UPS and required physical
+MCP control. The radio USB serial and audio devices reappeared. CI-V
+readback at 21:27:50 and 21:28:21 showed receive at 14.105 MHz USB,
+filter 2. Codec playback was closed at both checks. This confirms
+receive access after reconnection. No keyed recovery was tested.
+
+The installed MCP catalog denied physical key-up. Both bench builds
+reported physical key-up disabled and no independent watchdog. The
+separate [guarded prototype](https://github.com/8r4n/linkwise/pull/188)
+matched its build checksum. Startup without a keying request exited 2
+because the station profile was absent. No dedicated guard controller
+was enumerated. The UPS cannot supply that controller's independent
+PTT and RF feedback.
+
+The UCSD status page at 21:27:02 showed four of four channels in use,
+four preemptible and zero good GPS satellites. We did not acquire a
+channel, retune, play audio, switch power or request PTT. This preflight
+provides no propagation, link SNR or skip-zone measurement. Physical
+qualification remains open under [#59](https://github.com/8r4n/linkwise/issues/59)
+and [#189](https://github.com/8r4n/linkwise/issues/189).
