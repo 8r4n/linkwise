@@ -406,7 +406,7 @@ class McpTests(unittest.TestCase):
         if self._testMethodName == "test_unscored_player_and_mcp":
             from test_phone import reception_profile
 
-            self.p = reception_profile()
+            self.p = dict(reception_profile(), dial_hz=7096500)
         else:
             self.p = fixture()
         self.radio = Fake(self.p)
@@ -433,7 +433,9 @@ class McpTests(unittest.TestCase):
         self.assertFalse(self.thread.is_alive())
 
     def start(self):
-        return self.c.start(self.p["frame_id"], self.p["purpose"], self.p["sha256"])
+        return self.c.start(
+            self.p["frame_id"], self.p["purpose"], self.p["sha256"], self.p.get("dial_hz")
+        )
 
     def test_mcp_roundtrip(self):
         status = self.c.monitor(self.start())

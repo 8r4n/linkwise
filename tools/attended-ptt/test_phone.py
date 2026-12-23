@@ -23,7 +23,7 @@ def profile():
 
 
 def reception_profile():
-    p = dict(profile(), purpose="reception-check")
+    p = dict(profile(), purpose="reception-check", dial_hz=7098500)
     for k in ("calibration", "analyzer_floor", "power_calibration", "meter_watts", "load_watts"):
         del p[k]
     return p
@@ -183,6 +183,38 @@ class Control(unittest.TestCase):
         with self.assertRaises(ValueError):
             verify(self.r, p)
         self.assertEqual(self.r.writes, [])
+
+    def test_profile_binds_antenna_dial(self):
+        from station import CHECK, validate, verify, expected
+        from phone_run import summary
+        from client import Client
+
+        p = dict(reception_profile(), dial_hz=7096500)
+        validate(p)
+        self.assertEqual(expected(p)["frequency"], "0065090700")
+        self.assertIn("7.096500 MHz USB · 7.098000 MHz center", summary(p))
+        self.r.fields["tuner"] = "01"
+        with self.assertRaises(ValueError):
+            verify(self.r, p)
+        self.r.fields.update(expected(p))
+        verify(self.r, p)
+        for invalid in (
+            dict(self.p, dial_hz=7096500),
+            dict(p, dial_hz=7096501),
+            dict(p, dial_hz=True),
+        ):
+            with self.assertRaises(ValueError):
+                validate(invalid)
+        client = Client.__new__(Client)
+        with patch.object(client, "call") as call:
+            call.side_effect = [
+                {"attended": dict(p, phase="armed")},
+                dict(ptt_asserted=False, frequency_hz=7098500, mode="USB"),
+            ]
+            with self.assertRaisesRegex(ValueError, "preflight mismatch"):
+                client.start(p["frame_id"], CHECK, p["sha256"], p["dial_hz"])
+            self.assertEqual(call.call_count, 2)
+        self.assertFalse(self.r.writes)
 
     def test_check_review_cannot_qualify(self):
         p = reception_profile()

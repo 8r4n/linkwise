@@ -16,7 +16,7 @@ from ic7200 import bcd, connection, require
 from station import (
     Audio,
     CHECK,
-    DIAL,
+    approved_dial,
     Journal,
     MODEM,
     PROFILE,
@@ -224,7 +224,7 @@ class Session:
             verify(self.radio, self.p, self.operator_check)
             return dict(
                 radio_info="IC-7200",
-                frequency_hz=DIAL,
+                frequency_hz=approved_dial(self.p["purpose"], self.p.get("dial_hz")),
                 mode="USB",
                 passband_hz=None,
                 ptt_asserted=False,

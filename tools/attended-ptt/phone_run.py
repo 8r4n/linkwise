@@ -46,7 +46,8 @@ def authorize(p, action):
 def summary(p):
     if p["purpose"] == CHECK:
         return (
-            f"{p['frame_id']} · 7.098500 MHz USB · 7.100000 MHz center\n"
+            f"{p['frame_id']} · {p['dial_hz'] / 1e6:.6f} MHz USB · "
+            f"{(p['dial_hz'] + 1500) / 1e6:.6f} MHz center\n"
             f"Minimum power · {p['max_watts']} W limit · SWR ≤ {p['swr_hundredths'] / 100:g}\n"
             f"Raw trips above {p['max_forward_code']} forward / {p['max_swr_code']} SWR\n"
             f"RX ≤ {p['release_ms']} ms · expires {time.strftime('%H:%M:%S', time.gmtime(p['until_s']))} UTC"
@@ -97,6 +98,7 @@ class Operator:
                 p["purpose"],
                 "--sha256",
                 p["sha256"],
+                *(["--dial-hz", str(p["dial_hz"])] if p["purpose"] == CHECK else []),
             ],
             env={},
             stdin=subprocess.DEVNULL,

@@ -7,7 +7,7 @@ import select
 import subprocess
 import time
 
-from station import MODEM, ROOT, require
+from station import MODEM, ROOT, approved_dial, require
 
 
 class Client:
@@ -63,7 +63,8 @@ class Client:
         require(result["status"] == "ok", str(result["errors"]))
         return result["data"]
 
-    def start(self, frame_id, purpose, sha256):
+    def start(self, frame_id, purpose, sha256, dial_hz=None):
+        expected_hz = approved_dial(purpose, dial_hz)
         status = self.call("link_get_ptt_session")["attended"]
         require(
             status["phase"] == "armed"
@@ -75,7 +76,7 @@ class Client:
         state = self.call("radio_get_state")
         require(
             state["ptt_asserted"] is False
-            and state["frequency_hz"] == 7098500
+            and state["frequency_hz"] == expected_hz
             and state["mode"] == "USB",
             "preflight mismatch",
         )
@@ -110,12 +111,15 @@ def main():
     parser.add_argument("--one-burst", required=True, metavar="FRAME_ID")
     parser.add_argument("--purpose", required=True)
     parser.add_argument("--sha256", required=True)
+    parser.add_argument("--dial-hz", type=int)
     args = parser.parse_args()
     os.umask(0o077)
     client = Client(MODEM, ROOT / "operator.sock", ROOT / "mcp.jsonl")
     try:
         client.initialize()
-        result = client.monitor(client.start(args.one_burst, args.purpose, args.sha256))
+        result = client.monitor(
+            client.start(args.one_burst, args.purpose, args.sha256, args.dial_hz)
+        )
         print(json.dumps(result), flush=True)
         require(
             result["ptt_released"]

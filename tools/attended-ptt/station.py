@@ -25,6 +25,15 @@ MODEM = Path("/usr/local/libexec/linkwise-attended-modem")
 WAV = Path("/etc/linkwise/attended.wav")
 DIAL = 7098500
 CHECK = "reception-check"
+CHECK_DIALS = (7096500, DIAL)
+
+
+def approved_dial(purpose, dial_hz=None):
+    if purpose == CHECK:
+        require(type(dial_hz) is int and dial_hz in CHECK_DIALS, "unapproved check dial")
+        return dial_hz
+    require(dial_hz is None, "dial override outside reception check")
+    return DIAL
 
 
 def utc():
@@ -76,11 +85,13 @@ def validate(p):
             k for k in strings if k not in ("calibration", "analyzer_floor", "power_calibration")
         )
         del limits["load_watts"], limits["meter_watts"]
+        limits["dial_hz"] = (min(CHECK_DIALS), max(CHECK_DIALS))
     require(set(p) == set(strings) | set(limits), "profile fields")
     for k in strings:
         require(type(p[k]) is str and re.fullmatch(r"[A-Za-z0-9._/+:-]{1,120}", p[k]), k)
     for k, (low, high) in limits.items():
         require(type(p[k]) is int and low <= p[k] <= high, k)
+    approved_dial(p["purpose"], p.get("dial_hz"))
     require(p["purpose"] in ("dummy-silent", "dummy-frame", "field-frame", CHECK), "purpose")
     require(
         (p["purpose"] in ("dummy-silent", CHECK) and p["rehearsal"] == "none")
@@ -90,7 +101,10 @@ def validate(p):
         ),
         "missing prior conducted session",
     )
-    require(p["power_code"] != 0 or p["purpose"] != "field-frame", "minimum for bench only")
+    require(
+        p["power_code"] != 0 or p["purpose"] != "field-frame",
+        "minimum forbidden for qualified field stage",
+    )
     require(10 <= p["until_s"] - p["from_s"] <= 60, "approval interval")
     if reception:
         require(
@@ -322,7 +336,9 @@ class Audio:
 def expected(p):
     return dict(
         model="76",
-        frequency="0085090700",
+        frequency=bytes.fromhex("%010d" % approved_dial(p["purpose"], p.get("dial_hz")))[
+            ::-1
+        ].hex(),
         mode="0102",
         data="0000",
         dial_lock="01",

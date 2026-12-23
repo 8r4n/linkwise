@@ -201,3 +201,39 @@ modules. These used simulated hardware, the actual MCP executable and
 a virtual audio sink. Checks included rejection of an old phone page,
 meter trip release, a full unscored frame and rejection of qualification
 through review. The fresh scaled reference decoded exactly before arming.
+
+### 7.100000 MHz receive-only control
+
+At 23:01:13, 23:03:22 and 23:04:09 UTC the persistent 1440 Hz audio
+bin measured 3.52, 3.65 and 3.87 dB above the median in the local
+1000–2000 Hz check. Each exceeded the 3 dB screen. The 23:04 profile
+was retired before arming. No phone session, permit or PTT followed.
+The operator approved a move to the previously matched frequency.
+
+UCSD captured 120.021 s at 7.098500 MHz USB starting near 23:03:09.858
+UTC. The full visit had 7,767 sequential packets. WWVB decoded 23:02
+and 23:06 UTC. Apparent delay changed by +9.729 ms and estimated sample
+slip was −6 ms. Seven Starlink checks gave offsets of −2.303 to −0.652 ms.
+Absolute receiver timing remains unresolved.
+
+For each whole second, integrate the 1250–1749 Hz bins of the original
+12 kHz PCM with Hann window energy correction and one-sided power.
+Relative to 32,768 counts RMS, the median was −48.37 dBFS in 500 Hz.
+The 10th and 90th percentiles were −49.17 and −47.40 dBFS. The decoder
+found no copy of the retired ID. This is a control, with no path verdict.
+
+### Matched-frequency preflight
+
+At 23:04:38 UTC the radio confirmed 7.096500 MHz USB with filter 2,
+dial lock, minimum power, engaged tuner and PTT off. There was no second
+tune. This places the 1500 Hz audio center at 7.098000 MHz. The first
+15-second screen at the new dial passed at 23:05:19 UTC with persistent
+peak 0.68 dB above median.
+
+The check profile now binds one of the two approved dials to the phone,
+CAT readbacks and MCP preflight. A mismatch stops the client before it
+requests a permit. The other purposes retain their original fixed dial.
+All 46 tests passed both in the checkout and using the installed modules
+with simulated devices. An offline rendering verified the antenna
+instructions, disabled initial hold and unscored review with no meter
+entry. The new scaled reference passed the native file decode.

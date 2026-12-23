@@ -129,7 +129,11 @@ It cannot certify a transmitter, qualify another stage or supply a timed
 path result. A failed bench record stays failed.
 
 Use the [profile schema](README.md#profile-and-acceptance) with purpose
-`reception-check` and rehearsal `none`. Omit exactly `calibration`,
+`reception-check` and rehearsal `none`. Include `dial_hz` as an integer.
+Only 7096500 and 7098500 are supported. The phone displays the selected
+dial and center. The MCP client compares the dial from the approved
+profile with the reported station state before requesting a permit.
+No dial changes are issued by this mode. Omit exactly `calibration`,
 `power_calibration`, `analyzer_floor`, `load_watts` and `meter_watts`.
 Keep the minimum setting, phone limits above, a fresh approval and a
 unique waveform. The watt and SWR limits are operator ceilings. Raw trips
@@ -137,9 +141,11 @@ are additional guards and cannot establish actual watts or ratio.
 The radio must report RX, zero idle meter codes and the tuner engaged.
 No tune is attempted. Keep all other station checks in force.
 
-Start the authorized receiver recording separately on 7.098500 MHz USB.
-Confirm live audio, clear channel across the 500 Hz signal centered at
-7.100000 MHz, data privileges, safe antenna area, matched antenna through
+Start the authorized receiver recording separately on the matching USB dial.
+The 7.096500 MHz dial places the 1500 Hz audio center at 7.098000 MHz.
+The 7.098500 MHz dial puts it at 7.100000 MHz.
+Confirm live audio, clear channel across the 500 Hz signal at the selected
+center, data privileges, safe antenna area, matched antenna through
 the tuner, amplifier bypassed, analyzer detached, station ID plan and
 local power stop. The phone asks the operator to verify these conditions.
 It has no telemetry from the remote receiver. The frame contains no call
