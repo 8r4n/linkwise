@@ -257,6 +257,24 @@ The qualified field stage remains console-only.
    missing or conflicting evidence as unknown and use the local stop.
    Never reconnect to retry the attempt.
 
+### Attended meter telemetry
+
+Read `link_get_ptt_session` at `data.attended.meters` or the heartbeat
+response at `data.meters`. These are snapshots of the supervisor's
+scheduled CI-V polls. Reading a session does not refresh its heartbeat,
+issue a CAT write or trigger another poll. A missing meter is null until
+sampled. Older supervisors can omit the whole object.
+
+Each of `forward`, `swr` and `alc` has four integer fields. `latest` and
+`peak` are raw meter codes (0–255), `samples` counts valid readings and
+`elapsed_ms` times the latest reply relative to the first confirmed TX
+reply. The readings are sequential. Peaks include the keyed lead-in and
+remain available after release in the session result. Consult the journal
+for individual times relative to audio start. The supervisor rejects a
+malformed BCD reply. These readings cannot establish watts or RF release.
+See the [dummy-load sweep](../../tools/attended-ptt/PHONE.md#dummy-load-audio-sweep)
+for the separate unscored diagnostic.
+
 ## Tool reference
 
 | Tool | Purpose | Inputs / important behavior |

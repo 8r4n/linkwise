@@ -22,6 +22,24 @@ use uuid::Uuid;
 pub mod attended;
 mod bench;
 
+/// Raw IC-7200 CI-V meter readings during a single PTT session.
+/// Each field is polled independently. A missing sample differs from a zero.
+#[derive(Debug, Serialize, Deserialize, schemars::JsonSchema)]
+pub struct AttendedMeter {
+    pub latest: u8,
+    pub peak: u8,
+    pub samples: u32,
+    /// End of the last query, relative to the confirmed TX reply.
+    pub elapsed_ms: u32,
+}
+
+#[derive(Debug, Serialize, Deserialize, schemars::JsonSchema)]
+pub struct AttendedMeters {
+    pub forward: Option<AttendedMeter>,
+    pub swr: Option<AttendedMeter>,
+    pub alc: Option<AttendedMeter>,
+}
+
 /// Observations from one locally armed supervisor. RF is never inferred from CAT.
 #[derive(Debug, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct AttendedStatus {
@@ -35,6 +53,7 @@ pub struct AttendedStatus {
     pub heartbeat_nonce: Option<String>,
     pub ptt_released: Option<bool>,
     pub audio_complete: bool,
+    pub meters: Option<AttendedMeters>,
     pub fault: Option<String>,
     pub rf_verified: bool,
 }

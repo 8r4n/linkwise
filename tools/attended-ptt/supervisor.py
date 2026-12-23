@@ -16,6 +16,8 @@ from ic7200 import bcd, connection, require
 from station import (
     Audio,
     CHECK,
+    SWEEP,
+    sweep_mixer,
     approved_dial,
     Journal,
     MODEM,
@@ -45,35 +47,22 @@ class Session:
         self.silent = profile["purpose"] == "dummy-silent"
         self.limit = 0.30 if self.silent else 6.2
         self.config = expected(profile)
-        self.checks = itertools.cycle(
-            [
-                "ptt",
-                "forward",
-                "swr",
-                "frequency",
-                "power",
-                "ptt",
-                "forward",
-                "swr",
-                "mode",
-                "vox",
-                "ptt",
-                "forward",
-                "swr",
-                "data",
-                "normal_input",
-                "ptt",
-                "forward",
-                "swr",
-                "usb_gain",
-                "dial_lock",
-            ]
-            + (["ptt", "forward", "swr", "tuner"] if profile["purpose"] == CHECK else [])
-        )
-        if profile["purpose"] == CHECK:
-            self.config["tuner"] = "01"
+        self.meters = dict(forward=None, swr=None, alc=None)
+        # Keep PTT, forward and SWR at least once every five queries.
+        # A gain step may end at the first forward response. Read ALC first.
+        extras = ["frequency", "power", "mode", "vox", "data", "normal_input",
+                  "usb_gain", "dial_lock"]
+        if profile["purpose"] in (CHECK, SWEEP):
+            extras.append("tuner")
+        order = ("ptt", "forward", "swr", "alc")
+        if profile["purpose"] == SWEEP:
+            order = ("ptt", "alc", "forward", "swr")
+        self.checks = itertools.cycle(field for config in extras for field in (*order, config))
+        if profile["purpose"] in (CHECK, SWEEP):
+            self.config["tuner"] = "01" if profile["purpose"] == CHECK else "00"
         self.cancel_pending = lambda: False
         self.operator_check = None
+        self.mixer_check = None
         self.event("armed", utc=utc())
 
     def event(self, action, **extra):
@@ -98,6 +87,7 @@ class Session:
             remaining_ms=max(0, int(1000 * (self.expiry - time.monotonic()))),
             ptt_released=self.released,
             audio_complete=self.audio_complete,
+            meters=self.meters.copy(),
             fault=self.fault,
             rf_verified=False,
         )
@@ -197,18 +187,35 @@ class Session:
                 return
             if now >= self.poll_at:
                 field = next(self.checks)
+                if field == "ptt" and self.mixer_check:
+                    self.mixer_check()
                 value = self.radio.read(field)
                 self.event("poll", field=field, raw=value)
-                if field in ("forward", "swr"):
+                code = None
+                if field in self.meters:
                     code = bcd(value)
+                    prior = self.meters[field]
+                    self.meters[field] = dict(
+                        latest=code,
+                        peak=max(code, prior["peak"]) if prior else code,
+                        samples=prior["samples"] + 1 if prior else 1,
+                        elapsed_ms=(self.events[-1]["monotonic_ns"] - self.tx_ns) // 1_000_000,
+                    )
+                if field in ("forward", "swr"):
                     if field == "forward" and self.silent:
                         require(code == 0, "unexpected forward power during silent trial")
                     require(code <= self.p["max_" + field + "_code"], field + " trip")
-                else:
+                elif field != "alc":
                     require(
                         value == ("01" if field == "ptt" else self.config[field]),
                         "changed " + field,
                     )
+                if self.p["purpose"] == SWEEP:
+                    # The prior silent control reached 0001. End the step at
+                    # the first reading above that range or any ALC response.
+                    if (field == "forward" and code > 1) or (field == "alc" and code > 0):
+                        self.stop("sweep endpoint " + field)
+                        return
                 self.poll_at = now + 0.025
 
     def command(self, m):
@@ -281,6 +288,10 @@ class Session:
             self.window(self.limit + 1) and time.monotonic() < self.permit_end,
             "expired or stopped before assertion",
         )
+        if self.p["purpose"] == SWEEP:
+            require(self.mixer_check is not None, "sweep mixer unavailable")
+            self.mixer_check()
+            self.event("mixer_checked", mixer_db=-10, gain_permille=self.p["gain_permille"])
         require(not self.cancel_pending(), "stop, disconnect or concurrent input before key")
         self.active = True  # includes an ambiguous write or lost acknowledgment
         self.phase = "keyed"
@@ -289,6 +300,7 @@ class Session:
         self.radio.drive(True)
         require(self.radio.asserted(), "TX unconfirmed")
         self.event("tx")
+        self.tx_ns = self.events[-1]["monotonic_ns"]
         self.poll_at = time.monotonic()
         self.play_at = time.monotonic() + self.p["lead_ms"] / 1000
         self.pulse_end = time.monotonic() + HEARTBEAT
@@ -357,7 +369,7 @@ def serve(sock, session, console=None, operator=None):
 
 
 def readings(p, forward, reflected, swr):
-    require(p["purpose"] != CHECK, "unscored check")
+    require(p["purpose"] not in (CHECK, SWEEP), "unscored check")
     require(0 <= reflected <= forward <= p["max_watts"], "wattmeter range")
     if p["purpose"] == "dummy-silent":
         require(forward == reflected == swr == 0, "unexpected silent RF")
@@ -380,7 +392,7 @@ def local_review(journal, radio, identity):
     record = json.loads(journal.latch.read_text())
     require(record["profile"]["device_sha256"] == identity, "wrong recovery device")
     session = record["session"]
-    require(record["profile"]["purpose"] != CHECK, "use phone check-review")
+    require(record["profile"]["purpose"] not in (CHECK, SWEEP), "use phone check-review")
     print("Review interrupted or spent session", session, flush=True)
     # Recovery never asserts PTT. Require new readings even for a recorded success.
     confirm_recovery_rx(radio)
@@ -429,18 +441,31 @@ def prepare(journal, radio, identity):
     return p, pcm
 
 
-def run_armed(journal, radio, p, pcm, *, console=None, operator=None):
+def run_armed(journal, radio, p, pcm, *, console=None, operator=None, codec=None):
     require(p["from_s"] <= time.time() < p["until_s"] - 8, "outside window")
     require((console is None) != (operator is None), "one operator required")
-    if p["purpose"] == CHECK:
+    if p["purpose"] in (CHECK, SWEEP):
         validate(p)
         require(operator is not None, "phone hold required")
     if operator is not None:
         operator.check()
     audio = Audio(pcm)  # exclusive reservation even for the silent trial
+    try:
+        if p["purpose"] == SWEEP:
+            require(codec is not None and not radio.asserted(), "sweep needs RX")
+            with sweep_mixer(codec) as check:
+                return run_reserved(journal, radio, p, audio, console, operator, check)
+        return run_reserved(journal, radio, p, audio, console, operator, None)
+    finally:
+        audio.abort()
+        audio.closed()
+
+
+def run_reserved(journal, radio, p, audio, console, operator, mixer_check):
     path = ROOT / "operator.sock"
     try:
         session = Session(radio, audio, journal, p)
+        session.mixer_check = mixer_check
         for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
             signal.signal(sig, lambda *_: setattr(session, "stopping", True))
         with socket.socket(socket.AF_UNIX) as listener:
@@ -473,9 +498,6 @@ def run_armed(journal, radio, p, pcm, *, console=None, operator=None):
                     return session
             raise ValueError("arm expired or cancelled")
     finally:
-        if audio:
-            audio.abort()
-            audio.closed()
         path.unlink(missing_ok=True)
 
 
@@ -490,7 +512,7 @@ def main():
         if args.action == "recover":
             return local_review(journal, radio, identity)
         p, pcm = prepare(journal, radio, identity)
-        require(p["purpose"] != CHECK, "phone hold required")
+        require(p["purpose"] not in (CHECK, SWEEP), "phone hold required")
         print(json.dumps(p, indent=2))
         print(
             "Verify VFO, dial 7098500 USB, split/RIT off, correct load, meters, "

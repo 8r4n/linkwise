@@ -255,3 +255,63 @@ tests use an in-memory radio, temporary state and a virtual player.
 They exercise cancellation, replay, stale holds, invalid settings,
 pairing, client disconnect and the actual MCP protocol. They cannot
 measure Wi-Fi stability, physical release, RF output or instrument accuracy.
+
+## Dummy-load audio sweep
+
+This unscored diagnostic has its own profile and review. It cannot qualify
+a bench or field stage. Each launch permits one held attempt. No automatic
+step, retry, station identification or antenna operation is provided.
+
+Use the installation and LAN controls above. Install the matching MCP
+binary and supervisor together. The mixer guard targets the station's
+64-bit little-endian Linux sound control ABI and paired PCM2901. It uses
+control IDs 3 and 4, a joined switch and two 1 dB playback controls with
+0 dB at 128. Check these names and scales using `amixer -c CODEC contents`.
+Stop other audio clients. Verify an unmuted −20 dB baseline on both
+channels. A desktop audio service restart can change the actual mixer.
+Do not operate with a different codec layout.
+
+The operator must physically isolate the antenna and AA-600 and connect
+a rated 50 W or larger dummy load directly. Bypass the amplifier and
+tuner. Verify the VFO, split and RIT, power stop, rating and duty cycle.
+The hardware control checks cannot identify the load. Use minimum power,
+7.098500 MHz USB, filter 2, USB modulation code 239, tuner off and quiet
+idle meters. Stay beside the independent power stop. Monitor panel TX/RX.
+
+Prepare a private single-use profile and matching WAV as described in the
+[installation instructions](README.md). Use these fields for this mode.
+
+| Fields | Value or meaning |
+| --- | --- |
+| `purpose`, `start` | `dummy-sweep`, `operator-start`. Omit the timed window and dial override |
+| `frame_id`, `sha256`, `device_sha256`, `approval` | Fresh ID and approval, exact source hash, paired station fingerprint |
+| `power_code`, `usb_gain`, `load_watts` | 0, 239, actual load rating of at least 50 |
+| `max_forward_code`, `max_swr_code` | At most 83 and 80. Existing hard trips still apply |
+| `max_watts`, `swr_hundredths` | Operator ceilings at most 25 and 300. No watt calibration inferred |
+| `release_ms`, `lead_ms` | At most 500 for three RX replies, 10–300 for the keyed lead-in |
+| `gain_permille` | One of 50, 100, 200, 400, in increasing order |
+| `rehearsal` | `none` for 50, then the immediately preceding reviewed sweep session ID |
+
+```sh
+python3 -B -E -s "$T/phone.py" dummy-sweep --bind "$BIND" --cert "$CERT" --key "$KEY"
+```
+
+Authenticate the certificate, pair, verify the displayed gain, check both
+boxes and hold for that step. Release to abort. There is no countdown to
+start. The hold opens a 30-second permit window and the 6.2 s hard PTT
+deadline still applies. During the attempt the worker locks the playback
+controls, sets −10 dB, checks before keying and with each PTT poll, then
+restores −20 dB on exit. Confirm restoration independently after faults
+or service changes. A process or host failure can prevent restoration.
+
+The first raw ALC above zero or forward above 1 ends the sweep immediately.
+The silent control reached 1. This is a conservative stopping rule, not a
+calibration. An endpoint appears as a fault with the meter name, since
+the frame was interrupted. A missing sample remains unknown. Verify RX
+and stopped audio before closing review. For a lost review use the same
+launch with `sweep-review` instead of `dummy-sweep` for release only.
+Never advance after a trip, failure or ambiguous release. A later step
+requires a clean, reviewed, fully played preceding frame with all three
+meters, unchanged limits and a new authorization record. Keep raw journal
+events private. Compare samples after the play event to the keyed lead-in.
+A functional digital path and inactive ALC cannot alone prove RF output.

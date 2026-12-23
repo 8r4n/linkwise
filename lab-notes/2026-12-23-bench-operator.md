@@ -443,3 +443,55 @@ attended support and lacked the phone dependency. With the installed
 attended binary, bundled h11 and the working tree's Python modules,
 all 54 tests passed, including four new audio audit cases. The tests
 used a virtual radio and virtual PCM. Private captures stayed local.
+
+## ALC telemetry and the controlled gain experiment
+
+The installed attended backend now reads the IC-7200 ALC meter with
+[CI-V 15 13](https://icomuk.co.uk/files/icom/PDF/productManual/IC-7200%20instruction%20manual.pdf#page=94).
+Forward power, SWR and ALC are separate raw readings. Each snapshot
+includes the last value, peak, count and last sample time from TX
+confirmation. The session API and heartbeats carry the same snapshots.
+The journal keeps the individual polls, play, stop and RX events.
+
+Five receive-only groups on the station returned 0000 for all three
+meters and 00 for PTT. Each group took about 80 ms including PTT. The
+installed readback repeated the idle result. The station's two playback
+control locks and readbacks worked at −20 dB. These checks show that
+the queries work in receive. They tell us nothing about ALC during the
+earlier antenna frames.
+
+### Prepared gain steps
+
+The operator authorized at most four separately held attempts into
+the dummy load only. The [sweep procedure](../tools/attended-ptt/PHONE.md#dummy-load-audio-sweep)
+uses LOW, 7.098500 MHz USB, radio USB level 239, a fixed −10 dB mixer
+and a 500 ms limit for three RX replies. Each row below comes from the
+actual scaled samples of a different locally decoded test frame.
+
+| Linkwise amplitude | PCM peak counts | PCM peak dBFS | Estimated peak after mixer, dBFS |
+| ---: | ---: | ---: | ---: |
+| 5% | 819 | −32.04 | −42.04 |
+| 10% | 1638 | −26.02 | −36.02 |
+| 20% | 3277 | −20.00 | −30.00 |
+| 40% | 6554 | −13.98 | −23.98 |
+
+Any ALC above zero, forward above the observed silent range of 0–1,
+meter trip or fault ends the series. A step can end before all meters
+have been sampled. Missing values remain unknown. A rising forward
+reading with increasing drive would support the underdrive hypothesis.
+A flat reading could reflect the meter floor, gain settings or a fault
+after USB submission. The raw codes cannot determine actual watts.
+
+The deployment preserved the preceding installation. All 21 Rust radio
+tests and 63 attended tests passed. Virtual tests covered a nonzero ALC
+response through MCP, the forward endpoint, a malformed reading, gain
+locking and restoration, release, review and step ordering. The physical
+load cannot be identified by CI-V. The last readback showed the tuner
+engaged. No RF step was armed at this checkpoint. Physical evidence
+remains pending in [issue #205](https://github.com/8r4n/linkwise/issues/205).
+
+A separate end-to-end rehearsal passed all four steps using the installed
+MCP executable, virtual PCM and a simulated radio with fixed zero meters.
+The journal captured 42 ALC polls and 41–42 forward and SWR polls at
+each step. The simulator confirmed release and the review gate before
+progression. No physical TX readings were used in this rehearsal.

@@ -13,7 +13,7 @@ import time
 
 from ic7200 import connection, require
 from phone import GAP, Hold, LIVE, beat, receive, send
-from station import CHECK, ON_DEMAND, PROFILE, Journal, ROOT, trusted, validate
+from station import CHECK, SWEEP, ON_DEMAND, PROFILE, Journal, ROOT, trusted, validate
 from supervisor import confirm_recovery_rx, prepare, readings, run_armed
 
 CLIENT = Path(__file__).resolve().with_name("client.py")
@@ -36,14 +36,20 @@ def bench(p, action):
 
 
 def authorize(p, action):
-    if action == CHECK:
-        require(p["purpose"] == CHECK, "expected reception profile")
+    if action in (CHECK, SWEEP):
+        require(p["purpose"] == action, "wrong diagnostic profile")
         validate(p)
     else:
         bench(p, action)
 
 
 def summary(p):
+    if p["purpose"] == SWEEP:
+        return (
+            f"{p['frame_id']} · 7.098500 MHz USB · LOW · dummy load only\n"
+            f"Audio {p['gain_permille'] / 10:g}% · mixer −10 dB · USB 239\n"
+            "Stop at forward above 1 or any ALC. Watts unverified."
+        )
     if p["purpose"] == CHECK:
         setting = "Minimum power" if p["power_code"] == 0 else "Nominal 25% · watts unverified"
         end = (
@@ -124,10 +130,12 @@ def report(sock, **data):
     sock.sendall(json.dumps(data, allow_nan=False).encode())
 
 
-def review(sock, journal, radio, identity, *, reception=False):
+def review(sock, journal, radio, identity, *, reception=False, sweep=False):
     record = json.loads(journal.latch.read_text())
     p = record["profile"]
-    require((p["purpose"] == CHECK) == reception, "wrong review mode")
+    require((p["purpose"] == CHECK) == reception and (p["purpose"] == SWEEP) == sweep,
+            "wrong review mode")
+    unscored = reception or sweep
     authorize(p, p["purpose"])
     require(p["device_sha256"] == identity, "recovery device")
     sid = record["session"]
@@ -142,7 +150,7 @@ def review(sock, journal, radio, identity, *, reception=False):
         detail += f"\nThree RX replies in {elapsed[0]:.1f} ms"
         meters = {
             field: [int(e["raw"]) for e in events if e["event"] == "poll" and e["field"] == field]
-            for field in ("forward", "swr")
+            for field in ("forward", "swr", "alc")
         }
         if not all(meters.values()):
             eligible = False
@@ -150,8 +158,8 @@ def review(sock, journal, radio, identity, *, reception=False):
         else:
             fwd = max(meters["forward"])
             swr = max(meters["swr"])
-            detail += f"\nRaw peaks · forward {fwd} · SWR {swr}"
-            if (fwd == 0) != silent:
+            detail += f"\nRaw peaks · forward {fwd} · SWR {swr} · ALC {max(meters['alc'])}"
+            if not sweep and (fwd == 0) != silent:
                 eligible = False
                 detail += "\nUnexpected meter response. Cannot qualify."
     else:
@@ -160,10 +168,13 @@ def review(sock, journal, radio, identity, *, reception=False):
         if previous.exists():
             result = json.loads(previous.read_text())
             detail += "\n" + (result["status"]["fault"] or "No clean completion")[:120]
+            if sweep:
+                for name, meter in result["status"]["meters"].items():
+                    detail += f"\n{name} peak " + (str(meter["peak"]) if meter else "unknown")
             for ev in result["events"]:
                 if ev["event"] == "rx_check_complete":
                     detail += f"\nRX check {ev['elapsed_ms']:.1f} ms"
-    if reception:
+    if unscored:
         require(radio.read("forward") == "0000", "check RF locally")
         eligible = False
         detail += "\nUnscored · check panel RX and audio stopped."
@@ -172,13 +183,13 @@ def review(sock, journal, radio, identity, *, reception=False):
         phase="review",
         eligible=eligible,
         trace=""
-        if reception
+        if unscored
         else (
             "Analyzer remained quiet while keyed."
             if silent
             else "Analyzer showed RF during the frame and a return to quiet."
         ),
-        detail=detail if reception else detail + "\nAnalyzer threshold " + p["analyzer_floor"],
+        detail=detail if unscored else detail + "\nAnalyzer threshold " + p["analyzer_floor"],
     )
     deadline = time.monotonic() + 100
     while time.monotonic() < deadline:
@@ -197,13 +208,13 @@ def review(sock, journal, radio, identity, *, reception=False):
         )
         observations = dict(
             operator_panel_rx=True,
-            operator_rf_quiet=None if reception else True,
+            operator_rf_quiet=None if unscored else True,
             rf_verified=False,
             session=sid,
             accepted=False,
             interface="phone",
         )
-        if reception:
+        if unscored:
             require(not msg["accept"] and msg.get("readings") == [], "check cannot qualify")
             observations["operator_audio_stopped"] = True
             require(radio.read("forward") == "0000", "check RF locally")
@@ -251,7 +262,8 @@ def live_capture(p, root):
 def start_on_hold(p, root):
     validate(p)
     require(p.get("start") == ON_DEMAND, "operator start not approved")
-    live_capture(p, root)
+    if p["purpose"] != SWEEP:
+        live_capture(p, root)
     now = int(time.time())
     bounded = dict(p, from_s=now, until_s=now + 30)
     del bounded["start"]
@@ -297,17 +309,18 @@ def worker(sock, action):
     os.umask(0o077)
     with sock:
         j = Journal(ROOT)
-        with connection() as (radio, _, identity):
-            if action in ("review", "check-review"):
-                return review(sock, j, radio, identity, reception=action == "check-review")
+        with connection() as (radio, codec, identity):
+            if action in ("review", "check-review", "sweep-review"):
+                return review(sock, j, radio, identity, reception=action == "check-review",
+                              sweep=action == "sweep-review")
             p, pcm = prepare(j, radio, identity)
-            manual = action == ON_DEMAND
-            authorize(p, CHECK if manual else action)
+            manual = action in (ON_DEMAND, SWEEP)
+            authorize(p, CHECK if action == ON_DEMAND else action)
             require(manual or action != CHECK or p["power_code"] == 0, "operator start required")
             require((p.get("start") == ON_DEMAND) == manual, "wrong start mode")
-            if manual:
+            if action == ON_DEMAND:
                 live_capture(p, ROOT)
-            else:
+            elif not manual:
                 wait_window(sock, p)
             report(sock, phase="ready", purpose=action, detail=summary(p))
             op = Operator(sock)
@@ -321,7 +334,7 @@ def worker(sock, action):
             if manual:
                 p = start_on_hold(p, ROOT)
             try:
-                session = run_armed(j, radio, p, pcm, operator=op)
+                session = run_armed(j, radio, p, pcm, operator=op, codec=codec)
             finally:
                 op.finish()
             require(
@@ -330,7 +343,8 @@ def worker(sock, action):
                 and (op.client.returncode == 0 or session.phase == "faulted"),
                 "check RX and review lockout",
             )
-            review(sock, j, radio, identity, reception=action in (CHECK, ON_DEMAND))
+            review(sock, j, radio, identity, reception=action in (CHECK, ON_DEMAND),
+                   sweep=action == SWEEP)
 
 
 async def read_worker(sock, limit):
@@ -355,6 +369,7 @@ async def wait_for_press(ws, p, root):
 async def operate(ws, action):
     manual = action == ON_DEMAND
     reception = action in (CHECK, "check-review", ON_DEMAND)
+    sweep = action in (SWEEP, "sweep-review")
     if manual:
         trusted(PROFILE)
         request = json.loads(PROFILE.read_text())
@@ -364,7 +379,7 @@ async def operate(ws, action):
             live_capture(request, ROOT)
         else:
             await prepare_receiver(ws, request, ROOT)
-    mode = "ON AIR · UNSCORED" if reception else LIVE
+    mode = "DUMMY LOAD · SWEEP" if sweep else "ON AIR · UNSCORED" if reception else LIVE
     channel, child = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
     channel.setblocking(False)
     proc = multiprocessing.get_context("spawn").Process(target=worker, args=(child, action))
@@ -379,13 +394,13 @@ async def operate(ws, action):
             "Do not press PTT. Keep the manual stop ready.",
         )
         info = await read_worker(channel, 40)
-        if action not in ("review", "check-review"):
+        if action not in ("review", "check-review", "sweep-review"):
             require(
                 info["phase"] == "ready" and info["purpose"] == action,
                 "unexpected stage",
             )
             label = (
-                "UCSD recording · one frame"
+                "One gain step" if sweep else "UCSD recording · one frame"
                 if manual
                 else "Silent PTT · no playback"
                 if action == "dummy-silent"
@@ -397,10 +412,12 @@ async def operate(ws, action):
                 mode,
                 label,
                 info["detail"] + "\nHold until the RX review appears.",
-                onDemand=manual,
+                onDemand=manual or sweep,
             )
             if manual:
                 await wait_for_press(ws, request, ROOT)
+            if sweep:
+                require(json.loads(await ws.recv()) == {"op": "press"}, "press required")
             hold = Hold()
             while True:
                 armed, stamp = await beat(ws, hold)
@@ -431,7 +448,7 @@ async def operate(ws, action):
             "end",
             mode,
             "Check closed · unscored"
-            if reception
+            if reception or sweep
             else ("Result recorded" if result["accepted"] else "Stage unqualified"),
             "Session closed. No automatic rearm.",
         )

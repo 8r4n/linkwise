@@ -49,7 +49,7 @@ def fixture():
 
 class Fake:
     def __init__(self, p):
-        self.fields = dict(expected(p), split="00", tuner="00", forward="0000", swr="0000")
+        self.fields = dict(expected(p), split="00", tuner="00", forward="0000", swr="0000", alc="0000")
         self.tx = self.stuck = self.lost_ack = False
         self.writes = []
         self.reads = 0
@@ -325,6 +325,36 @@ class SessionTests(unittest.TestCase):
         self.assertEqual(self.s.phase, "faulted")
         self.assertTrue(self.j.latch.exists())
 
+    def test_meter_samples_preserve_peak_and_time(self):
+        self.assertIsNone(self.s.status()["meters"]["alc"])
+        self.start()
+        self.s.checks = iter(["alc"] * 4)
+        for i, value in enumerate(("0000", "0120", "0003", "0255"), 1):
+            self.r.fields["alc"] = value
+            self.s.poll_at = 0
+            self.s.tick()
+            reading = self.s.status()["meters"]["alc"]
+            self.assertEqual(reading["latest"], int(value))
+            self.assertEqual(reading["samples"], i)
+            self.assertGreaterEqual(reading["elapsed_ms"], 0)
+            if i == 3:
+                self.assertEqual(reading["peak"], 120)
+        self.s.stop()
+        saved = json.loads((self.root / ("result-" + self.s.sid)).read_text())
+        self.assertEqual(saved["status"]["meters"]["alc"]["peak"], 255)
+        self.assertIsNone(saved["status"]["meters"]["swr"])
+
+    def test_invalid_alc_is_never_zero(self):
+        self.start()
+        self.s.checks = iter(["alc"] * 3)
+        for bad in ("000a", "0256", "00"):
+            self.r.fields["alc"] = bad
+            self.s.poll_at = 0
+            with self.assertRaisesRegex(ValueError, "invalid meter BCD"):
+                self.s.tick()
+        self.assertIsNone(self.s.status()["meters"]["alc"])
+        self.s.stop("invalid meter")
+
     def test_player_normal(self):
         self.s.silent = False
         self.s.audio = Player()
@@ -413,6 +443,11 @@ class McpTests(unittest.TestCase):
                 power_code=63,
                 gain_permille=50,
             )
+        elif self._testMethodName == "test_sweep_mcp":
+            from test_sweep import sweep
+            from phone_run import start_on_hold
+
+            self.p = start_on_hold(sweep(), root)
         else:
             self.p = fixture()
         self.radio = Fake(self.p)
@@ -443,8 +478,27 @@ class McpTests(unittest.TestCase):
             self.p["frame_id"], self.p["purpose"], self.p["sha256"], self.p.get("dial_hz")
         )
 
+    def test_sweep_mcp(self):
+        self.s.mixer_check = lambda: None
+        self.s.audio = Player()
+        self.s.play_at = 0
+        self.assertIsNone(self.c.call("link_get_ptt_session")["attended"]["meters"]["alc"])
+        state = self.start()
+        self.radio.fields["alc"] = "0003"
+        status = self.c.monitor(state)
+        self.assertEqual(status["meters"]["alc"]["peak"], 3)
+        self.assertEqual(status["fault"], "sweep endpoint alc")
+        self.assertTrue(status["ptt_released"])
+        self.assertFalse(status["audio_complete"])
+        self.assertEqual(self.radio.writes, [True, False])
+
     def test_mcp_roundtrip(self):
+        self.radio.fields["alc"] = "0017"
         status = self.c.monitor(self.start())
+        for field in ("forward", "swr", "alc"):
+            self.assertGreater(status["meters"][field]["samples"], 0)
+        self.assertEqual(status["meters"]["alc"]["peak"], 17)
+        self.assertEqual(status["meters"], self.c.call("link_get_ptt_session")["attended"]["meters"])
         self.assertEqual(status["phase"], "closed")
         self.assertTrue(status["ptt_released"])
         self.assertFalse(status["rf_verified"])
@@ -532,7 +586,12 @@ class McpTests(unittest.TestCase):
         self.addCleanup(self.s.audio.abort)
         self.s.silent = False
         self.s.limit = 6.2
+        self.radio.fields["alc"] = "0017"
         status = self.c.monitor(self.start())
+        for field in ("forward", "swr", "alc"):
+            self.assertGreater(status["meters"][field]["samples"], 0)
+        self.assertEqual(status["meters"]["alc"]["peak"], 17)
+        self.assertEqual(status["meters"], self.c.call("link_get_ptt_session")["attended"]["meters"])
         self.assertEqual(status["phase"], "closed")
         self.assertTrue(status["audio_complete"])
         self.assertTrue(status["ptt_released"])

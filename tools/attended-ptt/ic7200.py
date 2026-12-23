@@ -32,6 +32,7 @@ READS = dict(
     usb_gain="1a0325",
     forward="1511",
     swr="1512",
+    alc="1513",
 )
 
 

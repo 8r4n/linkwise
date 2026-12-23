@@ -1,6 +1,7 @@
 """Local attended station policy, one-use records, and exclusive audio."""
 
 import array
+import contextlib
 import datetime
 import fcntl
 import hashlib
@@ -11,6 +12,7 @@ from pathlib import Path
 import re
 import select
 import stat
+import struct
 import subprocess
 import tempfile
 import time
@@ -25,6 +27,8 @@ MODEM = Path("/usr/local/libexec/linkwise-attended-modem")
 WAV = Path("/etc/linkwise/attended.wav")
 DIAL = 7098500
 CHECK = "reception-check"
+SWEEP = "dummy-sweep"
+STEPS = (50, 100, 200, 400)
 ON_DEMAND = "operator-start"
 CHECK_DIALS = (7096500, DIAL)
 
@@ -81,16 +85,26 @@ def validate(p):
     )
     require(isinstance(p, dict) and "purpose" in p, "profile fields")
     reception = p["purpose"] == CHECK
-    if reception:
+    sweep = p["purpose"] == SWEEP
+    if reception or sweep:
         strings = tuple(
             k for k in strings if k not in ("calibration", "analyzer_floor", "power_calibration")
         )
-        del limits["load_watts"], limits["meter_watts"]
+        del limits["meter_watts"]
+    if sweep:
+        limits["load_watts"] = (50, 100000)
+        limits["power_code"] = (0, 0)
+        limits["usb_gain"] = (239, 239)
+        limits["max_forward_code"] = (1, 83)
+        limits["max_swr_code"] = (1, 80)
+        limits["release_ms"] = (100, 500)
+    if reception:
+        del limits["load_watts"]
         limits["dial_hz"] = (min(CHECK_DIALS), max(CHECK_DIALS))
     if reception and p.get("power_code") == 63:
         # Explicit opt-in for a nominal percentage, never a watts conversion.
         limits["nominal_percent"] = (25, 25)
-    ready = reception and p.get("start") == ON_DEMAND
+    ready = (reception or sweep) and p.get("start") == ON_DEMAND
     if ready:
         strings += ("start",)
         del limits["from_s"], limits["until_s"]
@@ -100,9 +114,15 @@ def validate(p):
     for k, (low, high) in limits.items():
         require(type(p[k]) is int and low <= p[k] <= high, k)
     approved_dial(p["purpose"], p.get("dial_hz"))
-    require(p["purpose"] in ("dummy-silent", "dummy-frame", "field-frame", CHECK), "purpose")
+    require(p["purpose"] in ("dummy-silent", "dummy-frame", "field-frame", CHECK, SWEEP), "purpose")
+    if sweep:
+        require(p["gain_permille"] in STEPS, "unknown sweep step")
     require(
-        (p["purpose"] in ("dummy-silent", CHECK) and p["rehearsal"] == "none")
+        (sweep and (
+            p["rehearsal"] == "none" if p["gain_permille"] == STEPS[0]
+            else re.fullmatch("[0-9a-f]{32}", p["rehearsal"])
+        ))
+        or (p["purpose"] in ("dummy-silent", CHECK) and p["rehearsal"] == "none")
         or (
             p["purpose"] in ("dummy-frame", "field-frame")
             and re.fullmatch("[0-9a-f]{32}", p["rehearsal"])
@@ -132,7 +152,7 @@ def validate(p):
             and p["gain_permille"] <= 100,
             "reception limits",
         )
-    else:
+    elif not sweep:
         require(min(p["load_watts"], p["meter_watts"]) >= p["max_watts"], "rating")
     require(re.fullmatch("H[A-F0-9]{8}", p["frame_id"]), "frame ID")
     for k in ("device_sha256", "sha256"):
@@ -216,6 +236,32 @@ class Journal:
 
     def check_prior(self, profile):
         """Only a successful and reviewed preceding stage can qualify the next."""
+        if profile["purpose"] == SWEEP:
+            validate(profile)
+            prior = profile["rehearsal"]
+            if prior == "none":
+                return
+            review = json.loads((self.root / ("review-" + prior)).read_text())
+            old = review["profile"]
+            validate(old)
+            result = json.loads((self.root / ("result-" + prior)).read_text())["status"]
+            require(
+                self.completed(prior) and review["session"] == prior
+                and review["operator_panel_rx"] is True and review["operator_audio_stopped"] is True
+                and review["accepted"] is False and result["audio_complete"] is True
+                and result["purpose"] == old["purpose"] == SWEEP
+                and result["sha256"] == old["sha256"] and result["frame_id"] == old["frame_id"]
+                and profile["gain_permille"] == 2 * old["gain_permille"]
+                and all(old[k] == profile[k] for k in (
+                    "device_sha256", "power_code", "usb_gain", "load_watts", "max_watts",
+                    "max_forward_code", "max_swr_code", "release_ms", "lead_ms", "swr_hundredths"
+                ))
+                and all(result["meters"][k]["samples"] > 0 for k in ("alc", "forward", "swr"))
+                and result["meters"]["alc"]["peak"] == 0 and result["meters"]["forward"]["peak"] <= 1
+                and not (self.root / ("advanced-" + prior)).exists(),
+                "prior sweep stopped or already used",
+            )
+            return
         if profile["purpose"] == CHECK:
             validate(profile)
             return
@@ -257,6 +303,8 @@ class Journal:
     def consume(self, session, p):
         self.save(self.latch, dict(session=session, profile=p))
         self.save("spent-" + p["frame_id"], dict(session=session))
+        if p["purpose"] == SWEEP and p["rehearsal"] != "none":
+            self.save("advanced-" + p["rehearsal"], dict(session=session))
         self.save(
             "approval-" + hashlib.sha256(p["approval"].encode()).hexdigest(),
             dict(session=session),
@@ -376,7 +424,10 @@ def verify(radio, p, check=None):
         if check is not None:
             check()
         require(radio.read(field) == value, "wrong " + field)
-    if p["purpose"] == CHECK:
+    if p["purpose"] == SWEEP:
+        require(radio.read("tuner") == "00", "bypass tuner on dummy load")
+        require(all(radio.read(k) == "0000" for k in ("forward", "swr", "alc")), "idle meter")
+    elif p["purpose"] == CHECK:
         require(radio.read("tuner") == "01", "tuner not engaged")
         require(
             radio.read("forward") == radio.read("swr") == "0000",
@@ -391,3 +442,39 @@ def verify(radio, p, check=None):
         if str(e) != "rejected query 0f":
             raise
     require(not radio.asserted(), "lost RX")
+
+
+@contextlib.contextmanager
+def sweep_mixer(codec):
+    """Exclusive PCM2901 playback controls, 64-bit Linux sound/asound.h ABI."""
+    require(struct.calcsize("l") == 8 and re.fullmatch("card[0-9]+", codec.name), "ALSA ABI")
+    path = "/dev/snd/controlC" + codec.name[4:]
+    with open(path, "r+b", buffering=0) as control:
+        # Kernel locks are bound to this open file and released on close.
+        for num in (3, 4):
+            fcntl.ioctl(control, 0x40405514, struct.pack("I60x", num))  # ELEM_LOCK
+
+        def read(num, name):
+            value = bytearray(1224)
+            struct.pack_into("I", value, 0, num)
+            fcntl.ioctl(control, 0xC4C85512, value)  # ELEM_READ
+            require(value[16:60].split(b"\0")[0] == name, "wrong mixer element")
+            return struct.unpack_from("qq", value, 72)
+
+        def verify_gain(level):
+            require(read(3, b"PCM Playback Switch")[0] == 1, "muted codec")
+            require(read(4, b"PCM Playback Volume") == (level, level), "wrong mixer gain")
+
+        def set_gain(level):
+            value = bytearray(1224)
+            struct.pack_into("I", value, 0, 4)
+            struct.pack_into("qq", value, 72, level, level)
+            fcntl.ioctl(control, 0xC4C85513, value)  # ELEM_WRITE
+            verify_gain(level)
+
+        verify_gain(108)
+        try:
+            set_gain(118)
+            yield lambda: verify_gain(118)
+        finally:
+            set_gain(108)
