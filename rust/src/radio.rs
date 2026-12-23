@@ -18,7 +18,27 @@ use tokio::{
 };
 use uuid::Uuid;
 
+#[cfg(all(feature = "attended-ptt", target_os = "linux"))]
+pub mod attended;
 mod bench;
+
+/// Observations from one locally armed supervisor. RF is never inferred from CAT.
+#[derive(Debug, Serialize, Deserialize, schemars::JsonSchema)]
+pub struct AttendedStatus {
+    pub session_id: String,
+    pub phase: String,
+    pub state_revision: u64,
+    pub frame_id: String,
+    pub sha256: String,
+    pub purpose: String,
+    pub remaining_ms: u64,
+    pub heartbeat_nonce: Option<String>,
+    pub ptt_released: Option<bool>,
+    pub audio_complete: bool,
+    pub fault: Option<String>,
+    pub rf_verified: bool,
+}
+
 pub use bench::{BenchPermit, BenchStatus};
 
 const DEFAULT_RIGCTLD_ADDR: &str = "hamlib:4532";
@@ -61,22 +81,22 @@ pub enum ControlValue {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
-/// Requested PTT operation. Only the opt-in simulator can assert PTT.
+/// Requested PTT operation. Assertion requires a dedicated one-use route.
 pub enum PttAction {
-    /// Request transmit/key-up. Denied on physical devices.
+    /// Request transmit/key-up. Denied on raw rigctld.
     KeyUp,
     /// Request receive/key-down. Release is intended to remain available as a safety action.
     KeyDown,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
-/// PTT request metadata. Only the bench simulator consumes the IDs.
+/// PTT request metadata. Bound to one backend session.
 pub struct PttRequest {
     /// Requested transition.
     pub action: PttAction,
-    /// Required session handle for simulated key-up.
+    /// Required session handle for key-up.
     pub session_id: Option<String>,
-    /// One-use permit for the simulated bench.
+    /// One-use permit for the current session.
     pub transmit_permit_id: Option<String>,
 }
 
@@ -339,7 +359,20 @@ pub trait RadioControlPort: Send + Sync {
     async fn bench_status(&self) -> Option<BenchStatus> {
         None
     }
-    /// Allow only a locally installed simulation to reserve a burst.
+    fn attended(&self) -> bool {
+        false
+    }
+    async fn attended_status(&self) -> Result<Option<AttendedStatus>, RadioError> {
+        Ok(None)
+    }
+    async fn attended_heartbeat(
+        &self,
+        _session: &str,
+        _nonce: &str,
+    ) -> Result<AttendedStatus, RadioError> {
+        Err(RadioError::PolicyDenied("no attended session".into()))
+    }
+    /// Reserve a burst on a dedicated one-shot backend.
     async fn issue_bench_permit(
         &self,
         _session: &str,
@@ -349,7 +382,7 @@ pub trait RadioControlPort: Send + Sync {
             "no simulated bench session".into(),
         ))
     }
-    /// Request a PTT transition. Physical key-up remains denied.
+    /// Request a PTT transition. Raw CAT key-up remains denied.
     async fn request_ptt(&self, request: PttRequest) -> Result<PttObservation, RadioError>;
 }
 

@@ -1,0 +1,185 @@
+# Attended IC-7200 backend
+
+**Engineering build for one locally supervised attempt. Physical operation
+is unqualified.** No live station profile, calibration, permit or boot
+service ships here. The default build excludes the attended transport.
+The simulator and Hamlib paths still deny physical assertion. The UPS
+can restore power without operator input and is outside this release path.
+
+## What the operator controls
+
+A person at the station owns the antenna or load selection, independent
+manual power stop, meter and analyzer, authorization, band privileges,
+channel clearance, match, power and station identification. The BW500
+frame ID carries no station identification. Keep the operator at the
+controls for the entire session. Never change loads under RF.
+
+If the radio stays keyed, the display and analyzer disagree, or control
+is lost, use the independent local stop immediately. Treat the station
+as potentially transmitting until independently checked. Enter at the
+supervisor terminal requests software stop. Host, kernel, serial bus or
+supervisor loss can defeat software release. A host reboot and automatic
+UPS return cannot verify RF cessation.
+
+This experiment implements [issue 189](https://github.com/8r4n/linkwise/issues/189).
+It has a local arm before each attempt and differs from the autonomous
+[station safety design](../../docs/architecture/safety-security-reliability.md).
+Do not use it for autonomous operation or a scored path measurement.
+[Independent guard work](https://github.com/8r4n/linkwise/pull/188) is separate.
+
+## Build and test without hardware
+
+Use Linux, Rust 1.88 or later with Cargo, Python 3.8+ on a little-endian
+host, a C compiler and ALSA development headers and library. The Rust
+workspace must have its locked dependencies available. From the checkout
+root run the following with the default Cargo target directory.
+
+```sh
+cargo build --locked --manifest-path rust/Cargo.toml --features attended-ptt --bin linkwise
+cargo test --locked --manifest-path rust/Cargo.toml --features attended-ptt --lib radio::
+cargo test --locked --manifest-path rust/Cargo.toml --features attended-ptt --test olm_station
+cc -std=gnu11 -O2 -Wall -Wextra -Werror tools/attended-ptt/player.c -lasound -o /tmp/linkwise-attended-player
+ATTENDED_TEST_BINARY="$PWD/rust/target/debug/linkwise" \
+  python3 -B -m unittest discover -s tools/attended-ptt -v
+```
+
+If using `CARGO_TARGET_DIR`, point the test variable at that build's
+absolute debug binary path. The tests use temporary Unix sockets, an
+in-memory transceiver, a pseudoterminal and a player linked exclusively
+against [virtual PCM functions](virtual_pcm.c). The player test generates
+a fresh in-memory waveform with a fixture ID, scales and decodes it,
+then exercises the playback protocol in real time. Without the binary
+the Rust integration tests are skipped. Fault cases deliberately print
+the local power-stop warning. No test opens a physical audio or CAT device.
+Never deploy the virtual player.
+
+## Read-only station inspection
+
+With the transceiver already in receive and other serial owners stopped,
+run `python3 -B tools/attended-ptt/ic7200.py` as the station account.
+Requires dialout access, a single matching IC-7200 serial device, CI-V
+address 76 hex at 19,200 baud, and the paired USB codec on the same hub.
+The first JSON line contains a private device fingerprint and ALSA card.
+The second contains raw hexadecimal replies or errors. This operation
+opens the port exclusively, clears DTR/RTS and sends queries only. It
+cannot prove a TX-to-RX transition.
+
+The [IC-7200 command table](https://icomuk.co.uk/files/icom/PDF/productManual/IC-7200%20instruction%20manual.pdf#page=94)
+describes the controls. Commissioning requires 7.098500 MHz USB, filter 2,
+DATA off, dial lock on, USB modulation for both DATA settings, compressor,
+VOX and automatic tuning off, tuner idle, exact approved USB gain and
+power codes. Verify active VFO, split off and RIT off at the panel.
+The tested unit explicitly rejects split query 0F. Only that specific
+negative reply permits the panel check to supply split state. An active
+split indication, timeout, malformed reply or other mismatch blocks keying.
+No frequency, mode, tuner, power or modulation setting is changed here.
+
+## Local installation boundary
+
+Use a protected station account with exclusive device access and no
+untrusted shell or concurrent audio clients. Keep other processes,
+including the receiving browser, off the CODEC playback device. The
+supervisor owns CI-V and its child reserves the hardware PCM directly.
+A local process with the same privileges could manipulate evidence or
+devices outside this design. MCP is not an operating-system sandbox.
+
+For a reviewed installation the following are the fixed paths.
+
+| Path | Role |
+| --- | --- |
+| `/usr/local/libexec/linkwise-attended-modem` | Reviewed Rust binary with the attended feature, also used for offline decode |
+| `/usr/local/libexec/linkwise-attended-player` | Production ALSA build of player.c |
+| `/etc/linkwise/attended.json` | Selected short-lived profile |
+| `/etc/linkwise/attended.wav` | Exact private mono PCM16 reference |
+| `/var/lib/linkwise/attended` | Persistent private directory, station account only, mode 0700 |
+
+Keep the Python tools together in a trusted installation. The binaries,
+profile, WAV and their ancestors must be root-owned without group or
+other write access or symlinks. The supervisor accepts one local socket
+client from the same UID running the installed modem executable.
+Protect the state directory across reboots. Do not delete lockouts.
+Only the station authority supplies reviewed measurements and approvals.
+
+## Profile and acceptance
+
+[station.py](station.py) checks exactly these JSON fields. There are no
+operational defaults. Numeric fields are integers. Strings are nonempty
+identifiers using letters, digits and `._/+:-`. Keep all evidence private.
+
+| Fields | Meaning |
+| --- | --- |
+| `approval`, `calibration`, `power_calibration`, `analyzer_floor` | Unique local approval ID, meter and CAT mapping references, analyzer threshold with units or record ID |
+| `device_sha256`, `frame_id`, `sha256` | Private inspected device digest, H followed by eight uppercase hex digits, lowercase SHA-256 of WAV |
+| `purpose`, `rehearsal` | Stage and previous approved session as below |
+| `from_s`, `until_s` | UTC epoch seconds defining one 10–60 second window |
+| `max_watts`, `swr_hundredths` | At most 25 W and 300 (3.00 to 1). Use lower equipment and operator limits where applicable |
+| `load_watts`, `meter_watts` | Verified ratings sufficient at the chosen duty cycle |
+| `power_code`, `usb_gain` | Calibrated required radio codes, decimal 1–255, compared as packed BCD |
+| `max_forward_code`, `max_swr_code` | Calibrated stop thresholds, decimal 1–254. A value above either trips release |
+| `gain_permille` | Verified linear sample multiplier in thousandths, 1–1000 |
+| `lead_ms`, `release_ms` | Measured lead and agreed command-to-RX readback limit, accepted ranges 10–300 and 100–800 ms |
+
+The watt and SWR limits constrain the profile and the operator's review.
+The live software compares raw meter codes. It cannot convert them to
+physical units or check the correctness of the calibration. Polling can
+miss peaks. Require a live wattmeter, reflected power observation and
+independent manual stop. Never infer watts from a percentage setting.
+
+The WAV must be a single level-1 BW500 DATA frame with control 153 and
+the nine ASCII ID bytes, 258,048 mono samples at 48 kHz. Verify the
+source hash and exact scaled decode before opening the player. Use a
+new file, frame ID and approval for each attempt. Even the silent trial
+checks the reference and holds the audio device exclusively.
+
+1. For `dummy-silent`, set `rehearsal` to `none`. On a properly rated
+   conducted setup with the amplifier bypassed, independently check
+   silence while keyed and the subsequent transition to receive.
+2. For `dummy-frame`, cite the accepted silent session's 32-hex ID.
+   Record forward and reflected power, analyzer response, actual timing,
+   PTT and return to quiet. Follow the [bench worksheet](../ic7200-qualification/bench.md).
+3. For `field-frame`, cite the accepted conducted frame session. The
+   supervisor requires matching device, limits, calibration and audio
+   settings across stages. Obtain fresh field clearance separately.
+   Confirm match, safe antenna area, station ID plan and live receiver
+   recording. A missed slot expires. No automatic retry or rescheduling.
+
+## Operation and recovery
+
+These are attended actions, outside the build and offline tests.
+`supervisor.py serve` on a local terminal checks the profile and radio,
+displays the selected profile and requires a typed arm phrase with
+the exact purpose and frame ID. The window must already be open with
+more than eight seconds left. The supervisor creates `operator.sock`.
+Start `client.py` from another local terminal with `--one-burst FRAME_ID`,
+`--purpose PURPOSE` and `--sha256 WAV_DIGEST` matching the approval.
+**This can transmit RF.** The client launches the installed MCP binary.
+There is no unattended loop, direct CAT command argument or power cycle.
+
+The [MCP contract](../../rust/docs/mcp-usage.md#attended-ic-7200) separates
+initial assertion from final release. Before issuing the five-second
+one-use permit, the supervisor persists a lockout and spent IDs. It
+checks the radio again before keying. The provisional software budgets
+are 300 ms for silent PTT and 6.2 s for a frame, including a 100 ms
+allowance for a pending CI-V transaction before initiating release.
+These values need bench validation. Neither scheduling nor I/O latency
+is guaranteed. Heartbeats cannot extend the deadline. Loss of MCP,
+missing heartbeat, configuration drift, meter trip or audio failure
+requests immediate abort. Only a successful release command and three
+fresh RX replies inside the approved interval establish CI-V release.
+
+After each attempt inspect the panel, wattmeter, analyzer and playback
+state locally. If uncertain, remove power using the independent stop.
+Review the lockout and result files. `supervisor.py recover` is a local
+release-only action. It requests RX again, checks three replies, asks for
+a local review, checks RX once more and records the review before clearing
+the latch. Only a clean, operator-accepted result can support the next
+stage. Enter measured readings when prompted. A fault review never
+qualifies the next stage. An incomplete record may require manual incident
+review. No automatic rearm occurs.
+
+Results include monotonic event timestamps, raw readings, release state,
+audio completion and faults. The machine verdict `rf_verified` remains
+false. Operator observations cannot establish a timed RF trace. Keep
+[#49](https://github.com/8r4n/linkwise/issues/49), [#59](https://github.com/8r4n/linkwise/issues/59)
+and the separate [receiver timing issue](https://github.com/8r4n/linkwise/issues/180)
+open for those measurements.
