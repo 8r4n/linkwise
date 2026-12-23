@@ -113,3 +113,37 @@ The operator confirmed panel RX, audio stopped and analyzer quiet.
 The software recorded the attempt as unaccepted and cleared the lockout
 after fresh RX readbacks. The spent approval and frame ID remain
 unusable. A later readback at 22:19:15 UTC confirmed PTT off.
+
+### NVIS preflight at 22:23 UTC
+
+The installed modules matched their recorded checksums. Julian
+reported RX at 7.098500 MHz USB, filter 2, with dial lock on, minimum
+power code 0000 and closed audio playback. All 25 receive-only samples
+between 22:23:34 and 22:23:37 UTC showed forward and SWR codes 0000.
+This establishes the idle readings only. The earlier keyed reading
+remains unresolved. The previous review was recorded as unaccepted.
+
+At 22:23:12 UTC the UCSD status page showed an active receiver with
+the antenna connected and all four channels occupied and marked
+preemptible. No receiver channel was claimed. A fresh reference was
+generated and checked by a file-only decode. No RF was involved in
+that decode.
+
+### RigExpert AA-600 suitability
+
+The operator's photo identifies an AA-600. At 22:25 UTC the station
+USB inventory showed no identifiable RigExpert device. No analyzer
+measurement, repeat keying or on-air test took place during preflight.
+
+For an isolated check, power down the transmitter and physically
+disconnect the dummy-load coax from it. With only the coax and load
+on the analyzer, check for roughly 50 ohms resistance, near-zero
+reactance and SWR close to 1 at 7.100 MHz, the planned signal center.
+Connect the isolated cable before USB. Keep the analyzer out of the
+transmit path. The [manufacturer's manual, pages 5–6 and 28](https://rigexpert.com/wp-content/uploads/2023/06/aa-600-1000-1400-manual-1.pdf#page=6)
+describes the internal test source, external RF and DC restrictions
+and computer connection. USB operation on this Jetson remains untested.
+
+An impedance check cannot establish live forward watts, RF cessation
+or the cause of the keyed meter reading. [Issue #203](https://github.com/8r4n/linkwise/issues/203)
+remains open.
