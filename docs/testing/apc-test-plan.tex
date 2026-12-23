@@ -1,0 +1,358 @@
+% !TeX program = lualatex
+% Build twice with LuaLaTeX and a current TeX Live installation.
+% Standalone source. All drawings, survey statistics and model data are embedded.
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=1in,headheight=27pt,headsep=21pt,footskip=36pt]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{fontspec}
+\usepackage[protrusion=true,expansion=true]{microtype}
+\usepackage{xcolor,booktabs,tabularx,longtable,fancyhdr,tikz,lastpage,colortbl}
+\usepackage{enumitem,mdframed}
+\usetikzlibrary{arrows.meta}
+\definecolor{paper}{HTML}{F6EBD6}
+\definecolor{ink}{HTML}{25231F}
+\definecolor{umber}{HTML}{755635}
+\definecolor{hair}{HTML}{AC916B}
+\definecolor{wash}{HTML}{ECDBBE}
+\definecolor{field}{HTML}{FFF8E9}
+\usepackage[colorlinks=true,allcolors=ink,bookmarksopen=true]{hyperref}
+\hypersetup{pdftitle={Linkwise | APC BE550G bench test plan},
+  pdfauthor={Linkwise},pdfsubject={USB monitoring and controlled power loss}}
+\pagecolor{paper}
+\color{ink}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0pt}
+\setlength{\emergencystretch}{12pt}
+\linespread{1.085}
+\widowpenalty=10000 \clubpenalty=10000
+\raggedbottom
+\pagestyle{fancy}
+\fancyhf{}
+\newcommand{\topic}{Test scope}
+\lhead{\small\textsc{Linkwise}\enspace / \enspace LW–UPS–01}
+\rhead{\small\textsc{APC BE550G}\enspace · \enspace\topic}
+\lfoot{\small Linkwise\quad UPS test plan\quad Version 1.1}
+\rfoot{\small 22 December 2026\qquad\textbf{\thepage}\,/\,\pageref*{LastPage}}
+\renewcommand{\headrulewidth}{0.72pt}
+\renewcommand{\footrulewidth}{0.45pt}
+\let\oldheadrule\headrule
+\let\oldfootrule\footrule
+\renewcommand{\headrule}{{\color{hair}\oldheadrule}}
+\renewcommand{\footrule}{{\color{hair}\oldfootrule}}
+\renewcommand{\arraystretch}{1.25}
+\newcommand{\tagline}[1]{{\sffamily\bfseries\fontsize{9}{11}\selectfont\color{umber}\textls[105]{\MakeUppercase{#1}}}}
+\newcommand{\side}[2]{\par\addvspace{8pt}{\small\textcolor{umber}{\textbf{#1}}\enspace #2\par}\addvspace{8pt}}
+\newcommand{\tbl}{\par\addvspace{7pt}\small\setlength{\tabcolsep}{4pt}}
+\newcommand{\captionline}[1]{\par\addvspace{5pt}{\small\itshape #1\par}\addvspace{8pt}}
+\newenvironment{notice}{\begin{mdframed}[topline=false,rightline=false,bottomline=false,
+  linewidth=1pt,linecolor=hair,backgroundcolor=wash,innerleftmargin=12pt,
+  innerrightmargin=12pt,innertopmargin=11pt,innerbottommargin=11pt,
+  skipabove=12pt,skipbelow=9pt,nobreak=true]}{\end{mdframed}}
+\makeatletter
+\renewcommand{\section}{\@startsection{section}{1}{0pt}{-6pt}{9pt}%
+  {\normalfont\bfseries\fontsize{13.5}{16}\selectfont\color{umber}}}
+\renewcommand{\subsection}{\@startsection{subsection}{2}{0pt}{-17pt}{6pt}%
+  {\normalfont\bfseries\fontsize{13}{16}\selectfont\color{umber}}}
+\makeatother
+\newcommand{\leaf}[2]{\clearpage\renewcommand{\topic}{#1}%
+  \tagline{#1}\par
+  \section{#2}\label{leaf:\thesection}}
+\newcommand{\go}[2]{\hyperref[leaf:#1]{#2}}
+\newcommand{\navrow}[3]{\go{#1}{\textbf{#2}} & #3 & \pageref{leaf:#1}\\}
+\newcommand{\markcheck}[1]{\CheckBox[name=#1,width=13pt,height=13pt,
+  borderwidth=.7,bordercolor={.675 .569 .420},backgroundcolor={1 .973 .914},
+  color={.145 .137 .122},charsize=10pt,print]{}}
+\newenvironment{checks}{\begin{itemize}[leftmargin=25pt,itemsep=10pt,topsep=6pt,parsep=0pt]}{\end{itemize}}
+\newcommand{\checkline}[1]{\item[\markcheck{#1}]}
+\newcommand{\answer}[2]{\TextField[name=#1,width=#2,height=17pt,charsize=9pt,
+  borderwidth=.5,bordercolor={.675 .569 .420},backgroundcolor={1 .973 .914},
+  color={.145 .137 .122},print]{}}
+\begin{document}
+\arrayrulecolor{hair}
+\color{ink}
+\newcommand{\linefield}[2]{\par\addvspace{4pt}\noindent\makebox[59mm][l]{\small #2}\answer{#1}{96mm}\par}
+\newcommand{\refissue}[1]{\href{https://github.com/8r4n/linkwise/issues/#1}{issue #1}}
+\begin{Form}
+\tagline{Julian station\quad / \quad Bench qualification}\par\vspace{12pt}
+{\fontsize{27}{32}\selectfont\bfseries\color{umber}UPS cutoff test plan\par}
+\vspace{5pt}
+{\large APC BE550G\enspace ·\enspace Jetson AGX Xavier\enspace ·\enspace Icom IC-7200\par}
+\section{Can the operator reliably remove bench power?}\label{leaf:1}
+Evaluate one operator request to turn off the entire battery-backed
+outlet group. Measure the physical response, watch for an unexpected
+restart and keep the transmitter inhibited throughout.
+\begin{notice}
+\textbf{Hold all switching.}\quad Network UPS Tools (NUT) listed
+\texttt{load.off} during live inspection. Later USB readings showed
+no battery despite 100\% charge. Battery replacement is pending.
+See the \go{6}{verification record} before beginning any physical trial.
+\end{notice}
+\tagline{First physical test\quad / \quad lamp only}\par\vspace{6pt}
+\begin{tikzpicture}[x=1mm,y=-1mm,
+ b/.style={draw=hair,fill=field,rounded corners=1.1mm,minimum width=44mm,
+ minimum height=16mm,align=center,font=\sffamily\small,line width=.65pt},
+ pathline/.style={draw=ink,line width=.8pt,-{Stealth[length=2mm]}},
+ test/.style={pathline,draw=umber,dashed},
+ note/.style={font=\sffamily\footnotesize,text=umber}]
+\node[b] (j) at (22.5,10) {\textbf{Jetson}\\Separate power};
+\node[b,fill=wash,draw=umber] (u) at (79,10) {\textbf{BE550G}\\Backup outlets};
+\node[b] (l) at (135.5,10) {\textbf{Test lamp}\\Only load};
+\draw[pathline] (u.west) -- node[above,note]{USB} (j.east);
+\draw[test] (42,18) -- (42,26) -| (76,18);
+\node[note,below] at (59,26){Off request};
+\draw[test] (u.east) -- node[above,note]{AC} (l.west);
+\node[b,minimum height=11mm,minimum width=60mm] (cam) at (126,32) {Independent recording};
+\draw[pathline] (l.south) -- (135.5,26.5);
+\end{tikzpicture}
+\captionline{Solid arrows show status and observation. Dashed arrows show the
+proposed test paths. Leave the radio supply disconnected for lamp tests.}
+{\tbl
+\begin{tabularx}{\linewidth}{@{}lXr@{}}
+\toprule
+Open section & Decision & Page\\\midrule
+\navrow{2}{Preflight}{Can the utility identify and inspect the dedicated UPS?}
+\navrow{3}{Lamp trials}{Does the lamp go dark and stay dark in both modes?}
+\navrow{4}{Supply and recovery}{Can the radio lose power and stay inhibited?}
+\navrow{5}{Trial record}{Record one attempt and the independent evidence.}
+\navrow{6}{UPS verification}{Review command support and battery status.}
+\bottomrule
+\end{tabularx}\par}
+\side{Already observed}{At 22:12 UTC the APC reported full charge and no warning
+through UPower. All 11 offline utility tests passed. In 21 previous simulated
+freezes, software sent a simulated cutoff request only after restart.}
+\side{What counts}{Time the entire path from operator action to lamp extinction.
+At the supply stage, record when AC disappears and when DC falls below
+the agreed threshold. A software reply alone cannot pass either stage.}
+\side{Scope}{The manual utility and the MCP simulator are separate.
+A frozen Jetson cannot send a USB request. Keep the local power stop available.
+This plan authorizes no outage, reboot, RF or automatic control.}
+
+\leaf{Preflight}{Prove identity and command availability}
+Use the \href{https://github.com/8r4n/linkwise/blob/e4539e35c226e82b116679dc84e9a86c6eb98757/tools/bench-power/README.md}{bench utility guide}
+with Linux, Python 3.8 or later, usbutils and a local checkout of
+\href{https://github.com/8r4n/linkwise/pull/192}{PR 192}. Run these checks from
+the repository root. They do not switch outlets.
+\subsection{Repeat the baseline}
+\begin{verbatim}
+lsusb -d 051d:0002
+upower -e
+python3 -m unittest discover -s tools/bench-power -v
+python3 tools/bench-power/apc_cutoff.py inspect
+\end{verbatim}
+Use \texttt{upower -i} with the UPS object from the list. Compare the
+physical label, cable, model and USB serial locally. One APC must be
+present. Keep the serial and credentials out of shared records.
+\side{22 December}{At 22:16 UTC inspection exited 2 because no NUT
+server was listening. At 22:24:59 UTC the temporary service passed
+inspection and was then stopped. See \go{6}{the results and battery hold}.}
+\subsection{Prepare the service during approved maintenance}
+\begin{checks}
+\checkline{isolate} Map every outlet. Remove all loads for service setup.
+Keep the Jetson, network and recorder on separate power. Confirm
+that interrupting the group cannot affect another user.
+\checkline{owner} Record the original service state. Review UPower and any
+existing UPS manager for USB ownership or host shutdown actions.
+Resolve conflicts before installing the NUT server and client or starting the driver.
+\checkline{local} Follow the guide for a single \texttt{bench} alias, exact serial,
+\href{https://networkupstools.org/docs/man/usbhid-ups.html}{\texttt{usbhid-ups}}
+and loopback-only access. Exclude automatic host shutdown, forced
+shutdown and power restoration hooks. Leave command credentials out of inspection.
+\end{checks}
+\begin{verbatim}
+ss -ltn 'sport = :3493'
+upsc bench@127.0.0.1 ups.model
+upsc bench@127.0.0.1 ups.status
+upscmd -l bench@127.0.0.1
+python3 tools/bench-power/apc_cutoff.py inspect
+\end{verbatim}
+\begin{notice}
+\textbf{Proceed only if all checks agree.}\quad Require a fresh, healthy
+status, the intended input mode, matching identity, the exact
+\texttt{load.off} command and exit 0 with \texttt{inspect\_only}.
+A delayed command alone fails. Hold on a mismatch or stale data.
+\end{notice}
+
+\side{Loss of USB}{With all outlets empty and no command pending, disconnect
+only the data cable during the approved window. Expect inspection to exit 2
+with no command sent. Reconnect, allow fresh data and repeat inspection.
+Stop if the identity changes or data do not recover.}
+
+\leaf{Lamp trials}{Measure the cutoff and check for restart}
+\begin{notice}
+\textbf{Resolve the \go{6}{battery hold} first.} A request can switch the whole backup group.\quad Obtain explicit
+maintenance clearance for each attempt or a defined series. Use only a
+small compatible lamp. Keep the radio supply disconnected. The operator
+must be present, able to stop locally and able to see the load.
+\end{notice}
+\subsection{Define acceptance before switching}
+Set the maximum allowed time from operator launch to darkness and a
+separate limit for DC decay on the \go{5}{trial record}. Hold if the applicable limit is missing. Record the observation window and the test
+method. Use an independent camera or logger that captures both the
+launch marker and the load. Bound timing error, including frame interval,
+marker lag and any clock offset. A lamp records visible extinction only.
+\side{Proposed sample}{Run three independent trials on utility power (OL)
+and three on battery (OB). Begin with one OL trial and review it before
+continuing. Use a manufacturer-approved transfer method that preserves
+protective earth. Defer OB if no suitable facility is available.}
+\subsection{Execute one authorized trial}
+\begin{enumerate}[leftmargin=20pt,itemsep=6pt]
+\item Check the lamp is lit on the intended backup outlet, the battery is
+ready and no alarm is present. Verify the input mode and repeat
+\texttt{inspect}. Use the private 0600 profile and an account restricted
+to \texttt{load.off} as described in the \go{2}{guide}.
+\item Start the independent record. Mark launch and use the guide's
+confirmed whole-bank request once. Record output, exit code, elapsed
+time to reply and time to darkness separately. Observe the lamp directly.
+\item With the lamp still connected, monitor for spontaneous return.
+After an OB cut, restore utility input under the approved procedure.
+Check USB reconnection and NUT service restart separately while off.
+Reserve any Jetson reboot for a separate maintenance window.
+\item Observe for at least five minutes after each change and beyond
+any documented restart delay. Log the actual window. An unknown
+restart policy leaves qualification open. Restore manually only under
+operator control after review. Repeat preflight before the next trial.
+\end{enumerate}
+\side{Fail and stop}{If the lamp stays lit past the limit, relights, the
+command result is uncertain or evidence is lost, stop the series.
+Use the local stop as needed. Treat outlets as energized. Preserve
+the record and investigate before any further command. Never retry blindly.}
+\side{Pass}{All six trials must go dark within the limit including uncertainty,
+with one accepted request each and no unintended restart. Report every
+result and the worst observed time. Six trials screen for faults only.}
+
+\leaf{Supply and recovery}{Separate power loss from RF release}
+\subsection{Interpret the utility response}
+{\tbl
+\begin{tabularx}{\linewidth}{@{}llX@{}}
+\toprule
+Exit & Outcome & Disposition\\\midrule
+0 & \texttt{inspect\_only} & Read-only preflight. No switching.\\
+0 & \texttt{off\_request\_accepted} & Check independent load evidence.\\
+2 & \texttt{no\_command\_sent} & Hold and correct preflight.\\
+3 & \texttt{outcome\_unknown} & Assume energized. Check locally.\\
+\bottomrule
+\end{tabularx}\par}
+\side{Evidence}{Missing output also means unknown. The
+\href{https://networkupstools.org/docs/man/upscmd.html}{NUT acknowledgment}
+alone cannot prove load loss. The tool always reports
+\texttt{power\_verified} as false. Keep the original result.}
+\subsection{Test the supply with transmission inhibited}
+\begin{checks}
+\checkline{lamp} Complete \go{3}{lamp trials} and resolve all exceptions.
+Obtain separate approval for the supply test. Check the
+\href{https://www.se.com/us/en/product/BE550G/apc-backups-es-550va-120v-8-nema-outlets-4-surge/}{UPS model}
+and \href{https://media.distributordatasolutions.com/xml_apc/2024q1/documents/2643b1dec6d88b07c8b2515bcfae8ec36a04682e.pdf}{550 VA and 330 W limits}.
+Verify supply input current, watts, VA, inrush and battery waveform
+compatibility at the intended load. Hold on missing specifications.
+\checkline{inhibit} Replace the lamp with the supply as the sole load.
+Eliminate alternate DC feeds. Physically inhibit transmit, disable
+keying and audio drives, and verify the station is in receive. Keep
+all enclosures closed. Use rated external instruments.
+\checkline{dc} Begin with a suitable DC test load. After review, repeat
+with the inhibited IC-7200. For each approved input mode, record
+launch, loss at the AC outlet, the DC rail crossing and remaining
+below a predefined threshold, and radio shutdown on a common timeline.
+\checkline{return} Compare launch-to-DC time plus uncertainty with the
+agreed limit. Require observed radio shutdown and no unintended
+return. Isolate the supply before deliberate restoration. Recheck
+inhibit and restore the approved service configuration.
+\end{checks}
+\subsection{Keep watchdog recovery separate}
+Offline, replay the \href{https://github.com/8r4n/linkwise/pull/195}{simulator}
+with stuck PTT, missing readback, lost acknowledgment, accepted but
+still powered, unavailable USB and frozen host. Require no duplicate
+dispatch, a latched fault and no new permit. A frozen process sends
+nothing until recovery. Keep the 120\,s watchdog configuration unchanged.
+\side{Decision}{Consider only an attended secondary cutoff under \refissue{191}.
+Host reset tests belong to \refissue{189}. Physical RF release requires
+independent evidence under \refissue{49}. Keep automated keying disabled.}
+
+\leaf{Trial record}{Record one attempt per copy}
+Use a fresh copy for each setup, mode and repetition. Retain original
+logs and synchronized evidence privately. Record elapsed times in
+milliseconds from the same launch marker. Write N/A for unused entries.
+\linefield{run}{Run ID and UTC start}
+\linefield{operator}{Operator and approval scope}
+\linefield{version}{Utility, driver and firmware}
+\linefield{load}{Load, outlet and OL or OB}
+\linefield{ratings}{Measured W, VA and inrush}
+\linefield{limit}{Lamp limit / DC limit (ms)}
+\linefield{threshold}{DC threshold and hold time}
+\linefield{window}{Restart watch and rationale}
+\linefield{instrument}{Instrument and uncertainty}
+\linefield{ready}{Inspection result and status}
+\subsection{Time and outcome}
+\linefield{request}{Request count, exit and result}
+\linefield{reply}{Reply time / dark time (ms)}
+\linefield{power}{AC loss / DC crossing (ms)}
+\linefield{rig}{Radio off / last DC reading}
+\linefield{worst}{Elapsed + uncertainty (ms)}
+\linefield{mains}{Utility restored and observed}
+\linefield{usb}{USB / service / host restart}
+\linefield{trace}{Evidence IDs and exceptions}
+\linefield{manual}{Manual actions and final state}
+\linefield{review}{Pass, fail or hold / reviewer}
+\begin{notice}
+\textbf{Close the run.}\quad Confirm the final state locally. Record any
+unexpected return, missed deadline or ambiguous result as a stop.
+Preserve failed runs. Review all records together before moving from
+the \go{3}{lamp} to the \go{4}{supply}. This form cannot operate equipment.
+\end{notice}
+\side{Return to the plan}{\go{1}{Test scope}\quad ·\quad
+\go{2}{Preflight}\quad ·\quad \go{3}{Lamp trials}\quad ·\quad
+\go{4}{Supply and recovery}}
+\leaf{UPS verification}{APC BE550G command and battery checks}
+\begin{notice}
+\textbf{Battery replacement pending.}\quad The station verified that
+Network UPS Tools (NUT) lists \texttt{load.off}. No outlet or self-test
+command was sent. Keep utility power connected and defer physical
+trials until the battery status is resolved.
+\end{notice}
+\tagline{Live inspection\quad / \quad 22 December 2026 at 22:24:59 UTC}
+{\tbl
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}ll@{}}
+\toprule
+Check & Observed result\\\midrule
+Device & APC Back-UPS ES 550G, USB \texttt{051d:0002}\\
+Driver & NUT 2.7.4, \texttt{usbhid-ups}, alias \texttt{bench}\\
+Input & Utility online (OL), 123.0\,V\\
+Reported charge and load & 100\% charge, 0\% load\\
+Command list & \texttt{load.off} and \texttt{load.off.delay}\\
+Linkwise inspection & Exit 0, \texttt{inspect\_only}, \texttt{power\_verified} false\\
+\bottomrule
+\end{tabular*}\par}
+\side{Scope}{The temporary NUT server listened only on the Jetson's
+loopback interface and had no command accounts. Both services stopped
+after inspection. The original USB permissions and Linux HID driver
+were restored. Physical cutoff, restart behavior and RF release remain
+unverified.}
+\subsection{Why the battery reading remains unresolved}
+{\tbl
+\begin{tabularx}{\linewidth}{@{}llX@{}}
+\toprule
+UTC & Source & Observation\\\midrule
+22:24:59 & NUT & Both USB status reports indicated utility power and battery present.\\
+22:25:30 & UPower & Battery absent despite a 100\% charge reading.\\
+22:25:55–59 & UPower restart & Battery present briefly, then absent on refresh.\\
+22:26:44 and 22:26:55 & Direct USB & Both reports (\texttt{0x16}, \texttt{0x7a}) indicated utility power present and battery absent on both reads.\\
+\bottomrule
+\end{tabularx}\par}
+\side{Interpretation}{The readings conflict. The charge display cannot
+establish backup availability. The cause is still unknown.
+See the \href{https://github.com/8r4n/linkwise/blob/85b999394b1adf9f4879383569ccaf78b88e3dff/lab-notes/2026-12-22-ups-test-plan.md}{inspection log}
+and \href{https://github.com/8r4n/linkwise/issues/198}{issue 198}.}
+\subsection{Before any physical cutoff trial}
+The operator reported an order on 22 December. Confirm the part
+on arrival against Schneider Electric's
+\href{https://www.se.com/us/en/product/BE550G/apc-backups-es-550va-120v-8-nema-outlets-4-surge/}{APCRBC110 specification for the BE550G}.
+Installation and post-replacement checks are pending.
+\side{Next check}{After installation and charging, repeat the read-only
+inspection. Confirm stable battery presence across the USB handover
+and check the front panel for alarms. Record the results before
+seeking approval for an isolated lamp trial. Keep the radio supply
+disconnected during that trial.}
+
+\clearpage
+\end{Form}
+\end{document}

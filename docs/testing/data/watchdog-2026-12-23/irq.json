@@ -1,0 +1,29 @@
+{
+  "start_utc": "2026-12-23T20:52:51.697291+00:00",
+  "driver": "tegra_wdt_t18x",
+  "device_tree_timeout_s": 120,
+  "expiry_count": 5,
+  "poll_target_ms": 100,
+  "initial_count": 25587,
+  "reset_tested": false,
+  "elapsed_s": 120.0664,
+  "max_poll_gap_ms": 105.27,
+  "changes": [
+    {
+      "elapsed_s": 0.7105,
+      "increment": 1
+    },
+    {
+      "elapsed_s": 30.6835,
+      "increment": 1
+    },
+    {
+      "elapsed_s": 60.6969,
+      "increment": 1
+    },
+    {
+      "elapsed_s": 90.7127,
+      "increment": 1
+    }
+  ]
+}

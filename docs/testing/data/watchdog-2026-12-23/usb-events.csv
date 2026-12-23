@@ -1,0 +1,10 @@
+kernel_utc,ms_from_launch_marker,device,event
+2026-12-23T21:08:32.082852Z,712.852,hub,USB disconnect
+2026-12-23T21:08:32.084679Z,714.679,audio codec,USB disconnect
+2026-12-23T21:08:32.146694Z,776.694,serial bridge,USB disconnect
+2026-12-23T21:08:37.150702Z,5780.702,hub,new full-speed USB device
+2026-12-23T21:08:37.298760Z,5928.76,hub,New USB device found
+2026-12-23T21:08:37.594682Z,6224.682,audio codec,new full-speed USB device
+2026-12-23T21:08:37.702720Z,6332.72,audio codec,New USB device found
+2026-12-23T21:08:37.878686Z,6508.686,serial bridge,new full-speed USB device
+2026-12-23T21:08:37.978888Z,6608.888,serial bridge,New USB device found
