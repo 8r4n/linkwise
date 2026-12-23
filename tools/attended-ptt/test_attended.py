@@ -136,12 +136,29 @@ class SessionTests(unittest.TestCase):
         validate(nxt)
         with self.assertRaises(FileNotFoundError):
             self.j.check_prior(nxt)
-        self.j.recover(self.s.sid, dict(session=self.s.sid, operator_rf_quiet=True, accepted=True))
+        from supervisor import local_review
+
+        self.s.finish()
+        answers = ["REVIEW " + self.s.sid, "ACCEPT", "0", "0", "0"]
+        with patch("builtins.input", side_effect=answers):
+            local_review(self.j, self.r, self.p["device_sha256"])
         self.j.check_prior(nxt)
         with self.assertRaises(ValueError):
             self.j.check_prior(dict(nxt, power_code=25))
         with self.assertRaises(ValueError):
             self.j.check_prior(dict(nxt, purpose="field-frame"))
+
+    def test_repeat_release_failure_disqualifies_earlier_success(self):
+        self.start()
+        self.s.deadline = time.monotonic() + 0.05
+        self.s.tick()
+        self.assertTrue(self.s.released)
+        self.assertFalse(self.j.completed(self.s.sid))
+        self.r.stuck = True
+        self.s.command({"op": "stop"})
+        self.s.finish()
+        self.assertFalse(self.j.completed(self.s.sid))
+        self.assertTrue(self.j.latch.exists())
 
     def test_pending_stop_preempts_key(self):
         key = self.reserve()
@@ -245,7 +262,14 @@ class SessionTests(unittest.TestCase):
         self.assertEqual(self.s.fault, "heartbeat lost")
 
     def test_lost_ack_disconnect_and_meter_trips(self):
-        for mode in ("lost_ack", "disconnect", "forward", "swr", "changed"):
+        for mode in (
+            "lost_ack",
+            "disconnect",
+            "forward",
+            "swr",
+            "changed",
+            "silent_power",
+        ):
             with self.subTest(mode=mode), tempfile.TemporaryDirectory() as d:
                 j = Journal(Path(d))
                 self.addCleanup(j.owner.close)
@@ -255,6 +279,9 @@ class SessionTests(unittest.TestCase):
                 if mode in ("forward", "swr"):
                     radio.fields[mode] = "0099"
                     s.checks = iter([mode])
+                if mode == "silent_power":
+                    radio.fields["forward"] = "0001"
+                    s.checks = iter(["forward"])
                 with contextlib.ExitStack() as stack:
                     a, b = socket.socketpair()
                     stack.enter_context(a)
@@ -279,7 +306,7 @@ class SessionTests(unittest.TestCase):
                     if mode == "changed":
                         s.checks = iter(["mode"])
                         s.config["mode"] = "other"
-                    if mode in ("forward", "swr", "changed"):
+                    if mode in ("forward", "swr", "changed", "silent_power"):
                         with self.assertRaises(ValueError):
                             serve(a, s)
                     else:
@@ -487,3 +514,6 @@ class McpTests(unittest.TestCase):
         self.assertTrue(status["audio_complete"])
         self.assertTrue(status["ptt_released"])
         self.assertEqual(self.radio.writes, [True, False])
+        self.c.close()
+        self.join_server()
+        self.assertTrue(self.s.journal.completed(self.s.sid))

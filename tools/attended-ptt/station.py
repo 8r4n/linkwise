@@ -147,6 +147,20 @@ class Journal:
         finally:
             os.close(fd)
 
+    def completed(self, session):
+        try:
+            first = json.loads((self.root / ("result-" + session)).read_text())["status"]
+            last = json.loads((self.root / ("complete-" + session)).read_text())["status"]
+        except FileNotFoundError:
+            return False
+        return all(
+            status["session_id"] == session
+            and status["phase"] == "closed"
+            and status["ptt_released"] is True
+            and status["fault"] is None
+            for status in (first, last)
+        )
+
     def check_prior(self, profile):
         """Only a successful and reviewed preceding stage can qualify the next."""
         if profile["purpose"] == "dummy-silent":
@@ -158,7 +172,8 @@ class Journal:
         status = result["status"]
         old = review["profile"]
         require(
-            review["session"] == prior == status["session_id"]
+            self.completed(prior)
+            and review["session"] == prior == status["session_id"]
             and status["phase"] == "closed"
             and status["ptt_released"] is True
             and status["purpose"] == old["purpose"] == stage

@@ -34,7 +34,7 @@ if host, bus, controller or radio communication fails.
 | --- | --- |
 | Rust radio tests with the attended feature | 21 passed, including cancellation of an in-flight request |
 | Station integration | 14 passed plus the separately run managed virtual BW500 transfer |
-| Attended tests with the Rust MCP binary | 24 passed, including pseudoterminal CI-V and a virtual playback device |
+| Attended tests with the Rust MCP binary | 25 passed, including pseudoterminal CI-V and a virtual playback device |
 | Production audio helper | Compiled with ALSA and warnings treated as errors. No hardware playback |
 | Level-1 frame | 258,048 mono samples at 48 kHz, 5.376 seconds, exact scaled decode offline |
 
@@ -46,6 +46,14 @@ lost heartbeat, stale permit, meter trips, dead player, stalled audio,
 competing stop and lockout recovery. The virtual player cannot establish
 real ALSA latency or RF delivery. The 300 ms silent and 6.2 s frame
 budgets are provisional software settings.
+
+A review found that a failed second release could leave an earlier
+successful record available for acceptance. A separate completion
+record now requires a clean session finish. The regression test
+exercised a first release followed by stuck PTT and confirmed that
+the earlier result cannot qualify. Any nonzero forward meter code
+sampled in the silent trial now trips release. The final suite passed
+on Python 3.8 after correcting two incompatible test context managers.
 
 ## Remaining evidence
 

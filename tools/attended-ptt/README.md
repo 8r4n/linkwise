@@ -133,7 +133,8 @@ checks the reference and holds the audio device exclusively.
 
 1. For `dummy-silent`, set `rehearsal` to `none`. On a properly rated
    conducted setup with the amplifier bypassed, independently check
-   silence while keyed and the subsequent transition to receive.
+   silence while keyed and the subsequent transition to receive. During
+   this stage any nonzero forward meter code requests immediate release.
 2. For `dummy-frame`, cite the accepted silent session's 32-hex ID.
    Record forward and reflected power, analyzer response, actual timing,
    PTT and return to quiet. Follow the [bench worksheet](../ic7200-qualification/bench.md).
@@ -173,9 +174,10 @@ Review the lockout and result files. `supervisor.py recover` is a local
 release-only action. It requests RX again, checks three replies, asks for
 a local review, checks RX once more and records the review before clearing
 the latch. Only a clean, operator-accepted result can support the next
-stage. Enter measured readings when prompted. A fault review never
-qualifies the next stage. An incomplete record may require manual incident
-review. No automatic rearm occurs.
+stage. A separate completion record after the connection closes prevents
+an interrupted session or a later failed release from qualifying. Enter
+measured readings when prompted. An incomplete record may require
+manual incident review. No automatic rearm occurs.
 
 Results include monotonic event timestamps, raw readings, release state,
 audio completion and faults. The machine verdict `rf_verified` remains

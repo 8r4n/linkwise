@@ -111,7 +111,9 @@ class Session:
                 time.sleep(0.025)
             require(not self.radio.asserted(), "radio still keyed")
             self.event("rx", sample=i + 1)
-        require(time.monotonic() - start <= self.p["release_ms"] / 1000, "late RX")
+        elapsed = (time.monotonic() - start) * 1000
+        self.event("rx_check_complete", elapsed_ms=round(elapsed, 3))
+        require(elapsed <= self.p["release_ms"], "late RX")
 
     def stop(self, reason=None):
         # Never wait on storage, logging, a player join or a permit to release.
@@ -152,6 +154,12 @@ class Session:
             self.phase, self.fault = "faulted", "result journal failure"
         return self.observation(False)
 
+    def finish(self):
+        # Never qualify an earlier clean result if a subsequent release failed
+        # or the supervisor exited before finishing the connection.
+        if self.phase == "closed" and self.released is True and not self.fault:
+            self.journal.save("complete-" + self.sid, dict(status=self.status()))
+
     def tick(self):
         if self.phase in ("closed", "faulted"):
             return
@@ -183,7 +191,10 @@ class Session:
                 value = self.radio.read(field)
                 self.event("poll", field=field, raw=value)
                 if field in ("forward", "swr"):
-                    require(bcd(value) <= self.p["max_" + field + "_code"], field + " trip")
+                    code = bcd(value)
+                    if field == "forward" and self.silent:
+                        require(code == 0, "unexpected forward power during silent trial")
+                    require(code <= self.p["max_" + field + "_code"], field + " trip")
                 else:
                     require(
                         value == ("01" if field == "ptt" else self.config[field]),
@@ -314,6 +325,7 @@ def serve(sock, session, console=None):
     finally:
         if session.phase not in ("faulted", "closed") or session.active:
             session.stop("disconnect or local stop")
+    session.finish()
 
 
 def local_review(journal, radio, identity):
@@ -342,8 +354,7 @@ def local_review(journal, radio, identity):
         session=session,
         accepted=False,
     )
-    previous = journal.root / ("result-" + session)
-    if previous.exists() and json.loads(previous.read_text())["status"]["phase"] == "closed":
+    if journal.completed(session):
         if (
             input("Accept observed conducted results for review? Type ACCEPT or press Enter: ")
             == "ACCEPT"
