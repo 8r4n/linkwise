@@ -55,6 +55,45 @@ the earlier result cannot qualify. Any nonzero forward meter code
 sampled in the silent trial now trips release. The final suite passed
 on Python 3.8 after correcting two incompatible test context managers.
 
+## UCSD receive-only control
+
+On 23 December one supervised receiver channel stayed connected across
+two WWVB references and a 40 m visit. The IC-7200 still reported RX on
+14.105 MHz USB, filter 2, at 21:48:37 and 21:51:10 UTC. The station
+playback device was closed at both checks. Browser audio went only to
+a muted virtual output. Audio, raw traces and private settings remain
+local. The default Rust build also passed its offline Cargo check.
+
+| Measurement | Observed |
+| --- | --- |
+| KiwiSDR dial and passband | 7.098500 MHz USB, 300–2600 Hz, manual gain 50 |
+| Interpolated start | 21:47:09.820 UTC |
+| Retained 40 m audio | 2,813 blocks, 1,440,256 samples at 12 kHz, 120.021 s |
+| Full visit | 7,735 sequential packets, no flagged clips or silent blocks, both retunes confirmed |
+| WWVB words and apparent arrival delays | 21:46 UTC at 173.231 ms and 21:50 UTC at 163.491 ms |
+| Starlink stratum 1 | Seven checks, offsets +1.142 to +3.796 ms, maximum network delay 9.721 ms |
+| Interval check | Delay change −9.740 ms and sample slip −31.333 ms, both within 50 ms |
+
+The observed timing allowance was 80 ms. It excludes the unresolved
+absolute offset. The apparent delays include propagation, processing
+and network transport. Packet order alone cannot prove UTC at the ADC.
+
+For the first 120 whole seconds, integrate bins 1250 through 1749 of
+each one-second Hann-windowed FFT of the original audio. Normalize for
+window energy and one-sided power, with 32,768 counts RMS as the
+reference. The median 500 Hz band level around 7.100 MHz was −48.81
+dBFS, with the 10th and 90th percentiles at −49.38 and −48.10 dBFS.
+This includes any channel activity and has no antenna-input calibration.
+
+The longest packet arrival gap was 426 ms. No packet number was
+missing. A full offline BW500 decode found zero exact matches to the
+unused reference, which was retired after this control. Julian sent no
+frame. This control supplies no link SNR, path delay or skip-zone verdict.
+
+The operator reported manual calibration and readiness at the controls.
+The last reported load was the antenna. The calibration values and
+conducted release records for this new backend were unavailable.
+
 ## Remaining evidence
 
 Keep [#189](https://github.com/8r4n/linkwise/issues/189) open for the
