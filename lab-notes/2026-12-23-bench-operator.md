@@ -369,3 +369,77 @@ tuner engaged and PTT off. The phone server closed, station audio service
 resumed and the spent profile was retired. No further attempt was armed.
 [Issue #205](https://github.com/8r4n/linkwise/issues/205) remains open
 for independent verification of the modulation path.
+
+## Tracing USB audio in receive
+
+The IC-7200 reported normal USB mode with data off. Both modulation
+selectors returned 03 and the USB level returned 0239 out of 0255.
+[Icom's input selection table](https://www.manualslib.com/manual/75712/Icom-Ic-7200.html?page=17)
+and [level settings](https://www.manualslib.com/manual/75712/Icom-Ic-7200.html?page=18)
+confirm the USB route for this mode. The earlier tuner carrier produced
+36 nonzero forward readings in 37 polls, peaking at raw 0056. Both
+frames stayed at 0000 or 0001, within the earlier silent range. The
+carrier exercises a different modulation path.
+
+The [offline audit](../tools/attended-ptt/README.md#audit-saved-audio-without-opening-the-radio)
+reproduced both private frame decodes after scaling. Each source peaked
+at 16384 counts. The 0.050 multiplier reduced this to 819 counts, or
+−32.04 dBFS peak and −35.05 dBFS RMS relative to full-scale peak. A
+whole-frame FFT placed 99.40% and 99.42% of the respective positive
+frequency energy between 1250 and 1750 Hz.
+
+| Assumed mixer gain | Estimated peak before radio gain | Full-scale amplitude |
+| ---: | ---: | ---: |
+| −20 dB | −52.04 dBFS | 0.25% |
+| −10 dB | −42.04 dBFS | 0.79% |
+| 0 dB | −32.04 dBFS | 2.50% |
+
+These are scenarios. Hardware mixer values were not captured continuously
+during the two on-air frames. Starting PulseAudio from idle reproduced a
+change from −20 to 0 dB on both hardware channels while the desktop
+still displayed −20 dB. The direct ALSA player bypasses desktop software
+volume. The diagnostic stopped on unexpected gain before playback. Both
+channels were restored to −20 dB and checked again after service exit.
+
+### Muted codec observations
+
+With VOX off, hardware playback muted and the station exclusively held,
+two receive-only runs used the repeat's scaled audio. ALSA reported mono
+S16_LE at 48 kHz with a 1920-sample buffer. The USB monitor retained
+only the paired codec's isochronous playback endpoint. Neither trace
+reported monitor loss. The radio returned RX throughout polling.
+
+| Observation | Installed player | Temporary padded build |
+| --- | ---: | ---: |
+| RX replies during playback | 133 | 134 |
+| Exact samples submitted out of 258048 | 258000 | 258048 |
+| Submitted trailing zeros | 0 | 1872 |
+| Final canceled transfers | 2 | 2 |
+
+The installed player reported a successful drain, yet submissions ended
+one millisecond early. Conservatively dropping the final two transfers
+removes another 480 samples. With 500 ms of zeros appended offline for
+the decoder, the remaining audio still produced the exact frame ID.
+The experimental build appended 2048 zeros (42.67 ms) before drain.
+The final cancellations then fell within silence. This was one trial
+per variant. The installed player, PTT timing and deployment are
+unchanged. Both traces stop at host USB submission and completion status.
+They cannot establish the codec's analog output.
+
+### Interpretation and open measurement
+
+Low audio drive is the leading explanation. The short ending cannot
+explain the full interval of low forward readings. A downstream fault
+is still possible. [Issue #205](https://github.com/8r4n/linkwise/issues/205)
+tracks checking the mixer during playback and comparing silence with
+modulation on a rated load under separate attended authorization. Hold
+RF gain constant and vary one audio stage at a time. Record raw forward,
+ALC and an independent local RF indication. No absolute power or path
+loss follows from the present data. No PTT command or tuner cycle was
+issued during this investigation.
+
+The first offline suite invocation used a simulator build without
+attended support and lacked the phone dependency. With the installed
+attended binary, bundled h11 and the working tree's Python modules,
+all 54 tests passed, including four new audio audit cases. The tests
+used a virtual radio and virtual PCM. Private captures stayed local.

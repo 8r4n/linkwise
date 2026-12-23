@@ -64,6 +64,47 @@ checks progress every 250 ms or less and retains the original hard
 deadline. The virtual device exercises a partial eighth write followed
 by EAGAIN and verifies the exact unsent suffix before proceeding.
 
+## Audit saved audio without opening the radio
+
+Run [drive_audit.py](drive_audit.py) from the checkout root on a
+little-endian Linux host with Python 3.8+ and a trusted Linkwise binary
+supporting BW500 decode. Use the original private profile and its matching
+5.376 s, mono, 48 kHz PCM16 WAV. The example assumes a recorded hardware
+gain of −10 dB on **both** unmuted playback channels. Substitute the
+actual gain if known. The default modem is the installed attended modem.
+No running supervisor, active permit, hardware or elevated privileges
+are needed.
+
+```sh
+python3 -B tools/attended-ptt/drive_audit.py profile.json reference.wav \
+  --mixer-db -10 --modem "$PWD/rust/target/debug/linkwise"
+```
+
+The tool runs the same hash, sample scaling and decode checks as the
+player preparation step. JSON reports the source peak, scaled peak and
+RMS relative to 32768 counts, and estimated level after mixer attenuation.
+For a source peak of 16384 and a multiplier of 50 thousandths, the
+scaled peak is 819 counts (−32.043 dBFS). A −10 dB mixer setting gives
+an estimated −42.043 dBFS. This calculation excludes radio gain, mute,
+DAC behavior and RF conversion. It cannot establish watts, RF release
+or permission to transmit.
+
+Optionally pass `--submitted playback.pcm` with an already isolated
+stream of ordered mono signed 16-bit little-endian USB OUT payloads at
+48 kHz. Exclude transfer headers, descriptors and other endpoints. Keep
+captures private. The tool aligns the first nonzero sample, compares the
+prefix exactly, and reports missing tail samples separately from leading
+and trailing silence. A short matching prefix still produces a report.
+Check the matching count against 258048. Corruption, extra audio, silent
+input or invalid decode cause a nonzero exit. Submission alone cannot
+confirm transfer completion or analog output.
+
+Check the **hardware** control with `amixer -c CODEC sget PCM` after
+the desktop audio service has relinquished the device. The direct ALSA
+player bypasses desktop software volume. A subsequent desktop service
+restart can change the hardware control. Preserve the readback alongside
+the run record and treat inconsistent levels as unknown.
+
 ## Read-only station inspection
 
 With the transceiver already in receive and other serial owners stopped,
