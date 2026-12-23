@@ -5,10 +5,9 @@
 The operator reported the antenna disconnected, dummy load selected,
 amplifier bypassed, instruments connected, panel settings checked and
 a manual power stop available. Both the dummy load and meter were
-reported rated at 50 W. The operator specified −70 dBm as the analyzer
-quiet threshold and approved minimum radio power and a 500 ms limit
-from the release request to three RX confirmations. These are inputs
-to the trial. No analyzer trace is available to the software.
+reported rated at 50 W. The operator approved minimum radio power and a
+500 ms limit from the release request to three RX confirmations.
+The entered −70 dBm threshold had no supporting instrument measurement.
 
 The operator ceiling remains 25 W and 3:1 SWR. For commissioning I
 selected conservative raw trip thresholds of 83 for the forward meter
@@ -51,8 +50,10 @@ absence of RF. The silent stage remains unqualified.
 
 Reflected watts, SWR and numeric analyzer levels during and after the
 pulse are unknown. The earlier report of 3 dB had no confirmed reference.
-The −70 dBm value is the selected threshold. The operator later confirmed
-a quiet analyzer by observation. No Linkwise frame was attempted.
+The operator identified the RigExpert AA-600 as the only analyzer.
+The earlier description of a spectrum analyzer was incorrect.
+No independent measurement establishes whether RF was present during
+the pulse or when it stopped. No Linkwise frame was attempted.
 Investigate [#203](https://github.com/8r4n/linkwise/issues/203) before
 any further physical keying. Keep the antenna disconnected.
 
@@ -109,7 +110,9 @@ pairing to wait for the existing approval window. It cannot move that
 window or extend the hold deadline.
 
 At 22:19:03 UTC a fresh phone pairing completed release-only recovery.
-The operator confirmed panel RX, audio stopped and analyzer quiet.
+The operator reported panel RX and audio stopped. The original phone
+review included a quiet indication. The subsequent instrument
+clarification invalidates that indication as evidence of RF release.
 The software recorded the attempt as unaccepted and cleared the lockout
 after fresh RX readbacks. The spent approval and frame ID remain
 unusable. A later readback at 22:19:15 UTC confirmed PTT off.
@@ -135,6 +138,11 @@ The operator's photo identifies an AA-600. At 22:25 UTC the station
 USB inventory showed no identifiable RigExpert device. No analyzer
 measurement, repeat keying or on-air test took place during preflight.
 
+At 22:27 UTC Linux identified the RigExpert AA-600 via the FTDI USB
+serial driver on `/dev/ttyUSB1`. This was a descriptor check only.
+The device number can change on reconnection. The serial port was
+left closed and no scan was requested.
+
 For an isolated check, power down the transmitter and physically
 disconnect the dummy-load coax from it. With only the coax and load
 on the analyzer, check for roughly 50 ohms resistance, near-zero
@@ -142,7 +150,7 @@ reactance and SWR close to 1 at 7.100 MHz, the planned signal center.
 Connect the isolated cable before USB. Keep the analyzer out of the
 transmit path. The [manufacturer's manual, pages 5–6 and 28](https://rigexpert.com/wp-content/uploads/2023/06/aa-600-1000-1400-manual-1.pdf#page=6)
 describes the internal test source, external RF and DC restrictions
-and computer connection. USB operation on this Jetson remains untested.
+and computer connection. USB measurement acquisition remains untested.
 
 An impedance check cannot establish live forward watts, RF cessation
 or the cause of the keyed meter reading. [Issue #203](https://github.com/8r4n/linkwise/issues/203)
