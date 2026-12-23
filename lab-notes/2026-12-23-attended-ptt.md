@@ -125,8 +125,8 @@ At the operator's request the radio acknowledged split off, a change
 to 7.098500 MHz and dial lock on between 21:56:04 and 21:56:06 UTC.
 The follow-up readback confirmed USB filter 2, lock on, PTT off, VOX
 and automatic tuning off and an idle tuner. USB playback stayed closed.
-The split query was rejected again and the active VFO and RIT require
-a panel check. These three settings were applied over CI-V, separately
+The split query was rejected again. The operator confirmed the panel
+settings but did not identify the active VFO by name. These three settings were applied over CI-V, separately
 from the MCP transmit path. No tuner cycle was requested.
 
 The operator clarified that no code-to-meter calibration was recorded.
@@ -135,6 +135,26 @@ lists nominal meter codes 95 at 25 W and 120 at 3:1 SWR. The power
 control setting is a separate value. A model table cannot establish
 the actual forward power or SWR of this unit. Keep the instrument
 observations separate from model data.
+
+### MCP readback and qualification hold
+
+At 21:57:55 UTC the installed client made three `radio_get_ptt_state`
+calls through the installed MCP binary and a temporary read-only socket
+adapter. Each request made a fresh physical CI-V query. The adapter
+accepted only PTT reads. All three returned receive, with round trips
+of 46.130, 46.547 and 55.934 ms. The watchdog flag was false. The
+station remained on the locked 40 m dial with playback closed. This
+exercise did not enter the supervisor's armed state.
+
+The operator reported 50 W when asked about both instrument ratings.
+Individual ratings, analyzer threshold and an approved release time
+remain unresolved. The proposed 500 ms limit was not accepted or
+tested. The operator was at the radio without access to the Jetson
+terminal required for local arming and review. The station remained
+unarmed and the dummy load remained the last confirmed connection.
+No PTT request, RF output test, UPS operation or field visit followed.
+The operator interface is tracked in
+[#201](https://github.com/8r4n/linkwise/issues/201).
 
 ## Remaining evidence
 
