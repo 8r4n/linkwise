@@ -1,0 +1,287 @@
+"""No radio devices. Socket tests use only in-process fake operators and radios."""
+
+import json
+import os
+from pathlib import Path
+import socket
+import tempfile
+import threading
+import time
+import unittest
+from unittest.mock import patch
+
+from client import Client
+from phone import Hold, Panel, GAP
+from phone_run import Operator, bench, review, report, operate
+from station import Journal
+from supervisor import Session, serve, run_armed
+from test_attended import Fake, Player, fixture
+
+
+def profile():
+    return dict(fixture(), power_code=0, gain_permille=100)
+
+
+def pair():
+    return socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
+
+
+class Transport(unittest.IsolatedAsyncioTestCase):
+    async def test_hosts_origins_and_page(self):
+        panel = Panel("127.0.0.1", 8743, "practice")
+        head = {"Host": panel.host, "Origin": panel.origin}
+        from phone_http import Gateway
+
+        gateway = Gateway(panel)
+        for wrong in (dict(head, Origin="https://other"), dict(head, Host="invalid"), {}):
+            with self.assertRaises(ValueError):
+                await gateway.post(
+                    ("127.0.0.1", 1),
+                    {**wrong, "Content-Type": "application/json", "X-Linkwise": "0" * 48},
+                    b"{}",
+                )
+        status, headers, page = await panel.page("/", head)
+        self.assertEqual(status, 200)
+        self.assertNotIn(panel.code.encode(), page)
+        self.assertIn("frame-ancestors 'none'", dict(headers)["Content-Security-Policy"])
+        panel.claimed = True
+        self.assertGreaterEqual((await panel.page("/", head))[0], 400)
+
+    async def test_one_pair_only(self):
+        panel = Panel("127.0.0.1", 8743, "practice")
+
+        class Peer:
+            remote_address = ("127.0.0.1", 1)
+            code = "wrong"
+
+            async def recv(self):
+                return json.dumps(dict(op="pair", code=self.code))
+
+        w = Peer()
+        with patch("phone.practice") as dry:
+            await panel.handle(w)
+            self.assertFalse(panel.claimed)
+            w.code = panel.code
+            await panel.handle(w)
+            await panel.handle(w)
+            dry.assert_awaited_once()
+        self.assertTrue(panel.done.is_set())
+
+    async def test_lock_after_failed_attempts(self):
+        panel = Panel("127.0.0.1", 8743, "practice")
+
+        class Peer:
+            remote_address = ("127.0.0.1", 1)
+
+            async def recv(self):
+                return '{"op":"pair","code":"wrong"}'
+
+        for _ in range(4):
+            await panel.handle(Peer())
+        self.assertTrue(panel.done.is_set())
+        self.assertFalse(panel.claimed)
+
+
+class Control(unittest.TestCase):
+    def setUp(self):
+        self.p = profile()
+        self.r = Fake(self.p)
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.j = Journal(Path(tmp.name))
+        self.addCleanup(self.j.owner.close)
+        self.s = Session(self.r, None, self.j, self.p)
+        self.local, self.remote = pair()
+        self.addCleanup(self.local.close)
+        self.addCleanup(self.remote.close)
+        self.op = Operator(self.local)
+
+    def test_held_and_cancel(self):
+        h = Hold()
+        for n in range(20):
+            t = n / 10
+            out = h.observe(str(n), dict(op="heartbeat", challenge=str(n), held=True), t, t + 0.01)
+            self.assertEqual(out, n >= 15)
+        with self.assertRaises(ValueError):
+            h.observe("X", dict(op="heartbeat", challenge="X", held=False), 2, 2.01)
+
+    def test_no_late_or_replayed_arm(self):
+        for challenge, t in (("old", 0.1), ("fresh", GAP + 0.01)):
+            h = Hold()
+            self.assertFalse(
+                h.observe("old", dict(op="heartbeat", challenge="old", held=True), 0, 0.01)
+            )
+            with self.assertRaises(ValueError):
+                h.observe(
+                    "fresh", dict(op="heartbeat", challenge=challenge, held=True), t, t + 0.01
+                )
+
+    def test_bench_only(self):
+        bench(self.p, "dummy-silent")
+        for k, v in [
+            ("power_code", 1),
+            ("purpose", "field-frame"),
+            ("release_ms", 501),
+            ("max_forward_code", 84),
+            ("max_swr_code", 81),
+            ("gain_permille", 101),
+        ]:
+            with self.subTest(k=k), self.assertRaises(ValueError):
+                bench(dict(self.p, **{k: v}), "dummy-silent")
+
+    def test_expired_lease(self):
+        self.remote.send(repr(time.monotonic() - 1).encode())
+        with self.assertRaises(ValueError):
+            self.op.check()
+
+    def test_closed_before_assertion(self):
+        self.remote.close()
+        with self.assertRaises(ValueError):
+            run_armed(self.j, self.r, self.p, b"", operator=self.op)
+        self.assertEqual(self.r.writes, [])
+
+    def test_dropped_hold_releases_mcp_session(self):
+        permit = self.s.command(dict(op="permit", session=self.s.sid, revision=1))
+        self.s.command(dict(op="start", session=self.s.sid, permit=permit["transmit_permit_id"]))
+        self.remote.close()
+        a, b = socket.socketpair()
+        with a, b, self.assertRaises(ValueError):
+            serve(a, self.s, operator=self.op)
+        self.assertEqual(self.r.writes, [True, False])
+        self.assertTrue(self.s.released)
+        self.assertFalse(self.j.completed(self.s.sid))
+        self.assertTrue(self.j.latch.exists())
+
+    def test_no_recovery_without_measurements(self):
+        self.j.consume(self.s.sid, self.p)
+        self.remote.send(
+            json.dumps(
+                dict(op="review", quiet=True, accept=True, observed=True, readings=[0, 0, 0])
+            ).encode()
+        )
+        with self.assertRaises(ValueError):
+            review(self.local, self.j, self.r, self.p["device_sha256"])
+        self.assertTrue(self.j.latch.exists())
+        self.assertEqual(self.r.writes, [False])
+
+    @unittest.skipUnless(os.getenv("ATTENDED_TEST_BINARY"), "set ATTENDED_TEST_BINARY")
+    def test_mcp_handshake_and_review(self):
+        import supervisor
+        from concurrent.futures import ThreadPoolExecutor
+
+        modem = Path(os.environ["ATTENDED_TEST_BINARY"]).resolve()
+        finished = threading.Event()
+
+        def pulse():
+            while not finished.is_set():
+                self.remote.send(repr(time.monotonic()).encode())
+                finished.wait(0.05)
+
+        def client():
+            c = Client(modem, self.j.root / "operator.sock", self.j.root / "audit")
+            try:
+                c.initialize()
+                return c.monitor(c.start(self.p["frame_id"], self.p["purpose"], self.p["sha256"]))
+            finally:
+                c.close()
+
+        with ThreadPoolExecutor(2) as pool:
+
+            def start(_):
+                self.future = pool.submit(client)
+
+            self.op.start_client = start
+            self.remote.send(repr(time.monotonic()).encode())
+            pool.submit(pulse)
+            try:
+                with patch.multiple(
+                    supervisor, ROOT=self.j.root, MODEM=modem, Audio=lambda _: Player()
+                ), patch("signal.signal"):
+                    s = run_armed(self.j, self.r, self.p, b"", operator=self.op)
+            finally:
+                finished.set()
+            self.assertTrue(self.future.result()["ptt_released"])
+        self.assertTrue(self.j.completed(s.sid))
+        self.remote.send(
+            json.dumps(
+                dict(op="review", quiet=True, accept=True, observed=True, readings=[0, 0, 0])
+            ).encode()
+        )
+        review(self.local, self.j, self.r, self.p["device_sha256"])
+        self.assertFalse(self.j.latch.exists())
+        self.assertEqual(self.r.writes, [True, False, False])
+        self.j.check_prior(dict(self.p, purpose="dummy-frame", rehearsal=s.sid))
+
+
+def simulated_worker(sock, action):
+    """Only exercise the web-to-worker framing, with no radio code."""
+    with sock:
+        sock.settimeout(4)
+        report(sock, phase="ready", purpose=action, detail="offline")
+        stamp = float(sock.recv(64))
+        if not 0 <= time.monotonic() - stamp < GAP:
+            raise ValueError("late")
+        report(sock, phase="review", eligible=True, detail="offline", trace="silence")
+        data = json.loads(sock.recv(1024))
+        if data["op"] != "review":
+            raise ValueError("review required")
+        report(sock, phase="done", accepted=data["accept"])
+
+
+class Handoff(unittest.IsolatedAsyncioTestCase):
+    async def test_hold_and_review_over_worker_socket(self):
+        class Peer:
+            phases = []
+
+            async def send(self, payload):
+                self.last = json.loads(payload)
+                self.phases.append(self.last["op"])
+
+            async def recv(self):
+                if self.last["op"] == "review":
+                    return json.dumps(
+                        dict(
+                            op="review", quiet=True, observed=True, accept=True, readings=[0, 0, 0]
+                        )
+                    )
+                return json.dumps(dict(op="heartbeat", challenge=self.last["challenge"], held=True))
+
+        peer = Peer()
+        with patch("phone_run.worker", simulated_worker):
+            await operate(peer, "dummy-silent")
+        self.assertEqual(peer.phases[:2], ["waiting", "hold"])
+        self.assertGreater(peer.phases.count("heartbeat"), 10)
+        self.assertEqual(peer.phases[-2:], ["review", "end"])
+
+
+class BrowserLink(unittest.IsolatedAsyncioTestCase):
+    async def test_authenticated_post_and_stop(self):
+        from phone_http import Gateway
+
+        panel = Panel("127.0.0.1", 8743, "practice")
+        g = Gateway(panel)
+        peer = ("127.0.0.1", 1000)
+        headers = {
+            "Host": panel.host,
+            "Origin": panel.origin,
+            "Content-Type": "application/json",
+            "X-Linkwise": "1" * 48,
+        }
+
+        async def send_msg(payload, source=peer, hdr=headers):
+            return json.loads(await g.post(source, hdr, json.dumps(payload).encode()))
+
+        pair_msg = dict(op="pair", code=panel.code)
+        view = await send_msg(pair_msg)
+        self.assertEqual(view["mode"], "NO RF")
+        with self.assertRaises(ValueError):
+            await send_msg(pair_msg)
+        with self.assertRaises(ValueError):
+            await send_msg(dict(op="pull"), ("127.0.0.2", 1000))
+        with self.assertRaises(ValueError):
+            await send_msg(dict(op="pull"), hdr={**headers, "X-Linkwise": "0" * 48})
+        ch = await send_msg(dict(op="pull"))
+        self.assertEqual(ch["op"], "heartbeat")
+        self.assertEqual((await send_msg(dict(op="stop")))["op"], "end")
+        await panel.done.wait()
+        self.assertFalse(panel.success)

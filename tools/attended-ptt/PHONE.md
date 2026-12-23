@@ -1,0 +1,129 @@
+# Attended dummy-load controls from a phone
+
+The phone can approve **one bench attempt** and request a stop. The
+operator stays at the physical power switch. Only the installed MCP client
+requests PTT. The panel has no frequency, power, raw CAT, antenna, UPS,
+or field-transmit command. There is no automatic restart or next burst.
+The phone and the Jetson share failure modes. If RF or PTT persists or
+release is uncertain, remove radio power locally.
+
+## Requirements
+
+- Follow the [station installation and commissioning procedure](README.md).
+  Keep the antenna disconnected, amplifier bypassed, rated dummy load
+  selected, independent wattmeter and safely coupled analyzer in place.
+  Check the active VFO, split, RIT, dial, source, audio mixer and duty cycle.
+  Record the quiet reading, units, instrument settings and approved limits.
+- Use a trusted private IPv4 LAN with the phone and Jetson on the same /24.
+  Only expose the chosen TCP port to the intended local network. Avoid
+  port forwarding, captive portals and public Wi-Fi. The Jetson needs an
+  accurate clock. The phone needs HTTPS, same-origin POST, JavaScript
+  and Pointer Events. Keep the page visible and the screen awake.
+- Linux, Python 3.8 or later and the original dependencies are required.
+  The tested package was the pure Python wheel for h11 0.16.0.
+  Verify its hash against the [published wheel](https://pypi.org/project/h11/0.16.0/#files).
+  Use an administrator-managed, read-only installation with Python
+  user packages disabled. Do not load modules from writable directories.
+  The test suite also needs this dependency.
+- Keep the server certificate and private key outside the repository.
+  The certificate must match the chosen IP address. Use a certificate
+  the operator can authenticate. For a temporary station certificate,
+  verify its full SHA-256 fingerprint out of band on the phone before
+  entering a pairing code. If the browser cannot verify it, stop.
+  Do not install a general-purpose root certificate or disable TLS checks.
+
+A station maintainer can prepare the Python dependency without running pip.
+From a directory containing the verified wheel, with administrator access,
+run the following in a new destination. Set T to the installed directory.
+
+```sh
+T=/usr/local/libexec/linkwise-attended
+wheel=h11-0.16.0-py3-none-any.whl
+echo "63cf8bbe7522de3bf65932fda1d9c2772064ffb3dae62d55932da54b31cb6c86  $wheel" | sha256sum -c -
+python3 -m zipfile -e "$wheel" package
+sudo cp -r package/h11 "$T/"
+sudo cp package/h11-0.16.0.dist-info/licenses/LICENSE.txt "$T/h11/"
+sudo chown -R root:agent "$T/h11"
+sudo chmod -R u=rwX,g=rX,o= "$T/h11"
+```
+
+Install phone.py, phone.html, phone_http.py, phone_run.py, supervisor.py, station.py,
+client.py and ic7200.py together in T under root ownership and mode 0640
+with a station-readable group. Install the binaries as described in
+the main procedure. Preserve the persistent journal.
+
+## Practice before live use
+
+The launcher can run without a local terminal. Use the local IP of the
+station interface in BIND. Supply a PEM certificate and private key
+with mode 0600. One instance serves one pairing, then exits. The
+pairing code and fingerprint are printed privately to the launcher.
+Do not put the pairing code in a URL, issue, or shared log.
+
+```sh
+python3 -B -E -s "$T/phone.py" practice --bind "$BIND" --cert "$CERT" --key "$KEY"
+```
+
+Open the displayed HTTPS address on the intended phone, verify its
+identity, and type the one-time code. In **NO RF** mode, check the
+boxes, press continuously until prompted to let go and close the review.
+Match the receipt on the phone to the private launcher log. Practice exercises no station hardware. A second practice launch can
+test early release and STOP. A failure closes the attempt. Practice
+expires after eight minutes. Four wrong codes close the listener.
+
+## One physical attempt
+
+Use a fresh, reviewed root-owned profile and matching WAV for every stage.
+The existing authorization interval is 10 to 60 seconds. Allow time for
+pairing, scaled decode, radio checks and the burst within that interval.
+The supervisor rechecks time before arming, after journal writes and
+immediately before keying. A missed window requires a new authorization.
+
+The phone accepts only minimum radio power code 0, a release limit at
+most 500 ms, audio multiplier at most 100/1000, and meter trip codes at
+most 83 forward and 80 SWR. These are conservative commissioning bounds
+on top of the existing limits. The nominal Hamlib table gives 20 W and
+2:1 at those two meter codes. **Never use a model table as proof of
+power.** A setting of zero selects minimum output. It does not inhibit
+transmission. Use the independent instruments. The silent trial trips on
+any nonzero forward code. The minimum-code bench record cannot satisfy a
+field profile. Further measured calibration and separate approval are
+necessary before field operation.
+
+The following station-side launch can lead to RF. Select only the
+authorized stage. The first stage is dummy-silent. Only a completed and
+accepted silent review with matching settings enables dummy-frame.
+
+```sh
+python3 -B -E -s "$T/phone.py" "$STAGE" --bind "$BIND" --cert "$CERT" --key "$KEY"
+```
+
+Verify the stage, frame ID, limits and expiry on the paired screen.
+Check both boxes and hold the button continuously. After 1.5 seconds
+the worker may start the one-shot MCP client. Keep holding through RX
+verification. Lift the finger, move it off the control, or use STOP
+to abort. Browser focus loss or disconnect also requests cancellation.
+The browser answers fresh challenges. A gap of 350 ms ends an active
+hold. The separate worker checks monotonic freshness even if the web
+server stalls. Detection and release can take additional time due to
+scheduling, CAT traffic and device failures. The independent manual stop
+remains essential.
+
+Review panel RX, audio closure, analyzer return below the agreed
+threshold, peak forward and reflected watts and SWR. Enter zeros only
+for observed silence. If in doubt, decline qualification. Recovery
+requests RX again and requires three independent queries plus a final
+check. An interrupted attempt keeps the lockout. To review an existing
+bench lockout without arming, launch with STAGE set to review and a
+fresh pairing code. A fault cannot become a pass through review.
+The machine verdict for independent RF release remains unverified.
+Live listeners expire after four minutes including review. No daemon
+starts at boot. Keep profiles, traces, TLS keys and reviews private.
+
+## Tests
+
+Run the main offline suite with ATTENDED_TEST_BINARY set. The phone
+tests use an in-memory radio, temporary state and a virtual player.
+They exercise cancellation, replay, stale holds, invalid settings,
+pairing, client disconnect and the actual MCP protocol. They cannot
+measure Wi-Fi stability, physical release, RF output or instrument accuracy.

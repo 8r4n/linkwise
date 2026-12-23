@@ -6,6 +6,9 @@ service ships here. The default build excludes the attended transport.
 The simulator and Hamlib paths still deny physical assertion. The UPS
 can restore power without operator input and is outside this release path.
 
+See [phone arming](PHONE.md) for the optional bench-only interface and its
+Python dependency. The console remains available.
+
 ## What the operator controls
 
 A person at the station owns the antenna or load selection, independent
@@ -114,7 +117,7 @@ identifiers using letters, digits and `._/+:-`. Keep all evidence private.
 | `from_s`, `until_s` | UTC epoch seconds defining one 10–60 second window |
 | `max_watts`, `swr_hundredths` | At most 25 W and 300 (3.00 to 1). Use lower equipment and operator limits where applicable |
 | `load_watts`, `meter_watts` | Verified ratings sufficient at the chosen duty cycle |
-| `power_code`, `usb_gain` | Calibrated required radio codes, decimal 1–255, compared as packed BCD |
+| `power_code`, `usb_gain` | Calibrated required radio codes, decimal 1–255, compared as packed BCD. Power code 0 selects minimum on the bench only |
 | `max_forward_code`, `max_swr_code` | Calibrated stop thresholds, decimal 1–254. A value above either trips release |
 | `gain_permille` | Verified linear sample multiplier in thousandths, 1–1000 |
 | `lead_ms`, `release_ms` | Measured lead and agreed command-to-RX readback limit, accepted ranges 10–300 and 100–800 ms |

@@ -1,0 +1,276 @@
+"""Bench-only operator channel. Only the separate MCP client can request keying."""
+
+import asyncio
+import json
+import multiprocessing
+import os
+from pathlib import Path
+import select
+import socket
+import subprocess
+import sys
+import time
+
+from ic7200 import connection, require
+from phone import GAP, Hold, LIVE, beat, receive, send
+from station import Journal, ROOT, trusted, validate
+from supervisor import confirm_recovery_rx, prepare, readings, run_armed
+
+CLIENT = Path(__file__).resolve().with_name("client.py")
+
+
+def bench(p, action):
+    validate(p)
+    require(
+        action in ("dummy-silent", "dummy-frame") and p["purpose"] == action, "bench stage mismatch"
+    )
+    require(
+        p["power_code"] == 0
+        and p["release_ms"] <= 500
+        and p["max_forward_code"] <= 83
+        and p["max_swr_code"] <= 80
+        and p["gain_permille"] <= 100,
+        "bench limits",
+    )
+
+
+def summary(p):
+    return (
+        f"{p['frame_id']} · 7.098500 MHz USB\n"
+        f"Minimum RF setting · {p['max_watts']} W ceiling\n"
+        f"SWR ≤ {p['swr_hundredths'] / 100:g} · RX ≤ {p['release_ms']} ms\n"
+        f"Analyzer {p['analyzer_floor']} · {time.strftime('%H:%M:%S', time.gmtime(p['until_s']))} UTC expiry"
+    )
+
+
+class Operator:
+    """Only read from a private inherited socket. Network failure cannot block CAT."""
+
+    def __init__(self, sock):
+        self.sock, self.last, self.client = sock, None, None
+
+    def check(self):
+        while select.select([self.sock], [], [], 0)[0]:
+            packet = self.sock.recv(128)
+            require(packet, "operator disconnected")
+            stamp = float(packet)
+            require(
+                0 <= time.monotonic() - stamp < GAP
+                and (self.last is None or 0 < stamp - self.last < GAP),
+                "stale hold",
+            )
+            self.last = stamp
+        require(self.last is not None and time.monotonic() - self.last < GAP, "hold expired")
+
+    def start_client(self, session):
+        self.check()
+        p = session.p
+        require(self.client is None, "already started")
+        trusted(CLIENT)
+        self.client = subprocess.Popen(
+            [
+                sys.executable,
+                "-B",
+                "-E",
+                "-s",
+                str(CLIENT),
+                "--one-burst",
+                p["frame_id"],
+                "--purpose",
+                p["purpose"],
+                "--sha256",
+                p["sha256"],
+            ],
+            env={},
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+        )
+
+    def finish(self):
+        if self.client is not None:
+            try:
+                self.client.wait(3)
+            except subprocess.TimeoutExpired:
+                self.client.terminate()
+                raise
+
+
+def report(sock, **data):
+    sock.sendall(json.dumps(data, allow_nan=False).encode())
+
+
+def review(sock, journal, radio, identity):
+    record = json.loads(journal.latch.read_text())
+    p = record["profile"]
+    bench(p, p["purpose"])
+    require(p["device_sha256"] == identity, "recovery device")
+    sid = record["session"]
+    confirm_recovery_rx(radio)
+    eligible = journal.completed(sid)
+    detail = p["frame_id"] + " · " + p["purpose"]
+    silent = p["purpose"] == "dummy-silent"
+    if eligible:
+        events = json.loads((journal.root / ("result-" + sid)).read_text())["events"]
+        elapsed = [ev["elapsed_ms"] for ev in events if ev["event"] == "rx_check_complete"]
+        require(len(elapsed) == 1 and elapsed[0] <= p["release_ms"], "release timing")
+        detail += f"\nThree RX replies in {elapsed[0]:.1f} ms"
+        meters = {
+            field: [int(e["raw"]) for e in events if e["event"] == "poll" and e["field"] == field]
+            for field in ("forward", "swr")
+        }
+        if not all(meters.values()):
+            eligible = False
+            detail += "\nMissing meter samples. Cannot qualify."
+        else:
+            fwd = max(meters["forward"])
+            swr = max(meters["swr"])
+            detail += f"\nRaw peaks · forward {fwd} · SWR {swr}"
+            if (fwd == 0) != silent:
+                eligible = False
+                detail += "\nUnexpected meter response. Cannot qualify."
+    else:
+        detail += "\nInterrupted or failed. Cannot qualify."
+    report(
+        sock,
+        phase="review",
+        eligible=eligible,
+        trace=(
+            "Analyzer remained quiet while keyed."
+            if silent
+            else "Analyzer showed RF during the frame and a return to quiet."
+        ),
+        detail=detail + "\nAnalyzer threshold " + p["analyzer_floor"],
+    )
+    deadline = time.monotonic() + 100
+    while time.monotonic() < deadline:
+        require(
+            select.select([sock], [], [], max(0, deadline - time.monotonic()))[0], "review timeout"
+        )
+        packet = sock.recv(1024)
+        require(packet, "lost review")
+        if not packet.startswith(b"{"):
+            continue  # pending heartbeats carry no approvals
+        msg = json.loads(packet)
+        require(
+            msg["op"] == "review" and msg["quiet"] is True and type(msg["accept"]) is bool,
+            "review refused",
+        )
+        observations = dict(
+            operator_panel_rx=True,
+            operator_rf_quiet=True,
+            rf_verified=False,
+            session=sid,
+            accepted=False,
+            interface="phone",
+        )
+        if msg["accept"]:
+            vals = msg["readings"]
+            require(
+                eligible
+                and msg.get("observed") is True
+                and isinstance(vals, list)
+                and len(vals) == 3
+                and all(type(v) in (int, float) for v in vals),
+                "review denied",
+            )
+            observations.update(
+                readings(p, *vals), operator_analyzer_response="silent" if silent else "frame"
+            )
+        require(not radio.asserted(), "RX changed")
+        journal.recover(sid, observations)
+        report(sock, phase="done", accepted=observations["accepted"])
+        return
+    raise TimeoutError("expired review")
+
+
+def worker(sock, action):
+    """The process owning the radio has no network listener."""
+    os.umask(0o077)
+    with sock:
+        j = Journal(ROOT)
+        with connection() as (radio, _, identity):
+            if action == "review":
+                return review(sock, j, radio, identity)
+            p, pcm = prepare(j, radio, identity)
+            bench(p, action)
+            require(p["from_s"] <= time.time() < p["until_s"] - 10, "window")
+            report(sock, phase="ready", purpose=action, detail=summary(p))
+            op = Operator(sock)
+            require(
+                select.select([sock], [], [], max(0, p["until_s"] - time.time() - 8))[0],
+                "arm expired",
+            )
+            op.check()
+            try:
+                session = run_armed(j, radio, p, pcm, operator=op)
+            finally:
+                op.finish()
+            require(
+                session is not None and session.released and op.client.returncode == 0,
+                "check RX and review lockout",
+            )
+            review(sock, j, radio, identity)
+
+
+async def read_worker(sock, limit):
+    raw = await asyncio.wait_for(asyncio.get_running_loop().sock_recv(sock, 4096), limit)
+    require(raw, "supervisor stopped")
+    return json.loads(raw)
+
+
+async def operate(ws, action):
+    channel, child = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
+    channel.setblocking(False)
+    proc = multiprocessing.get_context("spawn").Process(target=worker, args=(child, action))
+    proc.start()
+    child.close()
+    try:
+        await send(
+            ws, "waiting", LIVE, "Checking station", "Do not press PTT. Keep the manual stop ready."
+        )
+        info = await read_worker(channel, 40)
+        if action != "review":
+            require(info["phase"] == "ready" and info["purpose"] == action, "unexpected stage")
+            label = (
+                "Silent PTT · no playback"
+                if action == "dummy-silent"
+                else "Transmit one 5.376 s frame"
+            )
+            await send(
+                ws, "hold", LIVE, label, info["detail"] + "\nHold until the RX review appears."
+            )
+            hold = Hold()
+            while True:
+                armed, stamp = await beat(ws, hold)
+                if select.select([channel], [], [], 0)[0]:
+                    info = await read_worker(channel, 1)
+                    break
+                if armed:
+                    channel.send(repr(stamp).encode())
+        require(info["phase"] == "review", "missing result")
+        await send(
+            ws,
+            "review",
+            LIVE,
+            "Let go · verify release",
+            info["detail"],
+            eligible=info["eligible"],
+            trace=info["trace"],
+        )
+        msg = await receive(ws, 90)
+        require(msg.get("op") == "review", "review required")
+        report(channel, **msg)
+        result = await read_worker(channel, 3)
+        require(result["phase"] == "done", "no completion")
+        await send(
+            ws,
+            "end",
+            LIVE,
+            "Result recorded" if result["accepted"] else "Stage unqualified",
+            "Session closed. No automatic rearm.",
+        )
+    finally:
+        channel.close()  # guaranteed EOF, including cancellation and network exceptions
+        await asyncio.get_running_loop().run_in_executor(None, proc.join, 5)
+        if proc.is_alive():
+            print("Supervisor still alive. Check manual power stop immediately.", flush=True)

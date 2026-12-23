@@ -54,7 +54,7 @@ def validate(p):
         "rehearsal",
     )
     limits = dict(
-        power_code=(1, 255),
+        power_code=(0, 255),
         usb_gain=(1, 255),
         max_forward_code=(1, 254),
         max_swr_code=(1, 254),
@@ -79,6 +79,7 @@ def validate(p):
         or (p["purpose"] != "dummy-silent" and re.fullmatch("[0-9a-f]{32}", p["rehearsal"])),
         "missing prior conducted session",
     )
+    require(p["power_code"] != 0 or p["purpose"] != "field-frame", "minimum for bench only")
     require(10 <= p["until_s"] - p["from_s"] <= 60, "approval interval")
     require(min(p["load_watts"], p["meter_watts"]) >= p["max_watts"], "rating")
     require(re.fullmatch("H[A-F0-9]{8}", p["frame_id"]), "frame ID")
@@ -300,9 +301,11 @@ def expected(p):
     )
 
 
-def verify(radio, p):
+def verify(radio, p, check=None):
     require(not radio.asserted(), "radio already keyed")
     for field, value in expected(p).items():
+        if check is not None:
+            check()
         require(radio.read(field) == value, "wrong " + field)
     require(radio.read("tuner") in ("00", "01"), "tuner busy")
     try:

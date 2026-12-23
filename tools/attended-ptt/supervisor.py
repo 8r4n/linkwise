@@ -69,6 +69,7 @@ class Session:
             ]
         )
         self.cancel_pending = lambda: False
+        self.operator_check = None
         self.event("armed", utc=utc())
 
     def event(self, action, **extra):
@@ -212,7 +213,7 @@ class Session:
             return self.radio.asserted()
         if op == "state":
             require(not self.active, "use session while active")
-            verify(self.radio, self.p)
+            verify(self.radio, self.p, self.operator_check)
             return dict(
                 radio_info="IC-7200",
                 frequency_hz=DIAL,
@@ -241,7 +242,7 @@ class Session:
         require(self.window(self.limit + 1), "insufficient window")
         if op == "permit":
             require(self.phase == "armed" and m["revision"] == 1, "permit refused")
-            verify(self.radio, self.p)
+            verify(self.radio, self.p, self.operator_check)
             self.journal.consume(self.sid, self.p)
             require(self.window(self.limit + 1), "expired during journal write")
             self.phase = "permitted"
@@ -262,7 +263,7 @@ class Session:
             "no current permit",
         )
         self.permit = None
-        verify(self.radio, self.p)
+        verify(self.radio, self.p, self.operator_check)
         if self.audio:
             require(self.audio.child.poll() is None, "player gone")
         require(
@@ -284,15 +285,24 @@ class Session:
         return self.observation(True)
 
 
-def serve(sock, session, console=None):
+def serve(sock, session, console=None, operator=None):
     """Single owner, bounded messages, no blocking writes while keyed."""
     sock.setblocking(False)
     buf = b""
     last = time.monotonic()
     readers = [sock] if console is None else [sock, console]
-    session.cancel_pending = lambda: bool(select.select(readers, [], [], 0)[0])
+
+    def cancelled():
+        if operator is not None:
+            operator.check()
+        return bool(select.select(readers, [], [], 0)[0])
+
+    session.cancel_pending = cancelled
+    session.operator_check = operator.check if operator is not None else None
     try:
         while not session.stopping:
+            if operator is not None and session.phase not in ("closed", "faulted"):
+                operator.check()
             session.tick()
             if session.phase in ("closed", "faulted") and time.monotonic() - last > 10:
                 break
@@ -328,16 +338,29 @@ def serve(sock, session, console=None):
     session.finish()
 
 
+def readings(p, forward, reflected, swr):
+    require(0 <= reflected <= forward <= p["max_watts"], "wattmeter range")
+    if p["purpose"] == "dummy-silent":
+        require(forward == reflected == swr == 0, "unexpected silent RF")
+    else:
+        require(forward > 0 and 1 <= swr <= p["swr_hundredths"] / 100, "RF absent or excessive SWR")
+    return dict(accepted=True, forward_w=forward, reflected_w=reflected, swr=swr)
+
+
+def confirm_recovery_rx(radio):
+    radio.drive(False)
+    for _ in range(3):
+        time.sleep(0.05)
+        require(not radio.asserted(), "PTT release unknown, use local power stop")
+
+
 def local_review(journal, radio, identity):
     record = json.loads(journal.latch.read_text())
     require(record["profile"]["device_sha256"] == identity, "wrong recovery device")
     session = record["session"]
     print("Review interrupted or spent session", session, flush=True)
     # Recovery never asserts PTT. Require new readings even for a recorded success.
-    radio.drive(False)
-    for _ in range(3):
-        time.sleep(0.05)
-        require(not radio.asserted(), "PTT release unknown, use local power stop")
+    confirm_recovery_rx(radio)
     require(
         input(
             "Panel RX, analyzer quiet, audio stopped, incident reviewed. Type REVIEW "
@@ -363,17 +386,70 @@ def local_review(journal, radio, identity):
             forward = float(input("Peak forward W: "))
             reflected = float(input("Peak reflected W: "))
             swr = float(input("Maximum SWR ratio (0 if no measurable output): "))
-            require(0 <= reflected <= forward <= p["max_watts"], "wattmeter range")
-            if p["purpose"] == "dummy-silent":
-                require(forward == reflected == swr == 0, "unexpected silent RF")
-            else:
-                require(
-                    forward > 0 and 1 <= swr <= p["swr_hundredths"] / 100,
-                    "RF absent or excessive SWR",
-                )
-            observations.update(accepted=True, forward_w=forward, reflected_w=reflected, swr=swr)
+            observations.update(readings(p, forward, reflected, swr))
     require(not radio.asserted(), "RX changed")
     journal.recover(session, observations)
+
+
+def prepare(journal, radio, identity):
+    require(not journal.latch.exists(), "pending local recovery")
+    trusted(PROFILE)
+    p = json.loads(PROFILE.read_text())
+    validate(p)
+    journal.check_prior(p)
+    require(identity == p["device_sha256"], "device mismatch")
+    require(not (ROOT / ("spent-" + p["frame_id"])).exists(), "spent ID")
+    trusted(MODEM)
+    trusted(WAV)
+    pcm = waveform(p, WAV.read_bytes(), MODEM)
+    verify(radio, p)
+    return p, pcm
+
+
+def run_armed(journal, radio, p, pcm, *, console=None, operator=None):
+    require(p["from_s"] <= time.time() < p["until_s"] - 8, "outside window")
+    require((console is None) != (operator is None), "one operator required")
+    if operator is not None:
+        operator.check()
+    audio = Audio(pcm)  # exclusive reservation even for the silent trial
+    path = ROOT / "operator.sock"
+    try:
+        session = Session(radio, audio, journal, p)
+        for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+            signal.signal(sig, lambda *_: setattr(session, "stopping", True))
+        with socket.socket(socket.AF_UNIX) as listener:
+            path.unlink(missing_ok=True)
+            listener.bind(str(path))
+            listener.listen(1)
+            if operator is not None:
+                operator.start_client(session)
+            readers = [listener] if console is None else [listener, console]
+            while session.window(8):
+                if operator is not None:
+                    operator.check()
+                ready = select.select(readers, [], [], 0.05)[0]
+                if console is not None and console in ready:
+                    break
+                if listener in ready:
+                    conn, _ = listener.accept()
+                    path.unlink()
+                    with conn:
+                        pid, uid, _ = struct.unpack(
+                            "3i", conn.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12)
+                        )
+                        require(
+                            uid == os.geteuid() and os.path.samefile("/proc/%d/exe" % pid, MODEM),
+                            "untrusted MCP peer",
+                        )
+                        serve(conn, session, console, operator)
+                    print(json.dumps(session.status()))
+                    return session
+            raise ValueError("arm expired or cancelled")
+    finally:
+        if audio:
+            audio.abort()
+            audio.closed()
+        path.unlink(missing_ok=True)
 
 
 def main():
@@ -386,17 +462,7 @@ def main():
     with connection() as (radio, codec, identity):
         if args.action == "recover":
             return local_review(journal, radio, identity)
-        require(not journal.latch.exists(), "pending local recovery")
-        trusted(PROFILE)
-        p = json.loads(PROFILE.read_text())
-        validate(p)
-        journal.check_prior(p)
-        require(identity == p["device_sha256"], "device mismatch")
-        require(not (ROOT / ("spent-" + p["frame_id"])).exists(), "spent ID")
-        trusted(MODEM)
-        trusted(WAV)
-        pcm = waveform(p, WAV.read_bytes(), MODEM)
-        verify(radio, p)
+        p, pcm = prepare(journal, radio, identity)
         print(json.dumps(p, indent=2))
         print(
             "Verify VFO, dial 7098500 USB, split/RIT off, correct load, meters, "
@@ -408,42 +474,7 @@ def main():
             print("Verify dummy load selected and antenna disconnected.")
         phrase = "ARM " + p["purpose"] + " " + p["frame_id"]
         require(input("Type " + phrase + " to confirm: ") == phrase, "not armed")
-        require(p["from_s"] <= time.time() < p["until_s"] - 8, "outside window")
-        audio = Audio(pcm)  # exclusive reservation even for the silent trial
-        path = ROOT / "operator.sock"
-        try:
-            session = Session(radio, audio, journal, p)
-            for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
-                signal.signal(sig, lambda *_: setattr(session, "stopping", True))
-            with socket.socket(socket.AF_UNIX) as listener:
-                path.unlink(missing_ok=True)
-                listener.bind(str(path))
-                listener.listen(1)
-                while session.window(8):
-                    ready = select.select([listener, sys.stdin], [], [], 0.05)[0]
-                    if sys.stdin in ready:
-                        break
-                    if listener in ready:
-                        conn, _ = listener.accept()
-                        path.unlink()
-                        with conn:
-                            pid, uid, _ = struct.unpack(
-                                "3i", conn.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12)
-                            )
-                            require(
-                                uid == os.geteuid()
-                                and os.path.samefile("/proc/%d/exe" % pid, MODEM),
-                                "untrusted MCP peer",
-                            )
-                            serve(conn, session, sys.stdin)
-                        print(json.dumps(session.status()))
-                        return
-                raise ValueError("arm expired or cancelled")
-        finally:
-            if audio:
-                audio.abort()
-                audio.closed()
-            path.unlink(missing_ok=True)
+        run_armed(journal, radio, p, pcm, console=sys.stdin)
 
 
 if __name__ == "__main__":
