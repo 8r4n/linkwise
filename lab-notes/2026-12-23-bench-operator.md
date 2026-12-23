@@ -157,3 +157,47 @@ and computer connection. USB measurement acquisition remains untested.
 An impedance check cannot establish live forward watts, RF cessation
 or the cause of the keyed meter reading. [Issue #203](https://github.com/8r4n/linkwise/issues/203)
 remains open.
+
+## Attended 40 m tuner check
+
+The operator reconnected the antenna through the LDG Z-100A and confirmed
+the AA-600 was detached. Local receive checks found a persistent peak
+near 7.099941 MHz. Moving the receive dial 300 Hz moved the peak by the
+same amount in audio. Its origin remains uncertain. The 7.102 MHz
+candidate also failed the channel screen. The operator substituted
+7.098000 MHz for the single automatic match. One preflight stopped on a
+busy playback device before any tune command. A fresh 15-second receive
+screen passed with a persistent peak 0.87 dB above the median.
+
+The IC-7200 acknowledged the one CI-V tune at 22:54:48.631 UTC.
+The [44 status polls](evidence/2026-12-23-40m-tuner.csv) include 37 TX
+states with forward codes 0000 to 0056 and SWR code 0000 throughout TX.
+The first RX reply with the tuner engaged followed the acknowledgement
+by 5.054 seconds. This is a polling interval, with no independent RF
+timing. Three RX replies and restoration of the locked 7.098500 MHz USB
+dial, filter 2, tuner engaged and minimum power setting were verified
+by 22:54:54.279 UTC. A separate RX query agreed at 22:55:08 UTC.
+
+The operator observed STATUS out and SWR solid green. The
+[LDG manual, page 4](https://irp.cdn-website.com/4d6cc687/files/uploaded/Z-100A_Manual_Rev_B_10.pdf#page=4)
+classifies that as a good match. This meets the operator's 3:1 limit
+by indicator at 7.098000 MHz. The numerical ratio, transmitter watts
+and match at the 7.100000 MHz frame center remain unmeasured.
+
+## One attended reception check
+
+The operator approved an unscored check with a separate phone hold.
+The new profile omits the prior bench acceptance and external measurements
+for this purpose alone. No bench result was revised. The supervisor
+requires the minimum radio power code, an engaged tuner, zero idle meter
+codes, a fresh waveform, authorization and the continuous phone hold.
+The selected audio multiplier was 0.050, with a 100 ms lead, raw stop
+thresholds of 83 forward and 80 SWR, and a 500 ms limit for three RX
+confirmations. The operator retains control of identification, channel
+clearance and the independent power stop. No automated UPS action is used.
+
+The 45 tests passed in the checkout and again against the installed
+modules. These used simulated hardware, the actual MCP executable and
+a virtual audio sink. Checks included rejection of an old phone page,
+meter trip release, a full unscored frame and rejection of qualification
+through review. The fresh scaled reference decoded exactly before arming.

@@ -15,6 +15,7 @@ import time
 from ic7200 import bcd, connection, require
 from station import (
     Audio,
+    CHECK,
     DIAL,
     Journal,
     MODEM,
@@ -67,7 +68,10 @@ class Session:
                 "usb_gain",
                 "dial_lock",
             ]
+            + (["ptt", "forward", "swr", "tuner"] if profile["purpose"] == CHECK else [])
         )
+        if profile["purpose"] == CHECK:
+            self.config["tuner"] = "01"
         self.cancel_pending = lambda: False
         self.operator_check = None
         self.event("armed", utc=utc())
@@ -138,7 +142,11 @@ class Session:
                 self.fault = "release unconfirmed: " + str(e)
         self.active = False
         if not self.released:
-            print("PTT RELEASE UNKNOWN. USE LOCAL POWER STOP NOW.", file=sys.stderr, flush=True)
+            print(
+                "PTT RELEASE UNKNOWN. USE LOCAL POWER STOP NOW.",
+                file=sys.stderr,
+                flush=True,
+            )
         if self.audio and not self.audio.closed():
             self.fault = (
                 "audio closure unknown"
@@ -223,7 +231,10 @@ class Session:
                 rf_power_fraction=None,
                 observed_at_utc=utc(),
                 state_revision=1,
-                field_errors={"rf_power_fraction": "raw code only", "passband_hz": "filter 2"},
+                field_errors={
+                    "rf_power_fraction": "raw code only",
+                    "passband_hz": "filter 2",
+                },
             )
         require(m.get("session") == self.sid, "session mismatch")
         if op == "heartbeat" and self.phase in ("closed", "faulted"):
@@ -346,11 +357,15 @@ def serve(sock, session, console=None, operator=None):
 
 
 def readings(p, forward, reflected, swr):
+    require(p["purpose"] != CHECK, "unscored check")
     require(0 <= reflected <= forward <= p["max_watts"], "wattmeter range")
     if p["purpose"] == "dummy-silent":
         require(forward == reflected == swr == 0, "unexpected silent RF")
     else:
-        require(forward > 0 and 1 <= swr <= p["swr_hundredths"] / 100, "RF absent or excessive SWR")
+        require(
+            forward > 0 and 1 <= swr <= p["swr_hundredths"] / 100,
+            "RF absent or excessive SWR",
+        )
     return dict(accepted=True, forward_w=forward, reflected_w=reflected, swr=swr)
 
 
@@ -365,6 +380,7 @@ def local_review(journal, radio, identity):
     record = json.loads(journal.latch.read_text())
     require(record["profile"]["device_sha256"] == identity, "wrong recovery device")
     session = record["session"]
+    require(record["profile"]["purpose"] != CHECK, "use phone check-review")
     print("Review interrupted or spent session", session, flush=True)
     # Recovery never asserts PTT. Require new readings even for a recorded success.
     confirm_recovery_rx(radio)
@@ -416,6 +432,9 @@ def prepare(journal, radio, identity):
 def run_armed(journal, radio, p, pcm, *, console=None, operator=None):
     require(p["from_s"] <= time.time() < p["until_s"] - 8, "outside window")
     require((console is None) != (operator is None), "one operator required")
+    if p["purpose"] == CHECK:
+        validate(p)
+        require(operator is not None, "phone hold required")
     if operator is not None:
         operator.check()
     audio = Audio(pcm)  # exclusive reservation even for the silent trial
@@ -442,7 +461,8 @@ def run_armed(journal, radio, p, pcm, *, console=None, operator=None):
                     path.unlink()
                     with conn:
                         pid, uid, _ = struct.unpack(
-                            "3i", conn.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12)
+                            "3i",
+                            conn.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12),
                         )
                         require(
                             uid == os.geteuid() and os.path.samefile("/proc/%d/exe" % pid, MODEM),
@@ -470,6 +490,7 @@ def main():
         if args.action == "recover":
             return local_review(journal, radio, identity)
         p, pcm = prepare(journal, radio, identity)
+        require(p["purpose"] != CHECK, "phone hold required")
         print(json.dumps(p, indent=2))
         print(
             "Verify VFO, dial 7098500 USB, split/RIT off, correct load, meters, "

@@ -22,6 +22,13 @@ def profile():
     return dict(fixture(), power_code=0, gain_permille=100)
 
 
+def reception_profile():
+    p = dict(profile(), purpose="reception-check")
+    for k in ("calibration", "analyzer_floor", "power_calibration", "meter_watts", "load_watts"):
+        del p[k]
+    return p
+
+
 def pair():
     return socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
 
@@ -46,6 +53,18 @@ class Transport(unittest.IsolatedAsyncioTestCase):
         self.assertIn("frame-ancestors 'none'", dict(headers)["Content-Security-Policy"])
         panel.claimed = True
         self.assertGreaterEqual((await panel.page("/", head))[0], 400)
+
+    async def test_no_old_browser_for_antenna(self):
+        panel = Panel("127.0.0.1", 8743, "reception-check")
+
+        class Peer:
+            remote_address = ("127.0.0.1", 1)
+
+            async def recv(self):
+                return json.dumps(dict(op="pair", code=panel.code))
+
+        await panel.handle(Peer())
+        self.assertFalse(panel.claimed)
 
     async def test_one_pair_only(self):
         panel = Panel("127.0.0.1", 8743, "practice")
@@ -128,6 +147,88 @@ class Control(unittest.TestCase):
         ]:
             with self.subTest(k=k), self.assertRaises(ValueError):
                 bench(dict(self.p, **{k: v}), "dummy-silent")
+
+    def test_unscored_limits_and_separation(self):
+        from phone_run import authorize, summary
+        from station import CHECK, verify
+
+        p = reception_profile()
+        authorize(p, CHECK)
+        self.j.check_prior(p)
+        self.assertIn("7.100000", summary(p))
+        for k, v in (
+            ("power_code", 1),
+            ("release_ms", 501),
+            ("max_swr_code", 81),
+            ("max_forward_code", 84),
+            ("gain_permille", 101),
+            ("max_watts", 26),
+            ("rehearsal", "a" * 32),
+            ("meter_watts", 10),
+        ):
+            with self.subTest(k=k), self.assertRaises(ValueError):
+                authorize(dict(p, **{k: v}), CHECK)
+        for stage in ("dummy-silent", "dummy-frame", "field-frame"):
+            with self.assertRaises(ValueError):
+                authorize(p, stage)
+            with self.assertRaises(ValueError):
+                authorize(dict(self.p, purpose=stage), CHECK)
+        with self.assertRaises(ValueError):
+            run_armed(self.j, self.r, p, b"", console=object())
+        with self.assertRaises(ValueError):
+            verify(self.r, p)
+        self.r.fields["tuner"] = "01"
+        verify(self.r, p)
+        self.r.fields["forward"] = "0001"
+        with self.assertRaises(ValueError):
+            verify(self.r, p)
+        self.assertEqual(self.r.writes, [])
+
+    def test_check_review_cannot_qualify(self):
+        p = reception_profile()
+        self.j.consume(self.s.sid, p)
+        self.s.p = p
+        self.s.audio_complete = True
+        self.s.stop()
+        self.s.finish()
+        self.assertTrue(self.j.completed(self.s.sid))
+        self.remote.send(
+            json.dumps(dict(op="review", quiet=True, accept=True, readings=[0, 0, 0])).encode()
+        )
+        with self.assertRaises(ValueError):
+            review(self.local, self.j, self.r, p["device_sha256"], reception=True)
+        self.assertTrue(self.j.latch.exists())
+        self.assertFalse(json.loads(self.remote.recv(2048))["eligible"])
+        with self.assertRaises(ValueError):
+            review(self.local, self.j, self.r, p["device_sha256"])
+        self.remote.send(
+            json.dumps(dict(op="review", quiet=True, accept=False, readings=[])).encode()
+        )
+        review(self.local, self.j, self.r, p["device_sha256"], reception=True)
+        result = json.loads((self.j.root / ("review-" + self.s.sid)).read_text())
+        self.assertFalse(result["accepted"])
+        self.assertIsNone(result["operator_rf_quiet"])
+        self.assertFalse(result["rf_verified"])
+        self.assertFalse(self.j.latch.exists())
+        with self.assertRaises(ValueError):
+            self.j.check_prior(dict(self.p, purpose="field-frame", rehearsal=self.s.sid))
+
+    def test_check_meter_trip(self):
+        p = reception_profile()
+        self.r.fields["tuner"] = "01"
+        s = Session(self.r, Player(), self.j, p)
+        permit = s.command(dict(op="permit", session=s.sid, revision=1))
+        s.command(dict(op="start", session=s.sid, permit=permit["transmit_permit_id"]))
+        self.r.fields["swr"] = "0081"
+        s.checks = iter(["swr"])
+        self.remote.send(repr(time.monotonic()).encode())
+        a, b = socket.socketpair()
+        with a, b:
+            b.shutdown(socket.SHUT_WR)
+            serve(a, s, operator=self.op)
+        self.assertIn("swr trip", s.fault)
+        self.assertTrue(s.released)
+        self.assertEqual(self.r.writes, [True, False])
 
     def test_early_pairing_cannot_advance_window(self):
         from phone_run import wait_window

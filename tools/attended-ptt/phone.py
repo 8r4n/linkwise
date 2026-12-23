@@ -1,4 +1,4 @@
-"""One authenticated LAN operator, one bench action. No persistent listener."""
+"""One authenticated LAN operator, one attended action. No persistent listener."""
 
 import argparse
 import asyncio
@@ -96,7 +96,11 @@ async def practice(ws):
     )
     receipt = secrets.token_hex(3).upper()
     await send(
-        ws, "end", DRY, "Phone check passed", f"Practice receipt {receipt} · No PTT or playback."
+        ws,
+        "end",
+        DRY,
+        "Phone check passed",
+        f"Practice receipt {receipt} · No PTT or playback.",
     )
     print("Practice reviewed", receipt, flush=True)
 
@@ -119,7 +123,7 @@ class Panel:
         if path != "/":
             return http.HTTPStatus.NOT_FOUND, [], b"Unknown"
         print(
-            "Practice page requested" if self.action == "practice" else "Bench page requested",
+            "Practice page requested" if self.action == "practice" else "Station page requested",
             flush=True,
         )
         nonce = secrets.token_hex(18)
@@ -150,6 +154,10 @@ class Panel:
                 return
             if not (
                 data.get("op") == "pair"
+                and (
+                    self.action not in ("reception-check", "check-review")
+                    or data.get("ui") == "antenna-v1"
+                )
                 and isinstance(data.get("code"), str)
                 and hmac.compare_digest(self.code.encode(), data["code"].encode())
             ):
@@ -176,7 +184,7 @@ class Panel:
                     "end",
                     DRY if self.action == "practice" else "STOP",
                     "Stopped · check station",
-                    "Verify RX, analyzer and power. Review any lockout.",
+                    "Verify RX and power. Review any lockout.",
                 )
         finally:
             if owner:
@@ -216,7 +224,12 @@ async def run(args):
     panel = Panel(str(addr), args.port, args.action)
     gateway = Gateway(panel)
     server = await asyncio.start_server(
-        gateway.connection, str(addr), args.port, ssl=ctx, ssl_handshake_timeout=5, limit=16384
+        gateway.connection,
+        str(addr),
+        args.port,
+        ssl=ctx,
+        ssl_handshake_timeout=5,
+        limit=16384,
     )
     async with server:
         print(panel.origin, args.action, "SHA256", fingerprint, flush=True)
@@ -232,7 +245,17 @@ async def run(args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["practice", "dummy-silent", "dummy-frame", "review"])
+    parser.add_argument(
+        "action",
+        choices=[
+            "practice",
+            "dummy-silent",
+            "dummy-frame",
+            "review",
+            "reception-check",
+            "check-review",
+        ],
+    )
     parser.add_argument("--bind", required=True)
     parser.add_argument("--port", type=int, default=8743)
     parser.add_argument("--cert", type=Path, required=True)

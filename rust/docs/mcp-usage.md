@@ -238,7 +238,10 @@ launches the approved binary with `LINKWISE_RADIO_BACKEND=attended`,
 a private `LINKWISE_AUDIT_PATH`. Both `LINKWISE_RADIO_WRITES` and
 `LINKWISE_OLM_CONFIG` must be absent. The supervisor verifies the local
 MCP process and the selected radio. It rejects arbitrary CAT writes.
-Only the local terminal can arm or review an attempt.
+Arming and review stay outside MCP. The [operator phone](../../tools/attended-ptt/PHONE.md)
+supports the two bench stages and a separate unscored reception check.
+The latter requires a continuous phone hold and cannot qualify another stage.
+The qualified field stage remains console-only.
 
 1. Read `link_get_ptt_session` and match `attended` to the approved purpose,
    frame ID and digest. Read `radio_get_state` for the session revision.

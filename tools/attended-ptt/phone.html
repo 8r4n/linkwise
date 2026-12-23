@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Linkwise · Bench</title>
+<title>Linkwise · Station</title>
 <style nonce="RANDOM">
 *{box-sizing:border-box}body{margin:0;background:#101e24;color:#f6eedf;font:16px/1.4 system-ui,sans-serif}
 main{max-width:32rem;margin:auto;padding:18px}header{display:flex;justify-content:space-between;align-items:center;color:#84d7cc;letter-spacing:.13em;font-size:12px}
@@ -16,14 +16,14 @@ section{border-top:1px solid #42606a;margin-top:12px;padding-top:6px}footer{colo
 <main>
 <header>LINKWISE / IC-7200 <b id="mode">OFFLINE</b></header>
 <h1 id="title">Station pairing</h1><p id="detail"></p>
-<form id="login"><label>One-time pairing code<input id="code" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="24" required></label><button id="pair">Connect to bench</button></form>
+<form id="login"><label>One-time pairing code<input id="code" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="24" required></label><button id="pair">Connect to station</button></form>
 <section id="control" hidden>
-<label><input type="checkbox" id="ready">Antenna disconnected, dummy load selected, amp bypassed, meters and manual power stop ready.</label>
+<label><input type="checkbox" id="ready"><span id="setup">Antenna disconnected, dummy load selected, amp bypassed, meters and manual power stop ready.</span></label>
 <label><input type="checkbox" id="panel">Authorized, at controls. Verified active VFO, USB filter 2, split and RIT off. I approve only the shown attempt.</label>
 <button id="hold" disabled>Hold to arm · keep holding</button>
 </section>
 <section id="review" hidden>
-<label><input type="checkbox" id="quiet">Panel RX, audio stopped, analyzer back to quiet. I reviewed the result.</label>
+<label><input type="checkbox" id="quiet"><span id="verify">Panel RX, audio stopped, analyzer back to quiet. I reviewed the result.</span></label>
 <div id="meters">
 <label><input id="trace" type="checkbox"><span id="traceText"></span></label>
 <label>Peak forward power (W)<input type="number" id="forward" min="0" step="any"></label>
@@ -56,7 +56,7 @@ function disable(){
 function stop(reason){
  if(done||!ws)return;
  done=true;clearTimeout(watch);disable();send({op:"stop"});ws=null;
- el("mode").textContent="STOP";show(reason,"Check RX and analyzer. Use the manual stop if uncertain.");
+ el("mode").textContent="STOP";show(reason,"Check RX and power. Use the manual stop if uncertain.");
 }
 function cancel(){stop("Connection or hold ended")}
 function release(){if(pressed&&phase==="hold")cancel()}
@@ -86,7 +86,7 @@ el("accept").onclick=()=>review(true);el("reject").onclick=()=>review(false);
 el("login").onsubmit=e=>{
  e.preventDefault();el("pair").disabled=true;
  ws=Array.from(crypto.getRandomValues(new Uint8Array(24)),x=>x.toString(16).padStart(2,"0")).join("");
- send({op:"pair",code:el("code").value.trim()});el("code").value="";
+ send({op:"pair",ui:"antenna-v1",code:el("code").value.trim()});el("code").value="";
 };
 function display(m){
   if(done)return;
@@ -98,6 +98,15 @@ function display(m){
   }
   phase=m.op;el("mode").textContent=m.mode;show(m.title,m.detail);
   disable();
+  if(m.mode==="ON AIR · UNSCORED"){
+    el("setup").textContent="Antenna through LDG, analyzer detached, amp bypassed, area safe, match checked and manual power stop ready.";
+    el("verify").textContent="Panel RX, audio stopped. I reviewed the unscored result.";
+    el("reject").textContent="Close unscored check";
+    el("hold").textContent="Hold to transmit once";
+  }
+  if(phase==="hold"&&m.mode==="ON AIR · UNSCORED"){
+    el("panel").parentNode.lastChild.textContent="At controls with data privileges. VFO, USB filter 2, split and RIT off checked. Channel clear, UCSD recording, CW ID ready. I authorize this one frame.";
+  }
   if(phase==="hold"){el("control").hidden=false;el("stop").hidden=false;check();watch=setTimeout(cancel,pressed?600:3300)}
   else if(phase==="review"){pressed=false;el("review").hidden=false;el("meters").hidden=!m.eligible;el("traceText").textContent=m.trace||""}
   else if(phase==="end"){done=true;ws=null}

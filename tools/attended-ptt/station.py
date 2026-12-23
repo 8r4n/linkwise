@@ -24,6 +24,7 @@ PLAYER = Path("/usr/local/libexec/linkwise-attended-player")
 MODEM = Path("/usr/local/libexec/linkwise-attended-modem")
 WAV = Path("/etc/linkwise/attended.wav")
 DIAL = 7098500
+CHECK = "reception-check"
 
 
 def utc():
@@ -68,20 +69,40 @@ def validate(p):
         from_s=(1, 9999999999),
         until_s=(1, 9999999999),
     )
-    require(isinstance(p, dict) and set(p) == set(strings) | set(limits), "profile fields")
+    require(isinstance(p, dict) and "purpose" in p, "profile fields")
+    reception = p["purpose"] == CHECK
+    if reception:
+        strings = tuple(
+            k for k in strings if k not in ("calibration", "analyzer_floor", "power_calibration")
+        )
+        del limits["load_watts"], limits["meter_watts"]
+    require(set(p) == set(strings) | set(limits), "profile fields")
     for k in strings:
         require(type(p[k]) is str and re.fullmatch(r"[A-Za-z0-9._/+:-]{1,120}", p[k]), k)
     for k, (low, high) in limits.items():
         require(type(p[k]) is int and low <= p[k] <= high, k)
-    require(p["purpose"] in ("dummy-silent", "dummy-frame", "field-frame"), "purpose")
+    require(p["purpose"] in ("dummy-silent", "dummy-frame", "field-frame", CHECK), "purpose")
     require(
-        (p["purpose"] == "dummy-silent" and p["rehearsal"] == "none")
-        or (p["purpose"] != "dummy-silent" and re.fullmatch("[0-9a-f]{32}", p["rehearsal"])),
+        (p["purpose"] in ("dummy-silent", CHECK) and p["rehearsal"] == "none")
+        or (
+            p["purpose"] in ("dummy-frame", "field-frame")
+            and re.fullmatch("[0-9a-f]{32}", p["rehearsal"])
+        ),
         "missing prior conducted session",
     )
     require(p["power_code"] != 0 or p["purpose"] != "field-frame", "minimum for bench only")
     require(10 <= p["until_s"] - p["from_s"] <= 60, "approval interval")
-    require(min(p["load_watts"], p["meter_watts"]) >= p["max_watts"], "rating")
+    if reception:
+        require(
+            p["power_code"] == 0
+            and p["release_ms"] <= 500
+            and p["max_forward_code"] <= 83
+            and p["max_swr_code"] <= 80
+            and p["gain_permille"] <= 100,
+            "reception limits",
+        )
+    else:
+        require(min(p["load_watts"], p["meter_watts"]) >= p["max_watts"], "rating")
     require(re.fullmatch("H[A-F0-9]{8}", p["frame_id"]), "frame ID")
     for k in ("device_sha256", "sha256"):
         require(re.fullmatch("[0-9a-f]{64}", p[k]), k)
@@ -164,6 +185,9 @@ class Journal:
 
     def check_prior(self, profile):
         """Only a successful and reviewed preceding stage can qualify the next."""
+        if profile["purpose"] == CHECK:
+            validate(profile)
+            return
         if profile["purpose"] == "dummy-silent":
             return
         prior = profile["rehearsal"]
@@ -185,7 +209,15 @@ class Journal:
             and (stage == "dummy-silent" or status["audio_complete"] is True),
             "prior session not qualified",
         )
-        changing = {"from_s", "until_s", "frame_id", "sha256", "purpose", "approval", "rehearsal"}
+        changing = {
+            "from_s",
+            "until_s",
+            "frame_id",
+            "sha256",
+            "purpose",
+            "approval",
+            "rehearsal",
+        }
         require(
             all(old[k] == v for k, v in profile.items() if k not in changing),
             "bench setup or calibration changed",
@@ -195,7 +227,8 @@ class Journal:
         self.save(self.latch, dict(session=session, profile=p))
         self.save("spent-" + p["frame_id"], dict(session=session))
         self.save(
-            "approval-" + hashlib.sha256(p["approval"].encode()).hexdigest(), dict(session=session)
+            "approval-" + hashlib.sha256(p["approval"].encode()).hexdigest(),
+            dict(session=session),
         )
 
     def recover(self, session, observations):
@@ -260,7 +293,10 @@ class Audio:
             self.last = time.monotonic()
             self.done = chunk.endswith(b"D")
         rc = self.child.poll()
-        require(time.monotonic() - self.last < 0.25 and rc in (None, 0), "audio stall or exit")
+        require(
+            time.monotonic() - self.last < 0.25 and rc in (None, 0),
+            "audio stall or exit",
+        )
         if self.done and rc == 0:
             require(
                 self.progress == 126 and time.monotonic() - self.started >= 5.30,
@@ -307,7 +343,14 @@ def verify(radio, p, check=None):
         if check is not None:
             check()
         require(radio.read(field) == value, "wrong " + field)
-    require(radio.read("tuner") in ("00", "01"), "tuner busy")
+    if p["purpose"] == CHECK:
+        require(radio.read("tuner") == "01", "tuner not engaged")
+        require(
+            radio.read("forward") == radio.read("swr") == "0000",
+            "unexpected idle meters",
+        )
+    else:
+        require(radio.read("tuner") in ("00", "01"), "tuner busy")
     try:
         require(radio.read("split") == "00", "split active")
     except ValueError as e:

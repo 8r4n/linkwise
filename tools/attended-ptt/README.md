@@ -6,8 +6,8 @@ service ships here. The default build excludes the attended transport.
 The simulator and Hamlib paths still deny physical assertion. The UPS
 can restore power without operator input and is outside this release path.
 
-See [phone arming](PHONE.md) for the optional bench-only interface and its
-Python dependency. The console remains available.
+See [phone arming](PHONE.md) for the optional local interface and its
+Python dependency. The [unscored antenna check](PHONE.md#separate-unscored-antenna-check) is phone-only. The console remains available for commissioning.
 
 ## What the operator controls
 
@@ -104,6 +104,10 @@ Protect the state directory across reboots. Do not delete lockouts.
 Only the station authority supplies reviewed measurements and approvals.
 
 ## Profile and acceptance
+
+The three stages below are the qualification procedure. The separate
+[unscored reception check](PHONE.md#separate-unscored-antenna-check)
+has a smaller profile and can never count as a completed stage.
 
 [station.py](station.py) checks exactly these JSON fields. There are no
 operational defaults. Numeric fields are integers. Strings are nonempty

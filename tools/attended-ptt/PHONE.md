@@ -1,16 +1,16 @@
-# Attended dummy-load controls from a phone
+# Attended IC-7200 controls from a phone
 
-The phone can approve **one bench attempt** and request a stop. The
+The phone can approve **one bench attempt or unscored antenna check** and request a stop. The
 operator stays at the physical power switch. Only the installed MCP client
 requests PTT. The panel has no frequency, power, raw CAT, antenna, UPS,
-or field-transmit command. There is no automatic restart or next burst.
+or qualified field control. There is no automatic restart or next burst.
 The phone and the Jetson share failure modes. If RF or PTT persists or
 release is uncertain, remove radio power locally.
 
 ## Requirements
 
 - Follow the [station installation and commissioning procedure](README.md).
-  Keep the antenna disconnected, amplifier bypassed, rated dummy load
+  For bench work keep the antenna disconnected, amplifier bypassed, rated dummy load
   selected, independent wattmeter and safely coupled analyzer in place.
   Check the active VFO, split, RIT, dial, source, audio mixer and duty cycle.
   Record the quiet reading, units, instrument settings and approved limits.
@@ -88,10 +88,10 @@ power.** A setting of zero selects minimum output. It does not inhibit
 transmission. Use the independent instruments. The silent trial trips on
 any nonzero forward code. The minimum-code bench record cannot satisfy a
 field profile. Further measured calibration and separate approval are
-necessary before field operation.
+necessary before the qualified field stage.
 
 The following station-side launch can lead to RF. Select only the
-authorized stage. The first stage is dummy-silent. Only a completed and
+authorized stage. The first bench stage is dummy-silent. Only a completed and
 accepted silent review with matching settings enables dummy-frame.
 
 ```sh
@@ -109,7 +109,7 @@ server stalls. Detection and release can take additional time due to
 scheduling, CAT traffic and device failures. The independent manual stop
 remains essential.
 
-Review panel RX, audio closure, analyzer return below the agreed
+For the bench, review panel RX, audio closure, analyzer return below the agreed
 threshold, peak forward and reflected watts and SWR. Enter zeros only
 for observed silence. If in doubt, decline qualification. Recovery
 requests RX again and requires three independent queries plus a final
@@ -119,6 +119,47 @@ fresh pairing code. A fault cannot become a pass through review.
 The machine verdict for independent RF release remains unverified.
 Live listeners expire after four minutes including review. No daemon
 starts at boot. Keep profiles, traces, TLS keys and reviews private.
+
+## Separate unscored antenna check
+
+Use this mode only to answer whether the receiver decodes a fresh ID.
+The operator must explicitly authorize an attended antenna transmission.
+This mode does not require a prior bench pass or external measurements.
+It cannot certify a transmitter, qualify another stage or supply a timed
+path result. A failed bench record stays failed.
+
+Use the [profile schema](README.md#profile-and-acceptance) with purpose
+`reception-check` and rehearsal `none`. Omit exactly `calibration`,
+`power_calibration`, `analyzer_floor`, `load_watts` and `meter_watts`.
+Keep the minimum setting, phone limits above, a fresh approval and a
+unique waveform. The watt and SWR limits are operator ceilings. Raw trips
+are additional guards and cannot establish actual watts or ratio.
+The radio must report RX, zero idle meter codes and the tuner engaged.
+No tune is attempted. Keep all other station checks in force.
+
+Start the authorized receiver recording separately on 7.098500 MHz USB.
+Confirm live audio, clear channel across the 500 Hz signal centered at
+7.100000 MHz, data privileges, safe antenna area, matched antenna through
+the tuner, amplifier bypassed, analyzer detached, station ID plan and
+local power stop. The phone asks the operator to verify these conditions.
+It has no telemetry from the remote receiver. The frame contains no call
+sign. The control operator handles identification separately.
+
+Set STAGE to `reception-check` in the launch above. Pair with a fresh
+page showing **ON AIR · UNSCORED**. The same continuous hold, one-use
+permit, independent software heartbeat, meter polling and 6.2 second
+deadline apply. Stop if the channel or recording changes. Verify panel RX
+and stopped audio before closing the unscored review. The supervisor
+checks three RX replies within the selected limit and queries RX again
+during review. In case of uncertainty use the manual power stop. Use
+`check-review` for release-only recovery with a fresh pairing. No review
+can set acceptance or independent RF verification for this mode.
+
+Search the private recording for the exact control, level and payload.
+Log capture continuity, any faults and the release result separately.
+A missing decode cannot distinguish propagation, interference, receiver
+failure or absent RF. Even successful reception cannot establish NVIS
+as the propagation mechanism.
 
 ## Tests
 

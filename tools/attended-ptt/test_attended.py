@@ -403,7 +403,12 @@ class McpTests(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         root = Path(tmp.name)
-        self.p = fixture()
+        if self._testMethodName == "test_unscored_player_and_mcp":
+            from test_phone import reception_profile
+
+            self.p = reception_profile()
+        else:
+            self.p = fixture()
         self.radio = Fake(self.p)
         j = Journal(root)
         self.addCleanup(j.owner.close)
@@ -459,7 +464,17 @@ class McpTests(unittest.TestCase):
         self.assertFalse(self.radio.tx)
         self.assertEqual(self.s.fault, "heartbeat lost")
 
+    def test_unscored_player_and_mcp(self):
+        self.radio.fields["tuner"] = "01"
+        self.s.journal.check_prior(self.p)
+        self.full_player("reception-check")
+        self.assertFalse(self.s.status()["rf_verified"])
+        self.assertEqual(sum(e["event"] == "rx" for e in self.s.events), 3)
+
     def test_full_player_and_mcp(self):
+        self.full_player("dummy-frame")
+
+    def full_player(self, purpose):
         import hashlib
         import station
         import wave
@@ -483,7 +498,7 @@ class McpTests(unittest.TestCase):
             w.setparams((1, 2, 48000, 0, "NONE", ""))
             w.writeframes(pcm.tobytes())
         data = (root / "test.wav").read_bytes()
-        self.p.update(sha256=hashlib.sha256(data).hexdigest(), purpose="dummy-frame")
+        self.p.update(sha256=hashlib.sha256(data).hexdigest(), purpose=purpose)
         samples = station.waveform(self.p, data, binary)
         self.assertEqual(len(samples), 516096)
         with self.assertRaises(ValueError):
