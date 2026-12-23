@@ -42,6 +42,20 @@ requires the operator's meter and analyzer observations.
 
 ## Physical evidence
 
+**Qualification failed.** The operator confirmed that the external
+wattmeter indicated **20 W forward during the silent pulse**. The
+phone also displayed a 20 W commissioning ceiling. The operator
+explicitly distinguished the instrument reading from that limit.
+The supervisor did not start playback. The external reading and the
+internal meter code remain unreconciled. No cause has been established.
+
+Reflected watts, SWR and numeric analyzer levels during and after the
+pulse are unknown. The earlier report of 3 dB had no confirmed reference.
+The −70 dBm value is the selected threshold. The operator later confirmed
+a quiet analyzer by observation. No Linkwise frame was attempted.
+Investigate [#203](https://github.com/8r4n/linkwise/issues/203) before
+any further physical keying. Keep the antenna disconnected.
+
 The operator reported pairing. No corresponding pairing event appeared
 in the station's LAN practice log at that check. Keep the operator
 interface under [#201](https://github.com/8r4n/linkwise/issues/201) and
