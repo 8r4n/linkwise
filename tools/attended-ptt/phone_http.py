@@ -22,6 +22,11 @@ class Handset:
         self.task = None
 
     async def send(self, msg):
+        # The handset pulls again after a progress message. A suspended
+        # browser needs just one pending notice. Reserve the second slot
+        # for the next state and never drop or delay a hold challenge.
+        if not self.outgoing.empty() and json.loads(msg).get("op") == "waiting":
+            return
         self.outgoing.put_nowait(msg)
 
     async def recv(self):

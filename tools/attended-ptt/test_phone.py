@@ -53,6 +53,25 @@ def reduced_quarter():
 
 
 class Transport(unittest.IsolatedAsyncioTestCase):
+    async def test_slow_receiver_poll_keeps_one_notice_and_the_hold(self):
+        import asyncio
+        from phone_http import Handset
+
+        handset = Handset(("127.0.0.1", 1), "test")
+        notice = json.dumps({"op": "waiting"})
+        for _ in range(70):
+            await handset.send(notice)
+        self.assertEqual(handset.outgoing.qsize(), 1)
+        hold = json.dumps({"op": "hold"})
+        await handset.send(hold)
+        with self.assertRaises(asyncio.QueueFull):
+            await handset.send(json.dumps({"op": "heartbeat"}))
+        self.assertEqual(handset.outgoing.get_nowait(), notice)
+        self.assertEqual(handset.outgoing.get_nowait(), hold)
+        self.assertTrue(handset.incoming.empty())
+        await handset.send(notice)
+        self.assertEqual(handset.outgoing.get_nowait(), notice)
+
     async def test_no_prepress_heartbeat(self):
         from phone_run import wait_for_press
         import asyncio

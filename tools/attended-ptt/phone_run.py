@@ -78,13 +78,16 @@ def summary(p):
         else:
             setting = "Minimum power" if p["power_code"] == 0 else "Nominal 25% · watts unverified"
             setting += f" · {p['max_watts']} W limit"
+        label = p["frame_id"]
+        if "payload_text" in p:
+            label += " · Payload " + p["payload_text"]
         end = (
             "No start countdown"
             if p.get("start") == ON_DEMAND
             else "expires " + time.strftime("%H:%M:%S", time.gmtime(p["until_s"])) + " UTC"
         )
         return (
-            f"{p['frame_id']} · {p['dial_hz'] / 1e6:.6f} MHz USB · "
+            f"{label} · {p['dial_hz'] / 1e6:.6f} MHz USB · "
             f"{(p['dial_hz'] + 1500) / 1e6:.6f} MHz center\n"
             f"{setting} · SWR ≤ {p['swr_hundredths'] / 100:g}\n"
             f"Audio {p['gain_permille'] / 10:g}% · USB level {p['usb_gain']}\n"

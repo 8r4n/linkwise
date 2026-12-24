@@ -168,7 +168,7 @@ No dial changes are issued by this mode. Omit `calibration`,
 `power_calibration`, `analyzer_floor`, `load_watts` and `meter_watts`.
 Use the minimum setting unless the operator explicitly approves one of
 the two nominal RF settings below. Keep the meter and timing limits,
-a fresh approval and a unique waveform. Where specified, watt and SWR
+a fresh approval and a verified waveform. Where specified, watt and SWR
 limits are operator ceilings. Raw trips are additional guards and cannot
 establish actual watts or ratio.
 The radio must report RX, zero idle forward, SWR and ALC codes and the
@@ -193,8 +193,8 @@ Confirm live audio, clear channel across the 500 Hz signal at the selected
 center, data privileges, safe antenna area, matched antenna through
 the tuner, amplifier bypassed, analyzer detached, station ID plan and
 local power stop. The phone asks the operator to verify these conditions.
-It has no telemetry from the remote receiver. The frame contains no call
-sign. The control operator handles identification separately.
+It has no telemetry from the remote receiver. The default payload is a random
+ID. The operator handles identification separately even when sending text.
 
 If the operator needs time to copy the code, generate it privately up to
 three minutes before the reception panel starts. In a private directory
@@ -380,6 +380,25 @@ ceiling. Never use it to infer peak output between polls. Check three
 RX replies within 500 ms of release and review the physical panel and
 audio stop. A new attempt requires a new authorization and frame.
 No calibration or qualification result follows from the control setting.
+
+#### Optional text on the 40 m comparison
+
+For the phone-held 7.096500 MHz USB comparison at nominal 40% RF and
+80% audio, the private profile may include `"payload_text": "TEST42"`.
+Use one to nine ASCII uppercase letters or digits. Omit the field for
+the usual random ID payload. Keep the fresh `frame_id` and `approval`
+even with text. The ID still binds the recorder, permit and spent journal
+to this attempt. Only the local profile can select the text.
+
+Render the Level 1 control 153 waveform from the text right-padded to
+nine bytes with ASCII spaces. For example, the six characters above give
+hex `544553543432202020`. Hash the source WAV as usual. The supervisor
+decodes the scaled audio and checks all nine bytes before arming. Verify
+both the displayed ID and payload before holding. Score the returned
+bytes including padding, using only receiver audio as decoder input.
+A repeated message lacks the freshness evidence of a random challenge.
+Keep text, digests and recordings private. All trips, phone hold and
+identification requirements still apply.
 
 #### Interface to the supervised recorder
 

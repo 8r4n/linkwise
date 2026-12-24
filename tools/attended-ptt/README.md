@@ -222,7 +222,9 @@ miss peaks. Require a live wattmeter, reflected power observation and
 independent manual stop. Never infer watts from a percentage setting.
 
 The WAV must be a single level-1 BW500 DATA frame with control 153 and
-the nine ASCII ID bytes, 258,048 mono samples at 48 kHz. Verify the
+the nine ASCII ID bytes, 258,048 mono samples at 48 kHz. The
+[attended 40 m text option](PHONE.md#optional-text-on-the-40-m-comparison)
+uses nine padded payload bytes and a separate one-use ID. Verify the
 source hash and exact scaled decode before opening the player. Use a
 new file, frame ID and approval for each attempt. Even the silent trial
 checks the reference and holds the audio device exclusively.

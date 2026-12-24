@@ -150,6 +150,12 @@ def validate(p):
     if ready:
         strings += ("start",)
         del limits["from_s"], limits["until_s"]
+    if "payload_text" in p:
+        require(setting_only and p.get("dial_hz") == 7096500
+                and p.get("power_code") == 102 and p.get("gain_permille") == 800,
+                "text requires the attended 40 m comparison")
+        strings += ("payload_text",)
+        payload_bytes(p)
     require(set(p) == set(strings) | set(limits), "profile fields")
     for k in strings:
         require(type(p[k]) is str and re.fullmatch(r"[A-Za-z0-9._/+:-]{1,120}", p[k]), k)
@@ -217,6 +223,15 @@ def validate(p):
         require(re.fullmatch("[0-9a-f]{64}", p[k]), k)
 
 
+def payload_bytes(p):
+    """The single-use authorization ID remains independent of optional on-air text."""
+    if "payload_text" not in p:
+        return p["frame_id"].encode("ascii")
+    text = p["payload_text"]
+    require(type(text) is str and re.fullmatch("[A-Z0-9]{1,9}", text), "payload text")
+    return text.encode("ascii").ljust(9, b" ")
+
+
 def waveform(p, data, modem):
     require(hashlib.sha256(data).hexdigest() == p["sha256"], "waveform changed")
     with wave.open(io.BytesIO(data)) as w:
@@ -248,7 +263,7 @@ def waveform(p, data, modem):
         and report["sample_rate_hz"] == 48000
         and frame["control"] == 153
         and frame["level"] == 1
-        and bytes.fromhex(frame["payload_hex"]) == p["frame_id"].encode(),
+        and bytes.fromhex(frame["payload_hex"]) == payload_bytes(p),
         "decode mismatch",
     )
     return pcm

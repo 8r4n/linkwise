@@ -1475,3 +1475,79 @@ After the operator confirmed CW identification and released the
 controls, we restored and twice verified RX at 7.098500 MHz USB
 filter 2 with nominal 40% RF, the tuner engaged and the mixer at
 −20 dB. No separate panel ALC observation was recorded for this run.
+
+### Pilot acquisition and coded decisions on the 19:31 UTC recording
+
+For [#208](https://github.com/8r4n/linkwise/issues/208) we reconstructed
+the 48 kHz decoder input for three complete visits and verified the
+input hashes against the live logs. An offline double-precision scan
+used the 128-sample hop, 25-bin normalization, 24 Level 1 reference
+positions and 0, −12 and +12 Hz rotations. Support counts pilots with
+at least 10% of local power in the expected bin at the best hop.
+
+| Visit UTC | Best whole-visit score | Support | Hops meeting 0.14 and 12 | Live exact |
+| --- | ---: | ---: | ---: | ---: |
+| 18:25, 40 m, 40% RF and 80% audio | 0.2204 | 22 | 7 | 1 |
+| 19:22, 20 m, 25% RF and 60% audio | 0.0872 | 9 | 0 | 0 |
+| 19:31, 40 m, 25% RF and 60% audio | 0.0888 | 9 | 0 | 0 |
+
+The weak 40 m maximum was one hop after the reference-aligned DATA
+start. The 20 m maximum was elsewhere in its recording. Thresholds
+fitted to these two maxima would have only 0.0016 score separation.
+The 40 m full-passband pilot fraction at reference alignment was
+0.0253, below the later 0.03 check as well.
+
+For diagnosis only we supplied the known-waveform time and coarse
+offset, then used pilot phase to refine the carrier. We compared the
+signs of 300 coded-bit metrics to the clean waveform before error
+correction. The 19:31 recording had 104 disagreements using energy,
+75 with the six-symbol coherent blend and 64 using only coherent
+projections with a 12-symbol Gaussian width. None passed CRC. The
+18:25 positive control returned the exact payload with all three
+methods. The 20 m comparison returned none. These are assisted
+diagnostics. The 20 m visit is a nondecode comparison with no
+independent assurance of signal absence.
+
+We retained the frozen receiver, CRC and thresholds. The remaining
+question in #208 is whether a pilot-only acquisition and soft-decision
+method improves blind recovery on held-out material.
+
+### Attended text check preparation
+
+The 40 m nominal 40% RF and 80% audio comparison now supports optional
+short text. The one-use MCP ID stays independent of the nine on-air
+bytes. The operator sees both fields. The scaled waveform must decode
+to exactly the padded text. The local recording and payload stay
+private. Fixed text cannot establish freshness. K1 remains open.
+
+The first preparation stopped after 438 receiver blocks when repeated
+progress messages filled the phone queue. No transmit permit was spent,
+no lockout appeared and the radio still reported RX. We retained that
+short recording as preparation only. The transport now queues at most
+one outstanding waiting notice. The two-slot limit stays in effect and
+heartbeat messages still fail on overflow. A slow-poll test exercised
+70 notices, the hold prompt and the full-queue exception. All 35 phone
+tests passed. The optional loopback observer test passed with the
+receiver build that provides the audio-loopback command. The installed
+transmit executable lacks that optional command.
+
+### 19:46 UTC · exact 40 m text reception
+
+The operator paired again and the local 15 s channel screen passed.
+One phone-held MCP frame used the engaged match at 7.098000 MHz,
+7.096500 MHz USB, nominal 40% RF, 80% audio, USB level 239 and
+−20 dB mixer gain. Playback completed all 258,048 samples without
+underruns. Forward, SWR and ALC peaked at raw 87, 17 and 27.
+Release to three RX replies took 133.7 ms. The operator reported
+ALC inside the marked zone, clear intervals and completed CW ID.
+The station returned to RX at 7.098500 MHz USB filter 2 and nominal
+40% RF. Two readbacks agreed.
+
+The unchanged streaming receiver returned exactly one CRC-valid
+Level 1 control 153 frame before EOF, matching the six text bytes
+and three spaces. All 2,079 audio blocks were consecutive without
+clipping. The 88.704 s recording contained 45.300 s before the frame
+and 38.028 s after it. The reconstructed PCM hash matched the live
+input and a full replay reproduced one exact frame. The separate
+40 m payload criterion passed. These two successes on the same day
+do not determine path mode, calibrated RF power or absolute delay.
