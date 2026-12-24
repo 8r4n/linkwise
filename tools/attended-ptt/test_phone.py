@@ -295,6 +295,35 @@ class Control(unittest.TestCase):
             verify(self.r, p)
         self.assertEqual(self.r.writes, [])
 
+    def test_twenty_percent_reception(self):
+        from phone_run import authorize, summary, start_on_hold
+        from station import CHECK, expected
+        from supervisor import prepare
+
+        p = dict(manual_profile(), dial_hz=7096500, usb_gain=239, gain_permille=200)
+        authorize(p, CHECK)
+        self.assertIn("Audio 20% · USB level 239", summary(p))
+        for key, bad in [("gain_permille", 101), ("gain_permille", 199),
+                         ("gain_permille", 201), ("dial_hz", 7098500), ("usb_gain", 240)]:
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                authorize(dict(p, **{key: bad}), CHECK)
+        with self.assertRaises(ValueError):
+            authorize(dict(p, nominal_percent=25, power_code=63), CHECK)
+        with patch("phone_run.live_capture") as capture:
+            bounded = start_on_hold(p, self.j.root)
+            capture.assert_called_once_with(p, self.j.root)
+        with patch("supervisor.trusted"), patch("supervisor.PROFILE") as profile:
+            profile.read_text.return_value = json.dumps(bounded)
+            with self.assertRaisesRegex(ValueError, "operator start"):
+                prepare(self.j, self.r, p["device_sha256"])
+        self.r.fields.update(expected(p), tuner="01")
+        s = Session(self.r, Player(), self.j, bounded)
+        permit = s.command(dict(op="permit", session=s.sid, revision=1))
+        s.mixer_check = lambda observe: observe(1, (118, 118))
+        with self.assertRaisesRegex(ValueError, "reception mixer changed"):
+            s.command(dict(op="start", session=s.sid, permit=permit["transmit_permit_id"]))
+        self.assertEqual(self.r.writes, [])
+
     def test_nominal_quarter_power_requires_explicit_setting(self):
         from phone_run import authorize, summary
         from station import CHECK, expected, validate, verify

@@ -243,6 +243,24 @@ a single internal 30-second authorization for the local MCP exchange.
 The five-second permit and 6.2-second maximum key interval still apply.
 A new frame or a later attempt requires a fresh profile and new pairing.
 
+#### 20% audio at minimum RF power
+
+For an explicitly authorized comparison, use `operator-start` with
+`purpose` set to `reception-check`, `dial_hz` 7096500, `power_code` 0,
+`usb_gain` 239 and `gain_permille` 200. Use a fresh reference and ID.
+The phone displays the digital audio percentage and radio USB level.
+Check those values before holding. The software accepts this specific
+step in addition to the existing range through 10%. A scheduled profile
+or the quarter-power setting cannot use it.
+
+Before this check, verify both PCM playback channels are unmuted at
+−20 dB. The supervisor locks the switch and volume controls without
+writing them. It checks the mixer before keying and again at each
+PTT poll. A mismatch blocks keying or stops the active session.
+Review the journal's `mixer` readings alongside the meter codes and
+release timing. A doubled digital amplitude does not establish a
+change in RF watts. Verify the mixer again after review.
+
 #### Nominal quarter-power option
 
 Only the unscored, operator-started check at 7.096500 MHz USB supports

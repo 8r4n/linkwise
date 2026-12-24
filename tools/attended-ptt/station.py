@@ -67,6 +67,10 @@ def trusted(path):
         )
 
 
+def twenty_percent_check(p):
+    return p["purpose"] == CHECK and p["gain_permille"] == 200
+
+
 def validate(p):
     strings = (
         "approval",
@@ -171,7 +175,11 @@ def validate(p):
             and p["release_ms"] <= 500
             and p["max_forward_code"] <= 83
             and p["max_swr_code"] <= 80
-            and p["gain_permille"] <= 100,
+            and (
+                p["gain_permille"] <= 100
+                or (twenty_percent_check(p) and p["power_code"] == 0
+                    and p["usb_gain"] == 239 and p["dial_hz"] == 7096500)
+            ),
             "reception limits",
         )
     elif not sweep:
@@ -577,7 +585,7 @@ def verify(radio, p, check=None, observe=None):
 
 
 @contextlib.contextmanager
-def sweep_mixer(codec, *, muted=False, confirm_rx=None):
+def sweep_mixer(codec, *, muted=False, confirm_rx=None, baseline_only=False):
     """Exclusive PCM2901 playback controls, 64-bit Linux sound/asound.h ABI."""
     require(struct.calcsize("l") == 8 and re.fullmatch("card[0-9]+", codec.name), "ALSA ABI")
     require(not muted or callable(confirm_rx), "RX confirmation required before unmute")
@@ -617,6 +625,11 @@ def sweep_mixer(codec, *, muted=False, confirm_rx=None):
             verify_gain(level, expected_switch=int(not muted))
 
         verify_gain(108)
+        if baseline_only:
+            # The antenna check locks the idle controls without writing either one.
+            require(not muted, "baseline check requires unmuted playback")
+            yield lambda observe=None: verify_gain(108, observe)
+            return
         try:
             if muted:
                 set_switch(0)

@@ -620,3 +620,64 @@ The second release passed the 500 ms limit. The operator confirmed
 RX, audio stop and CW identification. The phone review closed and the
 listener exited. Readback confirmed 7.098500 MHz USB, filter 2, LOW,
 tuner engaged and RX. Audio, meter polls and plots remain private.
+
+### Repeat with 20% audio drive
+
+**Station change.** The [phone procedure](../tools/attended-ptt/PHONE.md#20-audio-at-minimum-rf-power)
+now supports one additional operator-started audio setting. It requires
+LOW, 7.096500 MHz USB, radio USB level 239 and 200 thousandths digital
+gain. The phone displays both audio settings. The supervisor locks
+the playback controls at the verified −20 dB baseline without changing
+either channel. It checks the controls before keying and at PTT polls.
+The ALC, forward, SWR and time limits remain in force. The 25% RF
+option retains its 5% audio constraint. All 135 offline tests passed,
+including a virtual MCP frame, rejection of a scheduled 20% profile,
+wrong mixer gain before keying and a mixer lock with no control writes.
+
+**Julian, 17:11:55 UTC.** The 15 s screen gave a persistent peak
+1.25 dB above median. After UCSD audio was live, the operator held
+for one fresh frame at 7.098000 MHz center with the LDG still engaged.
+The exact scaled waveform passed the offline decode. The digital peak
+was 3,277 counts and RMS was −23.01 dBFS, 6.02 dB above the 10% trial.
+All 42 mixer observations, including 41 while keyed, showed both
+channels unmuted at −20 dB. ALSA accepted all 258,048 samples.
+
+| Observation | 5% | 10% | 20% |
+| --- | ---: | ---: | ---: |
+| Raw ALC before playback | 1 | 1 | 2 |
+| Raw ALC 2 during playback, out of 40 | 17 | 39 | 40 |
+| Raw forward 1 during playback, out of 40 | 2 | 2 | 4 |
+| Raw SWR 0 during playback, out of 40 | 40 | 40 | 40 |
+
+ALC and forward already read 2 and 1 before the first audio sample
+was accepted. Neither meter establishes modulation or power. The
+operator reported ALC remained within the marked zone. Three RX
+confirmations took 131.458 ms after the release request. The phone
+review closed after panel RX and audio stop. The operator completed
+CW identification. The restored dial read 7.098500 MHz USB, filter 2,
+LOW, RX, tuner engaged, mixer −20 dB. No second frame or tune followed.
+
+**UCSD, possible signal without a decode.** The 62.165 s recording
+contained 1,457 consecutive packets, no clipped samples and a maximum
+arrival gap of 355 ms. The full recording and the 9.376 s target window
+yielded no BW500 frame. Corrections of −8.5 Hz and −9.0 Hz on the target
+window also yielded no decode. The broad synthetic control recovered
++137 ms and +3.2 Hz at 0.09863. Both searches below selected the same
+peak at 20.696 s into the recording, +226 ms relative to the estimated
+start and +9.0 Hz relative to the waveform. The offset includes receiver
+and network buffering. It cannot measure propagation time.
+
+| Search | Peak | Control median | Control maximum | Controls at least as high |
+| --- | ---: | ---: | ---: | ---: |
+| ±2 s, ±20 Hz | 0.05775 | 0.05260 | 0.05972 | 2 of 26 |
+| ±1 s, +6.5 to +10.5 Hz | 0.05775 | 0.04761 | 0.05319 | 0 of 26 |
+
+**Exploratory checks.** The guided peak also exceeded four disjoint
+off-time windows in this capture (maximum 0.04857). Searching only
+the first 2.688 s selected the same alignment. At that alignment the
+second half scored 0.03987, exceeded by one of 26 controls when each
+was aligned using its own first half. Searching the second half alone
+selected −772 ms and +8.0 Hz. The searches share data and the controls
+are limited. No unique payload, calibrated RF output, propagation
+mechanism or skip-zone boundary has been established. Recordings and
+per-poll details remain private.

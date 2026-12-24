@@ -193,6 +193,14 @@ class MutedMixer(unittest.TestCase):
         raw[16:16+len(name)] = name
         struct.pack_into(fmt, raw, 72, *self.values[num])
 
+    def test_baseline_lock_never_writes(self):
+        with sweep_mixer(Path("card0"), baseline_only=True) as check:
+            check()
+            self.values[4] = (108, 109)
+            with self.assertRaisesRegex(ValueError, "wrong mixer gain"):
+                check()
+        self.assertEqual(self.writes, [])
+
     def test_restore_attenuation_before_unmute_on_abort(self):
         with self.assertRaisesRegex(ValueError, "cancel"):
             with sweep_mixer(Path("card0"), muted=True, confirm_rx=lambda: True) as check:
