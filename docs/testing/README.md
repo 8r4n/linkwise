@@ -1,42 +1,20 @@
 # Linkwise test documents
 
-[Julian to La Jolla · HF test report and field plan](julian-ucsd.pdf) opens
-with a field guide and a [TikZ station diagram](julian-ucsd.pdf#page=2).
-The Jetson reads UPS status over USB. Dashed arrows identify the proposed
-AC feed to the bench supply and the untested 40 m path. Pages 3–5
-show the Tree A layout, public terrain profile and modeled radiation
-pattern. Pages 6–7 give the December SNR plots
-and hourly estimates. Page 8 covers the [six initial KK6UC measurements](data/kk6uc-noise-2026-12-22.csv).
-Pages 9–11 show both completed 24-hour surveys and revised 40 m predictions.
-See the [initial 20 m visit](data/kk6uc-20m-20261222T1537Z.csv) and
-[all 24 repeats](data/kk6uc-20m-hourly-20261223T1537Z.csv).
-Pages 12–13 compare the WWV time code with Julian’s Starlink clock,
-explain the conditional timing range and list both rejected controls.
-Pages 14–15 cover WWVB, the 40 m timing visit and the 19:07 UTC background
-control. Use pages 16–19 to plan, clear, run and score an attended trial.
-Save a fresh copy of the worksheet on page 20 for each receiver and band block.
-[Page 21](julian-ucsd.pdf#page=21) records the live NUT command list,
-battery replacement and the two automatic returns during lamp trials.
-Pages 22–23 give the 20 m rows and 40 m comparison channels. Pages 24–26
-cover Julian observations, the four WWVB pairs and watchdog simulations.
-[Pages 27–29](julian-ucsd.pdf#page=27) compare six RigExpert channel
-measurements and plot the wide and narrow SWR sweeps on 40 m and 20 m.
-The [dummy-load trial](https://github.com/8r4n/linkwise/issues/203) remains unqualified.
-The terrain and SNR estimates use the Julian town reference and Atkinson Hall. Keep site-specific copies local.
-The [standalone source](julian-ucsd.tex)
-includes the plotted data and drawings. See the [field procedure](julian-ucsd.md)
-for the evidence schema and the [model guide](../../tools/nvis.md) for
-the numerical assumptions.
+[HF Across San Diego County · Report 4.3](julian-ucsd.pdf) documents two
+live 40 m decodes at UC San Diego and the 20 m comparison. Start with the
+[one-page executive summary](julian-ucsd-summary.pdf). The
+[public evidence and field procedure](julian-ucsd.md) explain the tests,
+limitations and build commands. Both the [full LaTeX source](julian-ucsd.tex)
+and the [summary source](julian-ucsd-summary.tex) are self-contained.
 
-Build from this directory with a current full TeX Live installation.
-The A4 source uses Latin Modern, TikZ and hyperref forms. Compile twice
-to resolve the field guide links and page count. Use a PDF viewer with
-AcroForm support to save the checklist and burst records.
+- Pages 2–5 cover the initial attempts, station, meter stops and first success.
+- Pages 6–10 cover public terrain, the antenna, surveys and timing limits.
+- Pages 11–15 explain the grouped spectrograms, band comparison and repeat.
+- Page 16 and the [offline 3D view](julian-ucsd-path.html) illustrate one
+  possible route between public landmarks. Page 17 is a fillable worksheet.
 
-```sh
-lualatex -halt-on-error julian-ucsd.tex
-lualatex -halt-on-error julian-ucsd.tex
-```
+The [3.9 archive](https://github.com/8r4n/linkwise/blob/698db3aeba2f26d4ee2f8873cd84d7e626ff458a/docs/testing/julian-ucsd.pdf) retains the earlier
+29-page field plan, detailed timing records, UPS tests and all antenna plots.
 
 The [RMS gateway evidence contract](rms-gateway.md) covers the current
 host rejection, synthetic replay and independent delivery stages.
@@ -137,5 +115,5 @@ contain clickable PDF annotations. Recheck candidate HTTP access with
 `data/kiwisdr-access-check.json` report and do not open audio streams.
 
 The [ten-minute WWVB check](../../lab-notes/2026-12-22-ucsd.md#ten-minutes-of-wwvb-at-kk6uc)
-appears on page 14 of version 3.9. See the [offline decoder](../../tools/wwvb/README.md)
+is summarized on page 10 of report 4.3. See the [offline decoder](../../tools/wwvb/README.md)
 for input requirements and timing limits.

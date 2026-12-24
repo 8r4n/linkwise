@@ -130,5 +130,6 @@ and rollback trials. It distinguishes the preview’s
 ## Julian to La Jolla, 22 December 2026
 
 The [UCSD path review](2026-12-22-ucsd.md) records the receiver access
-check, estimated geometry and evening foF2 snapshot for an upcoming
-[one-way BW500 test](../docs/testing/julian-ucsd.md). Field work is unscheduled.
+check, estimated geometry and evening foF2 snapshot before the
+[one-way BW500 test](../docs/testing/julian-ucsd.md). See the
+[24 December reception record](2026-12-24-ucsd.md) for the two exact live decodes.

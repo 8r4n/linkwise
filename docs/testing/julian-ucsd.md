@@ -1,28 +1,116 @@
-# Julian to La Jolla · One-way Linkwise HF test
+# HF Across San Diego County
 
-**Report 3.9 and field procedure, 23 December 2026 · [Issue #180](https://github.com/8r4n/linkwise/issues/180)**
+**Public report 4.3 · Julian to UC San Diego · 24 December 2026 · [Issue #180](https://github.com/8r4n/linkwise/issues/180)**
 
-Can the [UCSD KK6UC KiwiSDR](https://kiwisdr.kk6uc.org/) recover a known
-native BW500 frame from the Julian IC-7200? If it misses, can we distinguish
-a short-path propagation gap from a station, receiver or decoder problem?
+The [UCSD KiwiSDR](https://kiwisdr.kk6uc.org/) supplied continuous audio
+for two successful Linkwise BW500 Level 1 messages on 7.098000 MHz.
+At 18:25 and 19:46 UTC the live receiver returned exactly one frame per
+recording. Each passed CRC and matched all nine expected bytes. Replaying
+each full recording reproduced the same result. The first message used a
+random identifier and the second used fixed, padded text.
 
-Use the [field report and plan](julian-ucsd.pdf) and [editable source](julian-ucsd.tex).
-Start with the **40 m morning window around 09:00 PST** if background levels, regional foF2
-and the operator checks support a trial. This extension of
-[LW-MODEM-KIWI-001](../../rust/docs/kiwisdr-test-plan.md) does not authorize a
-transmission, reserve a receiver or change the registered K2 campaign.
+[Executive summary](julian-ucsd-summary.pdf) · [Full report](julian-ucsd.pdf) ·
+[3D terrain view](julian-ucsd-path.html) · [Lab notes](../../lab-notes/2026-12-24-ucsd.md)
+
+[![Executive summary showing two exact nine-byte live decodes](figures/julian-ucsd-summary.png)](julian-ucsd-summary.pdf)
+
+## Evidence and limits
+
+Both successes used nominal 40% RF and 80% USB audio drive.
+The two 20 m attempts at 40% RF stopped early on the forward meter.
+At nominal 25% RF and 60% drive, one complete frame on each band
+failed to decode. See the [six comparison visits](data/ucsd-20261224-visits.csv)
+and [page 13](julian-ucsd.pdf#page=13). These six visits are a subset of
+the campaign. Channel conditions, drive and transmission length varied.
+The data do not support a delivery rate or an isolated frequency effect.
+
+Each 5.376 s success had more than 30 s of clear background on each side.
+The operator confirmed the intervals. Both captures were continuous and
+unclipped. Local output watts and absolute RF timing remain unverified.
+The separate payload test passed. Formal K1 qualification under the
+[KiwiSDR plan](../../rust/docs/kiwisdr-test-plan.md) remains open, as do K2
+and the cause of propagation. This report grants no station authorization.
+
+Open the downloaded HTML file locally in a JavaScript-enabled browser.
+Drag the terrain or use the sliders. Reset returns to 250 km virtual
+height and a −9° view. The estimate uses arctan(height / 31.515 km).
+The 63.03 km baseline runs from the Julian town reference to Atkinson Hall.
+The oblique view uses Mapzen Skadi relief sampled about every 500 m.
+The elevated arc and wavefronts are illustrative. The
+[public profile](julian-ucsd.pdf#page=6) samples the route at roughly 25 m.
+
+## Rebuild the documents
+
+Use a full current TeX Live with LuaLaTeX, Latin Modern, microtype,
+TikZ, mdframed, hyperref and Zapf Dingbats. Copy the
+[report source](julian-ucsd.tex) and [brief source](julian-ucsd-summary.tex)
+into a new writable directory for a clean build. Each compiles independently.
+The report extracts its embedded relief to `lw-ucsd-terrain.png` and
+refuses to replace a different image. Run twice to resolve links and totals.
+
+```sh
+for name in julian-ucsd julian-ucsd-summary; do
+    lualatex -no-shell-escape -halt-on-error "$name.tex" || exit 1
+    lualatex -no-shell-escape -halt-on-error "$name.tex" || exit 1
+done
+```
+
+Expect 17 pages and a separate one-page brief. Use an AcroForm-capable
+PDF viewer to save a copy of the page 17 worksheet. Build timestamps can vary.
+
+## Reproduce the public figures
+
+Run the [plot checker](../../tools/ucsd_plots.py) from the repository
+root with Python 3.8 or later. It uses only the standard library and
+reads the two public CSV files and the selected LaTeX source.
+
+```sh
+python3 tools/ucsd_plots.py
+python3 tools/ucsd_plots.py --summary
+python3 tools/ucsd_plots.py --output rebuilt-report.tex
+python3 tools/ucsd_plots.py --summary --output rebuilt-summary.tex
+cmp rebuilt-report.tex docs/testing/julian-ucsd.tex
+cmp rebuilt-summary.tex docs/testing/julian-ucsd-summary.tex
+```
+
+The default checks the embedded plot commands and the six recorded
+outcomes. It reports two exact frames, two partial transmissions, two
+complete misses and 96 and 80 matching intervals. A mismatch exits
+nonzero. With `--output` it writes a new source with regenerated plots
+and refuses an existing destination. The surrounding prose, tables and
+terrain stay unchanged.
+
+- In the visit table, UTC is HHMM on 24 December. RF and drive are settings,
+  the three meter columns are raw codes and player counts are 48 kHz
+  samples. A complete frame takes 258,048 samples. Recording length is
+  in seconds. The live decision comes from the recorded decoder outcome.
+- The [grouped spectra](data/ucsd-40m-groups.csv) have 50 consecutive
+  groups per 15 s excerpt. From 12 kHz mono audio we dropped 400 samples
+  on each end, then used 350 rectangular 512-sample windows. At each of
+  the 21 frequencies (FFT bins 54–74 plus a fitted 11.4 or 16.4 Hz shift,
+  respectively), power was divided by its median across the first and
+  last 112 windows. Each band averages these linear ratios over three
+  adjacent tones and seven windows before conversion to dB.
+  Bands 1–7 run from low to high. Colors clip at 0 and +4 dB.
+- Groups 16–33 cover the frame. The bars count strongest-tone matches
+  against the transmit reference out of seven in each group. Background
+  rows have an empty count. This offline comparison was separate from
+  the live byte check.
+
+The public files omit recordings, individual tone sequences, payloads,
+station coordinates and control logs. The checker reproduces the plots
+and validates reported outcomes. It cannot replay a decoder or establish
+the propagation mechanism. See the [3.9 archive](https://github.com/8r4n/linkwise/blob/698db3aeba2f26d4ee2f8873cd84d7e626ff458a/docs/testing/julian-ucsd.pdf)
+for the earlier field procedure and detailed survey plots.
 
 ## Station diagram
 
-[Page 2](julian-ucsd.pdf#page=2) shows the Julian control and power paths,
-the choice of dummy load or antenna and the UCSD audio return. At 22:12 UTC the
-Jetson detected the APC Back-UPS ES 550G over USB (`051d:0002`).
-The solid USB arrow shows
-status flowing to the Jetson. The proposed AC feed to the radio supply
-and the untested HF path have dashed arrows. The [21 freeze simulations](https://github.com/8r4n/linkwise/pull/195)
-exercised software recovery after restart. Sustained power removal and independent RF
-release remain unverified. At [19:07 UTC](https://github.com/8r4n/linkwise/pull/187)
-Julian sent no frame. The recording provides a background control.
+[Page 3](julian-ucsd.pdf#page=3) traces the attended transmit chain and
+the audio return. The operator supervised each frame and retained a
+manual power stop. The [21 freeze simulations](https://github.com/8r4n/linkwise/pull/195)
+exercised software recovery after restart. Independent RF release remains
+unverified. The [19:07 UTC visit on 22 December](https://github.com/8r4n/linkwise/pull/187)
+contained no Julian frame and serves as a background control.
 
 ## UPS inspection and battery replacement
 
@@ -31,7 +119,7 @@ At 22:24:59 UTC the temporary NUT server listed both `load.off` and
 self-test command was sent. Both services stopped after inspection.
 UPower subsequently reported 100% charge with the battery absent.
 Two direct USB reads also showed utility present and battery absent.
-See the [verification record](julian-ucsd.pdf#page=21).
+See the [3.9 verification record](https://github.com/8r4n/linkwise/blob/698db3aeba2f26d4ee2f8873cd84d7e626ff458a/docs/testing/julian-ucsd.pdf#page=21).
 
 After the operator replaced the battery, the lamp went dark and returned
 without intervention in both isolated trials. The UPS did not keep the
@@ -41,9 +129,8 @@ remains unqualified.
 
 ## RigExpert measurements on 23 December
 
-[Page 27](julian-ucsd.pdf#page=27) compares the six UCSD survey frequencies.
-[Page 28](julian-ucsd.pdf#page=28) shows 40 m and [page 29](julian-ucsd.pdf#page=29)
-shows 20 m. Each plot uses either the full band at 2 kHz spacing or
+[Page 8](julian-ucsd.pdf#page=8) summarizes the untuned measurements.
+[Pages 27–29 of report 3.9](https://github.com/8r4n/linkwise/blob/698db3aeba2f26d4ee2f8873cd84d7e626ff458a/docs/testing/julian-ucsd.pdf#page=27) show all four plots. Each plot uses either the full band at 2 kHz spacing or
 three 10 kHz sweeps at 500 Hz spacing. The [453 observations](https://github.com/8r4n/linkwise/blob/5db36db420f7304d27d9f01a1c5290f47934666b/lab-notes/evidence/2026-12-23-aa600.csv)
 measure the untuned coax input. The narrow sweeps gave median SWR
 of 3.046 at 7.1000 MHz and 2.088 at 14.1065 MHz. The antenna was
@@ -179,7 +266,7 @@ for offline test results.
 
 ### Follow-up receiver checks
 
-The [paired timing audit](julian-ucsd.pdf#page=25) includes the 18:19–18:23
+The [paired timing audit](julian-ucsd.pdf#page=10) includes the 18:19–18:23
 failure. Its markers fell 65.33 ms short despite 8,117 consecutive packets.
 The 18:46 and 19:05 pairs each fell 17.33 ms short and passed the interval
 check. A separate 18:59 synchronization failure supplied no target.
@@ -249,7 +336,7 @@ change one at a time and repeat the baseline in comparable conditions.
    Hold the radio setting fixed across paired trials. Verify site clearance,
    exposure limits and exclusion of people from the wire and return.
 
-## Conduct the test in stages
+## Formal K1 procedure for future visits
 
 1. **Confirm access.** Arrange capture terms, slot limits, operating
    antenna, permitted client and a stop time with [KK6UC](https://studentorg.ucsd.edu/Home/Details/21645).
@@ -295,7 +382,7 @@ change one at a time and repeat the baseline in comparable conditions.
    complete payload including padding within the expected time window.
    Keep acquisition, exact frame recovery and exclusions separate.
 
-## Interpret the result
+## Interpret a formal K1 result
 
 | Observation | Decision |
 |---|---|
