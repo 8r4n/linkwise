@@ -39,6 +39,14 @@ def manual_profile():
     return p
 
 
+def nominal_forty():
+    p = dict(manual_profile(), dial_hz=7096500, nominal_percent=40, power_code=102,
+             gain_permille=800, power_basis="setting-only", usb_gain=239,
+             max_forward_code=83, max_swr_code=80, lead_ms=100, release_ms=500)
+    del p["max_watts"]
+    return p
+
+
 class Transport(unittest.IsolatedAsyncioTestCase):
     async def test_no_prepress_heartbeat(self):
         from phone_run import wait_for_press
@@ -334,6 +342,46 @@ class Control(unittest.TestCase):
         s.mixer_check = lambda observe: observe(1, (118, 118))
         with self.assertRaisesRegex(ValueError, "reception mixer changed"):
             s.command(dict(op="start", session=s.sid, permit=permit["transmit_permit_id"]))
+        self.assertEqual(self.r.writes, [])
+
+    def test_nominal_forty_is_bound_to_one_operator_profile(self):
+        from phone_run import authorize, summary, start_on_hold
+        from station import CHECK, expected, verify, requires_baseline_mixer
+        from supervisor import prepare
+
+        p = nominal_forty()
+        authorize(p, CHECK)
+        self.assertTrue(requires_baseline_mixer(p))
+        self.assertEqual(expected(p)["power"], "0102")
+        self.assertIn("Nominal 40% RF · watts unmeasured", summary(p))
+        self.assertIn("Audio 80% · USB level 239", summary(p))
+        self.assertNotIn("W limit", summary(p))
+        for key, bad in [
+            ("gain_permille", 50), ("gain_permille", 799), ("gain_permille", 801),
+            ("dial_hz", 7098500), ("power_basis", "watts"), ("max_watts", 25),
+            ("power_code", 0), ("power_code", 63), ("power_code", 103),
+            ("nominal_percent", 39), ("nominal_percent", 40.0), ("usb_gain", 238),
+            ("lead_ms", 99), ("release_ms", 501), ("max_forward_code", 84),
+            ("max_swr_code", 81), ("swr_hundredths", 301), ("purpose", "dummy-sweep"),
+        ]:
+            with self.subTest(key=key, bad=bad), self.assertRaises(ValueError):
+                authorize(dict(p, **{key: bad}), CHECK)
+        for missing in ("power_basis", "nominal_percent", "max_forward_code"):
+            with self.assertRaises(ValueError):
+                authorize({k: v for k, v in p.items() if k != missing}, CHECK)
+        with self.assertRaises(FileNotFoundError):
+            start_on_hold(p, self.j.root)
+        with patch("phone_run.live_capture"):
+            bounded = start_on_hold(p, self.j.root)
+        with patch("supervisor.trusted"), patch("supervisor.PROFILE") as profile:
+            profile.read_text.return_value = json.dumps(bounded)
+            with self.assertRaisesRegex(ValueError, "operator start"):
+                prepare(self.j, self.r, p["device_sha256"])
+        self.r.fields.update(expected(p), tuner="01")
+        verify(self.r, p)
+        self.r.fields["power"] = "0103"
+        with self.assertRaisesRegex(ValueError, "wrong power"):
+            verify(self.r, p)
         self.assertEqual(self.r.writes, [])
 
     def test_nominal_quarter_power_requires_explicit_setting(self):

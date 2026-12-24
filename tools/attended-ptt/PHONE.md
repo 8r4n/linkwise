@@ -160,12 +160,13 @@ Use the [profile schema](README.md#profile-and-acceptance) with purpose
 Only 7096500 and 7098500 are supported. The phone displays the selected
 dial and center. The MCP client compares the dial from the approved
 profile with the reported station state before requesting a permit.
-No dial changes are issued by this mode. Omit exactly `calibration`,
+No dial changes are issued by this mode. Omit `calibration`,
 `power_calibration`, `analyzer_floor`, `load_watts` and `meter_watts`.
-Use the minimum setting unless the nominal quarter-power option below
-was approved. Keep the meter and timing limits, a fresh approval and a
-unique waveform. The watt and SWR limits are operator ceilings. Raw trips
-are additional guards and cannot establish actual watts or ratio.
+Use the minimum setting unless the operator explicitly approves one of
+the two nominal RF settings below. Keep the meter and timing limits,
+a fresh approval and a unique waveform. Where specified, watt and SWR
+limits are operator ceilings. Raw trips are additional guards and cannot
+establish actual watts or ratio.
 The radio must report RX, zero idle forward, SWR and ALC codes and the
 tuner engaged. No tune is attempted. Keep all other station checks in force.
 
@@ -253,7 +254,8 @@ each individually authorized attempt.
 The phone displays the digital audio percentage and radio USB level.
 Check those values before holding. The software accepts these three
 steps in addition to the existing range through 10%. All three require
-a phone hold at minimum RF power and the baseline mixer lock.
+a phone hold and the baseline mixer lock. The separate 40% RF profile
+below also permits the 80% step.
 
 Before this check, verify both PCM playback channels are unmuted at
 −20 dB. The supervisor locks the switch and volume controls without
@@ -280,6 +282,32 @@ Record and verify both channels before the attempt and restore them
 after release. The profile cannot detect a change to that mixer.
 Never infer RF power from an audio setting. All other stages retain
 their prior restrictions.
+
+#### Nominal 40% RF with 80% audio
+
+Use this setting only for a separately authorized, attended
+`reception-check` with `start` set to `operator-start`. Confirm that
+the installed equipment supports the digital duty cycle and that the
+operator accepts unmeasured RF power. If a watt ceiling must be enforced,
+this profile is unsuitable. It omits `max_watts` and requires the following
+values in addition to the ordinary reception checks.
+
+| Field | Required value |
+| --- | --- |
+| `power_basis`, `nominal_percent`, `power_code` | `setting-only`, 40, 102 |
+| `dial_hz`, `usb_gain`, `gain_permille` | 7096500, 239, 800 |
+| `lead_ms`, `release_ms` | 100, 500 |
+
+Verify the USB dial, engaged tuner and nominal 40% RF on the panel
+before holding. The supervisor checks CI-V readback `0102` and locks
+both unmuted mixer channels at −20 dB. It does not set RF power.
+The phone must display **Nominal 40% RF · watts unmeasured** and
+**Audio 80%**. Watch the marked ALC zone throughout the hold. The raw
+forward and SWR thresholds remain at most 83 and 80. A value above
+either threshold or ALC at or above 120 stops the attempt. Check three
+RX replies within 500 ms of release and review the physical panel and
+audio stop. A new attempt requires a new authorization and frame.
+No calibration or qualification result follows from the control setting.
 
 #### Interface to the supervised recorder
 

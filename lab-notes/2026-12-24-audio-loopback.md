@@ -950,3 +950,41 @@ acquisition requirements, so the new phase tracker never ran on this
 signal. [Issue 209](https://github.com/8r4n/linkwise/issues/209) tracks
 offline evaluation of that acquisition problem. No second attempt
 was armed. The test provides no independent absolute RF timestamps.
+
+## 18:12 UTC · Nominal 40% RF with 80% audio
+
+**Interrupted transmission.** The one authorized frame stopped at
+the existing forward trip. The prospective payload criterion was
+unmet. This run cannot evaluate decoding of a complete transmission.
+
+The [attended station profile](../tools/attended-ptt/PHONE.md#nominal-40-rf-with-80-audio)
+checks code 102, radio USB level 239, 80% software audio, an unmuted
+−20 dB mixer and 7.096500 MHz USB for a 7.098000 MHz center. The
+operator confirmed the equipment ratings and authorized one attempt
+by control setting. Output watts were unmeasured. The operator hold,
+live recording check and meter limits stayed in force. The qualification
+profiles were unchanged. All 142 offline tests passed, including a
+simulated code 84 trip and a complete simulated frame.
+
+The local 15-second screen passed. The same frozen streaming decoder
+and 30-second background requirements applied to a fresh ID. The
+first local audio acceptance was logged at 18:12:28.384 UTC.
+Playback forward samples were 79, 80, 83 and 84. Code 84 exceeded
+the limit of 83. Peak raw SWR and ALC codes were 2 and 26.
+The last ALSA progress report showed 25,440 of 258,048 samples.
+That count measures queued audio and cannot establish RF duration.
+The release request came 600.656 ms after TX confirmation. Three
+RX replies were verified within 137.1 ms. The operator confirmed
+panel RX, audio stop, ALC in the marked zone, clear intervals and CW
+identification. The station returned to 7.098500 MHz USB in receive
+with nominal 40% still selected. No retry was armed.
+
+UCSD recorded 2,091 consecutive blocks over 89.216 s without clipping.
+The saved WAV reproduced the live decoder input exactly. Both the
+live decoder and whole-record replay returned zero frames. A post-run
+search for the opening 400 ms gave normalized correlation 0.42206 at
+45.510 s and +10.5 Hz. The maximum over 35 disjoint background windows
+with identical searches was 0.19693. This supports partial reception.
+The search used the intended reference and an estimated time window,
+so it cannot supply a live decode, an absolute RF timestamp or a
+propagation classification. K1 remains open.

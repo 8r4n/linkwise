@@ -73,7 +73,11 @@ def summary(p):
             "Stop at forward above 1 or any ALC. Watts unverified."
         )
     if p["purpose"] == CHECK:
-        setting = "Minimum power" if p["power_code"] == 0 else "Nominal 25% · watts unverified"
+        if p["power_code"] == 102:
+            setting = "Nominal 40% RF · watts unmeasured · −20 dB mixer"
+        else:
+            setting = "Minimum power" if p["power_code"] == 0 else "Nominal 25% · watts unverified"
+            setting += f" · {p['max_watts']} W limit"
         end = (
             "No start countdown"
             if p.get("start") == ON_DEMAND
@@ -82,7 +86,7 @@ def summary(p):
         return (
             f"{p['frame_id']} · {p['dial_hz'] / 1e6:.6f} MHz USB · "
             f"{(p['dial_hz'] + 1500) / 1e6:.6f} MHz center\n"
-            f"{setting} · {p['max_watts']} W limit · SWR ≤ {p['swr_hundredths'] / 100:g}\n"
+            f"{setting} · SWR ≤ {p['swr_hundredths'] / 100:g}\n"
             f"Audio {p['gain_permille'] / 10:g}% · USB level {p['usb_gain']}\n"
             f"Stop at panel ALC limit. Backup trip at raw {CHECK_ALC_STOP}.\n"
             f"Raw trips above {p['max_forward_code']} forward / {p['max_swr_code']} SWR\n"

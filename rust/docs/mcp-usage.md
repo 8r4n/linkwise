@@ -329,6 +329,13 @@ can produce RF.
 | `reception-check` | [Unscored on-air check](../../tools/attended-ptt/PHONE.md#separate-unscored-antenna-check). One phone-held frame. Receiver preparation and station identification are separate from MCP. |
 | `field-frame` | Console-only qualification path with its own acceptance requirements. |
 
+The optional [nominal 40% RF comparison](../../tools/attended-ptt/PHONE.md#nominal-40-rf-with-80-audio)
+uses `reception-check` with a mandatory phone hold, 7.096500 MHz USB,
+80% audio, radio USB level 239 and a locked −20 dB mixer. The supervisor
+verifies power code 102. This requires explicit approval by setting
+because the station cannot measure watts. MCP cannot raise the power
+or adjust the meter trips. A trip spends the single attempt.
+
 The sweep and all ALC checks are phone-only diagnostics. They use
 LOW on a direct dummy load with tuner bypass. The playback-disabled controls have a
 300 ms software limit and stop above raw ALC 9, forward 1 or the

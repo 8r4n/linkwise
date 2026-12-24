@@ -191,6 +191,10 @@ separate profiles for the [unscored reception check](PHONE.md#separate-unscored-
 [gain sweep](PHONE.md#dummy-load-audio-sweep) or [silent ALC diagnostics](PHONE.md#silent-dummy-load-alc-diagnostic).
 The ALC diagnostics use a zero-only reference with playback disabled.
 None of these unscored operations can qualify a stage.
+The [40% RF and 80% audio comparison](PHONE.md#nominal-40-rf-with-80-audio)
+is an attended reception check authorized by control setting alone.
+Only that profile replaces `max_watts` with `power_basis` set to
+`setting-only`. The qualification limits below remain in effect.
 
 [station.py](station.py) checks exactly these JSON fields. There are no
 operational defaults. Numeric fields are integers. Strings are nonempty

@@ -128,6 +128,15 @@ def validate(p):
     if reception and p.get("power_code") == 63:
         # Explicit opt-in for a nominal percentage, never a watts conversion.
         limits["nominal_percent"] = (25, 25)
+    # Only this exact attended comparison is authorized by RF control
+    # setting. A made-up watt ceiling would misrepresent the measurement.
+    setting_only = reception and p.get("power_code") == 102
+    if setting_only:
+        del limits["max_watts"]
+        strings += ("power_basis",)
+        limits.update(nominal_percent=(40, 40), gain_permille=(800, 800),
+                      usb_gain=(239, 239), dial_hz=(7096500, 7096500),
+                      lead_ms=(100, 100), release_ms=(500, 500))
     ready = (reception or sweep) and p.get("start") == ON_DEMAND
     if ready:
         strings += ("start",)
@@ -161,10 +170,14 @@ def validate(p):
     )
     if not ready:
         require(10 <= p["until_s"] - p["from_s"] <= 60, "approval interval")
+    if setting_only:
+        require(p["power_basis"] == "setting-only" and requires_baseline_mixer(p),
+                "nominal RF setting required")
     if reception:
         require(
             (
-                p["power_code"] == 0
+                setting_only
+                or p["power_code"] == 0
                 or (
                     p["power_code"] == 63
                     and p["max_watts"] == 25
@@ -177,7 +190,7 @@ def validate(p):
             and p["max_swr_code"] <= 80
             and (
                 p["gain_permille"] <= 100
-                or (requires_baseline_mixer(p) and p["power_code"] == 0
+                or (requires_baseline_mixer(p) and (p["power_code"] == 0 or setting_only)
                     and p["usb_gain"] == 239 and p["dial_hz"] == 7096500)
             ),
             "reception limits",

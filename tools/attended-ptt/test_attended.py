@@ -12,7 +12,7 @@ import threading
 import time
 import tty
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from ic7200 import Radio
 from station import Journal, expected, validate
@@ -438,7 +438,13 @@ class McpTests(unittest.TestCase):
             "test_forty_percent_mcp": 400,
             "test_eighty_percent_mcp": 800,
         }
-        if self._testMethodName in reception_gains:
+        if self._testMethodName in ("test_rf40_audio80_mcp", "test_rf40_forward_trip"):
+            from test_phone import nominal_forty
+            from phone_run import start_on_hold
+
+            with patch("phone_run.live_capture"):
+                self.p = start_on_hold(nominal_forty(), root)
+        elif self._testMethodName in reception_gains:
             from test_phone import manual_profile
             from phone_run import start_on_hold
 
@@ -489,7 +495,11 @@ class McpTests(unittest.TestCase):
         self.c = Client(os.environ["ATTENDED_TEST_BINARY"], endpoint, root / "audit")
         self.conn, _ = listener.accept()
         self.addCleanup(self.conn.close)
-        self.thread = threading.Thread(target=serve, args=(self.conn, self.s), daemon=True)
+        # Phone-held faults are reported to the MCP monitor after release.
+        operator = Mock(spec=["check"]) if self.p.get("power_basis") == "setting-only" else None
+        self.thread = threading.Thread(
+            target=serve, args=(self.conn, self.s), kwargs={"operator": operator}, daemon=True
+        )
         self.thread.start()
         self.addCleanup(self.join_server)
         self.addCleanup(self.c.close)
@@ -630,6 +640,23 @@ class McpTests(unittest.TestCase):
         time.sleep(0.7)
         self.assertFalse(self.radio.tx)
         self.assertEqual(self.s.fault, "heartbeat lost")
+
+    def test_rf40_audio80_mcp(self):
+        self.assertEqual(self.radio.fields["power"], "0102")
+        self.baseline_mcp(800)
+
+    def test_rf40_forward_trip(self):
+        self.radio.fields["tuner"] = "01"
+        self.s.mixer_check = lambda observe: observe(1, (108, 108))
+        self.s.attach_audio(Player())
+        state = self.start()
+        self.radio.fields["forward"] = "0084"
+        status = self.c.monitor(state)
+        self.assertEqual(status["fault"], "forward trip")
+        self.assertTrue(status["ptt_released"])
+        self.assertFalse(status["audio_complete"])
+        self.assertEqual(self.radio.writes, [True, False])
+        self.assertEqual(sum(e["event"] == "rx" for e in self.s.events), 3)
 
     def test_eighty_percent_mcp(self):
         self.baseline_mcp(800)
