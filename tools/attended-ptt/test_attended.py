@@ -445,6 +445,8 @@ class McpTests(unittest.TestCase):
             profile = nominal_forty()
             if self._testMethodName.startswith("test_rf40_20m_"):
                 profile["dial_hz"] = 14105000 if self._testMethodName.endswith("_original") else 14113500
+            if self._testMethodName.startswith("test_rf40_20m_reduced"):
+                profile["gain_permille"] = 600
             if self._testMethodName != "test_rf40_forward_trip":
                 profile["max_forward_code"] = 95
             with patch("phone_run.live_capture"):
@@ -670,6 +672,21 @@ class McpTests(unittest.TestCase):
         self.assertEqual(self.radio.fields["frequency"], "0050101400")
         self.baseline_mcp(800)
 
+    def test_rf40_20m_reduced(self):
+        self.assertEqual(self.radio.fields["frequency"], "0035111400")
+        self.assertEqual(self.radio.fields["power"], "0102")
+        self.baseline_mcp(600)
+
+    def test_rf40_20m_reduced_trip(self):
+        self.assertEqual(self.p["gain_permille"], 600)
+        self.forward_trip("0096")
+
+    def test_rf40_20m_reduced_swr(self):
+        self.meter_trip("swr", "0081", "swr trip")
+
+    def test_rf40_20m_reduced_alc(self):
+        self.meter_trip("alc", "0120", "reception ALC trip")
+
     def test_rf40_20m_trip(self):
         self.forward_trip("0096")
 
@@ -680,13 +697,16 @@ class McpTests(unittest.TestCase):
         self.forward_trip("0096")
 
     def forward_trip(self, raw):
+        self.meter_trip("forward", raw, "forward trip")
+
+    def meter_trip(self, field, raw, fault):
         self.radio.fields["tuner"] = "01"
         self.s.mixer_check = lambda observe: observe(1, (108, 108))
         self.s.attach_audio(Player())
         state = self.start()
-        self.radio.fields["forward"] = raw
+        self.radio.fields[field] = raw
         status = self.c.monitor(state)
-        self.assertEqual(status["fault"], "forward trip")
+        self.assertEqual(status["fault"], fault)
         self.assertTrue(status["ptt_released"])
         self.assertFalse(status["audio_complete"])
         self.assertEqual(self.radio.writes, [True, False])

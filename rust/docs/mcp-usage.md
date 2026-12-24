@@ -333,7 +333,10 @@ The optional [nominal 40% RF comparison](../../tools/attended-ptt/PHONE.md#nomin
 uses `reception-check` with a mandatory phone hold, 80% audio, radio
 USB level 239 and a locked −20 dB mixer. The profile binds a single USB
 dial of 7.096500, 14.105000 or 14.113500 MHz. The signal center is 1,500 Hz
-above that dial. Confirm local clearance and tuner match on the selected
+above that dial. The [60% audio option](../../tools/attended-ptt/PHONE.md#reduced-drive-at-14115000-mhz)
+requires 14.113500 MHz USB. It retains the same mixer lock, receiver
+check, meter stops and release deadline. A new approval and waveform
+are required for each attempt. Confirm local clearance and tuner match on the selected
 band. A different channel needs its own authorization. The supervisor
 verifies power code 102. This requires explicit approval by setting
 because the station cannot measure watts. Only this profile can specify

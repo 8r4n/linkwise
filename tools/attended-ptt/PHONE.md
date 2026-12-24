@@ -158,7 +158,8 @@ path result. A failed bench record stays failed.
 Use the [profile schema](README.md#profile-and-acceptance) with purpose
 `reception-check` and rehearsal `none`. Include `dial_hz` as an integer.
 On 40 m use 7096500 or 7098500. The 20 m comparison uses 14105000 or 14113500
-only with nominal 40% RF and 80% audio as described below.
+only with nominal 40% RF. Both support 80% audio. The
+[60% option](#reduced-drive-at-14115000-mhz) is limited to 14113500.
 The phone displays the selected
 dial and center. The MCP client compares the dial from the approved
 profile with the reported station state before requesting a permit.
@@ -287,6 +288,22 @@ Record and verify both channels before the attempt and restore them
 after release. The profile cannot detect a change to that mixer.
 Never infer RF power from an audio setting. All other stages retain
 their prior restrictions.
+
+#### Reduced drive at 14.115000 MHz
+
+For one separately approved 20 m attempt, follow the nominal 40% procedure
+below with `dial_hz` 14113500 and `gain_permille` **600**. Use a fresh
+reference and approval. Select `operator-start` and confirm **Audio 60%**
+on the phone. The 14.113500 MHz USB dial plus the 1,500 Hz offset puts
+the frame at 14.115000 MHz. Leave the radio USB level at 239 and both
+playback channels at −20 dB. With the comparison ceilings of 95 and 80,
+the first observed forward code ≥96, SWR ≥81 or ALC ≥120 stops the run.
+The 500 ms check still requires three RX replies. Never retry automatically.
+
+The change reduces requested PCM amplitude by 2.50 dB relative to 80%.
+It cannot predict RF watts. Score this operating point separately from
+the 80% comparison. No other dial or RF setting accepts 60% audio for
+a reception check.
 
 #### Nominal 40% RF with 80% audio
 

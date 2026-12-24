@@ -70,7 +70,7 @@ def trusted(path):
 
 
 def requires_baseline_mixer(p):
-    return p["purpose"] == CHECK and p["gain_permille"] in (200, 400, 800)
+    return p["purpose"] == CHECK and p["gain_permille"] in (200, 400, 600, 800)
 
 
 def validate(p):
@@ -136,7 +136,12 @@ def validate(p):
     if setting_only:
         del limits["max_watts"]
         strings += ("power_basis",)
-        limits.update(nominal_percent=(40, 40), gain_permille=(800, 800),
+        # Reduced drive is a single 20 m operating point, never a gain range.
+        reduced = p.get("gain_permille") == 600
+        if reduced:
+            require(p.get("dial_hz") == 14113500, "wrong reduced-drive dial")
+        gain = 600 if reduced else 800
+        limits.update(nominal_percent=(40, 40), gain_permille=(gain, gain),
                       usb_gain=(239, 239),
                       lead_ms=(100, 100), release_ms=(500, 500))
     ready = (reception or sweep) and p.get("start") == ON_DEMAND
@@ -191,13 +196,14 @@ def validate(p):
                 )
             )
             and p["release_ms"] <= 500
-            # Only the exact 40% RF / 80% audio check may opt into 95.
+            # Only the approved 40% RF comparison settings may opt into 95.
             # Existing 83 profiles keep their original stop on 84.
             and (p["max_forward_code"] <= 83 or (setting_only and p["max_forward_code"] == 95))
             and p["max_swr_code"] <= 80
             and (
                 p["gain_permille"] <= 100
                 or (requires_baseline_mixer(p) and (p["power_code"] == 0 or setting_only)
+                    and (p["gain_permille"] != 600 or setting_only)
                     and p["usb_gain"] == 239 and p["dial_hz"] in COMPARISON_DIALS)
             ),
             "reception limits",

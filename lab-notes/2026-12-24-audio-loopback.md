@@ -1268,3 +1268,61 @@ contains the replay, meter traces, reference excerpts and curve table.
 reduced-drive option and the independent two-band measurements needed
 to evaluate a higher ceiling. A changed drive would preclude a direct
 same-settings comparison.
+
+## Reduced drive at 14.115000 MHz • 24 December
+
+For [#211](https://github.com/8r4n/linkwise/issues/211), the attended
+[60% audio profile](../tools/attended-ptt/PHONE.md#reduced-drive-at-14115000-mhz)
+binds the 14.113500 MHz USB dial to nominal 40% RF, USB level 239 and
+the −20 dB mixer lock. The control change reduces digital amplitude by
+2.50 dB. The raw meter limits and PTT release deadline are unchanged.
+
+All 154 distinct offline tests passed, including the separately run
+loopback observer. The simulated MCP run completed 258,048 samples.
+Independent forward 96, SWR 81 and ALC 120 injections each stopped the
+virtual player and produced three RX replies. Tests rejected 60% on
+the other dials, LOW power and adjacent gain settings.
+
+We froze a fresh identifier and the existing receiver before the attempt.
+The positive control reproduced the successful 40 m recording with
+one exact payload. The 20 m acceptance rule requires a complete request,
+one exact live decode before end of input, continuous unclipped audio
+and at least 30 seconds of background on each side.
+
+### Attended 20 m result • 19:14:51 UTC
+
+**Forward trip. No complete payload received.** The first handset
+session failed the hold freshness check before the permit was spent.
+The IC-7200 remained in RX. We kept that 42.069 s UCSD recording as a
+background control. The operator paired again with a fresh code and
+the same heartbeat limit. A new 15 s local screen passed. Only the
+second session issued a permit. We used the previous 20 m match and
+sent no tuning carrier.
+
+| 14.115000 MHz center | 80% audio | 60% audio |
+| --- | ---: | ---: |
+| Forward codes during playback | 90, 96 | 85, 87, 90, 93, 96 |
+| Highest sampled ALC code | 59 | 43 |
+| Highest sampled SWR code | 33 | 32 |
+| Audio samples accepted | 12,000 | 31,680 |
+| Trip poll after TX reply, ms | 318.521 | 720.655 |
+| Valid live payloads | 0 | 0 |
+
+At 60%, ALC declined from 43 to 31 while the forward indication rose.
+Seven mixer observations confirmed both channels unmuted at −20 dB.
+The accepted samples represent 660 ms of buffered audio, 12.28% of
+the planned frame. The radio returned three RX replies within 133.1 ms
+of the release request. Neither duration measures actual RF. The
+operator confirmed panel RX, stopped audio, ALC inside the marked zone
+and CW identification. We verified 7.098500 MHz USB filter 2 in receive
+with nominal 40% and the mixer at −20 dB. The permit is spent.
+
+The KK6UC receiver supplied 2,072 consecutive blocks over 88.405 s at
+12 kHz with no clipping. The saved audio reproduced the live decoder
+input exactly. Live and replay decoding returned zero valid frames.
+In exploratory searches, 10 of 29 background windows equaled or
+exceeded the 200 ms opening score and 3 of 26 matched or exceeded the
+500 ms score. Neither search establishes reception. The incomplete
+attempt cannot rank the bands or establish the propagation mode.
+K1 remains open. The controls, audio, release evidence and replay
+tools remain in the private station archive.

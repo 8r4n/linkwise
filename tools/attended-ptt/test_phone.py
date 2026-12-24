@@ -395,6 +395,27 @@ class Control(unittest.TestCase):
             verify(self.r, p)
         self.assertEqual(self.r.writes, [])
 
+    def test_twenty_meter_reduced(self):
+        from phone_run import authorize, summary, start_on_hold
+        from station import CHECK, requires_baseline_mixer
+
+        p = dict(nominal_forty(), dial_hz=14113500, max_forward_code=95, gain_permille=600)
+        authorize(p, CHECK)
+        self.assertTrue(requires_baseline_mixer(p))
+        for line in ("14.113500 MHz USB · 14.115000 MHz center", "Audio 60% · USB level 239",
+                     "Nominal 40% RF", "Raw trips above 95 forward / 80 SWR", "raw 120"):
+            self.assertIn(line, summary(p))
+        with patch("phone_run.live_capture") as capture:
+            bounded = start_on_hold(p, self.j.root)
+            capture.assert_called_once_with(p, self.j.root)
+            self.assertEqual(bounded["gain_permille"], 600)
+        for bad in (dict(p, dial_hz=14105000), dict(p, dial_hz=7096500), dict(p, dial_hz=7098500),
+                    dict(p, gain_permille=599), dict(p, gain_permille=601), dict(p, usb_gain=238),
+                    dict(p, max_forward_code=96), dict(p, max_swr_code=81), dict(p, release_ms=501),
+                    dict(manual_profile(), dial_hz=7096500, gain_permille=600, usb_gain=239)):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                authorize(bad, CHECK)
+
     def test_twenty_meter_comparison(self):
         from phone_run import authorize, summary, start_on_hold
         from station import CHECK, expected, verify, requires_baseline_mixer

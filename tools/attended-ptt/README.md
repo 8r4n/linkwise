@@ -192,7 +192,8 @@ separate profiles for the [unscored reception check](PHONE.md#separate-unscored-
 The ALC diagnostics use a zero-only reference with playback disabled.
 None of these unscored operations can qualify a stage.
 The [40% RF and 80% audio comparison](PHONE.md#nominal-40-rf-with-80-audio)
-is an attended reception check authorized by control setting alone.
+includes a [60% audio option at 14.115000 MHz](PHONE.md#reduced-drive-at-14115000-mhz).
+Both require an attended reception check authorized by control setting alone.
 Only that profile replaces `max_watts` with `power_basis` set to
 `setting-only`. The qualification limits below remain in effect.
 
