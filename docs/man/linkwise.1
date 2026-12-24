@@ -54,6 +54,9 @@ linkwise \- run the Linkwise MCP server, process modem audio or connect to a sta
 .B linkwise render-wav
 .I request-json output-wav
 .br
+.B linkwise audio-loopback
+.I report
+.br
 .B linkwise
 .RI { audio-inputs | audio-outputs }
 .br
@@ -313,6 +316,19 @@ list and a successful exit. Sample ranges use a zero-based inclusive
 start and an exclusive end. Divide by the sample rate for seconds.
 Optional profiles determine which higher rates can be decoded.
 .SH MCP SERVER
+.B linkwise audio-loopback
+.I report
+runs a separate read-only stdio server.
+Its only tool,
+.BR radio_get_loopback_telemetry ,
+reads the local JSON report produced by
+.I tools/attended-ptt/loopback.py
+in the source tree.
+Use an empty argument object.
+Check the report age and completion flag.
+Digital sample agreement cannot verify radio drive or RF release.
+This command never starts the collector or opens a radio or audio device.
+.PP
 The default backend is simulated. Use an MCP client with a stdio
 transport. Initialize the session, send the initialized notification
 and request

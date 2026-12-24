@@ -86,6 +86,15 @@ Supply both clocks from the same observation. With no matching UTC
 anchor use only relative intervals. Keep identifiers and journals private.
 The tests in `test_telemetry.py` use synthetic clocks and require no radio.
 
+## Check digital audio before a bench trial
+
+Run the [receive-only loopback](LOOPBACK.md) in a separate process to
+check the actual playback loop against a virtual ALSA target. A passive
+mixer watch can track gain, mute and playback ownership. On this Jetson
+even a PulseAudio status query can wake the service and reset both
+hardware gains. Check with `amixer -c CODEC sget PCM` while idle.
+The loopback MCP reader cannot request a permit or arm an attempt.
+
 ## Audit saved audio without opening the radio
 
 Run [drive_audit.py](drive_audit.py) from the checkout root on a

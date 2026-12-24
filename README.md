@@ -61,6 +61,9 @@ to build a pinned source revision and try the local stdio server. Discover the
 tools with `tools/list` and confirm that `radio_get_state` returns the simulated
 radio state. The quickstart runs entirely in software.
 
+To verify digital audio and inspect USB mixer changes, use the
+[receive-only loopback diagnostic](tools/attended-ptt/LOOPBACK.md)
+and its single-tool MCP reader.
 To test one-use PTT permits without hardware, use the
 [simulated bench](rust/docs/mcp-usage.md#simulated-bench-ptt).
 For a connected receiver, start with

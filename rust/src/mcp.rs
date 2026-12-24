@@ -1,5 +1,6 @@
 //! MCP transport and tool mappings for the Linkwise radio-control port.
 
+pub mod loopback;
 use std::sync::Arc;
 use std::{fs::OpenOptions, io::Write, path::Path};
 

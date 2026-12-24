@@ -26,6 +26,40 @@ a bench permit and an attended permit belong to different sessions.
 `link_abort_session` addresses a shadow attempt. It cannot release the
 IC-7200. See [PTT and recovery](#ptt-and-recovery) for the attended route.
 
+## Read a loopback report
+
+Use a current source build for this separate mode. The pinned simulator
+example below predates it. First run the [virtual ALSA collector](../../tools/attended-ptt/LOOPBACK.md)
+and keep its report path. Configure your MCP client to start the binary
+with these arguments, substituting your own absolute paths.
+
+```sh
+/path/to/linkwise audio-loopback /private/path/watched.json
+```
+
+After initialization, `tools/list` exposes just one read-only tool.
+The server never constructs a radio backend and ignores station and
+transmit configuration. Send these `tools/call` parameters.
+
+```json
+{"name": "radio_get_loopback_telemetry", "arguments": {}}
+```
+
+Each call reads the configured file again. A missing, oversized,
+unrecognized or future-dated report returns `unavailable`. Supply a
+regular file under 32 KiB in a trusted directory. The server checks
+the report format and does not authenticate the producer.
+
+* `data.age_ms` measures time since the collector published its snapshot.
+  The MCP envelope timestamp describes the read. Check
+  `data.report.complete` before treating the mixer watch as finished.
+* `data.digital_pass` summarizes only the five virtual trials. Inspect
+  `data.report.trials` for sample counts, errors, levels and decodes.
+* `data.report.mixer` contains the optional watch. Check `missing`,
+  `gain_changes`, `mute_changes`, `events` and `latest` separately.
+  The last reading may be historical. A closed playback endpoint
+  provides no evidence of radio PTT state.
+
 ## Simulated radio MCP quickstart
 
 Use this read-only example to discover tools and inspect the initial state over

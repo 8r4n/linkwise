@@ -38,6 +38,7 @@ Usage:
   linkwise                 Start the MCP server on stdio
   linkwise analyze-wav PATH  Report bench burst candidates as JSON
   linkwise decode-wav [--bandwidth HZ] PATH   Decode a 48 kHz mono WAV at 500, 2300 or 2750 Hz (default 500)
+  linkwise audio-loopback REPORT  Serve only saved audio loopback telemetry over MCP
   linkwise audio-inputs      List input devices (requires audio-device feature)
   linkwise audio-outputs     List output devices (requires audio-device feature)
   linkwise receive-audio SECONDS  Receive BW500 DATA as JSON lines
@@ -278,6 +279,11 @@ async fn main() {
         std::process::exit(2);
     }
     match arguments {
+        (Some(arg), Some(path), None) if arg == "audio-loopback" => {
+            if let Err(error) = mcp::loopback::serve(path.into()).await {
+                fail(1, format!("Loopback MCP server failed: {error}").into());
+            }
+        }
         (None, None, None) => {
             let backend = env::var("LINKWISE_RADIO_BACKEND").unwrap_or_else(|_| "simulated".into());
             let simulated = (backend == "simulated").then(|| Arc::new(SimulatedRadio::from_env()));
