@@ -1100,3 +1100,21 @@ pilots. Recorded 500 Hz channel power was 0.36 dB above the median of
 ten nearby windows of the same duration. That comparison includes
 background noise and interference and does not establish SNR. The
 recordings, payload, station logs and reproducible checks remain private.
+
+## NVIS report and presentation excerpts
+
+Draft 4.0 records the exact live reception separately from K1 and the
+unresolved propagation mechanism. The 12-page station report includes
+the nine attempts, control and RF paths, recorded meter samples,
+terrain, antenna measurements, survey predictions and timing limits.
+The editable LaTeX source, received audio and evidence remain private.
+All pages were rendered and inspected. The worksheet’s 19 fields
+survived a save and reopen check.
+
+Two 15 s cuts use samples 480,124 through 660,123 inclusive of the
+12 kHz UCSD recording, counting from zero. The message occupies
+4.812–10.188 s. One excerpt preserves the original samples. The other
+applies constant gain of +25.52 dB for presentation. The frozen receiver
+returned the exact message once from each excerpt. Both are replays of
+one signal. The unchanged 88.533 s recording remains the evidence for
+the live test and both background intervals.
