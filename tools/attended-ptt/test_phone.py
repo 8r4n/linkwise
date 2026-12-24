@@ -139,6 +139,25 @@ class Transport(unittest.IsolatedAsyncioTestCase):
         await panel.handle(Peer())
         self.assertFalse(panel.claimed)
 
+    async def test_one_count_requires_updated_page(self):
+        panel = Panel("127.0.0.1", 8743, "dummy-alc-one")
+        message = dict(op="pair", code=panel.code, ui="operator-v3", sweep=1, silentAlc=1, mutedAlc=1)
+
+        class Peer:
+            remote_address = ("127.0.0.1", 1)
+
+            async def recv(self):
+                return json.dumps(message)
+
+        peer = Peer()
+        with patch("phone_run.operate") as operate:
+            await panel.handle(peer)
+            self.assertFalse(panel.claimed)
+            operate.assert_not_awaited()
+            message["alcOne"] = 1
+            await panel.handle(peer)
+            operate.assert_awaited_once_with(peer, "dummy-alc-one")
+
     async def test_one_pair_only(self):
         panel = Panel("127.0.0.1", 8743, "practice")
 

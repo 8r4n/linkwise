@@ -94,7 +94,7 @@ el("accept").onclick=()=>review(true);el("reject").onclick=()=>review(false);
 el("login").onsubmit=e=>{
  e.preventDefault();el("pair").disabled=true;
  ws=Array.from(crypto.getRandomValues(new Uint8Array(24)),x=>x.toString(16).padStart(2,"0")).join("");
- send({op:"pair",ui:"operator-v3",sweep:1,silentAlc:1,mutedAlc:1,code:el("code").value.trim()});el("code").value="";
+ send({op:"pair",ui:"operator-v3",sweep:1,silentAlc:1,mutedAlc:1,alcOne:1,code:el("code").value.trim()});el("code").value="";
 };
 function display(m){
   if(done)return;
@@ -107,11 +107,12 @@ function display(m){
   phase=m.op;el("mode").textContent=m.mode;show(m.title,m.detail);
   disable();
   const probe=m.mode==="DUMMY LOAD · SILENT ALC";
-  if(probe||m.mode==="DUMMY LOAD · SWEEP"){
+  const one=m.mode==="DUMMY LOAD · ONE COUNT";
+  if(one||probe||m.mode==="DUMMY LOAD · SWEEP"){
     el("setup").textContent="Rated 50 W or larger dummy load directly connected. Antenna and AA-600 detached. Amplifier and tuner bypassed. Manual stop ready.";
     el("verify").textContent="Panel RX and audio stopped. I reviewed this step.";
-    el("reject").textContent=probe?"Close silent check":"Close gain step";
-    el("hold").textContent=probe?"Hold for silent check":"Hold for one gain step";
+    el("reject").textContent=one?"Close 5% check":probe?"Close silent check":"Close gain step";
+    el("hold").textContent=one?"Hold for 5% check":probe?"Hold for silent check":"Hold for one gain step";
   }
   if(m.mode==="ON AIR · UNSCORED"){
     el("setup").textContent="Antenna through LDG, analyzer detached, amp bypassed, area safe, match checked and manual power stop ready.";

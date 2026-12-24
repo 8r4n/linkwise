@@ -1,14 +1,16 @@
 """Offline sweep interlocks. No physical radios, mixer or networking."""
 
 import json
+import socket
 from pathlib import Path
 import tempfile
+import time
 import unittest
 from unittest.mock import patch
 
-from phone_run import authorize, review, start_on_hold
-from station import Journal, SWEEP, sweep_mixer, validate, verify
-from supervisor import Session
+from phone_run import Operator, authorize, review, start_on_hold
+from station import Journal, ONE, SWEEP, sweep_mixer, validate, verify
+from supervisor import Session, serve
 from test_attended import Fake, Player
 from test_phone import manual_profile, pair
 
@@ -19,13 +21,20 @@ def sweep():
     return p
 
 
+def one_count():
+    return dict(sweep(), purpose=ONE, lead_ms=120)
+
+
 class Sweep(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.j = Journal(Path(tmp.name))
         self.addCleanup(self.j.owner.close)
-        self.p = start_on_hold(sweep(), self.j.root)
+        self.prepare(sweep())
+
+    def prepare(self, request):
+        self.p = start_on_hold(request, self.j.root)
         self.r = Fake(self.p)
         self.a = Player()
         self.s = Session(self.r, self.a, self.j, self.p)
@@ -41,6 +50,113 @@ class Sweep(unittest.TestCase):
         self.r.fields[field] = value
         self.s.poll_at = 0
         self.s.tick()
+
+    def play_one(self):
+        self.prepare(one_count())
+        self.key()
+        self.sample("alc", "0000")
+        self.a.first_ns = self.a.progress_ns = time.monotonic_ns()
+        self.a.progress = 256
+
+    def test_one_bounds(self):
+        authorize(one_count(), ONE)
+        with self.assertRaises(ValueError):
+            authorize(one_count(), SWEEP)
+        for field, value in (("gain_permille", 100), ("lead_ms", 10), ("release_ms", 499),
+                             ("power_code", 1), ("usb_gain", 240), ("load_watts", 49),
+                             ("rehearsal", "f"*32), ("dial_hz", 7096500)):
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                validate(dict(one_count(), **{field: value}))
+
+    def test_one_lead_in(self):
+        self.prepare(one_count())
+        self.key()
+        self.s.play_at = float("inf")
+        self.sample("alc", "0001")
+        self.assertFalse(self.s.playing or self.s.alc_one_used)
+        self.assertEqual(self.s.fault, "sweep endpoint alc")
+        self.assertTrue(self.s.released)
+
+    def test_one_play_request_only(self):
+        self.prepare(one_count())
+        self.key()
+        self.sample("alc", "0001")
+        self.assertTrue(self.s.playing)
+        self.assertFalse(self.s.alc_one_used)
+        self.assertEqual(self.s.fault, "sweep endpoint alc")
+        self.assertTrue(self.s.released)
+
+    def test_one_completes_with_single_count(self):
+        self.play_one()
+        self.sample("alc", "0001")
+        self.sample("forward", "0001")
+        self.sample("swr", "0000")
+        self.sample("alc", "0000")
+        self.a.finished = True
+        self.s.tick()
+        self.s.finish()
+        self.assertTrue(self.j.completed(self.s.sid))
+        self.assertEqual(self.s.status()["meters"]["alc"]["peak"], 1)
+        self.assertTrue(self.s.released and self.s.audio_complete)
+        self.assertEqual(sum(e["event"] == "rx" for e in self.s.events), 3)
+
+    def test_one_swr_trip(self):
+        self.play_one()
+        self.sample("alc", "0001")
+        self.r.fields["swr"] = "0022"
+        self.s.checks = iter(["swr"])
+        self.s.poll_at = 0
+        local, remote = pair()
+        a, b = socket.socketpair()
+        with local, remote, a, b:
+            remote.send(repr(time.monotonic()).encode())
+            b.shutdown(socket.SHUT_WR)
+            serve(a, self.s, operator=Operator(local))
+        self.assertEqual(self.s.fault, "swr trip")
+        self.assertTrue(self.s.released and self.a.stopped)
+
+    def test_one_nonconsecutive(self):
+        self.play_one()
+        self.sample("alc", "0001")
+        self.assertTrue(self.s.active)
+        self.sample("alc", "0000")
+        self.sample("alc", "0001")
+        self.assertEqual(self.s.fault, "sweep endpoint alc")
+        used = [e for e in self.s.events if e["event"] == "alc_one_used"]
+        self.assertEqual([e["frames"] for e in used], [256])
+        self.assertTrue(self.s.released and self.a.stopped)
+
+    def test_one_higher(self):
+        self.play_one()
+        self.sample("alc", "0002")
+        self.assertEqual(self.s.fault, "sweep endpoint alc")
+        self.assertFalse(self.s.alc_one_used)
+        self.assertTrue(self.s.released and self.a.stopped)
+
+    def test_one_forward(self):
+        self.play_one()
+        self.sample("alc", "0001")
+        self.sample("forward", "0002")
+        self.assertEqual(self.s.fault, "sweep endpoint forward")
+        self.assertTrue(self.s.released and self.a.stopped)
+
+    def test_one_cannot_advance_even_without_alc(self):
+        self.play_one()
+        for field in ("alc", "forward", "swr"):
+            self.sample(field, "0000")
+        self.a.finished = True
+        self.s.tick()
+        self.s.finish()
+        self.assertTrue(self.j.completed(self.s.sid))
+        a, b = pair()
+        with a, b:
+            b.send(json.dumps(dict(op="review", accept=False, readings=[], quiet=True)).encode())
+            review(a, self.j, self.r, self.p["device_sha256"], sweep=True)
+            self.assertFalse(json.loads(b.recv(4096))["eligible"])
+        following = dict(sweep(), gain_permille=100, lead_ms=120, rehearsal=self.s.sid,
+                         frame_id="H11223344", approval="step2")
+        with self.assertRaisesRegex(ValueError, "prior sweep"):
+            self.j.check_prior(following)
 
     def test_bounds(self):
         self.j.check_prior(self.p)

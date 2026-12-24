@@ -32,6 +32,8 @@ SWEEP = "dummy-sweep"
 PROBE = "dummy-alc"
 MUTED = "dummy-alc-muted"
 PROBES = (PROBE, MUTED)
+ONE = "dummy-alc-one"
+DIAGNOSTICS = (SWEEP, ONE, *PROBES)
 STEPS = (50, 100, 200, 400)
 ON_DEMAND = "operator-start"
 CHECK_DIALS = (7096500, DIAL)
@@ -90,7 +92,7 @@ def validate(p):
     require(isinstance(p, dict) and "purpose" in p, "profile fields")
     reception = p["purpose"] == CHECK
     probe = p["purpose"] in PROBES
-    sweep = p["purpose"] in (SWEEP, *PROBES)
+    sweep = p["purpose"] in DIAGNOSTICS
     if reception or sweep:
         strings = tuple(
             k for k in strings if k not in ("calibration", "analyzer_floor", "power_calibration")
@@ -103,6 +105,8 @@ def validate(p):
         limits["max_forward_code"] = (1, 83)
         limits["max_swr_code"] = (1, 80)
         limits["release_ms"] = (100, 500)
+    if p["purpose"] == ONE:
+        limits.update(gain_permille=(50, 50), lead_ms=(120, 120), release_ms=(500, 500))
     if probe:
         limits.update(gain_permille=(0, 0), max_forward_code=(1, 1), release_ms=(500, 500))
     if reception:
@@ -121,7 +125,7 @@ def validate(p):
     for k, (low, high) in limits.items():
         require(type(p[k]) is int and low <= p[k] <= high, k)
     approved_dial(p["purpose"], p.get("dial_hz"))
-    require(p["purpose"] in ("dummy-silent", "dummy-frame", "field-frame", CHECK, SWEEP, *PROBES), "purpose")
+    require(p["purpose"] in ("dummy-silent", "dummy-frame", "field-frame", CHECK, *DIAGNOSTICS), "purpose")
     if sweep and not probe:
         require(p["gain_permille"] in STEPS, "unknown sweep step")
     require(
@@ -312,7 +316,7 @@ class Journal:
                 "prior sweep stopped or already used",
             )
             return
-        if profile["purpose"] == CHECK:
+        if profile["purpose"] in (CHECK, ONE):
             validate(profile)
             return
         if profile["purpose"] == "dummy-silent":
@@ -353,7 +357,7 @@ class Journal:
     def consume(self, session, p):
         self.save(self.latch, dict(session=session, profile=p))
         self.save("spent-" + p["frame_id"], dict(session=session))
-        if p["purpose"] in (SWEEP, *PROBES) and p["rehearsal"] != "none":
+        if p["purpose"] in DIAGNOSTICS and p["rehearsal"] != "none":
             self.save("advanced-" + p["rehearsal"], dict(session=session))
         self.save(
             "approval-" + hashlib.sha256(p["approval"].encode()).hexdigest(),
@@ -511,7 +515,7 @@ def verify(radio, p, check=None, observe=None):
     tuner = radio.read("tuner")
     if observe:
         observe("tuner", tuner)
-    if p["purpose"] in (SWEEP, *PROBES):
+    if p["purpose"] in DIAGNOSTICS:
         require(tuner == "00", "bypass tuner on dummy load")
         require(all(radio.read(k) == "0000" for k in ("forward", "swr", "alc")), "idle meter")
     elif p["purpose"] == CHECK:

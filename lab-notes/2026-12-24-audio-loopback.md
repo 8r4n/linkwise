@@ -231,3 +231,63 @@ the 450 ms comparison point. Extending observation past a trip would
 require a separately reviewed, bounded bench diagnostic and fresh
 operator authorization. Preserve immediate stops, release monitoring
 and the prohibition on advancing after a fault.
+
+## Single-count ALC diagnostic at 5%
+
+The operator subsequently requested a separate attended check under
+[issue #205](https://github.com/8r4n/linkwise/issues/205).
+The [one-count profile](../tools/attended-ptt/PHONE.md#single-count-alc-check)
+permits one raw ALC 0001 only after the supervisor has observed accepted
+ALSA frames. A play request alone gives no allowance. The next positive
+ALC, even after zeros, ends the attempt. Early ALC, ALC above 1, forward
+above 1, SWR trips, loss of hold and faults retain immediate stop behavior.
+The ordinary sweep and its advancement rules remain unchanged.
+
+**Verified offline.** All 112 tests passed with the installed MCP binary
+and the virtual audio test binary. A simulated MCP session showed two
+successive 0001 readings, one allowance event and verified PTT release.
+Other tests covered the gap between play and ALSA acceptance, separated
+counts, higher codes, completion with one count and refusal to advance
+from a clean diagnostic. The phone script passed a syntax check.
+
+**Station preflight.** Verified the installed profile and decoded the
+fresh 258,048-sample reference offline. The IC-7200 reported RX,
+7.098500 MHz USB filter 2, dial lock, LOW, USB level 239, tuner and
+VOX off, and zero idle ALC, forward and SWR codes. The isolated playback
+device was closed with both channels unmuted at −20 dB. The radio
+rejected the split query, leaving that check with the operator.
+
+**One phone-held MCP attempt at 16:29 UTC.** The operator confirmed the
+dummy-load setup. All eight mixer checks showed both channels at −10 dB
+with playback enabled. The 5% digital reference peaked at 819 counts
+with no full-scale samples. Times are host observations relative to the
+first TX reply.
+
+| Event | Time (ms) | Observation |
+| --- | ---: | --- |
+| Lead-in ALC | 46.716 | 0000 |
+| Playback request | 133.340 | |
+| First ALSA acceptance | 133.529 | |
+| Playback ALC | 180.924, 312.729, 450.877, 582.438 | 0000 at each poll |
+| Allowance consumed | 718.524 | 0001 at 28,800 recorded frames |
+| ALC endpoint | 857.010 | 0001 again |
+| Release requested | 857.123 | Frame interrupted |
+| Three RX replies | 898.410, 943.928, 987.940 | RX confirmed |
+
+**Result.** The first positive reading came 584.995 ms after ALSA
+acceptance, compared with 321.496 ms on the prior attempt. The next
+poll returned the same code 138.486 ms later. MCP reported a fault
+at the ALC endpoint as designed. The latest recorded ALSA progress
+was 36,480 accepted frames, a lower bound. Forward and SWR each
+returned 0000 on all six polls. These readings cannot establish watts
+or SWR. Two successive positive polls show recurrence during playback.
+The mechanism and behavior between polls remain unknown. This result
+does not justify ignoring repeated counts or advancing to 10%.
+
+**Release and review.** Three RX confirmations took 130.829 ms against
+the 500 ms limit. The operator confirmed panel RX and stopped audio,
+closing the review without qualification. The one-use frame was spent.
+The listener closed and no retry ran. Readback confirmed RX with all
+three idle meter codes at 0000.
+All 87 passive checks over the following 20-second observation period
+showed both channels unmuted at −20 dB and the playback device closed.

@@ -19,6 +19,7 @@ prompt. Releasing early requests a stop.
 | --- | --- | --- |
 | [Bench commissioning](#one-physical-attempt) | `dummy-silent`, then `dummy-frame` | `review` |
 | [Gain sweep](#dummy-load-audio-sweep) | `dummy-sweep` | `sweep-review` |
+| [Single-count ALC check](#single-count-alc-check) | `dummy-alc-one` | `sweep-review` |
 | [Silent ALC comparison](#silent-dummy-load-alc-diagnostic) | `dummy-alc`, then `dummy-alc-muted` | `sweep-review` |
 | [Unscored antenna check](#separate-unscored-antenna-check) | `reception-check` or `operator-start` | `check-review` |
 
@@ -349,6 +350,36 @@ requires a clean, reviewed, fully played preceding frame with all three
 meters, unchanged limits and a new authorization record. Keep raw journal
 events private. Compare samples after the play event to the keyed lead-in.
 A functional digital path and inactive ALC cannot alone prove RF output.
+
+## Single-count ALC check
+
+This separate unscored MCP diagnostic keys the radio and plays one 5%
+frame. Follow the [dummy-load setup](#dummy-load-audio-sweep), including
+the direct 50 W or larger load, isolated antenna and AA-600, operator
+at the manual stop, tuner and amplifier bypassed, LOW and USB 239.
+Use a new single-use 5% profile and matching reference. Set `purpose`
+to `dummy-alc-one`, `start` to `operator-start`, `rehearsal` to `none`,
+`gain_permille` to 50, `lead_ms` to 120 and `release_ms` to 500.
+
+```sh
+python3 -B -E -s "$T/phone.py" dummy-alc-one --bind "$BIND" --cert "$CERT" --key "$KEY"
+```
+
+Verify the certificate and **DUMMY LOAD · ONE COUNT** on the phone.
+Check the setup and hold **Hold for 5% check** through the RX prompt.
+Release to abort. Stop power locally if PTT persists. Verify panel RX
+and stopped audio before **Close 5% check**. Use `sweep-review` for an
+interrupted review. Confirm the idle mixer has returned to −20 dB.
+
+The supervisor stops on any positive ALC until it observes ALSA accepting
+frames. It then permits one raw `0001` and journals `alc_one_used` with
+the accepted frame count. Any larger reading or another positive reply
+stops the attempt, even after intervening zeros. A forward code above 1,
+an SWR trip, loss of hold or a fault still requests release. The 6.2 s
+PTT limit and three-reply RX check apply. These are software observations.
+They cannot establish RF output, linearity or physical release timing.
+Even a clean review with zero ALC cannot qualify the bench or advance
+the gain sweep. The regular sweep still stops at the first positive ALC.
 
 ## Silent dummy-load ALC diagnostic
 

@@ -450,11 +450,11 @@ class McpTests(unittest.TestCase):
             self.p = start_on_hold(probe(), root)
             if self._testMethodName == "test_muted_alc_mcp":
                 self.p["purpose"] = "dummy-alc-muted"
-        elif self._testMethodName == "test_sweep_mcp":
-            from test_sweep import sweep
+        elif self._testMethodName in ("test_sweep_mcp", "test_one_count_mcp"):
+            from test_sweep import one_count, sweep
             from phone_run import start_on_hold
 
-            self.p = start_on_hold(sweep(), root)
+            self.p = start_on_hold(one_count() if self._testMethodName == "test_one_count_mcp" else sweep(), root)
         else:
             self.p = fixture()
         self.radio = Fake(self.p)
@@ -507,6 +507,28 @@ class McpTests(unittest.TestCase):
         self.assertGreaterEqual(status["meters"]["alc"]["samples"], 2)
         self.assertEqual(self.radio.writes, [True, False])
         self.assertFalse(any(e["event"] == "play" for e in self.s.events))
+
+    def test_one_count_mcp(self):
+        self.s.mixer_check = lambda observe: observe(1, (118, 118))
+        player = Player()
+
+        def accepted():
+            if not getattr(player, "progress", 0):
+                player.first_ns = player.progress_ns = time.monotonic_ns()
+                player.progress = 512
+                self.radio.fields["alc"] = "0001"
+            return False
+
+        player.complete = accepted
+        self.s.attach_audio(player)
+        status = self.c.monitor(self.start())
+        self.assertEqual(status["fault"], "sweep endpoint alc")
+        self.assertTrue(status["ptt_released"] and player.stopped)
+        self.assertEqual(self.radio.writes, [True, False])
+        self.assertEqual(status["meters"]["alc"]["peak"], 1)
+        self.assertEqual(sum(e["event"] == "alc_one_used" for e in self.s.events), 1)
+        self.assertEqual(sum(e.get("field") == "alc" and e.get("raw") == "0001"
+                             for e in self.s.events), 2)
 
     def test_sweep_mcp(self):
         self.s.mixer_check = lambda observe: observe(1, (118, 118))
