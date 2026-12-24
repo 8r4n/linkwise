@@ -12,7 +12,7 @@ import threading
 import time
 import tty
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from ic7200 import Radio
 from station import Journal, expected, validate
@@ -49,7 +49,7 @@ def fixture():
 
 class Fake:
     def __init__(self, p):
-        self.fields = dict(expected(p), split="00", tuner="00", forward="0000", swr="0000")
+        self.fields = dict(expected(p), split="00", tuner="00", forward="0000", swr="0000", alc="0000")
         self.tx = self.stuck = self.lost_ack = False
         self.writes = []
         self.reads = 0
@@ -325,6 +325,36 @@ class SessionTests(unittest.TestCase):
         self.assertEqual(self.s.phase, "faulted")
         self.assertTrue(self.j.latch.exists())
 
+    def test_meter_samples_preserve_peak_and_time(self):
+        self.assertIsNone(self.s.status()["meters"]["alc"])
+        self.start()
+        self.s.checks = iter(["alc"] * 4)
+        for i, value in enumerate(("0000", "0120", "0003", "0255"), 1):
+            self.r.fields["alc"] = value
+            self.s.poll_at = 0
+            self.s.tick()
+            reading = self.s.status()["meters"]["alc"]
+            self.assertEqual(reading["latest"], int(value))
+            self.assertEqual(reading["samples"], i)
+            self.assertGreaterEqual(reading["elapsed_ms"], 0)
+            if i == 3:
+                self.assertEqual(reading["peak"], 120)
+        self.s.stop()
+        saved = json.loads((self.root / ("result-" + self.s.sid)).read_text())
+        self.assertEqual(saved["status"]["meters"]["alc"]["peak"], 255)
+        self.assertIsNone(saved["status"]["meters"]["swr"])
+
+    def test_invalid_alc_is_never_zero(self):
+        self.start()
+        self.s.checks = iter(["alc"] * 3)
+        for bad in ("000a", "0256", "00"):
+            self.r.fields["alc"] = bad
+            self.s.poll_at = 0
+            with self.assertRaisesRegex(ValueError, "invalid meter BCD"):
+                self.s.tick()
+        self.assertIsNone(self.s.status()["meters"]["alc"])
+        self.s.stop("invalid meter")
+
     def test_player_normal(self):
         self.s.silent = False
         self.s.audio = Player()
@@ -403,7 +433,69 @@ class McpTests(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         root = Path(tmp.name)
-        self.p = fixture()
+        reception_gains = {
+            "test_twenty_percent_mcp": 200,
+            "test_forty_percent_mcp": 400,
+            "test_eighty_percent_mcp": 800,
+        }
+        if self._testMethodName.startswith(("test_rf25_20m_", "test_rf25_40m_")):
+            from test_phone import reduced_quarter
+            from phone_run import start_on_hold
+
+            dial = 7096500 if self._testMethodName.startswith("test_rf25_40m_") else 14113500
+            with patch("phone_run.live_capture"):
+                self.p = start_on_hold(dict(reduced_quarter(), dial_hz=dial), root)
+        elif self._testMethodName.startswith("test_rf40_"):
+            from test_phone import nominal_forty
+            from phone_run import start_on_hold
+
+            profile = nominal_forty()
+            if self._testMethodName.startswith("test_rf40_20m_"):
+                profile["dial_hz"] = 14105000 if self._testMethodName.endswith("_original") else 14113500
+            if self._testMethodName.startswith("test_rf40_20m_reduced"):
+                profile["gain_permille"] = 600
+            if self._testMethodName != "test_rf40_forward_trip":
+                profile["max_forward_code"] = 95
+            with patch("phone_run.live_capture"):
+                self.p = start_on_hold(profile, root)
+        elif self._testMethodName in reception_gains:
+            from test_phone import manual_profile
+            from phone_run import start_on_hold
+
+            gain = reception_gains[self._testMethodName]
+            p = dict(manual_profile(), dial_hz=7096500, gain_permille=gain, usb_gain=239)
+            with patch("phone_run.live_capture"):
+                self.p = start_on_hold(p, root)
+        elif self._testMethodName == "test_unscored_player_and_mcp":
+            from test_phone import reception_profile
+
+            self.p = dict(
+                reception_profile(),
+                dial_hz=7096500,
+                nominal_percent=25,
+                power_code=63,
+                gain_permille=50,
+            )
+        elif self._testMethodName in ("test_silent_alc_mcp", "test_muted_alc_mcp"):
+            from test_silent_alc import probe
+            from phone_run import start_on_hold
+
+            self.p = start_on_hold(probe(), root)
+            if self._testMethodName == "test_muted_alc_mcp":
+                self.p["purpose"] = "dummy-alc-muted"
+        elif self._testMethodName in ("test_zero_pair_mcp", "test_five_pair_mcp"):
+            from test_matched import control, signal
+            from phone_run import start_on_hold
+
+            p = control() if self._testMethodName == "test_zero_pair_mcp" else signal("a"*32)
+            self.p = start_on_hold(p, root)
+        elif self._testMethodName in ("test_sweep_mcp", "test_one_count_mcp"):
+            from test_sweep import one_count, sweep
+            from phone_run import start_on_hold
+
+            self.p = start_on_hold(one_count() if self._testMethodName == "test_one_count_mcp" else sweep(), root)
+        else:
+            self.p = fixture()
         self.radio = Fake(self.p)
         j = Journal(root)
         self.addCleanup(j.owner.close)
@@ -417,7 +509,11 @@ class McpTests(unittest.TestCase):
         self.c = Client(os.environ["ATTENDED_TEST_BINARY"], endpoint, root / "audit")
         self.conn, _ = listener.accept()
         self.addCleanup(self.conn.close)
-        self.thread = threading.Thread(target=serve, args=(self.conn, self.s), daemon=True)
+        # Phone-held faults are reported to the MCP monitor after release.
+        operator = Mock(spec=["check"]) if self.p.get("power_basis") == "setting-only" else None
+        self.thread = threading.Thread(
+            target=serve, args=(self.conn, self.s), kwargs={"operator": operator}, daemon=True
+        )
         self.thread.start()
         self.addCleanup(self.join_server)
         self.addCleanup(self.c.close)
@@ -428,10 +524,110 @@ class McpTests(unittest.TestCase):
         self.assertFalse(self.thread.is_alive())
 
     def start(self):
-        return self.c.start(self.p["frame_id"], self.p["purpose"], self.p["sha256"])
+        return self.c.start(
+            self.p["frame_id"], self.p["purpose"], self.p["sha256"], self.p.get("dial_hz")
+        )
+
+    def test_muted_alc_mcp(self):
+        self.silent_alc_run(0)
+        samples = [e for e in self.s.events if e["event"] == "mixer"]
+        self.assertGreaterEqual(len(samples), 2)
+        self.assertTrue(all(s["left_muted"] and s["right_muted"] for s in samples))
+
+    def test_silent_alc_mcp(self):
+        self.silent_alc_run(1)
+
+    def silent_alc_run(self, enabled):
+        self.s.mixer_check = lambda observe: observe(enabled, (118, 118))
+        self.s.attach_audio(Player())
+        state = self.start()
+        self.radio.fields["alc"] = "0009"
+        status = self.c.monitor(state)
+        self.assertEqual(status["phase"], "closed")
+        self.assertTrue(status["ptt_released"])
+        self.assertFalse(self.s.audio.playing)
+        self.assertFalse(status["audio_complete"])
+        self.assertGreaterEqual(status["meters"]["alc"]["samples"], 2)
+        self.assertEqual(self.radio.writes, [True, False])
+        self.assertFalse(any(e["event"] == "play" for e in self.s.events))
+
+    def test_zero_pair_mcp(self):
+        self.matched_mcp(False)
+
+    def test_five_pair_mcp(self):
+        self.matched_mcp(True)
+
+    def matched_mcp(self, trip):
+        self.s.mixer_check = lambda observe: observe(1, (118, 118))
+        player = Player()
+
+        def accepted():
+            if not getattr(player, "progress", 0):
+                player.first_ns = player.progress_ns = time.monotonic_ns()
+                player.progress = 40000
+                if trip:
+                    self.radio.fields["alc"] = "0001"
+            return False
+
+        player.complete = accepted
+        self.s.attach_audio(player)
+        status = self.c.monitor(self.start())
+        self.assertEqual(status["fault"], "sweep endpoint alc" if trip else None)
+        self.assertEqual(status["phase"], "faulted" if trip else "closed")
+        self.assertTrue(status["ptt_released"] and player.stopped)
+        self.assertFalse(status["audio_complete"])
+        self.assertEqual(self.radio.writes, [True, False])
+        self.assertEqual(sum(e["event"] == "matched_window" for e in self.s.events), int(not trip))
+        self.assertEqual(sum(e["event"] == "rx" for e in self.s.events), 3)
+
+    def test_one_count_mcp(self):
+        self.s.mixer_check = lambda observe: observe(1, (118, 118))
+        player = Player()
+
+        def accepted():
+            if not getattr(player, "progress", 0):
+                player.first_ns = player.progress_ns = time.monotonic_ns()
+                player.progress = 512
+                self.radio.fields["alc"] = "0001"
+            return False
+
+        player.complete = accepted
+        self.s.attach_audio(player)
+        status = self.c.monitor(self.start())
+        self.assertEqual(status["fault"], "sweep endpoint alc")
+        self.assertTrue(status["ptt_released"] and player.stopped)
+        self.assertEqual(self.radio.writes, [True, False])
+        self.assertEqual(status["meters"]["alc"]["peak"], 1)
+        self.assertEqual(sum(e["event"] == "alc_one_used" for e in self.s.events), 1)
+        self.assertEqual(sum(e.get("field") == "alc" and e.get("raw") == "0001"
+                             for e in self.s.events), 2)
+
+    def test_sweep_mcp(self):
+        self.s.mixer_check = lambda observe: observe(1, (118, 118))
+        self.s.audio = Player()
+        self.s.play_at = 0
+        self.assertIsNone(self.c.call("link_get_ptt_session")["attended"]["meters"]["alc"])
+        state = self.start()
+        self.radio.fields["alc"] = "0003"
+        status = self.c.monitor(state)
+        self.assertEqual(status["meters"]["alc"]["peak"], 3)
+        self.assertEqual(status["fault"], "sweep endpoint alc")
+        tx = self.c.call("radio_get_tx_telemetry")["fields"]
+        self.assertEqual(tx["alc"]["value"], "0003")
+        self.assertIsNone(tx["rf_onset"]["value"])
+        self.assertEqual(self.c.call("radio_get_audio_telemetry")["fields"]["left_db"]["value"], -10)
+        self.assertIsNone(self.c.call("radio_get_rx_telemetry")["fields"]["level:RF"]["value"])
+        self.assertTrue(status["ptt_released"])
+        self.assertFalse(status["audio_complete"])
+        self.assertEqual(self.radio.writes, [True, False])
 
     def test_mcp_roundtrip(self):
+        self.radio.fields["alc"] = "0017"
         status = self.c.monitor(self.start())
+        for field in ("forward", "swr", "alc"):
+            self.assertGreater(status["meters"][field]["samples"], 0)
+        self.assertEqual(status["meters"]["alc"]["peak"], 17)
+        self.assertEqual(status["meters"], self.c.call("link_get_ptt_session")["attended"]["meters"])
         self.assertEqual(status["phase"], "closed")
         self.assertTrue(status["ptt_released"])
         self.assertFalse(status["rf_verified"])
@@ -459,7 +655,128 @@ class McpTests(unittest.TestCase):
         self.assertFalse(self.radio.tx)
         self.assertEqual(self.s.fault, "heartbeat lost")
 
+    def test_rf40_audio80_mcp(self):
+        self.assertEqual(self.radio.fields["power"], "0102")
+        # Reproduce the saved prefix, then hold at the inclusive limit.
+        # The samples after 84 are synthetic.
+        read = self.radio.read
+        forward = iter(("0001", "0079", "0080", "0083", "0084"))
+
+        def sample(field):
+            if self.radio.tx and field == "forward":
+                return next(forward, "0095")
+            return read(field)
+
+        with patch.object(self.radio, "read", sample):
+            self.baseline_mcp(800)
+        self.assertEqual(self.s.meters["forward"]["peak"], 95)
+
+    def test_rf40_20m_comparison(self):
+        self.assertEqual(self.radio.fields["frequency"], "0035111400")
+        self.baseline_mcp(800)
+
+    def test_rf40_20m_original(self):
+        self.assertEqual(self.radio.fields["frequency"], "0050101400")
+        self.baseline_mcp(800)
+
+    def test_rf25_40m_reduced(self):
+        self.assertEqual(self.radio.fields["frequency"], "0065090700")
+        self.assertEqual(self.radio.fields["power"], "0063")
+        self.baseline_mcp(600)
+
+    def test_rf25_40m_forward(self):
+        self.forward_trip("0096")
+
+    def test_rf25_40m_swr(self):
+        self.meter_trip("swr", "0081", "swr trip")
+
+    def test_rf25_40m_alc(self):
+        self.meter_trip("alc", "0120", "reception ALC trip")
+
+    def test_rf25_20m_reduced(self):
+        self.assertEqual(self.radio.fields["frequency"], "0035111400")
+        self.assertEqual(self.radio.fields["power"], "0063")
+        self.baseline_mcp(600)
+
+    def test_rf25_20m_forward(self):
+        self.forward_trip("0096")
+
+    def test_rf25_20m_swr(self):
+        self.meter_trip("swr", "0081", "swr trip")
+
+    def test_rf25_20m_alc(self):
+        self.meter_trip("alc", "0120", "reception ALC trip")
+
+    def test_rf40_20m_reduced(self):
+        self.assertEqual(self.radio.fields["frequency"], "0035111400")
+        self.assertEqual(self.radio.fields["power"], "0102")
+        self.baseline_mcp(600)
+
+    def test_rf40_20m_reduced_trip(self):
+        self.assertEqual(self.p["gain_permille"], 600)
+        self.forward_trip("0096")
+
+    def test_rf40_20m_reduced_swr(self):
+        self.meter_trip("swr", "0081", "swr trip")
+
+    def test_rf40_20m_reduced_alc(self):
+        self.meter_trip("alc", "0120", "reception ALC trip")
+
+    def test_rf40_20m_trip(self):
+        self.forward_trip("0096")
+
+    def test_rf40_forward_trip(self):
+        self.forward_trip("0084")
+
+    def test_rf40_higher_forward_trip(self):
+        self.forward_trip("0096")
+
+    def forward_trip(self, raw):
+        self.meter_trip("forward", raw, "forward trip")
+
+    def meter_trip(self, field, raw, fault):
+        self.radio.fields["tuner"] = "01"
+        self.s.mixer_check = lambda observe: observe(1, (108, 108))
+        self.s.attach_audio(Player())
+        state = self.start()
+        self.radio.fields[field] = raw
+        status = self.c.monitor(state)
+        self.assertEqual(status["fault"], fault)
+        self.assertTrue(status["ptt_released"])
+        self.assertFalse(status["audio_complete"])
+        self.assertEqual(self.radio.writes, [True, False])
+        self.assertEqual(sum(e["event"] == "rx" for e in self.s.events), 3)
+
+    def test_eighty_percent_mcp(self):
+        self.baseline_mcp(800)
+
+    def test_forty_percent_mcp(self):
+        self.baseline_mcp(400)
+
+    def test_twenty_percent_mcp(self):
+        self.baseline_mcp(200)
+
+    def baseline_mcp(self, gain):
+        self.assertEqual(self.p["gain_permille"], gain)
+        self.radio.fields["tuner"] = "01"
+        self.s.mixer_check = lambda observe: observe(1, (108, 108))
+        self.full_player("reception-check")
+        checks = [e for e in self.s.events if e["event"] == "mixer_checked"]
+        self.assertEqual([(e["mixer_db"], e["gain_permille"]) for e in checks], [(-20, gain)])
+        self.assertGreater(sum(e["event"] == "mixer" for e in self.s.events), 1)
+        self.assertEqual(sum(e["event"] == "rx" for e in self.s.events), 3)
+
+    def test_unscored_player_and_mcp(self):
+        self.radio.fields["tuner"] = "01"
+        self.s.journal.check_prior(self.p)
+        self.full_player("reception-check")
+        self.assertFalse(self.s.status()["rf_verified"])
+        self.assertEqual(sum(e["event"] == "rx" for e in self.s.events), 3)
+
     def test_full_player_and_mcp(self):
+        self.full_player("dummy-frame")
+
+    def full_player(self, purpose):
         import hashlib
         import station
         import wave
@@ -483,7 +800,7 @@ class McpTests(unittest.TestCase):
             w.setparams((1, 2, 48000, 0, "NONE", ""))
             w.writeframes(pcm.tobytes())
         data = (root / "test.wav").read_bytes()
-        self.p.update(sha256=hashlib.sha256(data).hexdigest(), purpose="dummy-frame")
+        self.p.update(sha256=hashlib.sha256(data).hexdigest(), purpose=purpose)
         samples = station.waveform(self.p, data, binary)
         self.assertEqual(len(samples), 516096)
         with self.assertRaises(ValueError):
@@ -505,13 +822,24 @@ class McpTests(unittest.TestCase):
             check=True,
         )
         with patch.object(station, "PLAYER", player), patch.object(station, "trusted"):
-            self.s.audio = station.Audio(samples)
+            self.s.attach_audio(station.Audio(samples))
         self.addCleanup(self.s.audio.abort)
         self.s.silent = False
         self.s.limit = 6.2
-        status = self.c.monitor(self.start())
+        state = self.start()
+        self.radio.fields["alc"] = "0017"
+        status = self.c.monitor(state)
+        for field in ("forward", "swr", "alc"):
+            self.assertGreater(status["meters"][field]["samples"], 0)
+        self.assertEqual(status["meters"]["alc"]["peak"], 17)
+        self.assertEqual(status["meters"], self.c.call("link_get_ptt_session")["attended"]["meters"])
         self.assertEqual(status["phase"], "closed")
         self.assertTrue(status["audio_complete"])
+        fields = self.c.call("radio_get_audio_telemetry")["fields"]
+        self.assertEqual(fields["submitted_frames"]["value"], 258048)
+        self.assertEqual(fields["underruns"]["value"], 0)
+        self.assertGreaterEqual(fields["alsa_first"]["value"], fields["play"]["value"])
+        self.assertLess(fields["rms_dbfs"]["value"], fields["peak_dbfs"]["value"])
         self.assertTrue(status["ptt_released"])
         self.assertEqual(self.radio.writes, [True, False])
         self.c.close()

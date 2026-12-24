@@ -272,17 +272,32 @@ fn decode_frame(mode: &Mode, tones: &[Tone], samples: &[f32]) -> Option<Frame> {
 }
 
 fn decode_aligned(mode: &Mode, tones: &[Tone], samples: &[f32]) -> Option<Frame> {
+    decode_metrics(mode, samples, |_, bins, chunk| {
+        let norm = (energy(chunk) * mode.symbol as f64 / 2.0).max(f64::EPSILON);
+        bins.map(|bin| tones[bin].power(chunk) / norm)
+    })
+}
+
+fn decode_metrics(
+    mode: &Mode,
+    samples: &[f32],
+    mut metrics: impl FnMut(usize, &[usize; 8], &[f32]) -> [f64; 8],
+) -> Option<Frame> {
     let mut coded = vec![0.0; mode.channel.len()];
     let mut channel = mode.channel.as_chunks::<3>().0.iter();
-    for (column, chunk) in mode.columns.iter().zip(samples.chunks_exact(mode.symbol)) {
+    for (index, (column, chunk)) in mode
+        .columns
+        .iter()
+        .zip(samples.chunks_exact(mode.symbol))
+        .enumerate()
+    {
         if let Column::Data(bins) = column {
-            let norm = (energy(chunk) * mode.symbol as f64 / 2.0).max(f64::EPSILON);
-            let powers = bins.map(|bin| tones[bin].power(chunk) / norm);
+            let scores = metrics(index, bins, chunk);
             for (bit, &position) in channel.next().unwrap().iter().enumerate() {
-                let mut best = [0.0_f64; 2];
-                for (value, power) in powers.iter().enumerate() {
+                let mut best = [f64::NEG_INFINITY; 2];
+                for (value, score) in scores.iter().enumerate() {
                     let choice = (value >> (2 - bit)) & 1;
-                    best[choice] = best[choice].max(*power);
+                    best[choice] = best[choice].max(*score);
                 }
                 coded[position] = best[1] - best[0];
             }

@@ -5,6 +5,8 @@ use rustfft::{Fft, FftPlanner, num_complex::Complex32};
 
 use super::{Column, Level, Mode, SAMPLE_RATE_HZ, Tone, decode_aligned, reference_score};
 
+mod weak;
+
 const HOP: usize = 128;
 const ROTATED_OFFSETS_HZ: [f32; 3] = [0.0, -12.0, 12.0];
 // One FFT bin on the 1024-sample level-2 symbol.
@@ -141,6 +143,7 @@ pub(crate) struct Scan {
     short: Spectrum,
     next_end: u64,
     last_end: u64,
+    peak: Option<weak::Peak>,
 }
 
 impl Scan {
@@ -158,6 +161,7 @@ impl Scan {
             profiles,
             next_end: HOP as u64,
             last_end: 0,
+            peak: None,
         }
     }
 
@@ -176,6 +180,7 @@ impl Scan {
                     spectrum.push(&audio[end - length..end]);
                 }
             }
+            let mut weak = None;
             for (i, profile) in self.profiles.iter().enumerate() {
                 let length = profile.mode.samples_per_frame();
                 let Some(nominal) = end.checked_sub(length) else {
@@ -200,6 +205,10 @@ impl Scan {
                     &mut offsets[..ROTATED_OFFSETS_HZ.len()]
                 };
                 offsets.sort_by(|&a, &b| scores[b].total_cmp(&scores[a]));
+                let best = offsets[0];
+                if i == 0 && (weak::MIN_SCORE..MIN_SCORE).contains(&scores[best]) {
+                    weak = Some((base + nominal as u64, scores[best], best));
+                }
                 for &offset in offsets.iter() {
                     if scores[offset] < min_score {
                         break;
@@ -234,6 +243,12 @@ impl Scan {
                     });
                     break;
                 }
+            }
+            if let Some((start, score, offset)) = weak {
+                self.track(start, score, offset);
+            }
+            if self.ready(base + end as u64) {
+                self.finish(&audio[..end], base, &mut emit);
             }
         }
     }

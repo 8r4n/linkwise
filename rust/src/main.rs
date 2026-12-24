@@ -38,6 +38,7 @@ Usage:
   linkwise                 Start the MCP server on stdio
   linkwise analyze-wav PATH  Report bench burst candidates as JSON
   linkwise decode-wav [--bandwidth HZ] PATH   Decode a 48 kHz mono WAV at 500, 2300 or 2750 Hz (default 500)
+  linkwise audio-loopback REPORT  Serve only saved audio loopback telemetry over MCP
   linkwise audio-inputs      List input devices (requires audio-device feature)
   linkwise audio-outputs     List output devices (requires audio-device feature)
   linkwise receive-audio SECONDS  Receive BW500 DATA as JSON lines
@@ -70,7 +71,11 @@ Manuals: linkwise(1), linkwise-chat(1), linkwise-mail(1), linkwise-pki(1),
          linkwise-station(5), linkwise-modemd(8).
 
 Environment:
-  LINKWISE_RADIO_BACKEND=simulated|rigctld (default: simulated)
+  LINKWISE_RADIO_BACKEND=simulated|simulated-bench|rigctld|attended (default: simulated)
+    simulated-bench provides one virtual PTT session without radio hardware.
+    attended requires Linux, the attended-ptt feature and a local IC-7200 supervisor.
+    Attended key-up can emit RF. Leave LINKWISE_OLM_CONFIG and LINKWISE_RADIO_WRITES unset.
+  LINKWISE_ATTENDED_SOCKET=supervisor Unix socket (attended only)
   LINKWISE_RIGCTLD_ADDR=host:port (default: hamlib:4532)
   LINKWISE_RADIO_WRITES=true (disabled by default; requires station limits)
   LINKWISE_OLM_CONFIG=path to station inventory or shadow profile (optional)
@@ -274,6 +279,11 @@ async fn main() {
         std::process::exit(2);
     }
     match arguments {
+        (Some(arg), Some(path), None) if arg == "audio-loopback" => {
+            if let Err(error) = mcp::loopback::serve(path.into()).await {
+                fail(1, format!("Loopback MCP server failed: {error}").into());
+            }
+        }
         (None, None, None) => {
             let backend = env::var("LINKWISE_RADIO_BACKEND").unwrap_or_else(|_| "simulated".into());
             let simulated = (backend == "simulated").then(|| Arc::new(SimulatedRadio::from_env()));

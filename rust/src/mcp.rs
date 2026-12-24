@@ -1,5 +1,6 @@
 //! MCP transport and tool mappings for the Linkwise radio-control port.
 
+pub mod loopback;
 use std::sync::Arc;
 use std::{fs::OpenOptions, io::Write, path::Path};
 
@@ -16,7 +17,7 @@ use crate::{
     olm::{self, Olm},
     radio::{
         ApiResult, BenchPermit, BenchStatus, ControlValue, PttAction, PttRequest, RadioControlPort,
-        RadioError,
+        RadioError, Telemetry, TelemetryKind,
     },
 };
 use chrono::{TimeDelta, Utc};
@@ -235,6 +236,39 @@ fn error_result<T>(error: RadioError) -> Json<ApiResult<T>> {
 
 #[tool_router(server_handler)]
 impl RadioMcp {
+    #[tool(
+        annotations(read_only_hint = true),
+        description = "Read cached attended IC-7200 setpoints, forward estimates and raw meters. No RF verification."
+    )]
+    async fn radio_get_tx_telemetry(&self) -> Json<ApiResult<Telemetry>> {
+        match self.radio.telemetry(TelemetryKind::Tx).await {
+            Ok(snapshot) => Json(ApiResult::ok(snapshot)),
+            Err(error) => error_result(error),
+        }
+    }
+
+    #[tool(
+        annotations(read_only_hint = true),
+        description = "Read sequential rigctld receiver controls or cached attended RX preflight. Does not establish a clear channel."
+    )]
+    async fn radio_get_rx_telemetry(&self) -> Json<ApiResult<Telemetry>> {
+        match self.radio.telemetry(TelemetryKind::Rx).await {
+            Ok(snapshot) => Json(ApiResult::ok(snapshot)),
+            Err(error) => error_result(error),
+        }
+    }
+
+    #[tool(
+        annotations(read_only_hint = true),
+        description = "Read cached attended modulation, PCM, mixer and ALSA progress. RF onset is unknown."
+    )]
+    async fn radio_get_audio_telemetry(&self) -> Json<ApiResult<Telemetry>> {
+        match self.radio.telemetry(TelemetryKind::Audio).await {
+            Ok(snapshot) => Json(ApiResult::ok(snapshot)),
+            Err(error) => error_result(error),
+        }
+    }
+
     #[tool(
         annotations(
             title = "Read radio state",

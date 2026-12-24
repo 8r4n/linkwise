@@ -8,6 +8,12 @@ delivery, and local cleanup. The live station release still requires a native
 device and client binding, hardware transmit qualification, and a Winlink
 gateway exchange.
 
+The [attended IC-7200 backend](../../rust/docs/mcp-usage.md#attended-ic-7200)
+runs separately from the station service. It rejects `LINKWISE_OLM_CONFIG`.
+Its [silent dummy-load results](../../lab-notes/2026-12-23-bench-operator.md#24-december-utc--hardware-mute-comparison)
+document raw meter samples and CI-V receive replies. Calibrated RF
+power, independent RF release and live gateway delivery remain open.
+
 ## Production baseline
 
 The production target is the Rocky Linux 9 ARM64 server RPM built with

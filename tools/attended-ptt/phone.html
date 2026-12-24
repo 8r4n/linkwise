@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Linkwise · Station</title>
+<style nonce="RANDOM">
+*{box-sizing:border-box}body{margin:0;background:#101e24;color:#f6eedf;font:16px/1.4 system-ui,sans-serif}
+main{max-width:32rem;margin:auto;padding:18px}header{display:flex;justify-content:space-between;align-items:center;color:#84d7cc;letter-spacing:.13em;font-size:12px}
+header b{border:1px solid #527b7c;border-radius:6px;padding:5px 9px}h1{font-size:26px;line-height:1.15;margin:18px 0 8px}
+p{margin:8px 0 15px}small{color:#b3c9c9}#detail{white-space:pre-line;color:#f7dfac;font:15px/1.5 monospace}
+label{display:block;margin:12px 0}input,button{font:inherit;padding:13px;border:0;border-radius:8px;width:100%}
+input{background:#e4ebe9;color:#16232a}input[type=checkbox]{width:21px;height:21px;vertical-align:middle;margin:0 7px 0 0}
+button{font-weight:700;background:#8fe0c9;color:#0c2827;margin:6px 0;min-height:52px}
+button:disabled{opacity:.5}#hold{background:#ffcd73;touch-action:none;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+#hold:active{background:#ffd9a6}#stop{color:white;background:#ab2828}
+section{border-top:1px solid #42606a;margin-top:12px;padding-top:6px}footer{color:#b3c9c9;font-size:14px;margin-top:12px}
+</style>
+<main>
+<header>LINKWISE / IC-7200 <b id="mode">OFFLINE</b></header>
+<h1 id="title">Station pairing</h1><p id="detail"></p>
+<form id="login"><label>One-time pairing code<input id="code" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="24" required></label><button id="pair">Connect to station</button></form>
+<section id="standby" hidden>
+<button id="prepare">Prepare receiver · no transmission</button>
+</section>
+<section id="control" hidden>
+<label><input type="checkbox" id="ready"><span id="setup">Antenna disconnected, dummy load selected, amp bypassed, meters and manual power stop ready.</span></label>
+<label><input type="checkbox" id="panel">Authorized, at controls. Verified active VFO, USB filter 2, split and RIT off. I approve only the shown attempt.</label>
+<button id="hold" disabled>Hold to arm · keep holding</button>
+</section>
+<section id="review" hidden>
+<label><input type="checkbox" id="quiet"><span id="verify">Panel RX, audio stopped, analyzer back to quiet. I reviewed the result.</span></label>
+<div id="meters">
+<label><input id="trace" type="checkbox"><span id="traceText"></span></label>
+<label>Peak forward power (W)<input type="number" id="forward" min="0" step="any"></label>
+<label>Peak reflected power (W)<input type="number" id="reflected" min="0" step="any"></label>
+<label>Maximum SWR (0 for silence)<input type="number" id="swr" min="0" step="any"></label>
+<button id="accept">Accept measured result</button>
+</div>
+<button id="reject">Close review without qualifying</button>
+</section>
+<button id="stop" hidden>STOP · cancel attempt</button>
+<footer>Keep a hand near the independent power switch. If PTT or RF persists, remove radio power immediately. A lost connection cannot prove release.</footer>
+</main>
+<script nonce="RANDOM">
+"use strict";
+const el=id=>document.getElementById(id);
+let ws,phase="login",pointer=null,done=false,pressed=false,watch,onDemand=false;
+const show=(title,detail)=>{el("title").textContent=title;el("detail").textContent=detail};
+async function send(value){
+ if(!ws)return;
+ try{
+  const r=await fetch("/operator",{method:"POST",headers:{"Content-Type":"application/json","X-Linkwise":ws},body:JSON.stringify(value),cache:"no-store",keepalive:value.op==="stop"});
+  if(done)return;
+  if(!r.ok)return stop(phase==="login"?"Pairing declined · reload and check code":"Request refused · check RX");
+  display(await r.json());
+ }catch(_){if(!done)stop(phase==="login"?"Pairing connection failed":"Connection lost · check RX")}
+}
+function disable(){
+ el("login").hidden=el("standby").hidden=el("control").hidden=el("review").hidden=el("stop").hidden=true;
+}
+function stop(reason){
+ if(done||!ws)return;
+ done=true;clearTimeout(watch);disable();send({op:"stop"});ws=null;
+ el("mode").textContent="STOP";show(reason,"Check RX and power. Use the manual stop if uncertain.");
+}
+function cancel(){stop("Connection or hold ended")}
+function release(){if(pressed&&phase==="hold")cancel()}
+function check(){el("hold").disabled=!(el("ready").checked&&el("panel").checked)}
+el("ready").onchange=el("panel").onchange=check;
+el("prepare").onclick=e=>{
+ if(!e.isTrusted||phase!=="standby")return;
+ el("prepare").disabled=true;send({op:"prepare"});
+};
+el("stop").onclick=()=>stop("Stop requested");
+el("hold").oncontextmenu=e=>e.preventDefault();
+el("hold").onpointerdown=e=>{
+ if(!e.isTrusted||!e.isPrimary||e.button!==0||phase!=="hold"||el("hold").disabled||pressed)return;
+ e.preventDefault();el("hold").setPointerCapture(e.pointerId);pointer=e.pointerId;pressed=true;
+ el("hold").textContent="Keep holding · release to stop";
+ if(onDemand){send({op:"press"});watch=setTimeout(cancel,1000)}
+};
+el("hold").onpointermove=e=>{
+ if(pressed&&e.pointerId===pointer&&document.elementFromPoint(e.clientX,e.clientY)!==el("hold"))release();
+};
+for(const name of ["pointerup","pointercancel","lostpointercapture"])window.addEventListener(name,release,true);
+window.addEventListener("pagehide",cancel);window.addEventListener("blur",()=>{if(phase==="hold")cancel()});
+document.addEventListener("visibilitychange",()=>{if(document.hidden&&phase==="hold")cancel()});
+function review(accept){
+ if(phase!=="review"||!el("quiet").checked)return show("Verify release first",el("detail").textContent);
+ if(accept&&!el("trace").checked)return show("Confirm analyzer observation",el("detail").textContent);
+ let readings=accept?["forward","reflected","swr"].map(id=>el(id).valueAsNumber):[];
+ if(!readings.every(Number.isFinite))return show("Enter all three readings",el("detail").textContent);
+ send({op:"review",quiet:true,accept,readings,...(accept?{observed:el("trace").checked}:{})});phase="waiting";el("review").hidden=true;
+}
+el("accept").onclick=()=>review(true);el("reject").onclick=()=>review(false);
+el("login").onsubmit=e=>{
+ e.preventDefault();el("pair").disabled=true;
+ ws=Array.from(crypto.getRandomValues(new Uint8Array(24)),x=>x.toString(16).padStart(2,"0")).join("");
+ send({op:"pair",ui:"operator-v3",sweep:1,silentAlc:1,mutedAlc:1,alcOne:1,matched:1,code:el("code").value.trim()});el("code").value="";
+};
+function display(m){
+  if(done)return;
+  clearTimeout(watch);
+  if(m.op==="heartbeat"){
+   if(phase!=="hold"||document.hidden||!document.hasFocus())return cancel();
+   if(pressed&&(!el("ready").checked||!el("panel").checked))return cancel();
+   send({op:"heartbeat",challenge:m.challenge,held:pressed});watch=setTimeout(cancel,pressed?600:3300);return;
+  }
+  phase=m.op;el("mode").textContent=m.mode;show(m.title,m.detail);
+  disable();
+  const probe=m.mode==="DUMMY LOAD · SILENT ALC";
+  const one=m.mode==="DUMMY LOAD · ONE COUNT";
+  const matched=m.mode==="DUMMY LOAD · MATCHED PAIR";
+  if(matched||one||probe||m.mode==="DUMMY LOAD · SWEEP"){
+    el("setup").textContent="Rated 50 W or larger dummy load directly connected. Antenna and AA-600 detached. Amplifier and tuner bypassed. Manual stop ready.";
+    el("verify").textContent="Panel RX and audio stopped. I reviewed this step.";
+    el("reject").textContent=matched?"Close observation":one?"Close 5% check":probe?"Close silent check":"Close gain step";
+    el("hold").textContent=matched?"Hold for this observation":one?"Hold for 5% check":probe?"Hold for silent check":"Hold for one gain step";
+  }
+  if(m.mode==="ON AIR · UNSCORED"){
+    el("setup").textContent="Antenna through LDG, analyzer detached, amp bypassed, area safe, match checked and manual power stop ready.";
+    el("verify").textContent="Panel RX, audio stopped. I reviewed the unscored result.";
+    el("reject").textContent="Close unscored check";
+    el("hold").textContent="Hold to transmit once";
+  }
+  if(phase==="hold"&&m.mode==="ON AIR · UNSCORED"){
+    el("panel").parentNode.lastChild.textContent="At controls with data privileges. VFO, USB filter 2, split and RIT off checked. Channel clear, UCSD recording, CW ID ready. I authorize this one frame.";
+  }
+  if(phase==="standby"){el("standby").hidden=false;el("stop").hidden=false}
+  if(phase==="waiting")el("stop").hidden=false;
+  if(phase==="hold"){onDemand=m.onDemand===true;el("control").hidden=false;el("stop").hidden=false;check();if(!onDemand)watch=setTimeout(cancel,3300)}
+  else if(phase==="review"){pressed=false;el("review").hidden=false;el("meters").hidden=!m.eligible;el("traceText").textContent=m.trace||""}
+  else if(phase==="end"){done=true;ws=null}
+  if((phase==="hold"&&!onDemand)||phase==="waiting")send({op:"pull"});
+
+};
+</script></html>

@@ -1,9 +1,64 @@
 # Using the Linkwise radio MCP server
 
-The stdio server exposes typed radio observation, backend-dependent CAT
-controls, and optional station inventory and shadow sessions. Physical key-up
-remains disabled. Use `radio_get_controls` and MCP tool discovery for the
-capabilities of the installed backend.
+Run `linkwise` without arguments to serve MCP over standard input and
+output. The default is a simulated radio. **Only the optional Linux
+attended backend can key a physical transmitter through MCP.** The
+operator arms one attempt outside MCP. Keep the station in simulation
+for client development.
+
+## Choose a radio backend
+
+Set `LINKWISE_RADIO_BACKEND` before launching the process. Use
+`tools/list` to discover request schemas. A listed tool can still
+return `unsupported` or `denied` on the selected route.
+
+| Backend | Radio state and controls | Telemetry tools | PTT |
+| --- | --- | --- | --- |
+| `simulated` (default) | In-memory frequency, mode and RF power | No hardware snapshots | Key-up denied |
+| [`simulated-bench`](#simulated-bench-ptt) | Fixed virtual radio, settings locked | No hardware snapshots | One simulated permit and burst per process |
+| [`rigctld`](#receive-only-readback) | Hamlib catalog, readback and policy-limited CAT writes | RX snapshot from advertised controls | Physical key-up denied, release can request RX |
+| [`attended`](#attended-ic-7200) | IC-7200 supervisor, no generic setting writes | Cached TX, audio and RX snapshots | One locally armed physical attempt |
+
+The [station profile](#station-inventory-and-shadow-operation) adds
+inventory and ranking. Shadow sessions use the ordinary simulator.
+Both one-shot backends reject `LINKWISE_OLM_CONFIG`. A shadow grant,
+a bench permit and an attended permit belong to different sessions.
+`link_abort_session` addresses a shadow attempt. It cannot release the
+IC-7200. See [PTT and recovery](#ptt-and-recovery) for the attended route.
+
+## Read a loopback report
+
+Use a current source build for this separate mode. The pinned simulator
+example below predates it. First run the [virtual ALSA collector](../../tools/attended-ptt/LOOPBACK.md)
+and keep its report path. Configure your MCP client to start the binary
+with these arguments, substituting your own absolute paths.
+
+```sh
+/path/to/linkwise audio-loopback /private/path/watched.json
+```
+
+After initialization, `tools/list` exposes just one read-only tool.
+The server never constructs a radio backend and ignores station and
+transmit configuration. Send these `tools/call` parameters.
+
+```json
+{"name": "radio_get_loopback_telemetry", "arguments": {}}
+```
+
+Each call reads the configured file again. A missing, oversized,
+unrecognized or future-dated report returns `unavailable`. Supply a
+regular file under 32 KiB in a trusted directory. The server checks
+the report format and does not authenticate the producer.
+
+* `data.age_ms` measures time since the collector published its snapshot.
+  The MCP envelope timestamp describes the read. Check
+  `data.report.complete` before treating the mixer watch as finished.
+* `data.digital_pass` summarizes only the five virtual trials. Inspect
+  `data.report.trials` for sample counts, errors, levels and decodes.
+* `data.report.mixer` contains the optional watch. Check `missing`,
+  `gain_changes`, `mute_changes`, `events` and `latest` separately.
+  The last reading may be historical. A closed playback endpoint
+  provides no evidence of radio PTT state.
 
 ## Simulated radio MCP quickstart
 
@@ -19,7 +74,7 @@ directory with the commands below.
 ```sh
 git clone https://github.com/8r4n/linkwise.git
 cd linkwise
-git checkout --detach 7418667cfd174dc119211e8ef13dd20026de510e
+git checkout --detach 957ff9717b962cac484f31ef8a8f5e1b5bb00c2a
 cargo +stable build --locked --manifest-path rust/Cargo.toml --bin linkwise
 ```
 
@@ -73,7 +128,10 @@ async def main():
 
         tools = await request(2, "tools/list", {})
         name = "radio_get_state"
-        assert any(tool["name"] == name for tool in tools["tools"]), tools
+        names = {tool["name"] for tool in tools["tools"]}
+        snapshots = {"radio_get_rx_telemetry", "radio_get_tx_telemetry",
+                     "radio_get_audio_telemetry"}
+        assert {name, "link_get_ptt_session"} | snapshots <= names, names
         reply = await request(3, "tools/call", {"name": name, "arguments": {}})
         assert not reply.get("isError", False), reply
         state = reply.get("structuredContent")
@@ -85,7 +143,11 @@ async def main():
                     "state_revision": 0}
         observed = {key: state["data"][key] for key in expected}
         assert observed == expected, observed
-        print(f"MCP {protocol}; tools/list includes {name}")
+        for request_id, tool in enumerate(sorted(snapshots), start=4):
+            reply = await request(request_id, "tools/call", {"name": tool, "arguments": {}})
+            result = reply.get("structuredContent") or json.loads(reply["content"][0]["text"])
+            assert result["status"] == "unsupported", result
+        print(f"MCP {protocol} discovered {name} and three telemetry tools")
         print(json.dumps(observed, sort_keys=True))
     finally:
         server.stdin.close()
@@ -105,15 +167,20 @@ PY
 Expected output from a fresh simulator process:
 
 ```text
-MCP 2025-06-18; tools/list includes radio_get_state
+MCP 2025-06-18 discovered radio_get_state and three telemetry tools
 {"frequency_hz": 28120000, "mode": "USB", "ptt_asserted": false, "radio_info": "Linkwise simulated radio (no hardware connection)", "state_revision": 0}
 ```
 
 The frequency and PTT values describe in-memory state. The example checks tool
-discovery and a successful simulated read. For the separate inventory and
+discovery, a successful simulated read and the expected `unsupported`
+status for all three hardware snapshots. For the separate inventory and
 virtual-peer workflow, see [station inventory and shadow operation](#station-inventory-and-shadow-operation).
 
 ## Recommended call sequence
+
+Use these steps for ordinary simulator and Hamlib control discovery.
+For an attended attempt use the [supervisor workflow](#attended-ic-7200).
+Its control catalog is empty by design.
 
 1. Call `radio_get_state` to observe the current radio state and its
    `state_revision`.
@@ -161,8 +228,7 @@ denied write.
 
 ## Simulated bench PTT
 
-Use the revision containing this section. The earlier pinned quickstart
-predates the bench tools. The bench process supplies one fixed simulated
+The quickstart revision includes this backend. The bench process supplies one fixed simulated
 radio and one startup session. It has no Hamlib connection, serial port,
 audio playback or RF output. It rejects a simultaneous OLM profile.
 The default simulator and the rigctld backend still deny key-up.
@@ -238,15 +304,71 @@ launches the approved binary with `LINKWISE_RADIO_BACKEND=attended`,
 a private `LINKWISE_AUDIT_PATH`. Both `LINKWISE_RADIO_WRITES` and
 `LINKWISE_OLM_CONFIG` must be absent. The supervisor verifies the local
 MCP process and the selected radio. It rejects arbitrary CAT writes.
-Only the local terminal can arm or review an attempt.
+The approved client owns the only supervisor connection. Do not start a
+second MCP client, rigctld or serial reader against the station. The
+[installation and offline tests](../../tools/attended-ptt/README.md)
+cover the matching Linux executable, supervisor and player. The station
+serves the phone controls over HTTPS. It does not expose MCP over
+the network.
+
+### Choose an attended operation
+
+The station profile fixes the purpose before the MCP client starts.
+The names below are profile values. MCP cannot pair the phone, choose a different load, tune the antenna, change gain,
+accept a review or clear a lockout. Silent checks still assert PTT and
+can produce RF.
+
+| Profile purpose | Operator interface and scope |
+| --- | --- |
+| `dummy-silent`, `dummy-frame` | [Commissioning](../../tools/attended-ptt/PHONE.md#one-physical-attempt) on the bench. The frame requires an accepted silent review with matching settings. |
+| `dummy-sweep` | [Phone-held gain sweep](../../tools/attended-ptt/PHONE.md#dummy-load-audio-sweep). One step per hold at 5%, 10%, 20% or 40% PCM gain. Stop on any ALC, forward above 1, a meter trip or a fault. |
+| `dummy-pair-zero`, `dummy-pair-five` | [Matched playback comparison](../../tools/attended-ptt/PHONE.md#matched-playback-comparison). Two separate holds for digital zeros and 5% with a 1 s observation target and 1.2 s software limit. Normal timed release leaves `audio_complete` false. Only a completed, reviewed zero control can precede the 5% hold. |
+| `dummy-alc-one` | [Single-count ALC check](../../tools/attended-ptt/PHONE.md#single-count-alc-check) at 5% only. After observed ALSA acceptance, allow one raw ALC 1. Stop on any earlier, higher or repeated positive reading or forward above 1. No gain advancement. |
+| `dummy-alc` | [Silent control](../../tools/attended-ptt/PHONE.md#silent-dummy-load-alc-diagnostic) after a reviewed 5% lead-in stop on ALC 9. The codec is reserved with playback disabled and the switch on. |
+| `dummy-alc-muted` | [Matched mute comparison](../../tools/attended-ptt/PHONE.md#matched-control-with-the-playback-switch-muted) after the reviewed unmuted control. The joined hardware playback switch must read off before keying and during PTT polls. |
+| `reception-check` | [Unscored on-air check](../../tools/attended-ptt/PHONE.md#separate-unscored-antenna-check). One phone-held frame. Receiver preparation and station identification are separate from MCP. |
+| `field-frame` | Console-only qualification path with its own acceptance requirements. |
+
+The optional [nominal 40% RF comparison](../../tools/attended-ptt/PHONE.md#nominal-40-rf-with-80-audio)
+uses `reception-check` with a mandatory phone hold, 80% audio, radio
+USB level 239 and a locked −20 dB mixer. The profile binds a single USB
+dial of 7.096500, 14.105000 or 14.113500 MHz. The signal center is 1,500 Hz
+above that dial. For 60% audio, use [7.096500 MHz USB](../../tools/attended-ptt/PHONE.md#reduced-drive-at-7098000-mhz)
+with nominal 25% RF or [14.113500 MHz USB](../../tools/attended-ptt/PHONE.md#reduced-drive-at-14115000-mhz)
+with nominal 25% or 40% RF.
+Both options retain the same mixer lock, receiver
+check, meter stops and release deadline. A new approval and waveform
+are required for each attempt. Confirm local clearance and tuner match on the selected
+band. A different channel needs its own authorization. The supervisor
+verifies power code 63 for 25% or 102 for 40%. Neither can establish
+watts. Only these setting-only comparisons can specify
+the alternate forward ceiling of 95. It trips on the first observed
+code of 96 or higher. A profile set to 83 still trips at 84. The
+[offline comparison](../../tools/attended-ptt/README.md#replay-the-forward-stop-offline)
+covers recorded samples only. MCP cannot raise the power or adjust the
+meter trips. A trip spends the single attempt.
+
+The sweep and all ALC checks are phone-only diagnostics. They use
+LOW on a direct dummy load with tuner bypass. The playback-disabled controls have a
+300 ms software limit and stop above raw ALC 9, forward 1 or the
+configured SWR limit. They require a new profile, a fresh phone hold
+and a zero-only reference. Neither can authorize a higher gain or
+change the sweep threshold. The muted test restores attenuation
+before checking receive and enabling the playback switch again.
+
+### PTT and recovery
+
+The following sequence describes the supplied client's exchange.
+Only the operator can initiate the attended workflow.
 
 1. Read `link_get_ptt_session` and match `attended` to the approved purpose,
    frame ID and digest. Read `radio_get_state` for the session revision.
 2. Reserve one permit with `link_request_ptt_permit`. Key-up requires both
-   IDs within five seconds. Its reply describes the initial assertion.
+   IDs within five seconds. The client calls `radio_ptt_request` with
+   `action` set to `key_up`. The reply describes the initial assertion.
 3. While keyed, answer the current session's `heartbeat_nonce` using
    `link_attended_heartbeat` with `session_id` and `nonce`. The client polls
-   at approximately 75 ms. Each challenge expires in 500 ms and is
+   every 75 ms plus processing time. Each challenge expires in 500 ms and is
    consumed once. No heartbeat can extend the burst deadline.
 4. Read the final `phase`, `fault`, `audio_complete`, `ptt_released` and
    `rf_verified` separately. CI-V release alone cannot establish RF
@@ -254,10 +376,147 @@ Only the local terminal can arm or review an attempt.
    missing or conflicting evidence as unknown and use the local stop.
    Never reconnect to retry the attempt.
 
+`link_get_ptt_session` returns the active attempt under `data.attended`.
+The phase normally moves from `armed` through `permitted` and `keyed`
+to `closed` or `faulted`. The top-level `data.physical_key_up_enabled`
+is true only in `permitted`. It can be false while PTT is asserted.
+`remaining_ms` tracks the authorization window. Use the permit's
+`valid_for_ms` and `max_key_up_ms` for the permit lifetime and burst limit.
+The supervisor sets a 300 ms limit for silent checks and 6.2 seconds
+for frame attempts. It reserves 100 ms for a final serial transaction.
+These software limits cannot establish physical RF duration.
+Both watchdog indicators remain false. The heartbeat depends on the
+host and supplies no independent power cutoff.
+
+Use `radio_get_state` before key-up only. During an active burst the
+supervisor rejects that request and stops the attempt. A direct
+`radio_get_ptt_state` also reads the serial port. Use the supplied
+client’s session and heartbeat results for ongoing observation.
+
+For a software stop, `radio_ptt_request` accepts `{"action":"key_down"}`
+without a permit. Releasing the phone hold or pressing STOP also
+requests cancellation. If release is uncertain, use the independent
+local power stop immediately. A disconnected client cannot verify RX.
+Keep the private journal. The operator uses `review` for bench stages,
+`check-review` for the unscored antenna check and `sweep-review` for
+the sweep and all ALC checks. These phone actions can only review
+an existing incident. The console uses `recover`. A review cannot
+convert a fault into a pass or restore a spent permit.
+
+### Attended meter telemetry
+
+Read `link_get_ptt_session` at `data.attended.meters` or the heartbeat
+response at `data.meters`. These are snapshots of the supervisor's
+scheduled CI-V polls. Reading a session does not refresh its heartbeat,
+issue a CAT write or trigger another poll. A missing meter is null until
+sampled. Older supervisors can omit the whole object.
+
+Each of `forward`, `swr` and `alc` has four integer fields. `latest` and
+`peak` are raw meter codes (0–255), `samples` counts valid readings and
+`elapsed_ms` times the latest reply relative to the first confirmed TX
+reply. The readings are sequential. Peaks include the keyed lead-in and
+remain available after release in the session result. Consult the journal
+for individual times relative to audio start. The supervisor rejects a
+malformed BCD reply. These readings cannot establish watts or RF release.
+See the [dummy-load sweep](../../tools/attended-ptt/PHONE.md#dummy-load-audio-sweep)
+for the separate unscored diagnostic.
+
+### Reading radio and audio snapshots
+
+Call any of the three telemetry tools below with `{}`. Inspect
+`data.fields` and check each field's `validity`, `age_ms`, `phase`,
+`unit` and `source` before using its `value`. Missing values are null.
+The attended snapshot includes a session ID. The host computes sample
+UTC from monotonic observations and a wall clock reading at snapshot
+time. Age is relative to that snapshot. The clocks do not establish
+absolute RF timing.
+
+* **TX** keeps the requested power code, the readback code and
+  `RFPOWER` (setpoint fraction) separate from the forward, SWR and ALC
+  meter replies. Raw CI-V replies are hex strings with leading zeros.
+  Decode BCD meter digits as decimal. The IC-7200 Hamlib 4.7.2 model 3061
+  curve reports nominal watts in `RFPOWER_METER_WATTS` and a fraction
+  of 100 W in `RFPOWER_METER`. Codes 0 and 1 overlap the silent control and give no estimate.
+  The `swr_ratio` field requires a forward code of at least 21, the first nonzero
+  model knot, and two fresh readings within 150 ms in the same phase.
+  This reporting convention leaves the raw trip limits unchanged.
+* **Audio** records both input selections, data mode, USB gain, software
+  gain and scaled PCM peak, RMS and full-scale sample count. The sweep
+  and all ALC checks record `left_db`, `right_db`, `left_muted` and
+  `right_muted`. The two mute fields reflect one joined hardware switch.
+  Compare `play`, `alsa_first` and `drained` in milliseconds after the TX
+  reply. These reflect the host request, first accepted frames and
+  observed completion. Interrupted counts are lower bounds. Underruns
+  are unknown on an unconfirmed exit. RF onset remains unknown.
+* **RX** reads advertised rigctld controls sequentially in one revision
+  without requesting PTT or DCD. A broken connection aborts the snapshot.
+  The attended route uses cached preflight samples from `operator-start`,
+  `dummy-sweep` and the ALC diagnostics. Other profiles can have
+  missing receiver fields.
+  Strength is signed dB relative to S9. The IC-7200 preamp dB value is a
+  nominal model mapping. Use `preamp_enabled` for the CI-V switch state.
+
+Attended requests use the existing serial owner's cache. They neither
+refresh a heartbeat nor request additional meter polls. Readings can
+span preflight, keyed lead-in, requested playback, ALSA playback and
+release. Allow for sequential sampling. Meter, PTT and mixer fields
+become stale after 400 ms. Radio configuration readbacks and RX
+fields become stale after five seconds. Historical events remain in the local result journal.
+
+### Interpret a silent result
+
+Use the session summary for counts and peaks. Use telemetry for the
+last observation and the private journal for the full sequence. For
+example, these are the arguments to a read-only MCP `tools/call` on
+the existing attended connection.
+
+```json
+{"name": "radio_get_tx_telemetry", "arguments": {}}
+```
+
+A single field at `data.fields.alc` can look like this illustrative
+sample. Its phase describes when the host received the reply.
+
+```json
+{
+  "value": "0009",
+  "unit": "CI-V hex",
+  "source": "CI-V 1513",
+  "sampled_at_utc": "2026-12-24T01:05:14.500000+00:00",
+  "age_ms": 82,
+  "validity": "valid",
+  "phase": "lead_in"
+}
+```
+
+| Evidence | Interpretation |
+| --- | --- |
+| `meters.alc.peak` is `9`, the latest raw sample is `"0009"` | The summary uses integers and telemetry preserves the raw digits. A peak can precede audio. |
+| `phase` is `lead_in` and `play` is null | The supervisor observed the meter while keyed before any recorded play request. |
+| `play_requested` versus `playback` | The latter starts at the first ALSA acceptance. Neither proves RF onset. |
+| `audio_complete` is false on a closed silent check | Playback was intentionally disabled. Check `purpose`, `fault` and `ptt_released` independently. |
+| A meter is null or a field is `missing`, `unsupported` or `stale` | Do not fill in zero or treat the field as a current measurement. |
+| `silent_range`, `insufficient_forward`, `nominal` or `lower_bound` | Respect the estimate or limitation. These values cannot certify output watts, SWR or completed playback. |
+
+The [recorded comparison](../../lab-notes/2026-12-23-bench-operator.md#24-december-utc--hardware-mute-comparison)
+returned ALC codes 9 and 9 with the switch on, then 7 and 8 muted.
+Each run had playback disabled. This single pair cannot establish an
+offset to subtract. Keep the raw readings. Run the [offline journal
+audit](../../tools/attended-ptt/README.md#compare-saved-alc-and-forward-readings)
+after the session to compare individual sample times without reopening
+the radio. Keep device IDs, pairing codes, permits and journals private.
+
 ## Tool reference
+
+This table covers the 13 radio and PTT tools. The 13
+[station tools](#station-inventory-and-shadow-operation) cover
+inventory, ranking and shadow sessions.
 
 | Tool | Purpose | Inputs / important behavior |
 | --- | --- | --- |
+| `radio_get_tx_telemetry` | Read attended TX configuration and raw and nominal meter views. | No arguments. Attended only. |
+| `radio_get_audio_telemetry` | Read input, mixer, scaled PCM and ALSA evidence. | No arguments. Attended only. |
+| `radio_get_rx_telemetry` | Read strength, gain, passband, PBT and DSP. | No arguments. Rigctld or attended preflight. |
 | `radio_get_state` | Observe common radio state. | No arguments. Returns per-field errors, timestamp, and Linkwise-local `state_revision`. |
 | `radio_get_controls` | Get the concise discovered control catalog. | No arguments. Use descriptor flags, ranges, enums, and exact IDs to select controls. |
 | `radio_get_capabilities` | Get catalog plus raw backend capability dump. | No arguments. Use for diagnostics; the raw dump may be large. |
@@ -301,6 +560,19 @@ Common non-`ok` statuses include:
 
 ## Receive-only readback
 
+Set `LINKWISE_RADIO_BACKEND=rigctld` and `LINKWISE_RIGCTLD_ADDR` to
+the station's private Hamlib endpoint in `host:port` form. Leave
+`LINKWISE_RADIO_WRITES` unset. After initialization, use these
+`tools/call` parameters for a receiver snapshot.
+
+```json
+{"name": "radio_get_rx_telemetry", "arguments": {}}
+```
+
+Check the [individual fields](#reading-radio-and-audio-snapshots) even
+when the request succeeds. For controls beyond that snapshot, discover
+the catalog with `radio_get_controls`.
+
 Check `readable` before requesting an ID. The optional `read_reason` explains
 why a getter is absent or may depend on current conditions. `supported`
 retains the backend declaration. On IC-7200 model 3061 with Hamlib 4.7.2
@@ -333,9 +605,9 @@ for verification and limitations.
 
 `radio_set_control.value` uses a tagged union. The `type` identifies the
 variant and `value` contains its payload. Use only a variant compatible with
-the selected descriptor:
+the selected descriptor. Each line below is a separate example.
 
-```json
+```jsonl
 { "type": "frequency_hz", "value": 7100000 }
 { "type": "mode", "value": "USB" }
 { "type": "rf_power_fraction", "value": 0.2 }
@@ -382,9 +654,9 @@ control is writable and the configured policy permits the value):
   local state revision, and verifies write readback. A revision is maintained
   by this Linkwise process and may not detect a change made by another
   controller.
-- The default build denies physical key-up. Its request
-  fields do not constitute authorization. `radio_get_ptt_state` currently
-  reports `watchdog_active: false`; do not use this prototype to transmit.
+- The default build denies physical key-up. The optional attended route
+  requires a locally approved attempt and an independent manual stop.
+  No backend is qualified for unattended RF transmission.
 - Tool descriptions, annotations, or an AI prompt do not enforce safety.
   Server policy is authoritative, and non-`ok` results must be respected.
 
@@ -393,8 +665,8 @@ control is writable and the configured policy permits the value):
 The catalog is backend-discovered and includes common controls plus generic
 Hamlib levels, functions, and parameters. Memory contents/records, vendor
 extension invocation, typed parameter enums, some non-control rig operations,
-external-controller revision tracking, and physical transmit authorization
-and watchdog integration remain incomplete. The shadow station below can
+external-controller revision tracking, autonomous transmit authorization
+and independent watchdog integration remain incomplete. The shadow station below can
 supervise a local virtual BW500 and B2F peer fixture. Commissioned radio
 operation and live Winlink gateway sessions require separate qualification.
 
@@ -485,15 +757,17 @@ For the example inventory, `scenario.json` is as follows.
 ```
 
 An omitted scenario channel times out. For the managed virtual BW500 backend,
-replace `scenario_path` with the following field in the `shadow` block. Point
+remove `scenario_path` and merge the following object into the `shadow` block. Point
 `modem_path` at the trusted local build of `linkwise-modemd` and use the pinned
 profile returned by `python3 tools/fetch-modem-profile.py`.
 
 ```json
-"virtual_bw500": {
-  "modem_path": "/path/to/linkwise-modemd",
-  "waveform_profile": "/path/to/bw500-level4.json",
-  "local_call": "N0CALL"
+{
+  "virtual_bw500": {
+    "modem_path": "/path/to/linkwise-modemd",
+    "waveform_profile": "/path/to/bw500-level4.json",
+    "local_call": "N0CALL"
+  }
 }
 ```
 

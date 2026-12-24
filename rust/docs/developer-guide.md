@@ -16,10 +16,9 @@ MCP stdio transport (`mcp`)
           |
           v
 RadioControlPort (`radio` contract)
-       /          \
-RigctldRadio   SimulatedRadio
-       |
-private TCP connection to Hamlib rigctld
+  |-- SimulatedRadio        simulated or simulated-bench
+  |-- RigctldRadio          private TCP connection to Hamlib
+  \-- attended::Attended    one Unix stream to the IC-7200 supervisor
 ```
 
 - `mcp` owns MCP tool registration, JSON request/result envelopes, and the
@@ -30,8 +29,14 @@ private TCP connection to Hamlib rigctld
 - `RigctldRadio` translates typed operations to rigctld commands, serializes
   commands with a mutex, applies local write limits, checks readback, and
   maintains a process-local revision counter.
-- `SimulatedRadio` stores a small in-memory state. It is not a fake Hamlib
-  catalog and does not model hardware timing or external controllers.
+- `SimulatedRadio` stores a small in-memory state. Its dedicated
+  [bench state machine](../src/radio/bench.rs) can exercise a single
+  PTT permit without opening a device.
+- [`attended::Attended`](../src/radio/attended.rs) is available on Linux
+  with the `attended-ptt` feature. The [local supervisor](../../tools/attended-ptt/supervisor.py)
+  owns the serial port, the approved reference, the audio child and the
+  release journal. The adapter forwards typed requests and cannot change
+  radio settings or open a second session.
 - `modem` implements BW500 receive/synthesis primitives and the handshake
   controller; `audio::device` optionally captures native 48 kHz audio through
   CPAL. These are separate from the radio MCP service. See [modem status](modem.md).
@@ -80,6 +85,23 @@ functions use booleans, and text-valued controls use strings. Parameter enum
 typing is not yet implemented. Do not silently coerce one variant into another:
 reject a mismatched control/value pair as unsupported or denied.
 
+### Telemetry contract
+
+The three [snapshot tools](mcp-usage.md#reading-radio-and-audio-snapshots)
+call `RadioControlPort::telemetry` with a `TelemetryKind`. The default
+implementation returns `unsupported`. Rigctld implements RX only. Keep
+its sequential reads under one command revision and preserve signed
+strength and individual read errors. A lost connection aborts the
+snapshot. Do not query PTT or DCD for an RX snapshot.
+
+Attended snapshots come from [timestamped observations](../../tools/attended-ptt/telemetry.py)
+over the existing stream. Never insert extra CAT polls, refresh the
+heartbeat or infer RF onset from an audio event. Preserve the source,
+units, phase, validity and age of each observation. For display, use
+the raw meter string from `TelemetryField` or the integer summary from
+`AttendedStatus.meters` as appropriate. The [journal audit](../../tools/attended-ptt/README.md#compare-saved-alc-and-forward-readings)
+compares individual poll times after release.
+
 ### CAT write path
 
 The rigctld write implementation checks global write enablement, per-control
@@ -101,11 +123,21 @@ uncertain.
 `radio_ptt_request` is deliberately asymmetric: key-up fails closed when the
 initial audit append fails, while key-down is still allowed so release can
 proceed. The rigctld adapter denies every key-up before opening a connection.
-Only the [bench simulator](mcp-usage.md#simulated-bench-ptt) consumes permit
-IDs. Its state machine in `radio/bench.rs` shares a lock with the simulated
-radio snapshot. Verification, permit consumption and timer installation
-happen in one critical section. No lock spans audit I/O. The in-process
-timer provides no independent protection. Keep physical key-up inhibited.
+
+The [bench simulator](mcp-usage.md#simulated-bench-ptt) consumes a
+virtual permit under the simulated radio lock. Verification, permit
+consumption and timer installation happen in one critical section.
+No lock spans audit I/O.
+
+For an [attended attempt](mcp-usage.md#ptt-and-recovery), the supervisor
+persists the lockout and spends the ID before returning a one-use
+permit. It rechecks the profile at assertion. A stop can interrupt
+an in-flight transaction and close the stream. Never reconnect or
+replay an uncertain request. Preserve release priority over logging.
+The supervisor requests receive before waiting for the audio child or
+saving results. A clean silent attempt can finish without playback.
+The UI, heartbeat and timer all depend on the host. None establishes
+an independent watchdog or physical RF release.
 
 ## Error/result mapping
 
@@ -113,12 +145,13 @@ timer provides no independent protection. Keep physical key-up inhibited.
 | --- | --- | --- |
 | `PolicyDenied` | `denied` | Local configuration or state refused the operation. |
 | `Unsupported` | `unsupported` | The backend/control/value combination is unavailable. |
-| `Unavailable` | `unavailable` | Connection or timeout failure. |
+| `Unavailable`, `MissingValue`, Hamlib status `-11` | `unavailable` | Connection failure, timeout or absent readback. |
 | `ReadbackMismatch` | `readback_mismatch` | Requested and observed values differ, or required readback failed. |
-| `Protocol` | `failed` | rigctld response or parsing failed. |
+| `Protocol`, other Hamlib errors | `failed` | Backend response or parsing failed. |
 
-The MCP layer can also return `audit_failure`. For writes, clients should
-refresh state/control observations before retrying after an uncertain result.
+A key-down result can be `ptt_release_unconfirmed`. Audit logging
+can also return `audit_failure` after an operation has occurred. Verify
+the station locally on any uncertain release. Never retry key-up.
 
 ## Adding or changing a radio control
 

@@ -1,4 +1,4 @@
-.TH LINKWISE 1 "2026-12-15" "Linkwise" "User Commands"
+.TH LINKWISE 1 "2026-12-24" "Linkwise" "User Commands"
 .nh
 .ad l
 .SH NAME
@@ -53,6 +53,9 @@ linkwise \- run the Linkwise MCP server, process modem audio or connect to a sta
 .br
 .B linkwise render-wav
 .I request-json output-wav
+.br
+.B linkwise audio-loopback
+.I report
 .br
 .B linkwise
 .RI { audio-inputs | audio-outputs }
@@ -313,21 +316,74 @@ list and a successful exit. Sample ranges use a zero-based inclusive
 start and an exclusive end. Divide by the sample rate for seconds.
 Optional profiles determine which higher rates can be decoded.
 .SH MCP SERVER
+.B linkwise audio-loopback
+.I report
+runs a separate read-only stdio server.
+Its only tool,
+.BR radio_get_loopback_telemetry ,
+reads the local JSON report produced by
+.I tools/attended-ptt/loopback.py
+in the source tree.
+Use an empty argument object.
+Check the report age and completion flag.
+Digital sample agreement cannot verify radio drive or RF release.
+This command never starts the collector or opens a radio or audio device.
+.PP
 The default backend is simulated. Use an MCP client with a stdio
 transport. Initialize the session, send the initialized notification
 and request
 .BR tools/list .
-Use
+A listed tool may be unsupported on the selected backend.
+Read
+.B radio_get_state
+and use
 .B radio_get_controls
-to discover backend support. The server, modem daemon and interactive
-terminal are distinct processes. Do not mix terminal text or binary
-samples into MCP input.
+for the effective CAT catalog.
+The server, modem daemon and interactive terminal are distinct processes.
+Keep terminal text and binary samples out of MCP input.
 .PP
-An optional station inventory enables station tools. Keep physical
-writes disabled during discovery. File processing does not need a
-radio backend. For a reproducible simulated session see
+.B radio_get_rx_telemetry
+reads supported receiver controls through rigctld or the attended
+supervisor's cached preflight observations.
+.B radio_get_tx_telemetry
+and
+.B radio_get_audio_telemetry
+read the attended supervisor's cached meters and audio progress.
+All three take an empty argument object.
+Check status, sample age, units, source, phase and validity.
+A missing sample is unknown.
+A nominal power estimate cannot establish measured watts.
+.PP
+.B link_get_ptt_session
+reports the current one-shot session.
+.B link_request_ptt_permit
+and
+.B radio_ptt_request
+support a virtual burst on the simulated bench or a locally armed attempt
+through the attended supervisor.
+Only the latter can key a physical transmitter.
+Even a silent check can emit RF.
+The supplied client answers
+.B link_attended_heartbeat
+challenges during an attended attempt.
+Reading telemetry cannot renew a heartbeat.
+Use session and heartbeat results while keyed.
+Calling
+.B radio_get_state
+during an active attended burst stops the attempt.
+.PP
+Use the local power stop if release is uncertain.
+PTT readback cannot establish RF cessation.
+The software timer provides no independent hardware cutoff.
+Keep permits and audit records private.
+An optional station inventory enables a separate shadow workflow.
+.B link_abort_session
+cancels a shadow attempt and cannot release physical PTT.
+See
 .I rust/docs/mcp-usage.md
-in the source tree.
+and
+.I tools/attended-ptt/PHONE.md
+in the source tree for backend selection and operator review.
 .SH STANDARD STREAMS
 Frame payloads and waveforms use binary streams. Reports use JSON.
 Diagnostics go to standard error.
@@ -374,9 +430,27 @@ and
 .B LINKWISE_RADIO_BACKEND
 MCP radio backend. Defaults to
 .BR simulated .
-Set to
+Select
+.B simulated-bench
+for one simulated PTT session or
 .B rigctld
-to use Hamlib.
+for Hamlib controls and receiver readings.
+Both deny physical key-up.
+The
+.B attended
+backend requires a Linux build with the
+.B attended-ptt
+feature and a locally armed IC-7200 supervisor.
+Leave
+.B LINKWISE_OLM_CONFIG
+unset for both one-shot backends.
+.TP
+.B LINKWISE_ATTENDED_SOCKET
+Private single-session Unix socket supplied by the attended supervisor.
+The attended backend rejects
+.B LINKWISE_RADIO_WRITES
+even if its value is false.
+Leave the variable unset.
 .TP
 .B LINKWISE_OLM_CONFIG
 Optional path to the station inventory or shadow profile for the MCP server.
@@ -386,7 +460,7 @@ MCP rigctld endpoint. Defaults to
 .BR hamlib:4532 .
 .TP
 .B LINKWISE_RADIO_WRITES
-Enable MCP radio writes with
+Enable policy-checked Hamlib CAT writes with
 .BR true .
 Requires station limits.
 .TP

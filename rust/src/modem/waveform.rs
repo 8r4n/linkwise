@@ -85,13 +85,19 @@ impl Tone {
     }
 
     pub(super) fn power(&self, samples: &[f32]) -> f64 {
+        let (real, imag) = self.project(samples);
+        real * real + imag * imag
+    }
+
+    /// Real and imaginary components using the forward DFT sign convention.
+    pub(super) fn project(&self, samples: &[f32]) -> (f64, f64) {
         let mut real = 0.0;
         let mut imag = 0.0;
         for (&sample, &(cos, sin)) in samples.iter().zip(&self.quadrature) {
             real += f64::from(sample) * cos;
             imag += f64::from(sample) * sin;
         }
-        real * real + imag * imag
+        (real, -imag)
     }
 }
 
