@@ -1183,3 +1183,42 @@ All 149 offline tests passed with the installed attended MCP modem and
 the separate loopback observer. Virtual 20 m checks exercised both
 USB dials and the stop at forward code 96. These checks did not key
 the physical radio or deploy a new live profile.
+
+## 20 m attended attempt at 14.115000 MHz • 18:59 UTC
+
+**Interrupted during playback.** After separate clearance for the
+alternate center, both stations used 14.113500 MHz USB. One attended
+automatic tune ended at 18:56:47 UTC. The operator reported STATUS
+off and solid green SWR. The IC-7200 returned three RX replies with
+the tuner engaged. The 33 tuner samples peaked at raw forward 56 and
+SWR 0. UCSD recorded that visit separately.
+
+We installed the tested station policy and verified the frozen decoder
+against the successful 40 m run. The operator held for one fresh frame.
+The nominal RF setting was 40%, digital amplitude 80%, USB level 239
+and both playback channels at −20 dB. The first two forward codes in
+playback were 90 and 96, compared with 79 and 81 on 40 m. The second
+sample crossed the ceiling of 95 at 318.521 ms after the TX reply.
+Release was requested at 318.659 ms. Three RX replies followed in
+134.274 ms. SWR and ALC peaked at raw codes 33 and 59.
+
+The player accepted 12,000 of 258,048 samples. Those 250 ms of audio
+cannot establish the duration of RF output. The operator confirmed
+panel RX, audio stop, ALC within the marked zone and CW identification.
+The station returned to 7.098500 MHz USB filter 2 with nominal 40%
+selected. Both mixer channels read −20 dB. No retry was armed. The
+20 m match does not verify a match on 40 m.
+
+UCSD returned 2,057 sequential blocks at 12 kHz, or 87.765 s, without
+gaps or clipping. The receiver used the same fixed gain 50 and
+300–2600 Hz passband as on 40 m. The saved recording reproduced the
+decoder input exactly. Live decoding and replay both yielded zero
+valid frames.
+
+An exploratory search of the first 200 ms used ±1 s around estimated
+playback and ±40 Hz. On 20 m, 27 of 29 background windows equaled or
+exceeded the target correlation of 0.229. On the earlier 40 m run,
+none of 29 exceeded the target of 0.367. The 20 m opening could not
+be distinguished from background. An interrupted attempt cannot rank
+band performance. K1 and the propagation mechanism remain open.
+Recordings, identifiers and replay scripts remain private.
