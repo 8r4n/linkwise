@@ -575,3 +575,48 @@ The broad search recovered the synthetic control at +137 ms and
 unconfirmed. The tune and frame used different excitation. This
 comparison cannot distinguish weak SSB drive from fading or establish
 NVIS propagation or a skip zone.
+
+### Repeat with 10% audio drive
+
+At 17:05:24 UTC the operator held the phone control for one new MCP
+frame on the same 7.098000 MHz center. The existing reception profile
+allows 10% at LOW. We changed the software gain from 50 to 100 per
+thousand and used a fresh ID. The scaled PCM passed the exact-ID check.
+Its RMS level rose by 6.02 dB. The USB level remained 239 and the mixer
+read −20 dB before and after. The tuner remained engaged. There was
+no second tune. The 15 s channel screen passed at 1.93 dB persistent
+peak above median and UCSD was recording before the hold.
+
+**Local observations.** Each meter supplied one keyed lead-in sample
+and 40 playback samples. Both lead-in ALC readings were 1. The operator
+reported the panel stayed within the marked ALC zone on both runs.
+
+| Playback observations | 5% | 10% |
+| --- | ---: | ---: |
+| Raw ALC 1 / 2 | 23 / 17 | 1 / 39 |
+| Raw forward 0 / 1 | 38 / 2 | 38 / 2 |
+| Raw SWR 0 | 40 | 40 |
+| Samples accepted | 258,048 | 258,048 |
+| Release to three RX confirmations | 133.142 ms | 133.295 ms |
+
+**Receiver evidence.** The second recording retained 1,448 consecutive
+packets at 12 kHz, lasting 61.781 s with no clipped samples. The largest
+packet arrival gap was 434 ms. Playback aligned approximately 19.976 s
+into the recording. The BW500 decoder returned zero data frames on
+the full file, the 9.376 s target window and the frequency-adjusted
+window. The synthetic check recovered +137 ms and +3.2 Hz. The same
+26 control windows gave the following results for the new reference.
+
+| Search | Peak | Control median | Control maximum | Controls at least as high |
+| --- | ---: | ---: | ---: | ---: |
+| ±2 s, ±20 Hz | 0.05293 | 0.05253 | 0.05793 | 11 of 26 |
+| ±1 s, +6.5 to +10.5 Hz | 0.04899 | 0.04755 | 0.05164 | 8 of 26 |
+
+**Interpretation and closeout.** ALC reached code 2 more frequently.
+The forward meter distribution stayed the same and neither recording
+established reception of the data frame. The two trials cannot resolve
+actual RF output or distinguish a drive problem from propagation.
+The second release passed the 500 ms limit. The operator confirmed
+RX, audio stop and CW identification. The phone review closed and the
+listener exited. Readback confirmed 7.098500 MHz USB, filter 2, LOW,
+tuner engaged and RX. Audio, meter polls and plots remain private.
