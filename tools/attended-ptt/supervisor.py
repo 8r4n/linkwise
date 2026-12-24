@@ -19,7 +19,7 @@ from station import (
     CHECK,
     CHECK_ALC_STOP,
     ON_DEMAND,
-    twenty_percent_check,
+    requires_baseline_mixer,
     SWEEP,
     ONE,
     PAIR,
@@ -98,7 +98,7 @@ class Session:
     def mixer_read(self, enabled, channels):
         self.event("mixer", left_db=channels[0]-128, right_db=channels[1]-128,
                    left_muted=not enabled, right_muted=not enabled)
-        if twenty_percent_check(self.p):
+        if requires_baseline_mixer(self.p):
             require(enabled == 1 and channels == (108, 108), "reception mixer changed")
         if self.p["purpose"] == MUTED:
             require(enabled == 0 and channels == (118, 118), "hardware mute not verified")
@@ -373,7 +373,7 @@ class Session:
             self.window(self.limit + 1) and time.monotonic() < self.permit_end,
             "expired or stopped before assertion",
         )
-        baseline = twenty_percent_check(self.p)
+        baseline = requires_baseline_mixer(self.p)
         if self.p["purpose"] in DIAGNOSTICS or baseline:
             require(self.mixer_check is not None, "sweep mixer unavailable")
             self.mixer_check(self.mixer_read)
@@ -520,8 +520,8 @@ def prepare(journal, radio, identity):
     p = json.loads(PROFILE.read_text())
     validate(p)
     # A hold creates a bounded copy later. Never accept a scheduled input file here.
-    if twenty_percent_check(p):
-        require(p.get("start") == ON_DEMAND, "20% requires operator start")
+    if requires_baseline_mixer(p):
+        require(p.get("start") == ON_DEMAND, "higher drive requires operator start")
     journal.check_prior(p)
     require(identity == p["device_sha256"], "device mismatch")
     require(not (ROOT / ("spent-" + p["frame_id"])).exists(), "spent ID")
@@ -549,7 +549,7 @@ def run_armed(journal, radio, p, pcm, *, console=None, operator=None, codec=None
         require(len(pcm) == 516096 and not any(pcm), "nonzero diagnostic PCM")
     audio = Audio(pcm)  # exclusive reservation even for the silent trial
     try:
-        baseline = twenty_percent_check(p)
+        baseline = requires_baseline_mixer(p)
         if p["purpose"] in DIAGNOSTICS or baseline:
             require(codec is not None and not radio.asserted(), "mixer check needs RX")
             with sweep_mixer(codec, muted=p["purpose"] == MUTED, baseline_only=baseline,

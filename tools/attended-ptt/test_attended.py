@@ -433,11 +433,12 @@ class McpTests(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         root = Path(tmp.name)
-        if self._testMethodName == "test_twenty_percent_mcp":
+        if self._testMethodName in ("test_twenty_percent_mcp", "test_forty_percent_mcp"):
             from test_phone import manual_profile
             from phone_run import start_on_hold
 
-            p = dict(manual_profile(), dial_hz=7096500, gain_permille=200, usb_gain=239)
+            gain = 400 if self._testMethodName == "test_forty_percent_mcp" else 200
+            p = dict(manual_profile(), dial_hz=7096500, gain_permille=gain, usb_gain=239)
             with patch("phone_run.live_capture"):
                 self.p = start_on_hold(p, root)
         elif self._testMethodName == "test_unscored_player_and_mcp":
@@ -625,10 +626,19 @@ class McpTests(unittest.TestCase):
         self.assertFalse(self.radio.tx)
         self.assertEqual(self.s.fault, "heartbeat lost")
 
+    def test_forty_percent_mcp(self):
+        self.baseline_mcp(400)
+
     def test_twenty_percent_mcp(self):
+        self.baseline_mcp(200)
+
+    def baseline_mcp(self, gain):
+        self.assertEqual(self.p["gain_permille"], gain)
         self.radio.fields["tuner"] = "01"
         self.s.mixer_check = lambda observe: observe(1, (108, 108))
         self.full_player("reception-check")
+        checks = [e for e in self.s.events if e["event"] == "mixer_checked"]
+        self.assertEqual([(e["mixer_db"], e["gain_permille"]) for e in checks], [(-20, gain)])
         self.assertGreater(sum(e["event"] == "mixer" for e in self.s.events), 1)
         self.assertEqual(sum(e["event"] == "rx" for e in self.s.events), 3)
 

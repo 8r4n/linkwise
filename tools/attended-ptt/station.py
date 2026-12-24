@@ -67,8 +67,8 @@ def trusted(path):
         )
 
 
-def twenty_percent_check(p):
-    return p["purpose"] == CHECK and p["gain_permille"] == 200
+def requires_baseline_mixer(p):
+    return p["purpose"] == CHECK and p["gain_permille"] in (200, 400)
 
 
 def validate(p):
@@ -177,7 +177,7 @@ def validate(p):
             and p["max_swr_code"] <= 80
             and (
                 p["gain_permille"] <= 100
-                or (twenty_percent_check(p) and p["power_code"] == 0
+                or (requires_baseline_mixer(p) and p["power_code"] == 0
                     and p["usb_gain"] == 239 and p["dial_hz"] == 7096500)
             ),
             "reception limits",

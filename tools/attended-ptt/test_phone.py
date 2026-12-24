@@ -296,15 +296,23 @@ class Control(unittest.TestCase):
         self.assertEqual(self.r.writes, [])
 
     def test_twenty_percent_reception(self):
+        self.check_baseline_reception(200)
+
+    def test_forty_percent_reception(self):
+        self.check_baseline_reception(400)
+
+    def check_baseline_reception(self, gain):
         from phone_run import authorize, summary, start_on_hold
         from station import CHECK, expected
         from supervisor import prepare
 
-        p = dict(manual_profile(), dial_hz=7096500, usb_gain=239, gain_permille=200)
+        p = dict(manual_profile(), dial_hz=7096500, usb_gain=239, gain_permille=gain)
         authorize(p, CHECK)
-        self.assertIn("Audio 20% · USB level 239", summary(p))
+        self.assertIn(f"Audio {gain // 10}% · USB level 239", summary(p))
         for key, bad in [("gain_permille", 101), ("gain_permille", 199),
-                         ("gain_permille", 201), ("dial_hz", 7098500), ("usb_gain", 240)]:
+                         ("gain_permille", 201), ("gain_permille", 300),
+                         ("gain_permille", 399), ("gain_permille", 401),
+                         ("dial_hz", 7098500), ("usb_gain", 240)]:
             with self.subTest(key=key), self.assertRaises(ValueError):
                 authorize(dict(p, **{key: bad}), CHECK)
         with self.assertRaises(ValueError):

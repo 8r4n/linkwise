@@ -623,7 +623,7 @@ tuner engaged and RX. Audio, meter polls and plots remain private.
 
 ### Repeat with 20% audio drive
 
-**Station change.** The [phone procedure](../tools/attended-ptt/PHONE.md#20-audio-at-minimum-rf-power)
+**Station change.** The [phone procedure](../tools/attended-ptt/PHONE.md#20-or-40-audio-at-minimum-rf-power)
 now supports one additional operator-started audio setting. It requires
 LOW, 7.096500 MHz USB, radio USB level 239 and 200 thousandths digital
 gain. The phone displays both audio settings. The supervisor locks
@@ -681,3 +681,66 @@ selected −772 ms and +8.0 Hz. The searches share data and the controls
 are limited. No unique payload, calibrated RF output, propagation
 mechanism or skip-zone boundary has been established. Recordings and
 per-poll details remain private.
+
+### Repeat with 40% audio drive
+
+**Purpose and setup.** The operator selected one 40% phone-held attempt
+on the same 7.098000 MHz center. The [MCP station profile](../tools/attended-ptt/PHONE.md#20-or-40-audio-at-minimum-rf-power)
+accepts this additional digital gain only at LOW, USB level 239 and
+7.096500 MHz USB with the same operator start and −20 dB mixer lock
+as 20%. The meter stops, hold, time limits and review stayed in force.
+All 137 offline tests passed. The installed station and supervisor code
+matched the tested versions. The local 15 s channel screen measured a
+persistent peak 1.62 dB above median. UCSD recording was live when
+the operator held the control. The LDG remained engaged with no retune.
+
+**Local observations.** At 17:20:25 UTC the player accepted 258,048
+samples. The first acceptance was 106.673 ms after TX confirmation.
+The scaled digital peak was 6,554 counts, with RMS −16.99 dBFS and no
+clipping. The 6.02 dB increase applies to digital drive. All 42 mixer
+observations showed −20 dB and both channels unmuted. ALC moved from
+2 before playback to 4 on all 39 playback polls. The operator observed
+ALC inside the marked zone. Forward read 1 on four of 40 playback
+polls, unchanged from 20%. The other forward readings and all SWR
+readings were zero. Watts and SWR remain unresolved.
+
+**UCSD evidence.** The recording contained 1,408 consecutive packets,
+720,896 samples at 12 kHz and no clipping. The longest arrival gap was
+844 ms after the target window. Within the 9.376 s search window it
+was 111 ms. We estimated the start at 18.065 s using packet arrivals.
+Before the run we specified a third search around the earlier 20%
+candidate of +226 ms and +9.0 Hz. Each search used the same 26 controls
+and the new reference waveform.
+
+| Search bounds | Peak | Control median | Control maximum | Controls at least as high |
+| --- | ---: | ---: | ---: | ---: |
+| ±2 s, ±20 Hz | 0.08684 | 0.05352 | 0.05902 | 0 of 26 |
+| ±1 s, +6.5 to +10.5 Hz | 0.08684 | 0.04742 | 0.05902 | 0 of 26 |
+| +76 to +376 ms, +8.5 to +9.5 Hz | 0.08684 | 0.03990 | 0.04351 | 0 of 26 |
+
+All three searches selected the same peak at 18.280 s, +215 ms and
++9.1 Hz. The fixed point from the previous trial scored only 0.00698.
+The new peak moved 11 ms and 0.1 Hz. The timing includes buffering and
+network latency. These nested searches share the same data.
+
+**Cross-checks.** The two 2.688 s halves searched separately gave
++215 ms at +9.0 Hz and +216 ms at +9.1 Hz. Using each half's peak
+to score the other half beat the corresponding 26 control scores in
+both directions. Four disjoint off-time windows peaked at 0.05170 in
+the guided search. Using the earlier three frame references against
+the current target window gave guided peaks no higher than 0.05173.
+
+**Interpretation.** This is strong evidence that UCSD received the
+40% waveform. No BW500 payload decoded in the full 60.075 s recording,
+the target window, or copies shifted by −8.5 or −9.0 Hz. Two additional
+decodes aligned to the peak and corrected by −9.1 Hz, with and without
+250 ms padding at each end, also returned no frame. Correlation with a
+known reference cannot substitute for a successful data link. The
+control set is limited. No NVIS mode or skip-zone conclusion follows.
+
+**Closeout.** MCP confirmed three RX replies 132.845 ms after the
+release request. The operator verified RX and stopped audio, closed
+the phone review and completed CW identification. Readback confirmed
+7.098500 MHz USB, filter 2, LOW, RX, tuner engaged and mixer −20 dB.
+The phone service closed. Private evidence includes the audio, the
+four-drive comparison, per-poll meters and the control searches.
