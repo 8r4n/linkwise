@@ -124,7 +124,7 @@ def main():
         require(
             result["ptt_released"]
             and result["phase"] == "closed"
-            and (result["audio_complete"] or args.purpose in ("dummy-silent", "dummy-alc")),
+            and (result["audio_complete"] or args.purpose in ("dummy-silent", "dummy-alc", "dummy-alc-muted")),
             "check station locally, session fault",
         )
     finally:

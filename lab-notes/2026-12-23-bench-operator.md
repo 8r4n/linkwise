@@ -721,3 +721,54 @@ distinguish the two. No additional transmission was requested.
 **Verification.** The offline audit now displays the supervisor timer
 and the event interval separately. All 83 tests passed after this
 change. The audit processed all seven private result journals.
+
+### 24 December UTC · Hardware mute comparison
+
+**Control and method.** The 01:05 UTC unmuted check is the comparison
+record. The new [muted diagnostic](../tools/attended-ptt/PHONE.md#matched-control-with-the-playback-switch-muted)
+uses its reviewed session ID and the same zero-only reference. Both
+checks reserve the USB player without requesting playback. The radio
+remains at LOW on 7.098500 MHz USB with the tuner bypassed and USB
+level 239. The paired playback gain is −10 dB. The experimental change
+is to switch off the codec's joined PCM playback control. The 300 ms
+software limit and the ALC, forward, SWR and release limits are unchanged.
+
+**Verified before the hold.** The hardware exposed one playback
+switch and two volume values. The receive-only rehearsal read the
+switch off twice at −10 dB. Five idle sets of ALC, forward and SWR
+returned 0000. Both channels returned to −20 dB with the switch on.
+All 88 tests passed, including the simulated muted MCP check, wrong
+switch refusal and restoration order on abort or missing RX confirmation.
+
+**Observed at 02:16:42 UTC.** One phone-held attempt completed. All
+three mixer observations in the muted run showed the switch off on
+both channels at −10 dB. The three observations in the earlier run
+showed playback enabled at the same gain. Neither run issued a play
+command. The query times below are milliseconds after the first
+confirmed TX reply. Displayed values are raw CI-V codes.
+
+| Meter reply | Unmuted code | Time (ms) | Muted code | Time (ms) | Change in codes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| First ALC | 0009 | 50.117 | 0007 | 51.201 | −2 |
+| Forward | 0000 | 76.507 | 0000 | 79.216 | 0 |
+| SWR | 0000 | 102.139 | 0000 | 104.906 | 0 |
+| Second ALC | 0009 | 132.476 | 0008 | 130.795 | −1 |
+
+**Release and restoration.** The interval from assertion request to
+release request was 205.329 ms muted and 204.425 ms unmuted. The
+supervisor measured 133.273 ms and 134.382 ms respectively from
+release through three RX confirmations. Both met the 500 ms limit.
+The operator confirmed RX and stopped audio. The phone session
+closed. A subsequent query confirmed RX, idle meters at 0000, tuner
+bypass and LOW. The player closed and the playback switch returned
+to on with both channels at −20 dB. Wi-Fi power saving was restored.
+
+**Interpretation.** The nonzero ALC indication persisted with the
+hardware switch muted. Both muted readings were lower. These two
+attempts were about 71 minutes apart, with only one attempt per
+condition. They cannot separate a small mute effect from ordinary
+variation between key-ups. Neither the switch readback nor one
+forward sample establishes analog isolation or RF absence. SWR
+cannot be interpreted at this forward reading. The sweep limits
+remain unchanged. [Issue #205](https://github.com/8r4n/linkwise/issues/205)
+tracks independent RF observation and repeatability.

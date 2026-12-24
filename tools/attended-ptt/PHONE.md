@@ -361,3 +361,32 @@ Use the release-only `sweep-review` action after an interrupted review.
 The check cannot qualify or advance a sweep. Use the [offline audit](README.md#compare-saved-alc-and-forward-readings)
 to compare replies. A short series of polls cannot resolve changes
 between samples or establish calibrated RF output.
+
+### Matched control with the playback switch muted
+
+Use `dummy-alc-muted` for one separately authorized comparison with
+the completed unmuted check. Keep the direct dummy load and operator
+safeguards above. The original check must have a closed phone review,
+no playback, all three raw meters and verified unmuted mixer samples.
+Use its reviewed session ID as `rehearsal`, retain the same zero WAV,
+device, limits and settings, and provide a new frame ID and approval.
+Install the updated supervisor, phone assets and client together.
+
+```sh
+python3 -B -E -s "$T/phone.py" dummy-alc-muted --bind "$BIND" --cert "$CERT" --key "$KEY"
+```
+
+Verify the title **Muted silent ALC check** before holding. The guard
+locks the paired PCM2901 controls, opens with both channels at −20 dB
+and playback enabled, then switches playback off before selecting
+−10 dB. The joined hardware switch must read off before assertion
+and during PTT polls. The silence requirement, 300 ms software limit,
+meter stops and RX checks remain the same. The unscored review closes
+the one attempt with **Close silent check**.
+
+The guard restores −20 dB before checking RX and enabling the switch
+again. If RX cannot be confirmed it leaves the switch muted. After an
+interruption check the panel, independent power stop and actual controls
+before any further work. Compare `mixer` events and the raw CI-V samples
+in the private results. A mute readback verifies the configured switch
+state. It cannot measure analog isolation or RF output.

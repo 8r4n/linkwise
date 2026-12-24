@@ -443,11 +443,13 @@ class McpTests(unittest.TestCase):
                 power_code=63,
                 gain_permille=50,
             )
-        elif self._testMethodName == "test_silent_alc_mcp":
+        elif self._testMethodName in ("test_silent_alc_mcp", "test_muted_alc_mcp"):
             from test_silent_alc import probe
             from phone_run import start_on_hold
 
             self.p = start_on_hold(probe(), root)
+            if self._testMethodName == "test_muted_alc_mcp":
+                self.p["purpose"] = "dummy-alc-muted"
         elif self._testMethodName == "test_sweep_mcp":
             from test_sweep import sweep
             from phone_run import start_on_hold
@@ -483,8 +485,17 @@ class McpTests(unittest.TestCase):
             self.p["frame_id"], self.p["purpose"], self.p["sha256"], self.p.get("dial_hz")
         )
 
+    def test_muted_alc_mcp(self):
+        self.silent_alc_run(0)
+        samples = [e for e in self.s.events if e["event"] == "mixer"]
+        self.assertGreaterEqual(len(samples), 2)
+        self.assertTrue(all(s["left_muted"] and s["right_muted"] for s in samples))
+
     def test_silent_alc_mcp(self):
-        self.s.mixer_check = lambda observe: observe(1, (118, 118))
+        self.silent_alc_run(1)
+
+    def silent_alc_run(self, enabled):
+        self.s.mixer_check = lambda observe: observe(enabled, (118, 118))
         self.s.attach_audio(Player())
         state = self.start()
         self.radio.fields["alc"] = "0009"

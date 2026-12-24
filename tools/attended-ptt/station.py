@@ -30,6 +30,8 @@ DIAL = 7098500
 CHECK = "reception-check"
 SWEEP = "dummy-sweep"
 PROBE = "dummy-alc"
+MUTED = "dummy-alc-muted"
+PROBES = (PROBE, MUTED)
 STEPS = (50, 100, 200, 400)
 ON_DEMAND = "operator-start"
 CHECK_DIALS = (7096500, DIAL)
@@ -87,8 +89,8 @@ def validate(p):
     )
     require(isinstance(p, dict) and "purpose" in p, "profile fields")
     reception = p["purpose"] == CHECK
-    probe = p["purpose"] == PROBE
-    sweep = p["purpose"] in (SWEEP, PROBE)
+    probe = p["purpose"] in PROBES
+    sweep = p["purpose"] in (SWEEP, *PROBES)
     if reception or sweep:
         strings = tuple(
             k for k in strings if k not in ("calibration", "analyzer_floor", "power_calibration")
@@ -119,7 +121,7 @@ def validate(p):
     for k, (low, high) in limits.items():
         require(type(p[k]) is int and low <= p[k] <= high, k)
     approved_dial(p["purpose"], p.get("dial_hz"))
-    require(p["purpose"] in ("dummy-silent", "dummy-frame", "field-frame", CHECK, SWEEP, PROBE), "purpose")
+    require(p["purpose"] in ("dummy-silent", "dummy-frame", "field-frame", CHECK, SWEEP, *PROBES), "purpose")
     if sweep and not probe:
         require(p["gain_permille"] in STEPS, "unknown sweep step")
     require(
@@ -169,7 +171,7 @@ def waveform(p, data, modem):
     with wave.open(io.BytesIO(data)) as w:
         require(w.getparams()[:4] == (1, 2, 48000, 258048), "expected 5.376 s mono PCM16")
         samples = array.array("h", w.readframes(258048))
-    if p.get("purpose") == PROBE:
+    if p.get("purpose") in PROBES:
         require(p["gain_permille"] == 0 and len(samples) == 258048 and not any(samples),
                 "silent reference required")
         return samples.tobytes()
@@ -245,7 +247,7 @@ class Journal:
 
     def check_prior(self, profile):
         """Only a successful and reviewed preceding stage can qualify the next."""
-        if profile["purpose"] == PROBE:
+        if profile["purpose"] in PROBES:
             validate(profile)
             prior = profile["rehearsal"]
             review = json.loads((self.root / ("review-" + prior)).read_text())
@@ -253,20 +255,35 @@ class Journal:
             validate(old)
             result = json.loads((self.root / ("result-" + prior)).read_text())
             state = result["status"]
+            if profile["purpose"] == MUTED:
+                mixers = [e for e in result["events"] if e["event"] == "mixer"]
+                require(
+                    self.completed(prior) and old["purpose"] == state["purpose"] == PROBE
+                    and old["sha256"] == profile["sha256"] and state["audio_complete"] is False
+                    and mixers and all(e["left_muted"] is False and e["right_muted"] is False
+                                       and e["left_db"] == e["right_db"] == -10 for e in mixers)
+                    and all(state["meters"][k] and state["meters"][k]["samples"] > 0
+                            for k in ("alc", "forward", "swr")),
+                    "need completed unmuted silent control",
+                )
+            else:
+                require(
+                    old["purpose"] == state["purpose"] == SWEEP and old["gain_permille"] == 50
+                    and state["fault"] == "sweep endpoint alc" and state["meters"]["alc"]["peak"] == 9,
+                    "need reviewed 5% lead-in ALC stop",
+                )
             require(
                 review["session"] == prior == state["session_id"]
-                and old["purpose"] == state["purpose"] == SWEEP and old["gain_permille"] == 50
                 and old["frame_id"] == state["frame_id"] and old["sha256"] == state["sha256"]
                 and review["operator_panel_rx"] is True and review["operator_audio_stopped"] is True
                 and review["accepted"] is False and state["ptt_released"] is True
-                and state["fault"] == "sweep endpoint alc" and state["meters"]["alc"]["peak"] == 9
                 and not any(e["event"] in ("play", "alsa_first") for e in result["events"])
                 and all(old[k] == profile[k] for k in (
                     "device_sha256", "power_code", "usb_gain", "load_watts", "max_watts",
                     "max_swr_code", "release_ms", "lead_ms", "swr_hundredths"
                 ))
                 and not (self.root / ("advanced-" + prior)).exists(),
-                "need unused reviewed 5% lead-in ALC stop",
+                "need unused matching reviewed control",
             )
             return
         if profile["purpose"] == SWEEP:
@@ -336,7 +353,7 @@ class Journal:
     def consume(self, session, p):
         self.save(self.latch, dict(session=session, profile=p))
         self.save("spent-" + p["frame_id"], dict(session=session))
-        if p["purpose"] in (SWEEP, PROBE) and p["rehearsal"] != "none":
+        if p["purpose"] in (SWEEP, *PROBES) and p["rehearsal"] != "none":
             self.save("advanced-" + p["rehearsal"], dict(session=session))
         self.save(
             "approval-" + hashlib.sha256(p["approval"].encode()).hexdigest(),
@@ -494,7 +511,7 @@ def verify(radio, p, check=None, observe=None):
     tuner = radio.read("tuner")
     if observe:
         observe("tuner", tuner)
-    if p["purpose"] in (SWEEP, PROBE):
+    if p["purpose"] in (SWEEP, *PROBES):
         require(tuner == "00", "bypass tuner on dummy load")
         require(all(radio.read(k) == "0000" for k in ("forward", "swr", "alc")), "idle meter")
     elif p["purpose"] == CHECK:
@@ -515,9 +532,10 @@ def verify(radio, p, check=None, observe=None):
 
 
 @contextlib.contextmanager
-def sweep_mixer(codec):
+def sweep_mixer(codec, *, muted=False, confirm_rx=None):
     """Exclusive PCM2901 playback controls, 64-bit Linux sound/asound.h ABI."""
     require(struct.calcsize("l") == 8 and re.fullmatch("card[0-9]+", codec.name), "ALSA ABI")
+    require(not muted or callable(confirm_rx), "RX confirmation required before unmute")
     path = "/dev/snd/controlC" + codec.name[4:]
     with open(path, "r+b", buffering=0) as control:
         # Kernel locks are bound to this open file and released on close.
@@ -531,24 +549,37 @@ def sweep_mixer(codec):
             require(value[16:60].split(b"\0")[0] == name, "wrong mixer element")
             return struct.unpack_from("qq", value, 72)
 
-        def verify_gain(level, observe=None):
+        def verify_gain(level, observe=None, expected_switch=1):
             enabled = read(3, b"PCM Playback Switch")[0]
             channels = read(4, b"PCM Playback Volume")
             if observe:
                 observe(enabled, channels)
-            require(enabled == 1, "muted codec")
+            require(enabled == expected_switch, "unexpected playback switch")
             require(channels == (level, level), "wrong mixer gain")
+
+        def set_switch(enabled):
+            value = bytearray(1224)
+            struct.pack_into("I", value, 0, 3)
+            struct.pack_into("q", value, 72, enabled)
+            fcntl.ioctl(control, 0xC4C85513, value)
+            verify_gain(108, expected_switch=enabled)
 
         def set_gain(level):
             value = bytearray(1224)
             struct.pack_into("I", value, 0, 4)
             struct.pack_into("qq", value, 72, level, level)
             fcntl.ioctl(control, 0xC4C85513, value)  # ELEM_WRITE
-            verify_gain(level)
+            verify_gain(level, expected_switch=int(not muted))
 
         verify_gain(108)
         try:
+            if muted:
+                set_switch(0)
             set_gain(118)
-            yield lambda observe=None: verify_gain(118, observe)
+            yield lambda observe=None: verify_gain(118, observe, int(not muted))
         finally:
+            # Restore attenuation while still muted. Never unmute on ambiguous RX.
             set_gain(108)
+            if muted:
+                require(confirm_rx() is True, "RX unknown, leave codec muted")
+                set_switch(1)

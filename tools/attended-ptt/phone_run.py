@@ -14,7 +14,7 @@ import time
 from ic7200 import connection, require
 from phone import GAP, Hold, LIVE, beat, receive, send
 from telemetry import collect_rx
-from station import CHECK, SWEEP, PROBE, ON_DEMAND, PROFILE, Journal, ROOT, trusted, validate
+from station import CHECK, SWEEP, PROBES, MUTED, ON_DEMAND, PROFILE, Journal, ROOT, trusted, validate
 from supervisor import confirm_recovery_rx, prepare, readings, run_armed
 
 CLIENT = Path(__file__).resolve().with_name("client.py")
@@ -37,7 +37,7 @@ def bench(p, action):
 
 
 def authorize(p, action):
-    if action in (CHECK, SWEEP, PROBE):
+    if action in (CHECK, SWEEP, *PROBES):
         require(p["purpose"] == action, "wrong diagnostic profile")
         validate(p)
     else:
@@ -45,10 +45,11 @@ def authorize(p, action):
 
 
 def summary(p):
-    if p["purpose"] == PROBE:
+    if p["purpose"] in PROBES:
+        setting = "hardware muted" if p["purpose"] == MUTED else "unmuted"
         return (
             "7.098500 MHz USB · LOW · dummy load only\n"
-            "PTT up to 300 ms · playback disabled · mixer −10 dB\n"
+            f"PTT up to 300 ms · playback disabled · mixer −10 dB · {setting}\n"
             "Stop above ALC 9, forward 1 or SWR code " + str(p["max_swr_code"])
         )
     if p["purpose"] == SWEEP:
@@ -140,7 +141,7 @@ def report(sock, **data):
 def review(sock, journal, radio, identity, *, reception=False, sweep=False):
     record = json.loads(journal.latch.read_text())
     p = record["profile"]
-    require((p["purpose"] == CHECK) == reception and (p["purpose"] in (SWEEP, PROBE)) == sweep,
+    require((p["purpose"] == CHECK) == reception and (p["purpose"] in (SWEEP, *PROBES)) == sweep,
             "wrong review mode")
     unscored = reception or sweep
     authorize(p, p["purpose"])
@@ -269,7 +270,7 @@ def live_capture(p, root):
 def start_on_hold(p, root):
     validate(p)
     require(p.get("start") == ON_DEMAND, "operator start not approved")
-    if p["purpose"] not in (SWEEP, PROBE):
+    if p["purpose"] not in (SWEEP, *PROBES):
         live_capture(p, root)
     now = int(time.time())
     bounded = dict(p, from_s=now, until_s=now + 30)
@@ -321,7 +322,7 @@ def worker(sock, action):
                 return review(sock, j, radio, identity, reception=action == "check-review",
                               sweep=action == "sweep-review")
             p, pcm = prepare(j, radio, identity)
-            manual = action in (ON_DEMAND, SWEEP, PROBE)
+            manual = action in (ON_DEMAND, SWEEP, *PROBES)
             authorize(p, CHECK if action == ON_DEMAND else action)
             require(manual or action != CHECK or p["power_code"] == 0, "operator start required")
             require((p.get("start") == ON_DEMAND) == manual, "wrong start mode")
@@ -353,7 +354,7 @@ def worker(sock, action):
                 "check RX and review lockout",
             )
             review(sock, j, radio, identity, reception=action in (CHECK, ON_DEMAND),
-                   sweep=action in (SWEEP, PROBE))
+                   sweep=action in (SWEEP, *PROBES))
 
 
 async def read_worker(sock, limit):
@@ -378,7 +379,7 @@ async def wait_for_press(ws, p, root):
 async def operate(ws, action):
     manual = action == ON_DEMAND
     reception = action in (CHECK, "check-review", ON_DEMAND)
-    sweep = action in (SWEEP, PROBE, "sweep-review")
+    sweep = action in (SWEEP, *PROBES, "sweep-review")
     if manual:
         trusted(PROFILE)
         request = json.loads(PROFILE.read_text())
@@ -389,7 +390,7 @@ async def operate(ws, action):
         else:
             await prepare_receiver(ws, request, ROOT)
     mode = "DUMMY LOAD · SWEEP" if sweep else "ON AIR · UNSCORED" if reception else LIVE
-    if action == PROBE:
+    if action in PROBES:
         mode = "DUMMY LOAD · SILENT ALC"
     channel, child = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
     channel.setblocking(False)
@@ -411,7 +412,8 @@ async def operate(ws, action):
                 "unexpected stage",
             )
             label = (
-                "Silent ALC check" if action == PROBE else
+                "Muted silent ALC check" if action == MUTED else
+                "Silent ALC check" if action in PROBES else
                 "One gain step" if sweep else "UCSD recording · one frame"
                 if manual
                 else "Silent PTT · no playback"

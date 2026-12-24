@@ -4,13 +4,15 @@ import hashlib
 import io
 import json
 from pathlib import Path
+import struct
 import tempfile
 import time
 import unittest
 import wave
+from unittest.mock import patch
 
 from phone_run import authorize, review, start_on_hold
-from station import Journal, PROBE, SWEEP, validate, verify, waveform
+from station import Journal, MUTED, PROBE, SWEEP, sweep_mixer, validate, verify, waveform
 from supervisor import Session, run_armed
 from test_attended import Fake, Player
 from test_phone import pair
@@ -70,6 +72,9 @@ class SilentAlc(unittest.TestCase):
                 self.assertEqual(waveform(p, data, None), bytes(516096))
 
     def test_silent_and_unscored(self):
+        self.review_unmuted()
+
+    def review_unmuted(self):
         self.key()
         self.r.fields.update(alc="0009", forward="0001")
         for _ in range(5):
@@ -91,6 +96,28 @@ class SilentAlc(unittest.TestCase):
         self.assertFalse(self.a.playing)
         self.assertTrue(self.s.released)
         self.assertEqual(self.r.writes, [True, False, False])
+
+    def test_muted_requires_reviewed_unmuted_control(self):
+        p = dict(self.p, purpose=MUTED, rehearsal=self.s.sid, frame_id="H11223344",
+                 approval="muted-probe")
+        with self.assertRaises(FileNotFoundError):
+            self.j.check_prior(p)
+        self.review_unmuted()
+        self.j.check_prior(p)
+        with self.assertRaises(ValueError):
+            self.j.check_prior(dict(p, usb_gain=238))
+        with self.assertRaises(ValueError):
+            authorize(p, PROBE)
+        self.j.consume("b" * 32, p)
+        with self.assertRaises(ValueError):
+            self.j.check_prior(p)
+
+    def test_muted_wrong_switch_prevents_keying(self):
+        self.s = Session(self.r, self.a, self.j, dict(self.p, purpose=MUTED))
+        self.s.mixer_check = lambda observe: observe(1, (118, 118))
+        with self.assertRaisesRegex(ValueError, "mute not verified"):
+            self.key()
+        self.assertEqual(self.r.writes, [])
 
     def test_alc_trip(self):
         self.key()
@@ -140,3 +167,42 @@ class SilentAlc(unittest.TestCase):
         self.j.consume(self.s.sid, p)
         with self.assertRaises(ValueError):
             self.j.check_prior(p)
+
+
+class MutedMixer(unittest.TestCase):
+    def setUp(self):
+        self.values = {3: (1,), 4: (108, 108)}
+        self.writes = []
+        for target, kw in (("station.open", dict(return_value=io.BytesIO())),
+                           ("station.fcntl.ioctl", dict(side_effect=self.ioctl))):
+            mock = patch(target, **kw)
+            mock.start()
+            self.addCleanup(mock.stop)
+
+    def ioctl(self, fd, op, raw):
+        num = struct.unpack_from("I", raw)[0]
+        if op == 0x40405514:
+            return
+        fmt = "q" * len(self.values[num])
+        if op == 0xC4C85513:
+            self.values[num] = struct.unpack_from(fmt, raw, 72)
+            self.writes.append((num, self.values[num]))
+            return
+        self.assertEqual(op, 0xC4C85512)
+        name = b"PCM Playback " + (b"Switch" if num == 3 else b"Volume")
+        raw[16:16+len(name)] = name
+        struct.pack_into(fmt, raw, 72, *self.values[num])
+
+    def test_restore_attenuation_before_unmute_on_abort(self):
+        with self.assertRaisesRegex(ValueError, "cancel"):
+            with sweep_mixer(Path("card0"), muted=True, confirm_rx=lambda: True) as check:
+                check()
+                self.assertEqual(self.values, {3: (0,), 4: (118, 118)})
+                raise ValueError("cancel")
+        self.assertEqual(self.writes, [(3, (0,)), (4, (118, 118)), (4, (108, 108)), (3, (1,))])
+
+    def test_no_unmute_without_rx(self):
+        with self.assertRaisesRegex(ValueError, "RX unknown"):
+            with sweep_mixer(Path("card0"), muted=True, confirm_rx=lambda: False) as check:
+                check()
+        self.assertEqual(self.values, {3: (0,), 4: (108, 108)})

@@ -18,7 +18,8 @@ from station import (
     Audio,
     CHECK,
     SWEEP,
-    PROBE,
+    MUTED,
+    PROBES,
     sweep_mixer,
     approved_dial,
     Journal,
@@ -46,7 +47,7 @@ class Session:
         self.playing = self.audio_complete = self.active = self.stopping = False
         self.events = []
         self.expiry = time.monotonic() + profile["until_s"] - time.time()
-        self.probe = profile["purpose"] == PROBE
+        self.probe = profile["purpose"] in PROBES
         self.silent = self.probe or profile["purpose"] == "dummy-silent"
         self.limit = 0.30 if self.silent else 6.2
         self.config = expected(profile)
@@ -55,13 +56,13 @@ class Session:
         # A gain step may end at the first forward response. Read ALC first.
         extras = ["frequency", "power", "mode", "vox", "data", "normal_input",
                   "usb_gain", "dial_lock"]
-        if profile["purpose"] in (CHECK, SWEEP, PROBE):
+        if profile["purpose"] in (CHECK, SWEEP, *PROBES):
             extras.append("tuner")
         order = ("ptt", "forward", "swr", "alc")
         if profile["purpose"] == SWEEP:
             order = ("ptt", "alc", "forward", "swr")
         self.checks = itertools.cycle(field for config in extras for field in (*order, config))
-        if profile["purpose"] in (CHECK, SWEEP, PROBE):
+        if profile["purpose"] in (CHECK, SWEEP, *PROBES):
             self.config["tuner"] = "01" if profile["purpose"] == CHECK else "00"
         if self.probe:
             # Keep all meter and PTT checks in each five-query cycle.
@@ -87,6 +88,8 @@ class Session:
     def mixer_read(self, enabled, channels):
         self.event("mixer", left_db=channels[0]-128, right_db=channels[1]-128,
                    left_muted=not enabled, right_muted=not enabled)
+        if self.p["purpose"] == MUTED:
+            require(enabled == 0 and channels == (118, 118), "hardware mute not verified")
 
     def capture_progress(self):
         frames = getattr(self.audio, "progress", 0)
@@ -335,10 +338,11 @@ class Session:
             self.window(self.limit + 1) and time.monotonic() < self.permit_end,
             "expired or stopped before assertion",
         )
-        if self.p["purpose"] in (SWEEP, PROBE):
+        if self.p["purpose"] in (SWEEP, *PROBES):
             require(self.mixer_check is not None, "sweep mixer unavailable")
             self.mixer_check(self.mixer_read)
-            self.event("mixer_checked", mixer_db=-10, gain_permille=self.p["gain_permille"])
+            self.event("mixer_checked", mixer_db=-10, requested_mute=self.p["purpose"] == MUTED,
+                       gain_permille=self.p["gain_permille"])
         require(not self.cancel_pending(), "stop, disconnect or concurrent input before key")
         self.active = True  # includes an ambiguous write or lost acknowledgment
         self.phase = "keyed"
@@ -416,7 +420,7 @@ def serve(sock, session, console=None, operator=None):
 
 
 def readings(p, forward, reflected, swr):
-    require(p["purpose"] not in (CHECK, SWEEP, PROBE), "unscored check")
+    require(p["purpose"] not in (CHECK, SWEEP, *PROBES), "unscored check")
     require(0 <= reflected <= forward <= p["max_watts"], "wattmeter range")
     if p["purpose"] == "dummy-silent":
         require(forward == reflected == swr == 0, "unexpected silent RF")
@@ -439,7 +443,7 @@ def local_review(journal, radio, identity):
     record = json.loads(journal.latch.read_text())
     require(record["profile"]["device_sha256"] == identity, "wrong recovery device")
     session = record["session"]
-    require(record["profile"]["purpose"] not in (CHECK, SWEEP, PROBE), "use phone check-review")
+    require(record["profile"]["purpose"] not in (CHECK, SWEEP, *PROBES), "use phone check-review")
     print("Review interrupted or spent session", session, flush=True)
     # Recovery never asserts PTT. Require new readings even for a recorded success.
     confirm_recovery_rx(radio)
@@ -491,18 +495,19 @@ def prepare(journal, radio, identity):
 def run_armed(journal, radio, p, pcm, *, console=None, operator=None, codec=None):
     require(p["from_s"] <= time.time() < p["until_s"] - 8, "outside window")
     require((console is None) != (operator is None), "one operator required")
-    if p["purpose"] in (CHECK, SWEEP, PROBE):
+    if p["purpose"] in (CHECK, SWEEP, *PROBES):
         validate(p)
         require(operator is not None, "phone hold required")
     if operator is not None:
         operator.check()
-    if p["purpose"] == PROBE:
+    if p["purpose"] in PROBES:
         require(len(pcm) == 516096 and not any(pcm), "nonzero diagnostic PCM")
     audio = Audio(pcm)  # exclusive reservation even for the silent trial
     try:
-        if p["purpose"] in (SWEEP, PROBE):
+        if p["purpose"] in (SWEEP, *PROBES):
             require(codec is not None and not radio.asserted(), "sweep needs RX")
-            with sweep_mixer(codec) as check:
+            with sweep_mixer(codec, muted=p["purpose"] == MUTED,
+                             confirm_rx=lambda: not radio.asserted()) as check:
                 return run_reserved(journal, radio, p, audio, console, operator, check)
         return run_reserved(journal, radio, p, audio, console, operator, None)
     finally:
@@ -561,7 +566,7 @@ def main():
         if args.action == "recover":
             return local_review(journal, radio, identity)
         p, pcm = prepare(journal, radio, identity)
-        require(p["purpose"] not in (CHECK, SWEEP, PROBE), "phone hold required")
+        require(p["purpose"] not in (CHECK, SWEEP, *PROBES), "phone hold required")
         print(json.dumps(p, indent=2))
         print(
             "Verify VFO, dial 7098500 USB, split/RIT off, correct load, meters, "
