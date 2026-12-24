@@ -495,3 +495,20 @@ MCP executable, virtual PCM and a simulated radio with fixed zero meters.
 The journal captured 42 ALC polls and 41–42 forward and SWR polls at
 each step. The simulator confirmed release and the review gate before
 progression. No physical TX readings were used in this rehearsal.
+
+### 24 December UTC · Physical sweep preflight
+
+The operator confirmed a direct 50 W dummy load, antenna and AA-600
+disconnected, and attendance at the controls. At 00:00:30 UTC the
+IC-7200 acknowledged the [tuner OFF command](https://icomuk.co.uk/files/icom/PDF/productManual/IC-7200%20instruction%20manual.pdf#page=95).
+Three successive readbacks showed RX, tuner off, and 0000 on forward,
+SWR and ALC. The station was on 7.098500 MHz USB, filter 2, LOW, USB
+modulation level 239. VOX and both automatic tune options were off.
+Both playback controls read −20 dB before the attempt.
+
+The first 5% profile passed the device, waveform hash, journal and
+receive checks. The LAN operator page served the sweep interface over
+verified HTTPS. This checkpoint covers preparation only. The mixer moves
+to −10 dB only after a physical operator hold. The idle readings do
+not measure modulation. [Issue #205](https://github.com/8r4n/linkwise/issues/205)
+tracks the outstanding physical evidence.
