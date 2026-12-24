@@ -47,6 +47,11 @@ def nominal_forty():
     return p
 
 
+def reduced_quarter():
+    return dict(nominal_forty(), dial_hz=14113500, max_forward_code=95,
+                power_code=63, nominal_percent=25, gain_permille=600)
+
+
 class Transport(unittest.IsolatedAsyncioTestCase):
     async def test_no_prepress_heartbeat(self):
         from phone_run import wait_for_press
@@ -394,6 +399,40 @@ class Control(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "wrong power"):
             verify(self.r, p)
         self.assertEqual(self.r.writes, [])
+
+    def test_twenty_meter_quarter(self):
+        from phone_run import authorize, start_on_hold, summary
+        from station import CHECK, expected, requires_baseline_mixer, verify
+
+        p = reduced_quarter()
+        authorize(p, CHECK)
+        self.assertTrue(requires_baseline_mixer(p))
+        self.assertEqual(expected(p)["power"], "0063")
+        panel = summary(p)
+        for text in ("Nominal 25% RF · watts unmeasured", "Audio 60% · USB level 239",
+                     "14.113500 MHz USB · 14.115000 MHz center", "−20 dB mixer",
+                     "Raw trips above 95 forward / 80 SWR", "raw 120", "RX ≤ 500 ms"):
+            self.assertIn(text, panel)
+        self.assertNotIn("W limit", panel)
+        with self.assertRaises(FileNotFoundError):
+            start_on_hold(p, self.j.root)
+        with patch("phone_run.live_capture") as capture:
+            self.assertEqual(start_on_hold(p, self.j.root)["power_code"], 63)
+            capture.assert_called_once_with(p, self.j.root)
+        self.r.fields.update(expected(p), tuner="01")
+        verify(self.r, p)
+        self.r.fields["power"] = "0102"
+        with self.assertRaisesRegex(ValueError, "wrong power"):
+            verify(self.r, p)
+        self.assertFalse(self.r.writes)
+        for key, value in (("gain_permille", 599), ("gain_permille", 601), ("gain_permille", 800),
+                           ("gain_permille", 50), ("nominal_percent", 40), ("power_code", 64),
+                           ("power_code", 102), ("max_watts", 25), ("power_basis", "watts"),
+                           ("dial_hz", 14105000), ("dial_hz", 7096500), ("dial_hz", 7098500),
+                           ("max_forward_code", 96), ("max_swr_code", 81), ("usb_gain", 238),
+                           ("release_ms", 501), ("lead_ms", 99)):
+            with self.subTest(key=key, value=value), self.assertRaises(ValueError):
+                authorize(dict(p, **{key: value}), CHECK)
 
     def test_twenty_meter_reduced(self):
         from phone_run import authorize, summary, start_on_hold

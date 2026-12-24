@@ -334,12 +334,13 @@ uses `reception-check` with a mandatory phone hold, 80% audio, radio
 USB level 239 and a locked −20 dB mixer. The profile binds a single USB
 dial of 7.096500, 14.105000 or 14.113500 MHz. The signal center is 1,500 Hz
 above that dial. The [60% audio option](../../tools/attended-ptt/PHONE.md#reduced-drive-at-14115000-mhz)
-requires 14.113500 MHz USB. It retains the same mixer lock, receiver
+requires 14.113500 MHz USB and nominal 25% or 40% RF.
+It retains the same mixer lock, receiver
 check, meter stops and release deadline. A new approval and waveform
 are required for each attempt. Confirm local clearance and tuner match on the selected
 band. A different channel needs its own authorization. The supervisor
-verifies power code 102. This requires explicit approval by setting
-because the station cannot measure watts. Only this profile can specify
+verifies power code 63 for 25% or 102 for 40%. Neither can establish
+watts. Only these setting-only comparisons can specify
 the alternate forward ceiling of 95. It trips on the first observed
 code of 96 or higher. A profile set to 83 still trips at 84. The
 [offline comparison](../../tools/attended-ptt/README.md#replay-the-forward-stop-offline)

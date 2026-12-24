@@ -192,9 +192,9 @@ separate profiles for the [unscored reception check](PHONE.md#separate-unscored-
 The ALC diagnostics use a zero-only reference with playback disabled.
 None of these unscored operations can qualify a stage.
 The [40% RF and 80% audio comparison](PHONE.md#nominal-40-rf-with-80-audio)
-includes a [60% audio option at 14.115000 MHz](PHONE.md#reduced-drive-at-14115000-mhz).
-Both require an attended reception check authorized by control setting alone.
-Only that profile replaces `max_watts` with `power_basis` set to
+and the [25% or 40% RF checks with 60% audio at 14.115000 MHz](PHONE.md#reduced-drive-at-14115000-mhz)
+require an attended reception check authorized by control setting alone.
+Only these comparisons replace `max_watts` with `power_basis` set to
 `setting-only`. The qualification limits below remain in effect.
 
 [station.py](station.py) checks exactly these JSON fields. There are no
@@ -393,9 +393,9 @@ is null with one sample. Missing or unordered forward polls are rejected.
 ceiling, 83 and 95, including the lead-in. A null entry means the
 recorded polls never exceeded that ceiling. A trip truncates the record.
 The tool cannot predict the rest of playback, measure peak RF, authorize
-an attempt or modify settings. Only the
-[specified attended profile](PHONE.md#nominal-40-rf-with-80-audio)
-permits the 95 option among reception checks.
+an attempt or modify settings. Only the [80%](PHONE.md#nominal-40-rf-with-80-audio) and
+[60%](PHONE.md#reduced-drive-at-14115000-mhz) setting-only comparisons
+permit the 95 option among reception checks.
 
 ## Recheck archived UCSD audio
 

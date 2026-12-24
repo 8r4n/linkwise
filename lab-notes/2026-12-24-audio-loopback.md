@@ -1326,3 +1326,79 @@ exceeded the 200 ms opening score and 3 of 26 matched or exceeded the
 attempt cannot rank the bands or establish the propagation mode.
 K1 remains open. The controls, audio, release evidence and replay
 tools remain in the private station archive.
+
+## Nominal 25% RF and 60% audio at 14.115000 MHz • 24 December
+
+For [#211](https://github.com/8r4n/linkwise/issues/211) the new
+[attended comparison](../tools/attended-ptt/PHONE.md#reduced-drive-at-14115000-mhz)
+accepts power code 63 only with 60% audio on the 14.113500 MHz USB
+dial for 20 m. The phone displays unmeasured watts. The original 40 m
+quarter-scale check keeps its 5% audio and separate ceiling. The 20 m
+profile retains the live recording check, one phone hold, −20 dB
+mixer lock, USB level 239 and three RX replies within 500 ms.
+
+The virtual MCP player completed a full frame. Forward 96, SWR 81
+and ALC 120 each stopped a separate simulated session. The unchanged
+receiver reproduced exactly one matching payload from the archived
+40 m reference before the on-air attempt.
+
+### Attended match • 19:19 UTC
+
+The local 15 s screen passed. One CI-V tuner cycle at 14.115000 MHz
+started at the minimum RF setting with UCSD recording separately.
+Fourteen keyed meter polls returned forward codes 55–56 and SWR code
+zero. These codes do not establish watts or an exact SWR. The tuner
+reported engaged and the radio returned three RX replies at 19:19:20.
+UCSD saved 1,009 sequential blocks (43.051 s) without overload flags.
+The operator reported STATUS off and a steady green SWR light.
+
+We could not identify the tuning carrier in the UCSD recording.
+Using the first local TX poll and a median fit to receiver packet
+arrivals, we searched a 3 s interval starting 0.5 s before the
+estimated onset. We stepped a 1 s Hann window by 100 ms and compared
+the strongest bin within ±40 Hz of 1,500 Hz with the median power
+in the 500 Hz channel. Five of eleven nonoverlapping background
+intervals scored at least as high as the 10.39 dB peak. At the
+1,500 Hz bin alone, four of eleven equaled or exceeded the 6.37 dB
+peak. Neither result measures calibrated SNR or absolute timing.
+
+All 159 offline tests passed. The local station verified nominal
+25% RF, USB filter 2, engaged tuner and the −20 dB mixer before
+receiver preparation. The local 15 s channel check passed again.
+
+### One phone-held MCP frame • 19:22:39 UTC
+
+**The station completed playback. UCSD did not decode the payload.**
+MCP delivered all 258,048 samples in the 5.376 s frame with zero
+underruns. All 43 mixer observations confirmed −20 dB and playback
+enabled on both channels. The observed forward peak fell from 96
+in the earlier interrupted 40% RF and 60% audio run to 68 on this
+visit. The two visits also differed in tuning and time.
+
+| Raw meter | Peak of 41 polls | Stop at or above |
+| --- | ---: | ---: |
+| Forward | 68 | 96 |
+| SWR | 29 | 81 |
+| ALC | 31 | 120 |
+
+The third RX reply arrived within 134 ms of the release request.
+The operator confirmed RX, stopped audio, panel ALC inside the
+marked zone and CW identification. We restored and verified RX on
+7.098500 MHz USB filter 2 with nominal 40% selected. The 20 m match
+does not establish a 40 m match. The permit is spent. No automatic
+retry or change to a trip threshold occurred.
+
+UCSD supplied 2,117 consecutive 12 kHz blocks (90.325 s) without
+clipping. The recorded audio reproduced the live decoder input
+exactly. Live processing and replay each returned zero valid frames.
+The estimated opening was 46.315 s into the recording. Without a
+decoded frame there is no verified arrival time or measured guard
+interval relative to arrival.
+
+The full-waveform correlation was 0.0497, below all four independent
+background windows from the earlier unkeyed visit. In the same recording,
+13 of 30 background windows scored at least as high as the first 200 ms
+and 19 of 26 at least as high as the first 500 ms. We found no convincing
+evidence of reception. Neither the tune nor the frame establishes a skip
+zone or propagation mode. RF output and decay remain unmeasured. K1
+remains open. Private station files include both recordings and checks.

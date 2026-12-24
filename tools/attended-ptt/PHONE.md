@@ -158,8 +158,9 @@ path result. A failed bench record stays failed.
 Use the [profile schema](README.md#profile-and-acceptance) with purpose
 `reception-check` and rehearsal `none`. Include `dial_hz` as an integer.
 On 40 m use 7096500 or 7098500. The 20 m comparison uses 14105000 or 14113500
-only with nominal 40% RF. Both support 80% audio. The
-[60% option](#reduced-drive-at-14115000-mhz) is limited to 14113500.
+with nominal 40% RF and 80% audio. The
+[60% option](#reduced-drive-at-14115000-mhz) is limited to 14113500
+and allows nominal 25% or 40% RF.
 The phone displays the selected
 dial and center. The MCP client compares the dial from the approved
 profile with the reported station state before requesting a permit.
@@ -273,8 +274,8 @@ change in RF watts. Verify the mixer again after review.
 
 #### Nominal quarter-power option
 
-Only the unscored, operator-started check at 7.096500 MHz USB supports
-the optional nominal quarter-scale control. With explicit approval use
+For the unscored 40 m check at 7.096500 MHz USB, use the original
+quarter-scale configuration. With explicit approval use
 `nominal_percent` 25, `power_code` 63, `max_watts` 25 and `gain_permille` 50.
 The code follows the integer conversion of 0.25 times 255 in Hamlib.
 The station reads and verifies this setpoint. The phone displays
@@ -291,10 +292,23 @@ their prior restrictions.
 
 #### Reduced drive at 14.115000 MHz
 
-For one separately approved 20 m attempt, follow the nominal 40% procedure
-below with `dial_hz` 14113500 and `gain_permille` **600**. Use a fresh
-reference and approval. Select `operator-start` and confirm **Audio 60%**
-on the phone. The 14.113500 MHz USB dial plus the 1,500 Hz offset puts
+Use `purpose` set to `reception-check`, `start` set to `operator-start`,
+`dial_hz` 14113500 and `gain_permille` **600**. Require a fresh reference,
+approval, live recording and continuous phone hold for each attempt.
+Choose one explicitly authorized RF setting. Omit `max_watts` and use
+`power_basis` set to `setting-only` for either row.
+
+| `nominal_percent` | `power_code` | Expected CI-V | Phone display with Audio 60% |
+| --- | --- | --- | --- |
+| 25 | 63 | `0063` | Nominal 25% RF · watts unmeasured |
+| 40 | 102 | `0102` | Nominal 40% RF · watts unmeasured |
+
+Check the panel and displayed setting before holding. The supervisor
+verifies the selected control. It never changes the RF setting.
+Use `lead_ms` 100, `release_ms` 500 and `usb_gain` 239.
+Apply the same clearance, match, ALC watch and 30 s recording margins
+as the 80% comparison below.
+The 14.113500 MHz USB dial plus the 1,500 Hz offset puts
 the frame at 14.115000 MHz. Leave the radio USB level at 239 and both
 playback channels at −20 dB. With the comparison ceilings of 95 and 80,
 the first observed forward code ≥96, SWR ≥81 or ALC ≥120 stops the run.

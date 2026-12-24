@@ -127,21 +127,22 @@ def validate(p):
     if reception:
         del limits["load_watts"]
         limits["dial_hz"] = (min(CHECK_DIALS), max(CHECK_DIALS))
-    if reception and p.get("power_code") == 63:
-        # Explicit opt-in for a nominal percentage, never a watts conversion.
+    # Keep the legacy 40 m, code 63 check and its watt limit separate.
+    quarter = reception and p.get("power_code") == 63
+    reduced_quarter = quarter and p.get("dial_hz") == 14113500
+    if quarter and not reduced_quarter:
         limits["nominal_percent"] = (25, 25)
-    # Only this exact attended comparison is authorized by RF control
-    # setting. A made-up watt ceiling would misrepresent the measurement.
-    setting_only = reception and p.get("power_code") == 102
+    setting_only = reception and (p.get("power_code") == 102 or reduced_quarter)
     if setting_only:
         del limits["max_watts"]
         strings += ("power_basis",)
         # Reduced drive is a single 20 m operating point, never a gain range.
-        reduced = p.get("gain_permille") == 600
+        reduced = reduced_quarter or p.get("gain_permille") == 600
         if reduced:
             require(p.get("dial_hz") == 14113500, "wrong reduced-drive dial")
         gain = 600 if reduced else 800
-        limits.update(nominal_percent=(40, 40), gain_permille=(gain, gain),
+        percent = 25 if reduced_quarter else 40
+        limits.update(nominal_percent=(percent, percent), gain_permille=(gain, gain),
                       usb_gain=(239, 239),
                       lead_ms=(100, 100), release_ms=(500, 500))
     ready = (reception or sweep) and p.get("start") == ON_DEMAND
@@ -196,7 +197,7 @@ def validate(p):
                 )
             )
             and p["release_ms"] <= 500
-            # Only the approved 40% RF comparison settings may opt into 95.
+            # Only the approved setting-only comparisons may opt into 95.
             # Existing 83 profiles keep their original stop on 84.
             and (p["max_forward_code"] <= 83 or (setting_only and p["max_forward_code"] == 95))
             and p["max_swr_code"] <= 80

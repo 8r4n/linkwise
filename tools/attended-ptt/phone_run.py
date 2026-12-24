@@ -73,8 +73,8 @@ def summary(p):
             "Stop at forward above 1 or any ALC. Watts unverified."
         )
     if p["purpose"] == CHECK:
-        if p["power_code"] == 102:
-            setting = "Nominal 40% RF · watts unmeasured · −20 dB mixer"
+        if p.get("power_basis") == "setting-only":
+            setting = f"Nominal {p['nominal_percent']}% RF · watts unmeasured · −20 dB mixer"
         else:
             setting = "Minimum power" if p["power_code"] == 0 else "Nominal 25% · watts unverified"
             setting += f" · {p['max_watts']} W limit"
