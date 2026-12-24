@@ -1118,3 +1118,25 @@ applies constant gain of +25.52 dB for presentation. The frozen receiver
 returned the exact message once from each excerpt. Both are replays of
 one signal. The unchanged 88.533 s recording remains the evidence for
 the live test and both background intervals.
+
+## Spectrogram of the successful reception
+
+Draft 4.1 adds the 15 s UCSD spectrogram on page 12. The original
+180,000 samples matched the corresponding portion of the full WAV.
+The overview marks the 1,250–1,750 Hz audio channel and the decoded
+4.812–10.188 s interval. Both views share the median background
+spectral density in that channel as their reference.
+
+For the detail, we divided the frame into 126 intervals of 512 samples
+at 12 kHz, including the two lead intervals. We evaluated the 21 Level 1
+tones at the previously fitted +11.4 Hz offset. The strongest received
+tone matched the saved transmit reference in 96 intervals. Direct
+sinusoidal projection independently reproduced all 2,646 displayed
+power cells and the comparison strip. The comparison used the known
+waveform after reception. It does not measure bit error rate or SNR.
+
+The live result remains one exact nine-byte payload. The propagation
+mode and K1 timing remain open. The private report package includes
+the editable source and the offline plotting procedure. All 13 pages
+were rendered and inspected. The bookmark, link and 19 form field
+checks passed.
