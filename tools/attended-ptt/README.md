@@ -367,3 +367,61 @@ the replay cannot recover the remaining waveform or predict completion.
 This compares only ALC. It never adjusts station settings, grants a
 permit, evaluates RF safety or approves a higher step. See the
 [one-count investigation](../../lab-notes/2026-12-24-audio-loopback.md#assessment-of-raw-alc-0001).
+
+## Recheck archived UCSD audio
+
+[receiver_replay.py](receiver_replay.py) is a supplemental offline check
+for a completed 7.096500 MHz USB visit with a 7.098000 MHz center.
+It compares a known local Linkwise reference against independent UCSD
+audio and compares the best candidate with equally searched control
+windows. It never starts an SDR, plays audio, requests PTT, changes
+a station profile or qualifies a session.
+
+Use Python 3.8 or newer with NumPy and SciPy. The station check used
+NumPy 1.17.4 and SciPy 1.3.3. Work in a trusted, private directory.
+Keep the original recordings, profiles and IDs private. The directory
+supplied as `run` must contain these files.
+
+| Relative path | Contents |
+| --- | --- |
+| `profile.json` | Original 7096500 `dial_hz` and reference `sha256` |
+| `reference/reference.wav` | Unscaled 258,048-sample 48 kHz mono PCM16 source |
+| `window.json` | Integer `estimated_offset_ms` from capture start to expected playback |
+| `ucsd/request.json` | Recorded `center_hz` of 7098000 |
+| `ucsd/result.json` | Original `audio_sha256` |
+| `ucsd/target.wav` | Original 12 kHz mono PCM16 capture |
+
+Supply separate control directories containing the last three files
+directly. Verify the controls were recorded with the same receiver
+settings and no station transmission. Verify metadata, clock alignment,
+sample continuity and absence of clipping separately. The program checks
+hashes, center, dial, audio format, available interval and duplicate
+recordings. It cannot verify provenance, receiver settings or silence.
+
+```sh
+python3 -B tools/attended-ptt/receiver_replay.py \
+    "$run" "$control_one/ucsd" "$control_two/ucsd"
+python3 -B -m unittest discover -s tools/attended-ptt -p test_receiver_replay.py -v
+```
+
+The search translates the 1500 Hz center to complex baseband and
+resamples to 1 kHz. Each 9.376 s window covers a 5.376 s reference
+with 2 s of start uncertainty on each side. The score is the largest
+magnitude of the complex inner product divided by both vector norms
+over all full overlaps. Search spacing is 1 ms and 0.1 Hz over
+±20 Hz. Positive lag means later than expected and positive offset
+means a higher received audio frequency. Lag and frequency of a noise
+peak have no physical interpretation.
+
+Each control contributes whole, nonoverlapping windows. The JSON
+reports the candidate, control median, maximum and number of control
+maxima meeting or exceeding the candidate. These descriptive ranks
+are not a statistical detection threshold. A separate in-memory copy
+of the first control receives the exact reference at one tenth of the
+local baseband RMS, +137 ms and +3.2 Hz. Exit zero means this synthetic
+check recovered both offsets within one search step and exceeded all
+control peaks. It says nothing by itself about physical reception.
+Invalid inputs or a failed check produce a nonzero exit. The comparison
+assumes a constant frequency offset and coherent waveform. Fading,
+drift, multipath and sample-rate error can hide a real signal. Never
+substitute a correlation peak for a verified frame ID or RF release.

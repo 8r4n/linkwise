@@ -438,3 +438,73 @@ adding the common-interval comparison, all 128 tests passed. The
 comparison reproduced the table from the three private station
 journals. The station files matched the tested supervisor, client,
 station policy and phone implementation.
+
+## Independent RF evidence without a wattmeter
+
+**Scope of this investigation.** No keying, audio playback, tuner or
+UPS operation occurred. The Jetson USB inventory showed the IC-7200
+serial bridge, PCM2901 audio codec, radio hub and APC UPS. No second
+USB RF receiver or connected scope was evident. The host player, CI-V
+meter readings and AC load cannot independently establish transfer
+of a particular waveform to the dummy load.
+
+**Existing external evidence.** The [23 December tune](2026-12-23-bench-operator.md#attended-40-m-tuner-check)
+at 7.098000 MHz produced a solid SWR light with STATUS out. The
+[LDG Z-100A guide](https://irp.cdn-website.com/4d6cc687/files/uploaded/Z-100A_Manual_Rev_B_10.pdf#page=4)
+distinguishes a successful match from no RF or lost RF. This is
+independent qualitative evidence for the tuning carrier. The radio's
+own forward codes exceeded 1 in 36 of 37 TX polls on that occasion.
+Neither observation tests modulation through the USB input. The
+[RigExpert AA-600 manual](https://rigexpert.com/files/product_documentation/aa1000/aa-600-1000-1400-manual.pdf#page=26)
+warns of damage from transmitter power. Keep the AA-600 disconnected
+during transmission.
+
+**Archived UCSD check.** A [separate coherent search](../tools/attended-ptt/README.md#recheck-archived-ucsd-audio)
+used each full frame's original reference, two same-frequency control
+captures and the original 12 kHz UCSD audio. The historical on-air
+checks used 7.096500 MHz USB for a 7.098000 MHz RF center. The present
+bench profile uses a different dial. Each reference was searched in
+24 control windows with the same ±2 s and ±20 Hz search as the target.
+The runs share the control recordings. Scores use different processing
+from the earlier detector and cannot use its 0.60 threshold.
+
+| 23 December UTC | Candidate | Control median | Control maximum | Controls at least as high | Synthetic check |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 23:29 LOW | 0.05383 | 0.05206 | 0.05733 | 8 of 24 | 0.10214 |
+| 23:36 nominal 25% | 0.05509 | 0.05323 | 0.05784 | 7 of 24 | 0.10335 |
+
+The detector recovered both offline injections at +137 ms and +3.2 Hz.
+These use copies of control audio and a reference at 10% of the
+baseband RMS. Both physical candidates fall inside the control range.
+No signal can be attributed to Linkwise. A path fade or poor coherence
+could also hide a signal. This result establishes neither a transmitter
+failure nor a skip zone. The remote receiver cannot evaluate a shielded
+dummy-load test.
+
+**Proposed local evidence.** Identify the load and instrument before
+making any connection. A documented rectified detector output can
+drive a voltmeter following its manufacturer's instructions. An example
+of the principle is the [QRP Labs detector](https://qrp-labs.com/images/dummyload/dummyload.pdf#page=1).
+A sample jack may instead carry RF with specified termination and
+attenuation. No such jack has been verified on the station load.
+A meter can miss a short burst. Supply current also rises when the rig
+keys, so a change in current alone cannot establish RF.
+
+If a suitable oscilloscope is available, the [Tektronix loop technique](https://www.tek.com/en/documents/whitepaper/abcs-probes-primer)
+uses a passive probe's ground lead clipped to its own tip. Leave the
+insulated loop outside the load and connector with no electrical
+contact. Keep protective grounding intact. Under a separately approved
+test, compare receive, keyed zeros, a permitted modulated interval and
+release with fixed geometry and a common time reference. Look for a
+component near 7.100000 MHz for the current 7.098500 MHz USB bench
+dial. Check that the scope retains adequate sample rate at the actual
+record length. A repeatable local field is evidence of RF nearby.
+Leakage can originate upstream of the load. Shielding can hide an
+otherwise valid transmission. Prefer a documented load-side sample
+for evidence of delivered RF. Independent release and modulation
+observations remain open in [issue #205](https://github.com/8r4n/linkwise/issues/205).
+
+**Verification.** Both receiver searches reproduced identical reports
+on a second run. All 131 offline tests passed, including signed
+frequency offsets, search boundaries and rejection of duplicate,
+corrupt, truncated and silent inputs.
