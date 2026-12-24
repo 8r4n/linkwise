@@ -16,7 +16,8 @@ The source modules mark the intended boundaries:
 - `audio`: platform audio-device integration
 - `modem`: portable modem and link behavior
 - `platform`: operating-system integration
-- `radio`: typed control port, `rigctld` adapter, and simulated backend
+- `radio` provides the typed control port, simulator, virtual bench,
+  `rigctld` adapter and optional attended IC-7200 connection
 - `mcp`: MCP stdio server mapped to the radio-control port
 
 Keep protocol and signal-processing code independent of operating-system
@@ -73,8 +74,16 @@ enabled with configured station limits. Additional VFO, passband, split,
 antenna, memory-channel, level, and function writes also require explicit
 `LINKWISE_ENABLED_HAMLIB_CONTROLS` entries. The Hamlib catalog is discovered
 from the selected backend; unsupported controls are reported rather than
-emulated. Native modem reception is separate from the MCP server; no modem
-transmission or session control is exposed through MCP.
+emulated. Use `radio_get_rx_telemetry` to sample available receiver
+settings. Hamlib denies physical key-up.
+
+The [simulated bench](docs/mcp-usage.md#simulated-bench-ptt) models a
+single PTT permit without hardware. The optional Linux `attended-ptt`
+feature connects the [IC-7200 supervisor](../tools/attended-ptt/README.md)
+to one operator-approved session. It can key the transmitter and report
+cached TX, RX and audio observations. The supervisor owns the radio,
+waveform and release checks. The [station inventory and shadow tools](docs/mcp-usage.md#station-inventory-and-shadow-operation)
+use a separate workflow for radio-free session tests.
 
 Launch the MCP server through the containerized development profile from the
 repository root with `docker compose --profile dev run --build --rm -i linkwise`.

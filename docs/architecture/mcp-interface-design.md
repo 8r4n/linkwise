@@ -2,9 +2,12 @@
 
 **Document ID:** LINKWISE-ICD-MCP-001  
 **Version:** 0.1, proposed  
-**Status:** Interface proposal; partial Rust server implemented. See the
-implementation progress section of the architecture whitepaper for the
-implemented subset and validation limits.
+**Status:** Proposed interface. For the running stdio server, see the
+[backend comparison](../../rust/docs/mcp-usage.md#choose-a-radio-backend),
+[telemetry contract](../../rust/docs/mcp-usage.md#reading-radio-and-audio-snapshots)
+and [attended PTT sequence](../../rust/docs/mcp-usage.md#ptt-and-recovery).
+Use `tools/list` for the schemas in the installed binary. Backend and
+station policy determine which requests can succeed.
 
 ## 1. Design goals
 
@@ -61,6 +64,10 @@ Resource content is informational. A tool must revalidate state at execution
 time and may not rely on a previously read resource snapshot.
 
 ## 4. Tools
+
+The following sections describe the target design. The current
+implementation separates station shadow operations, simulated bench
+PTT and the Linux attended IC-7200 supervisor.
 
 ### 4.1 Read-only tools
 
@@ -179,6 +186,14 @@ keying through the PTT arbiter; the AI does not manually sequence modem
 keying.
 
 ### 4.5 PTT control tools
+
+> **Current implementation.** `link_abort_session` acts on a shadow
+> attempt only. For an attended attempt, `radio_ptt_request` with
+> `key_down` requests release without a permit. The operator can also
+> release the phone hold or press STOP. If release is uncertain, use
+> the independent local power stop immediately.
+
+The rest of this section describes the proposed autonomous controller.
 
 PTT is a first-class actuator with separate state reporting, key-up, and
 release semantics. The AI host can actively control PTT through

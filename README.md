@@ -26,8 +26,10 @@ assets.
 - The source build supports direct BW500 terminal chat and Open B2F mail
   forwarding. The [VarAC bench guide](https://8r4n.github.io/linkwise/varac/)
   records tested interoperability and its scope.
-- A local Model Context Protocol (MCP) server exposes simulated-radio state
-  and control discovery over stdio. The [capability and test summary](https://8r4n.github.io/linkwise/capabilities/)
+- The local [Model Context Protocol server](rust/docs/mcp-usage.md#choose-a-radio-backend)
+  supports simulation, Hamlib radio control and telemetry. An optional
+  Linux build supports one locally supervised IC-7200 attempt.
+  The [capability and test summary](https://8r4n.github.io/linkwise/capabilities/)
   describes the scenarios qualified so far.
 
 ## First run
@@ -58,6 +60,14 @@ Follow the [simulated-radio MCP quickstart](rust/docs/mcp-usage.md#simulated-rad
 to build a pinned source revision and try the local stdio server. Discover the
 tools with `tools/list` and confirm that `radio_get_state` returns the simulated
 radio state. The quickstart runs entirely in software.
+
+To test one-use PTT permits without hardware, use the
+[simulated bench](rust/docs/mcp-usage.md#simulated-bench-ptt).
+For a connected receiver, start with
+[read-only Hamlib discovery](rust/docs/mcp-usage.md#receive-only-readback).
+The [attended IC-7200 workflow](rust/docs/mcp-usage.md#attended-ic-7200)
+requires a separate build and local operator. Even a silent check
+can key the transmitter.
 
 Explore the [offline Cesium RF globe](globe/README.md) to replay simulated network traffic, inspect HF circuits, and view archived ionospheric conditions.
 
@@ -226,6 +236,11 @@ them. A listed or recently reporting gateway is not proof of RF reachability;
 see the [Winlink tracking design](docs/architecture/winlink-link-tracking-design.md)
 for data definitions, integration constraints, and MCP tools.
 
+### Planned autonomous operation
+
+The following design describes a future service. The current physical
+MCP route requires local arming and review for each attempt.
+
 The intended control architecture is an autonomous MCP-compatible
 orchestration layer over Hamlib/`rigctld`, VARA, and Winlink. The AI uses the
 complete locally enabled CAT control surface and explicit PTT tools to
@@ -260,9 +275,14 @@ Linkwise is in the research and foundation stage.
 
 The production build targets the [Rocky Linux 9 ARM64 server RPM](docs/install/rocky-server.md).
 
-- The Rust crate contains an initial stdio MCP radio-control server, a typed
-  radio-control port, a `rigctld` adapter, and a non-transmitting simulator
-  with in-memory frequency, mode, and power controls.
+- The stdio MCP server defaults to simulation. The `rigctld` adapter
+  supports policy-checked CAT writes and [RX telemetry](rust/docs/mcp-usage.md#reading-radio-and-audio-snapshots).
+  It denies physical key-up.
+- The opt-in Linux `attended-ptt` feature connects to the IC-7200
+  supervisor for a bounded attempt with raw meter, mixer, audio and
+  release evidence. [Phone-held diagnostics](tools/attended-ptt/PHONE.md#dummy-load-audio-sweep)
+  include a gain sweep and silent ALC comparisons. Independent RF
+  release and calibrated output remain unverified.
 - The optional [station profile](rust/docs/mcp-usage.md#station-inventory-and-shadow-operation)
   imports and ranks RMS channels, journals bounded shadow attempts, and exposes
   the results over MCP. It can run a managed BW500 attachment exchange

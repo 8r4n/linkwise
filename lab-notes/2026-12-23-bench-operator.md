@@ -772,3 +772,30 @@ forward sample establishes analog isolation or RF absence. SWR
 cannot be interpreted at this forward reading. The sweep limits
 remain unchanged. [Issue #205](https://github.com/8r4n/linkwise/issues/205)
 tracks independent RF observation and repeatability.
+
+### 24 December UTC · MCP documentation verification
+
+**Scope.** The [MCP guide](../rust/docs/mcp-usage.md#choose-a-radio-backend)
+now distinguishes the four radio backends and the separate station
+profile. The [phone guide](../tools/attended-ptt/PHONE.md#choose-a-phone-action)
+maps each attempt to its recovery action. The [developer guide](../rust/docs/developer-guide.md#telemetry-contract)
+records how observations reach the client. The manual originally
+failed its environment check because it omitted `LINKWISE_ATTENDED_SOCKET`.
+The manual and command help now describe the attended build and its
+exclusive connection.
+
+**Verified offline.** Both the default and Linux `attended-ptt` builds
+returned all 26 tool names. The documented simulator client produced
+the expected state on each build and received `unsupported` for the
+three hardware snapshots. Selecting `attended` failed on the default
+build. The feature build refused a missing supervisor socket and also
+refused a defined `LINKWISE_RADIO_WRITES=false`. A synthetic replay
+through `telemetry.snapshot` reproduced the illustrative ALC field.
+All 11 manual checks, 23 Rust radio tests, three stdio bench tests and
+88 attended tests passed.
+
+**Limits.** This documentation check opened no station devices and
+sent no RF. The earlier silent comparison remains the physical
+evidence. CI-V receive replies do not establish RF cessation.
+[Issue #205](https://github.com/8r4n/linkwise/issues/205) remains
+the record for independent observation and repeatability.

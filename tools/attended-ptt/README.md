@@ -6,8 +6,11 @@ service ships here. The default build excludes the attended transport.
 The simulator and Hamlib paths still deny physical assertion. The UPS
 can restore power without operator input and is outside this release path.
 
-See [phone arming](PHONE.md) for the optional local interface and its
-Python dependency. The [unscored antenna check](PHONE.md#separate-unscored-antenna-check) is phone-only. The console remains available for commissioning.
+Start with the [MCP operation guide](../../rust/docs/mcp-usage.md#choose-an-attended-operation)
+to select a profile and [interpret meter results](../../rust/docs/mcp-usage.md#interpret-a-silent-result).
+The [phone interface](PHONE.md) supports bench commissioning and is
+required for the unscored antenna check, gain sweep and silent ALC
+diagnostics. The console supports commissioning and the field stage.
 
 ## What the operator controls
 
@@ -173,9 +176,11 @@ Only the station authority supplies reviewed measurements and approvals.
 
 ## Profile and acceptance
 
-The three stages below are the qualification procedure. The separate
-[unscored reception check](PHONE.md#separate-unscored-antenna-check)
-has a smaller profile and can never count as a completed stage.
+These fields apply to the three qualification stages below. Use the
+separate profiles for the [unscored reception check](PHONE.md#separate-unscored-antenna-check),
+[gain sweep](PHONE.md#dummy-load-audio-sweep) or [silent ALC diagnostics](PHONE.md#silent-dummy-load-alc-diagnostic).
+The ALC diagnostics use a zero-only reference with playback disabled.
+None of these unscored operations can qualify a stage.
 
 [station.py](station.py) checks exactly these JSON fields. There are no
 operational defaults. Numeric fields are integers. Strings are nonempty
@@ -221,7 +226,10 @@ checks the reference and holds the audio device exclusively.
 
 ## Operation and recovery
 
-These are attended actions, outside the build and offline tests.
+These terminal instructions apply to console operation. The
+[phone workflow](PHONE.md#choose-a-phone-action) starts its own
+MCP client. Never connect a second client to the supervisor.
+
 `supervisor.py serve` on a local terminal checks the profile and radio,
 displays the selected profile and requires a typed arm phrase with
 the exact purpose and frame ID. The window must already be open with

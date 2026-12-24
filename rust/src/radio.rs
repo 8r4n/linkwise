@@ -3,7 +3,9 @@
 //! [`RadioControlPort`] separates MCP request handling from a radio backend.
 //! [`RigctldRadio`] translates the typed contract to Hamlib's line-oriented
 //! `rigctld` protocol; [`SimulatedRadio`] provides limited process-local state
-//! for development. See `rust/docs/developer-guide.md` for the implementation
+//! for development, including a dedicated simulated PTT bench. On Linux,
+//! `attended-ptt` adds an exclusive supervisor connection for one locally
+//! approved attempt. See `rust/docs/developer-guide.md` for the implementation
 //! flow, invariants, and extension checklist.
 
 use std::{collections::BTreeMap, env, sync::Arc, time::Duration};

@@ -7,13 +7,37 @@ or qualified field control. There is no automatic restart or next burst.
 The phone and the Jetson share failure modes. If RF or PTT persists or
 release is uncertain, remove radio power locally.
 
+## Choose a phone action
+
+Run `practice` first to test the browser without keying. Pairing alone
+does not arm the radio. For a live check the operator verifies the
+displayed profile and holds the button continuously. The station
+starts the MCP client. Keep the phone visible through the release
+prompt. Releasing early requests a stop.
+
+| Task | Launch action | Recover an interrupted review |
+| --- | --- | --- |
+| [Bench commissioning](#one-physical-attempt) | `dummy-silent`, then `dummy-frame` | `review` |
+| [Gain sweep](#dummy-load-audio-sweep) | `dummy-sweep` | `sweep-review` |
+| [Silent ALC comparison](#silent-dummy-load-alc-diagnostic) | `dummy-alc`, then `dummy-alc-muted` | `sweep-review` |
+| [Unscored antenna check](#separate-unscored-antenna-check) | `reception-check` or `operator-start` | `check-review` |
+
+Each live action needs its own authorization and hold. If the review
+is lost, use the corresponding recovery action with fresh pairing.
+Recovery requests receive and reviews the existing incident. It cannot
+start a new burst. Keep the lockout if release is uncertain. See
+[PTT and recovery](../../rust/docs/mcp-usage.md#ptt-and-recovery) for
+the distinction between a receive reply and observed RF release.
+
 ## Requirements
 
 - Follow the [station installation and commissioning procedure](README.md).
-  For bench work keep the antenna disconnected, amplifier bypassed, rated dummy load
-  selected, independent wattmeter and safely coupled analyzer in place.
-  Check the active VFO, split, RIT, dial, source, audio mixer and duty cycle.
-  Record the quiet reading, units, instrument settings and approved limits.
+  For all bench work keep the antenna disconnected, amplifier bypassed
+  and rated dummy load selected. Check the active VFO, split, RIT,
+  dial, source, audio mixer and duty cycle. For commissioning use an
+  independent wattmeter and safely coupled analyzer. Record the quiet
+  reading, units, instrument settings and approved limits. Unscored
+  diagnostics report raw codes and cannot supply these measurements.
 - Use a trusted private IPv4 LAN with the phone and Jetson on the same /24.
   Only expose the chosen TCP port to the intended local network. Avoid
   port forwarding, captive portals and public Wi-Fi. The Jetson needs an
@@ -73,7 +97,8 @@ expires after eight minutes. Four wrong codes close the listener.
 
 ## One physical attempt
 
-Use a fresh, reviewed root-owned profile and matching WAV for every stage.
+This section covers `dummy-silent` and `dummy-frame` commissioning.
+Use a fresh, reviewed root-owned profile and matching WAV for each stage.
 The existing authorization interval is 10 to 60 seconds. Allow time for
 pairing, scaled decode, radio checks and the burst within that interval.
 The supervisor rechecks time before arming, after journal writes and
