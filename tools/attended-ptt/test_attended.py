@@ -443,6 +443,11 @@ class McpTests(unittest.TestCase):
                 power_code=63,
                 gain_permille=50,
             )
+        elif self._testMethodName == "test_silent_alc_mcp":
+            from test_silent_alc import probe
+            from phone_run import start_on_hold
+
+            self.p = start_on_hold(probe(), root)
         elif self._testMethodName == "test_sweep_mcp":
             from test_sweep import sweep
             from phone_run import start_on_hold
@@ -477,6 +482,20 @@ class McpTests(unittest.TestCase):
         return self.c.start(
             self.p["frame_id"], self.p["purpose"], self.p["sha256"], self.p.get("dial_hz")
         )
+
+    def test_silent_alc_mcp(self):
+        self.s.mixer_check = lambda observe: observe(1, (118, 118))
+        self.s.attach_audio(Player())
+        state = self.start()
+        self.radio.fields["alc"] = "0009"
+        status = self.c.monitor(state)
+        self.assertEqual(status["phase"], "closed")
+        self.assertTrue(status["ptt_released"])
+        self.assertFalse(self.s.audio.playing)
+        self.assertFalse(status["audio_complete"])
+        self.assertGreaterEqual(status["meters"]["alc"]["samples"], 2)
+        self.assertEqual(self.radio.writes, [True, False])
+        self.assertFalse(any(e["event"] == "play" for e in self.s.events))
 
     def test_sweep_mcp(self):
         self.s.mixer_check = lambda observe: observe(1, (118, 118))

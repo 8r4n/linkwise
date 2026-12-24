@@ -636,3 +636,42 @@ operator paired with the release-only page and confirmed panel RX and
 stopped audio. The journal closed the review without qualifying the
 step. The one-use permit was spent, the listener closed and station
 Wi-Fi power saving was restored.
+
+### 24 December UTC · Repeat and silent ALC investigation
+
+The [IC-7200 command table](https://icomuk.co.uk/files/icom/PDF/productManual/IC-7200%20instruction%20manual.pdf#page=94)
+identifies CI-V 15 13 as the ALC readout. The
+[Hamlib 4.7.2 model](https://github.com/Hamlib/Hamlib/blob/4.7.2/rigs/icom/ic7200.c)
+maps codes 0–120 to 0–1. Raw 0009 maps to 0.075 on that meter scale.
+It cannot establish power, gain reduction in dB or a safe audio setting.
+
+**Receive controls.** ALC, forward and SWR each returned 0000 on
+72 consecutive polls per meter with PTT released. These covered
+24 sets before reserving the codec, 24 with the player reserved and
+idle, and 24 after closing it. Both mixer channels stayed at −20 dB.
+This baseline does not reproduce the keyed state or the −10 dB sweep
+setting.
+
+**Two physical 5% attempts.** The operator used LOW on the direct
+dummy load. Both channels read −10 dB while armed. The [journal audit](../tools/attended-ptt/lead_in_audit.py)
+measures the first ALC reply from confirmed TX and the RX checks
+from the release request.
+
+| UTC | First ALC code | Reply (ms) | Release request after TX (ms) | Three RX replies (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| 00:53:05 | 0009 | 49.088 | 49.288 | 133.274 |
+| 00:59:30 | 0009 | 48.604 | 48.761 | 133.006 |
+
+Both stops preceded the 120 ms playback delay. No audio command was
+sent and no keyed forward or SWR samples were available. The operator
+confirmed RX and stopped audio on both reviews. The codec closed,
+the mixer returned to −20 dB and the idle readings returned to zero.
+The 10%, 20% and 40% steps remained blocked. The repeat rules out
+drive from the requested frame as the cause of this early reading.
+
+**Diagnostic scope.** A separate authorization covered one phone-held,
+silent check with a 300 ms software limit, a zero-only reference and
+playback disabled. The diagnostic ends on raw ALC above 9, forward
+above 1, SWR above 80 or a fault. It cannot advance the gain sweep.
+The ordinary sweep retains its stop on any ALC. All 82 attended tests
+passed including the MCP simulation, trip checks and replay tests.

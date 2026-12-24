@@ -321,3 +321,43 @@ requires a clean, reviewed, fully played preceding frame with all three
 meters, unchanged limits and a new authorization record. Keep raw journal
 events private. Compare samples after the play event to the keyed lead-in.
 A functional digital path and inactive ALC cannot alone prove RF output.
+
+## Silent dummy-load ALC diagnostic
+
+This separate unscored operation keys the transmitter. It requires
+fresh authorization, a phone hold and the same direct dummy load,
+bypassed amplifier and tuner, isolated antenna and AA-600, LOW power,
+USB code 239, locked 7.098500 MHz USB filter 2, local stop and panel
+checks as the sweep. Keep the manual stop within reach. The normal
+sweep still stops on any nonzero ALC code.
+
+Use only after a reviewed 5% sweep stopped on raw ALC 9 before the
+playback request. The private operator-start profile has purpose
+`dummy-alc`, a fresh approval and frame ID, and the preceding sweep
+session ID in `rehearsal`. Copy its equipment, power, timing and SWR
+limits. Set `gain_permille` to 0 and `max_forward_code` to 1.
+Supply a new reference WAV with exactly 258,048 zero-valued mono PCM16
+samples at 48 kHz and its matching SHA-256 digest. The supervisor
+reserves the USB codec and applies the same temporary −10 dB mixer
+setting. It never sends the playback command. The earlier lead delay
+remains in the profile for setup comparison only.
+
+Install the reviewed files together as above and launch one session.
+
+```sh
+python3 -B -E -s "$T/phone.py" dummy-alc --bind "$BIND" --cert "$CERT" --key "$KEY"
+```
+
+Verify the certificate and the **Silent ALC check** screen. Hold to
+authorize once. Release to abort. The supervisor allows up to 300 ms
+from the assertion request and reserves the last 100 ms for a pending
+CI-V transaction. The poll order is PTT, ALC, forward, SWR, ALC.
+ALC above 9, forward above 1, an SWR trip or any fault requests release.
+Three RX replies must complete within 500 ms of the release request.
+These software times do not guarantee physical RF timing.
+
+Verify panel RX and stopped audio before selecting **Close silent check**.
+Use the release-only `sweep-review` action after an interrupted review.
+The check cannot qualify or advance a sweep. Use the [offline audit](README.md#compare-saved-alc-and-forward-readings)
+to compare replies. A short series of polls cannot resolve changes
+between samples or establish calibrated RF output.

@@ -161,6 +161,7 @@ class Panel:
                     or data.get("ui") in ("antenna-v1", "operator-v3")
                 )
                 and (self.action != "operator-start" or data.get("ui") == "operator-v3")
+                and (self.action != "dummy-alc" or data.get("silentAlc") == 1)
                 and (self.action not in ("dummy-sweep", "sweep-review") or data.get("sweep") == 1)
                 and isinstance(data.get("code"), str)
                 and hmac.compare_digest(self.code.encode(), data["code"].encode())
@@ -263,7 +264,7 @@ async def run(args):
         if not args.pairing_file:
             print("Pair once", panel.code, flush=True)
         try:
-            if args.action in ("operator-start", "dummy-sweep"):
+            if args.action in ("operator-start", "dummy-sweep", "dummy-alc"):
                 await panel.done.wait()
             else:
                 await asyncio.wait_for(panel.done.wait(), 480 if args.action == "practice" else 240)
@@ -283,6 +284,7 @@ def main():
             "dummy-silent",
             "dummy-frame",
             "dummy-sweep",
+            "dummy-alc",
             "sweep-review",
             "review",
             "reception-check",

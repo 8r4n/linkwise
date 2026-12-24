@@ -260,3 +260,28 @@ false. Operator observations cannot establish a timed RF trace. Keep
 [#49](https://github.com/8r4n/linkwise/issues/49), [#59](https://github.com/8r4n/linkwise/issues/59)
 and the separate [receiver timing issue](https://github.com/8r4n/linkwise/issues/180)
 open for those measurements.
+
+## Compare saved ALC and forward readings
+
+Use [lead_in_audit.py](lead_in_audit.py) on private supervisor
+`result-*` JSON files. Python 3.8 or newer with the standard library
+is sufficient. Run from the repository root on an account with access
+to the saved records. This offline command opens no radio or socket.
+
+```sh
+python3 -B tools/attended-ptt/lead_in_audit.py /path/to/first/result-* /path/to/repeat/result-*
+```
+
+Each line contains one JSON object in input order. Times in milliseconds
+start at the first confirmed TX reply except `release_to_rx_check_ms`,
+which starts at the release request. Inspect `samples` for the original
+four-digit meter codes. A zero in `counts` means no observation of that
+meter. An absent playback request, first ALSA acceptance or completed RX
+check gives a null time. Older journals can lack ALSA observations.
+
+A reply before the host playback request has phase `lead_in`. Later
+replies stay in `play_requested` until the first recorded ALSA acceptance.
+Neither boundary establishes actual modulation or the instant the radio
+sampled its meter. No reading establishes calibrated watts or RF release.
+Use one attempt per input. Files without TX and release boundaries,
+malformed BCD and inconsistent timing stop the command with an error.

@@ -29,6 +29,7 @@ WAV = Path("/etc/linkwise/attended.wav")
 DIAL = 7098500
 CHECK = "reception-check"
 SWEEP = "dummy-sweep"
+PROBE = "dummy-alc"
 STEPS = (50, 100, 200, 400)
 ON_DEMAND = "operator-start"
 CHECK_DIALS = (7096500, DIAL)
@@ -86,7 +87,8 @@ def validate(p):
     )
     require(isinstance(p, dict) and "purpose" in p, "profile fields")
     reception = p["purpose"] == CHECK
-    sweep = p["purpose"] == SWEEP
+    probe = p["purpose"] == PROBE
+    sweep = p["purpose"] in (SWEEP, PROBE)
     if reception or sweep:
         strings = tuple(
             k for k in strings if k not in ("calibration", "analyzer_floor", "power_calibration")
@@ -99,6 +101,8 @@ def validate(p):
         limits["max_forward_code"] = (1, 83)
         limits["max_swr_code"] = (1, 80)
         limits["release_ms"] = (100, 500)
+    if probe:
+        limits.update(gain_permille=(0, 0), max_forward_code=(1, 1), release_ms=(500, 500))
     if reception:
         del limits["load_watts"]
         limits["dial_hz"] = (min(CHECK_DIALS), max(CHECK_DIALS))
@@ -115,8 +119,8 @@ def validate(p):
     for k, (low, high) in limits.items():
         require(type(p[k]) is int and low <= p[k] <= high, k)
     approved_dial(p["purpose"], p.get("dial_hz"))
-    require(p["purpose"] in ("dummy-silent", "dummy-frame", "field-frame", CHECK, SWEEP), "purpose")
-    if sweep:
+    require(p["purpose"] in ("dummy-silent", "dummy-frame", "field-frame", CHECK, SWEEP, PROBE), "purpose")
+    if sweep and not probe:
         require(p["gain_permille"] in STEPS, "unknown sweep step")
     require(
         (sweep and (
@@ -165,6 +169,10 @@ def waveform(p, data, modem):
     with wave.open(io.BytesIO(data)) as w:
         require(w.getparams()[:4] == (1, 2, 48000, 258048), "expected 5.376 s mono PCM16")
         samples = array.array("h", w.readframes(258048))
+    if p.get("purpose") == PROBE:
+        require(p["gain_permille"] == 0 and len(samples) == 258048 and not any(samples),
+                "silent reference required")
+        return samples.tobytes()
     require(len(samples) == 258048 and 0 < max(map(abs, samples)) < 32767, "waveform level")
     # Verify exactly the audio to be played, after scaling.
     pcm = array.array("h", (round(x * p["gain_permille"] / 1000) for x in samples)).tobytes()
@@ -237,6 +245,30 @@ class Journal:
 
     def check_prior(self, profile):
         """Only a successful and reviewed preceding stage can qualify the next."""
+        if profile["purpose"] == PROBE:
+            validate(profile)
+            prior = profile["rehearsal"]
+            review = json.loads((self.root / ("review-" + prior)).read_text())
+            old = review["profile"]
+            validate(old)
+            result = json.loads((self.root / ("result-" + prior)).read_text())
+            state = result["status"]
+            require(
+                review["session"] == prior == state["session_id"]
+                and old["purpose"] == state["purpose"] == SWEEP and old["gain_permille"] == 50
+                and old["frame_id"] == state["frame_id"] and old["sha256"] == state["sha256"]
+                and review["operator_panel_rx"] is True and review["operator_audio_stopped"] is True
+                and review["accepted"] is False and state["ptt_released"] is True
+                and state["fault"] == "sweep endpoint alc" and state["meters"]["alc"]["peak"] == 9
+                and not any(e["event"] in ("play", "alsa_first") for e in result["events"])
+                and all(old[k] == profile[k] for k in (
+                    "device_sha256", "power_code", "usb_gain", "load_watts", "max_watts",
+                    "max_swr_code", "release_ms", "lead_ms", "swr_hundredths"
+                ))
+                and not (self.root / ("advanced-" + prior)).exists(),
+                "need unused reviewed 5% lead-in ALC stop",
+            )
+            return
         if profile["purpose"] == SWEEP:
             validate(profile)
             prior = profile["rehearsal"]
@@ -304,7 +336,7 @@ class Journal:
     def consume(self, session, p):
         self.save(self.latch, dict(session=session, profile=p))
         self.save("spent-" + p["frame_id"], dict(session=session))
-        if p["purpose"] == SWEEP and p["rehearsal"] != "none":
+        if p["purpose"] in (SWEEP, PROBE) and p["rehearsal"] != "none":
             self.save("advanced-" + p["rehearsal"], dict(session=session))
         self.save(
             "approval-" + hashlib.sha256(p["approval"].encode()).hexdigest(),
@@ -462,7 +494,7 @@ def verify(radio, p, check=None, observe=None):
     tuner = radio.read("tuner")
     if observe:
         observe("tuner", tuner)
-    if p["purpose"] == SWEEP:
+    if p["purpose"] in (SWEEP, PROBE):
         require(tuner == "00", "bypass tuner on dummy load")
         require(all(radio.read(k) == "0000" for k in ("forward", "swr", "alc")), "idle meter")
     elif p["purpose"] == CHECK:
