@@ -42,7 +42,7 @@ search advances. The library opts in through
 `Receiver::with_pilot_acquisition()`.
 
 For Level 1 the fast path still starts at 0.65. A weaker peak can
-trigger one additional decode when its mean in-band pilot fraction
+trigger a finer search when its mean in-band pilot fraction
 reaches 0.14 and at least 12 of the 24 pilot fractions reach 0.10.
 The scanner waits one symbol (42.7 ms) after the last improvement or
 flushes the pending peak at end of input. It searches ±8 Hz in 2 Hz
@@ -51,6 +51,22 @@ samples in steps of 16 and refines frequency within ±1.5 Hz in 0.25 Hz
 steps. A mean pilot fraction of at least 0.03 across the **full audio
 passband** is required before error correction and CRC validation.
 These two power normalizations differ. Neither is a calibrated SNR.
+
+If ordinary decoding of a weak Level 1 candidate fails, the receiver
+makes at most one [phase-tracked retry](../src/modem/bw500/scan/weak/tracking.rs).
+It searches ±3 Hz around the energy estimate in 0.02 Hz steps for the
+largest coherent sum of the 24 complex pilot measurements. The sum must
+reach half the sum of the individual magnitudes. After removing the
+carrier rotation, a Gaussian average of nearby pilots (six-symbol
+standard deviation) estimates the local phase and amplitude. The
+receiver adds the projection onto this estimate to half the normalized
+tone power. If pilots fade or disagree, the projection contributes less.
+The same soft decoder and CRC check apply. No extra audio is buffered.
+This assumes a common phase at tone boundaries and sufficiently slow
+channel changes between pilots. Rapid phase changes can defeat tracking.
+
+The [offline comparison](../../tools/test-bw500-weak.md) measures exact
+frames, unexpected outputs and CPU cost against the earlier receiver.
 
 To replay continuous audio with the same search, pipe mono 48 kHz
 signed little-endian 16-bit PCM to `linkwise receive-pcm`. For example,

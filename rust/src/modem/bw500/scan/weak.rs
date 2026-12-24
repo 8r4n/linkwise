@@ -2,6 +2,8 @@
 use super::{HOP, Mode, ROTATED_OFFSETS_HZ, Scan, decode_aligned, reference_score};
 use crate::modem::receiver::ReceivedFrame;
 
+mod tracking;
+
 // Fraction of power in the expected bin within the 25-bin FFT window.
 // Also require distributed support so a few loud tones cannot start a search.
 pub(super) const MIN_SCORE: f32 = 0.14;
@@ -73,7 +75,9 @@ impl Scan {
         if reference_score(mode, &tones, samples) < 0.03 {
             return;
         }
-        if let Some(frame) = decode_aligned(mode, &tones, samples) {
+        let frame = decode_aligned(mode, &tones, samples)
+            .or_else(|| tracking::recover(mode, &tones, samples, hz));
+        if let Some(frame) = frame {
             self.last_end = start + length as u64;
             emit(ReceivedFrame {
                 level: mode.level.number(),

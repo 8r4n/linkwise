@@ -880,3 +880,73 @@ execution. With optimization disabled for the Linkwise test crate,
 five scanner tests and eleven receiver and BW500 tests passed. Cases
 include adjacent weak frames with detuning in both directions, a
 partial final hop, varied input chunks and pilots with erased DATA.
+
+## Pilot phase tracking · Offline replay of both 80% recordings
+
+**Verified.** The [phase-tracked retry](../rust/src/modem/bw500/scan/weak/tracking.rs)
+recovered one exact Level 1 payload from the 17:45 recording. The 17:30
+recording still returned its own payload once. The earlier live verdict
+stands. The new result used saved audio after receiver development.
+
+The scanner placed the 17:45 DATA field at 947,392–1,201,344 samples
+(half-open, 48 kHz). The initial +7.00 Hz energy estimate became
++8.46 Hz by maximizing pilot coherence (0.606). A local complex gain
+estimate then weighted the phase contribution. The single retry reused
+the soft decoder and CRC. It recovered the complete nine-byte ID and
+control 153 without an expected payload or transmit epoch. The verifier
+read the expected digest after decoding.
+
+For 480-sample inputs the receiver emitted the repeat 2,016 input
+samples (42 ms) past the DATA end, before EOF. In one Jetson replay
+the reporting callback arrived 160 ms into that processing block.
+This wall time is separate from the 42 ms of input lookahead. Run
+the detector off the capture thread. Across 658.35 s of audio in ten
+CLI processes the candidate consumed 19.33 CPU seconds. The baseline
+at `1e3bd26` used 19.11. These are single measurements under shared load.
+Four control visits (276.39 s) and the 5% through 40% recordings
+yielded no frames with either receiver.
+
+**Held-out comparison.** The 17:45 recording informed the algorithm.
+The [synthetic evaluation](../tools/test-bw500-weak.md) used different
+payloads and seeds 208000–208059 after the receiver parameters were
+fixed. Both builds recovered 8/12 fading cases, 12/12 drift cases,
+12/12 interference cases and 6/12 combined cases. Neither emitted
+unexpected frames or any frames on the 12 noise-plus-tone controls.
+The aggregate recovery rate was unchanged on this sample. Twenty-four
+focused Rust tests passed, including the case with stronger competing
+tones where energy decoding fails and the coherent retry recovers
+adjacent drifting frames, including the last one at EOF.
+
+[Issue 208](https://github.com/8r4n/linkwise/issues/208) covers the
+receiver study. The two personal recordings, decoded IDs and checks
+remain in the private evidence package.
+
+## 18:00 UTC · Prospective payload test
+
+**Failed the exact live decode criterion.** At 17:58:52 UTC we froze
+the receiver, committed to a fresh payload digest and recorded the
+criteria privately. The operator authorized one attended phone-held
+MCP check on the same matched 40 m setup. Success required exactly
+one matching CRC-valid frame before EOF, continuous audio and 30 s
+of background on each side. This procedure leaves K1 open.
+
+Julian accepted the first audio at 18:00:54.651 UTC and completed
+258,048 samples at LOW, 80% software gain and −20 dB hardware gain.
+Raw ALC, forward and SWR peaks were 25, 4 and 0. Three RX replies
+arrived within 133.5 ms of the release request. The operator confirmed
+both background intervals, ALC within the marked region and CW ID.
+The radio returned to 7.098500 MHz USB in receive. Watts were unmeasured.
+
+UCSD captured 2,091 consecutive blocks without clipping over 89.216 s.
+The recording reproduced the live PCM exactly. Neither the live stream
+nor the full replay returned a frame. Post-run reference correlation
+put the waveform at 45.695 s, leaving 38.145 s after it. Its score of
+0.10385 exceeded the 26 prior controls (maximum 0.06020). This supports
+detection. It cannot establish the transmitted bytes or propagation mode.
+
+Recomputing the rolling FFT on the 48 kHz input put the strongest
+peak at 0.09421 with nine supported pilots. That falls below both
+acquisition requirements, so the new phase tracker never ran on this
+signal. [Issue 209](https://github.com/8r4n/linkwise/issues/209) tracks
+offline evaluation of that acquisition problem. No second attempt
+was armed. The test provides no independent absolute RF timestamps.
