@@ -1051,3 +1051,52 @@ the tested source. An offline check of the installed module confirmed
 the phone summary at 95, rejection of a ceiling of 96 and rejection of
 the settings template without an approval, frame ID and waveform hash.
 The historical profile and recording were preserved.
+
+## 18:25 UTC · Exact live payload at UCSD
+
+**PASS for the predeclared 40 m payload test.** The frozen receiver
+returned exactly one CRC-valid Level 1 DATA frame with control 153
+before the live stream ended. All nine ID bytes matched the commitment
+made before the operator session. The decoder received continuous PCM
+without the expected ID, reference waveform or start hint. The test
+remains separate from K1. It establishes reception on this path for
+one attempt. Propagation mode, reliability, absolute RF timing and
+output watts remain unverified.
+
+**Station.** A new 15 s local screen passed. The operator held for
+one MCP frame at 7.096500 MHz USB, 7.098000 MHz center, nominal 40%
+RF, 80% software audio, radio USB level 239 and −20 dB mixer. The LDG
+was engaged. First audio acceptance was logged at 18:25:49.038 UTC.
+All 258,048 samples completed. Three RX replies were verified in
+134.611 ms after the release request. The operator confirmed RX,
+audio stop, ALC in the marked zone, both clear intervals and CW ID.
+Readback after ID confirmed 7.098500 MHz USB, filter 2, in receive
+with nominal 40% retained.
+
+| Meter | Raw peak | Release threshold |
+| --- | ---: | ---: |
+| Forward | 87 | ≥96 |
+| SWR | 4 | ≥81 |
+| ALC | 26 | ≥120 |
+
+The [forward replay](../tools/attended-ptt/README.md#replay-the-forward-stop-offline)
+found 11 of 40 playback polls above 83. Under the old rule the first
+84 would have requested release at 450.635 ms from TX confirmation.
+No forward poll exceeded 95. The widest gap between forward replies
+was 144.078 ms. [Issue 210](https://github.com/8r4n/linkwise/issues/210)
+remains open for independent measurement.
+
+**Recording.** UCSD supplied 2,075 consecutive blocks at 12 kHz with
+no overload over 88.533 s. The complete waveform had 44.822 s of audio
+before it and 38.335 s after it. Both exceeded the required 30 s.
+The decoder emitted the result at 18:25:55.194 UTC on the host clock.
+The saved WAV reproduced the live decoder PCM byte for byte. Full replay
+recovered the same ID once. That replay provides no additional trial.
+
+**Post-run checks.** Reference correlation peaked at 0.33327 at 44.823 s
+and +11.4 Hz. The highest of 26 historical comparison windows was
+0.05773. The coarse +12 Hz pilot scan scored 0.22044 with 22 supporting
+pilots. Recorded 500 Hz channel power was 0.36 dB above the median of
+ten nearby windows of the same duration. That comparison includes
+background noise and interference and does not establish SNR. The
+recordings, payload, station logs and reproducible checks remain private.
