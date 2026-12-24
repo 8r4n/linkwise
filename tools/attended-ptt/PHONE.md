@@ -159,8 +159,8 @@ Use the [profile schema](README.md#profile-and-acceptance) with purpose
 `reception-check` and rehearsal `none`. Include `dial_hz` as an integer.
 On 40 m use 7096500 or 7098500. The 20 m comparison uses 14105000 or 14113500
 with nominal 40% RF and 80% audio. The
-[60% option](#reduced-drive-at-14115000-mhz) is limited to 14113500
-and allows nominal 25% or 40% RF.
+60% option allows nominal 25% RF on [40 m](#reduced-drive-at-7098000-mhz)
+or nominal 25% or 40% RF on [20 m](#reduced-drive-at-14115000-mhz).
 The phone displays the selected
 dial and center. The MCP client compares the dial from the approved
 profile with the reported station state before requesting a permit.
@@ -274,8 +274,8 @@ change in RF watts. Verify the mixer again after review.
 
 #### Nominal quarter-power option
 
-For the unscored 40 m check at 7.096500 MHz USB, use the original
-quarter-scale configuration. With explicit approval use
+For the original 5% audio check at 7.096500 MHz USB, use the
+following quarter-scale configuration with explicit approval.
 `nominal_percent` 25, `power_code` 63, `max_watts` 25 and `gain_permille` 50.
 The code follows the integer conversion of 0.25 times 255 in Hamlib.
 The station reads and verifies this setpoint. The phone displays
@@ -289,6 +289,23 @@ Record and verify both channels before the attempt and restore them
 after release. The profile cannot detect a change to that mixer.
 Never infer RF power from an audio setting. All other stages retain
 their prior restrictions.
+
+#### Reduced drive at 7.098000 MHz
+
+For a 40 m comparison with the 25% RF and 60% audio run on 20 m,
+use the 25% row below with `dial_hz` **7096500**. Verify the phone shows
+**7.096500 MHz USB · 7.098000 MHz center**, **Nominal 25% RF · watts
+unmeasured** and **Audio 60%**. A nominal 40% setting cannot be used
+with 60% audio on this dial. Keep `power_basis` set to `setting-only`
+and omit `max_watts`. The original 5% check has its own separate limits.
+
+Match and clear the 40 m channel independently. Use a new approval and
+reference, the same 1,500 Hz offset, locked mixer, receiver settings,
+30 s margins and continuous hold described below. Confirm live recording
+at 7.096500 MHz USB before holding. The comparison with ceilings 95 and
+80 still stops on forward 96, SWR 81 or ALC 120. Verify three RX replies
+within 500 ms and confirm panel RX and stopped audio. A trip ends the
+attempt. Equal settings on two bands cannot establish equal radiated power.
 
 #### Reduced drive at 14.115000 MHz
 
@@ -316,8 +333,8 @@ The 500 ms check still requires three RX replies. Never retry automatically.
 
 The change reduces requested PCM amplitude by 2.50 dB relative to 80%.
 It cannot predict RF watts. Score this operating point separately from
-the 80% comparison. No other dial or RF setting accepts 60% audio for
-a reception check.
+the 80% comparison. The only other reduced-drive dial is
+[7.096500 MHz USB](#reduced-drive-at-7098000-mhz) with nominal 25% RF.
 
 #### Nominal 40% RF with 80% audio
 

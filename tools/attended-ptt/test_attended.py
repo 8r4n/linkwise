@@ -438,12 +438,13 @@ class McpTests(unittest.TestCase):
             "test_forty_percent_mcp": 400,
             "test_eighty_percent_mcp": 800,
         }
-        if self._testMethodName.startswith("test_rf25_20m_"):
+        if self._testMethodName.startswith(("test_rf25_20m_", "test_rf25_40m_")):
             from test_phone import reduced_quarter
             from phone_run import start_on_hold
 
+            dial = 7096500 if self._testMethodName.startswith("test_rf25_40m_") else 14113500
             with patch("phone_run.live_capture"):
-                self.p = start_on_hold(reduced_quarter(), root)
+                self.p = start_on_hold(dict(reduced_quarter(), dial_hz=dial), root)
         elif self._testMethodName.startswith("test_rf40_"):
             from test_phone import nominal_forty
             from phone_run import start_on_hold
@@ -677,6 +678,20 @@ class McpTests(unittest.TestCase):
     def test_rf40_20m_original(self):
         self.assertEqual(self.radio.fields["frequency"], "0050101400")
         self.baseline_mcp(800)
+
+    def test_rf25_40m_reduced(self):
+        self.assertEqual(self.radio.fields["frequency"], "0065090700")
+        self.assertEqual(self.radio.fields["power"], "0063")
+        self.baseline_mcp(600)
+
+    def test_rf25_40m_forward(self):
+        self.forward_trip("0096")
+
+    def test_rf25_40m_swr(self):
+        self.meter_trip("swr", "0081", "swr trip")
+
+    def test_rf25_40m_alc(self):
+        self.meter_trip("alc", "0120", "reception ALC trip")
 
     def test_rf25_20m_reduced(self):
         self.assertEqual(self.radio.fields["frequency"], "0035111400")

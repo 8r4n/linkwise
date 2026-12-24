@@ -400,17 +400,23 @@ class Control(unittest.TestCase):
             verify(self.r, p)
         self.assertEqual(self.r.writes, [])
 
+    def test_forty_meter_quarter(self):
+        self.check_reduced_quarter(7096500, "7.096500 MHz USB · 7.098000 MHz center")
+
     def test_twenty_meter_quarter(self):
+        self.check_reduced_quarter(14113500, "14.113500 MHz USB · 14.115000 MHz center")
+
+    def check_reduced_quarter(self, dial, label):
         from phone_run import authorize, start_on_hold, summary
         from station import CHECK, expected, requires_baseline_mixer, verify
 
-        p = reduced_quarter()
+        p = dict(reduced_quarter(), dial_hz=dial)
         authorize(p, CHECK)
         self.assertTrue(requires_baseline_mixer(p))
         self.assertEqual(expected(p)["power"], "0063")
         panel = summary(p)
         for text in ("Nominal 25% RF · watts unmeasured", "Audio 60% · USB level 239",
-                     "14.113500 MHz USB · 14.115000 MHz center", "−20 dB mixer",
+                     label, "−20 dB mixer",
                      "Raw trips above 95 forward / 80 SWR", "raw 120", "RX ≤ 500 ms"):
             self.assertIn(text, panel)
         self.assertNotIn("W limit", panel)
@@ -428,7 +434,7 @@ class Control(unittest.TestCase):
         for key, value in (("gain_permille", 599), ("gain_permille", 601), ("gain_permille", 800),
                            ("gain_permille", 50), ("nominal_percent", 40), ("power_code", 64),
                            ("power_code", 102), ("max_watts", 25), ("power_basis", "watts"),
-                           ("dial_hz", 14105000), ("dial_hz", 7096500), ("dial_hz", 7098500),
+                           ("dial_hz", 14105000), ("dial_hz", 7098000), ("dial_hz", 7098500),
                            ("max_forward_code", 96), ("max_swr_code", 81), ("usb_gain", 238),
                            ("release_ms", 501), ("lead_ms", 99)):
             with self.subTest(key=key, value=value), self.assertRaises(ValueError):

@@ -129,17 +129,18 @@ def validate(p):
         limits["dial_hz"] = (min(CHECK_DIALS), max(CHECK_DIALS))
     # Keep the legacy 40 m, code 63 check and its watt limit separate.
     quarter = reception and p.get("power_code") == 63
-    reduced_quarter = quarter and p.get("dial_hz") == 14113500
+    reduced_quarter = quarter and p.get("gain_permille") == 600
     if quarter and not reduced_quarter:
         limits["nominal_percent"] = (25, 25)
     setting_only = reception and (p.get("power_code") == 102 or reduced_quarter)
     if setting_only:
         del limits["max_watts"]
         strings += ("power_basis",)
-        # Reduced drive is a single 20 m operating point, never a gain range.
-        reduced = reduced_quarter or p.get("gain_permille") == 600
+        # The 40 m reduced-drive comparison is limited to nominal 25% RF.
+        reduced = p.get("gain_permille") == 600
         if reduced:
-            require(p.get("dial_hz") == 14113500, "wrong reduced-drive dial")
+            require(p.get("dial_hz") == 14113500 or (quarter and p.get("dial_hz") == 7096500),
+                    "wrong reduced-drive dial")
         gain = 600 if reduced else 800
         percent = 25 if reduced_quarter else 40
         limits.update(nominal_percent=(percent, percent), gain_permille=(gain, gain),

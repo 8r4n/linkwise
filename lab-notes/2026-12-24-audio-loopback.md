@@ -1402,3 +1402,76 @@ and 19 of 26 at least as high as the first 500 ms. We found no convincing
 evidence of reception. Neither the tune nor the frame establishes a skip
 zone or propagation mode. RF output and decay remain unmeasured. K1
 remains open. Private station files include both recordings and checks.
+
+## Nominal 25% RF and 60% audio at 7.098000 MHz • 24 December
+
+The [40 m comparison](../tools/attended-ptt/PHONE.md#reduced-drive-at-7098000-mhz)
+uses 7.096500 MHz USB. We held the nominal power setting, audio gain,
+−20 dB mixer, USB level 239, raw trips, release deadline and frozen
+receiver constant relative to the 19:22 UTC 20 m visit. A fresh
+identifier and one-use approval were required. We retained the
+separate 5% audio profile and its original ceiling. A virtual 40 m
+run completed all samples. Separate forward 96, SWR 81 and ALC 120
+injections each stopped playback. The positive control again returned
+one exact payload from the earlier successful 40 m recording.
+
+### Attended tune • 19:27 UTC
+
+After a fresh local screen and confirmation of UCSD recording,
+one automatic CI-V cycle ran at 7.098000 MHz with the minimum RF
+setting. Fourteen TX polls peaked at forward code 55 and SWR code 0.
+The operator observed STATUS off and a solid green SWR light.
+The IC-7200 confirmed RX three times with the tuner engaged.
+
+The separate UCSD recording contains 998 consecutive blocks over
+42.581 s. A narrow tone near 1,515 Hz appeared around the estimated
+tuning interval. Using the same 1 s Hann search as on 20 m, its peak
+was 17.39 dB above the 500 Hz channel median. The largest peak in
+11 background intervals was 11.28 dB. The timing and duration are
+consistent with the local carrier. This is a candidate detection.
+The search cannot identify the sender or measure absolute RF timing.
+
+### 40 m frame • 19:31:08 UTC
+
+**Strong waveform evidence, no live decode.** All 164 offline tests
+passed before installation. After a separate 15 s local screen and
+UCSD pre-roll, one phone-held MCP session completed 258,048 samples
+with zero underruns. All 42 mixer checks read −20 dB and unmuted.
+The operator closed the RX and audio-stop review. The permit was
+spent and no further transmission was armed.
+
+| Same nominal 25% RF and 60% audio | 20 m | 40 m |
+| --- | ---: | ---: |
+| Center, MHz | 14.115000 | 7.098000 |
+| Forward peak, raw | 68 | 30 |
+| SWR peak, raw | 29 | 13 |
+| ALC peak, raw | 31 | 12 |
+| Three RX confirmations, ms | 133.9 | 132.3 |
+| UCSD recording, s | 90.325 | 90.197 |
+| Full reference correlation | 0.0497 | 0.1393 |
+| Valid live frames | 0 | 0 |
+
+The 40 m recording contains 2,114 consecutive blocks without clipping.
+It reproduced the input hash of the frozen live decoder. Full replay,
+frequency-corrected replay and reference-aligned excerpts all returned
+zero valid frames. The exact payload criterion failed.
+
+A separate search using the known 5.376 s waveform placed its start
+at 46.576 s into the 40 m capture. Each 2.688 s half independently
+selected that same start on a 1 ms grid. Their offsets were +14.6
+and +14.7 Hz, close to the tuning tone. The full-frame score exceeded
+the maximum of 0.0571 in seven disjoint off-time searches and
+0.0547 in two earlier 40 m background windows.
+The +209 ms shift relative to the host estimate includes receiver
+and network latency. It cannot establish propagation delay.
+
+The evidence supports a 40 m signal at UCSD on this visit. A known
+reference search cannot supply a blind decode. The bands differed
+in observed forward indication, matching, noise and time. Neither
+relative path loss nor an NVIS mechanism is established. K1 remains
+open. Waveforms, logs and search outputs remain private.
+
+After the operator confirmed CW identification and released the
+controls, we restored and twice verified RX at 7.098500 MHz USB
+filter 2 with nominal 40% RF, the tuner engaged and the mixer at
+−20 dB. No separate panel ALC observation was recorded for this run.
