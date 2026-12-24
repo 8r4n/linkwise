@@ -78,3 +78,47 @@ class Transport(unittest.TestCase):
                            ("dial_hz", 14113500), ("power_code", 0)):
             with self.assertRaises(ValueError):
                 station.validate(dict(p, **{key: value}))
+
+
+class Signature(unittest.TestCase):
+    def test_pinned_ml_dsa(self):
+        import json
+        import os
+        from pathlib import Path
+        import subprocess
+        import sys
+        import tempfile
+
+        openssl = os.getenv("FRAGMENT_OPENSSL")
+        if not openssl:
+            self.skipTest("set FRAGMENT_OPENSSL to OpenSSL 3.5+")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            private, public, text, sig, log = (root / name for name in
+                                               ("private", "public", "text", "sig", "log"))
+            text.write_bytes(RECORD[2:12])
+            subprocess.run([openssl, "genpkey", "-algorithm", "ML-DSA-65", "-out", private],
+                           check=True)
+            subprocess.run([openssl, "pkey", "-in", private, "-pubout", "-out", public], check=True)
+            subprocess.run([openssl, "pkeyutl", "-sign", "-rawin", "-inkey", private,
+                            "-in", text, "-out", sig], check=True)
+            private.unlink()
+            tool = Path(__file__).with_name("fragment_transfer.py")
+            options = ["--mode", "detached", "--openssl", openssl, "--key", public,
+                       "--key-sha256", digest(public.read_bytes()), "--signature", sig]
+            plan = json.loads(subprocess.check_output(
+                [sys.executable, "-B", tool, "plan", *options, "--message", text]))
+            cmd = [sys.executable, "-B", tool, "recover", *options, "--tag", plan["tag"],
+                   "--record-sha256", plan["record_sha256"], log]
+            _, _, frames = trial("detached")
+            log.write_text(json.dumps(dict(bw500_data_frames=frames[1:])))
+            result = json.loads(subprocess.check_output(cmd))
+            self.assertEqual(result["message"], "HELLO TEST")
+            self.assertEqual(result["repaired"], [0])
+            data = bytearray(sig.read_bytes())
+            data[0] ^= 1
+            sig.write_bytes(data)
+            cmd[-2] = digest(RECORD[:12] + data)
+            bad = subprocess.run(cmd, capture_output=True)
+            self.assertEqual(bad.returncode, 1)
+            self.assertFalse(bad.stdout)

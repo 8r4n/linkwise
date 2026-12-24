@@ -111,3 +111,25 @@ automatic next slot, retry, acknowledgment or keying loop. A recovery
 request from the decoder cannot arm a transmitter. Observe the station's
 manual stop and identification procedures. A live experiment also needs
 an appropriate operating basis and authorization for receiver use.
+
+## Reproduce the software checks
+
+Use a private scratch directory for temporary keys. Set FRAGMENT_OPENSSL
+to the absolute OpenSSL executable. The signature test creates and
+discards a disposable key inside a temporary directory. It exercises
+the plan and recover commands and rejects a modified signature even
+with a recomputed record digest.
+
+```sh
+FRAGMENT_OPENSSL="$OPENSSL" python3 -B -m unittest -v test_fragments
+ATTENDED_TEST_BINARY="$MODEM" python3 -B -m unittest -v \
+  test_attended.McpTests.test_rf40_detached_mcp \
+  test_attended.McpTests.test_rf40_full_repair_mcp
+```
+
+The MCP tests require the attended Rust build, h11, a C compiler and
+ALSA headers described in the station guide. They use simulated radio
+readbacks and the virtual PCM implementation. No live device or
+authorization files are needed. The transport-only tests cover all
+100 placements of twelve adjacent data erasures, recovery after a
+selective repeat, conflicting packets, padding and profile limits.
