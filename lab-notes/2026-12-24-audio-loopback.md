@@ -1222,3 +1222,49 @@ none of 29 exceeded the target of 0.367. The 20 m opening could not
 be distinguished from background. An interrupted attempt cannot rank
 band performance. K1 and the propagation mechanism remain open.
 Recordings, identifiers and replay scripts remain private.
+
+## IC-7200 band response and trip review • 24 December
+
+**Decision.** Retain the forward ceiling of 95, the SWR ceiling of 80
+and the ALC stop at 120. This review used archived data only. No radio
+settings, live policy or authorization changed.
+
+| UTC | Band | First two forward codes | First ALC | First SWR | Audio frames accepted |
+| --- | --- | --- | ---: | ---: | ---: |
+| 18:12 | 40 m | 79, 80 | 26 | 2 | 25,440 |
+| 18:25 | 40 m | 79, 81 | 26 | 2 | 258,048 |
+| 18:59 | 20 m | 90, 96 | 59 | 33 | 12,000 |
+
+These are staggered playback polls. The 20 m record contains one ALC
+and one SWR reading during playback. The three intended waveforms
+share the first 4,097 scaled samples. Their first 12,000 samples differ
+by less than 0.002 dB in RMS level. Every logged mixer check read
+−20 dB on both channels with playback enabled. The first forward polls
+were 74–79 ms after the first audio acceptance. This weakens the case
+for a mixer reset or louder opening. Host times cannot align those
+samples to RF precisely.
+
+The [IC-7200 service manual, section 3-1](https://www.radioamatore.info/attachments/272_IC-7200_service_manual.pdf#page=50)
+shows how forward detection feeds ALC. Reflected power and PA current
+can also affect control. Changes in gain, detector response or the
+load across bands remain plausible. ALC gives no independent wattage
+check. Native [Hamlib 4.7.2](https://github.com/Hamlib/Hamlib/blob/4.7.2/rigs/icom/ic7200.c#L56-L85)
+and the station power curve agreed within 0.000005 W across all 256
+codes. That checks conversion arithmetic only. The nominal values of
+25 W at 95 and 25.5 W at 96 have no measured uncertainty for this rig.
+
+Offline replay reproduced all three historical outcomes. The 20 m
+forward polls were 133.404 ms apart. Release was requested 0.138 ms
+after the second reply. The third RX reply arrived 134.199 ms after
+the request and the RX check completed at 134.274 ms. Neither time
+measures RF decay. A ceiling of 96 would pass both observed samples.
+The remaining 95.35% of the frame is unobserved. On the complete 40 m
+record the highest forward code first appeared 1.158 s after initial
+audio acceptance, well beyond the 20 m record.
+
+All 27 targeted offline checks passed. The private review package
+contains the replay, meter traces, reference excerpts and curve table.
+[Issue #211](https://github.com/8r4n/linkwise/issues/211) tracks a
+reduced-drive option and the independent two-band measurements needed
+to evaluate a higher ceiling. A changed drive would preclude a direct
+same-settings comparison.
