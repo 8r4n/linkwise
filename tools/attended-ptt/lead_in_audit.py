@@ -98,12 +98,77 @@ def replay_alc(summary):
     )
 
 
+def compare_playback(records):
+    """Compare observed prefixes only. Inputs are private (result, review) pairs."""
+    if len(records) < 2:
+        raise ValueError("need a zero control and at least one 5% run")
+    rows, seen = [], set()
+    for index, (result, review) in enumerate(records):
+        state, events = result["status"], result["events"]
+        profile = review["profile"]
+        gain = 50 if index else 0
+        purposes = ("dummy-pair-five", "dummy-sweep", "dummy-alc-one") if index else ("dummy-pair-zero",)
+        sid = state["session_id"]
+        if (sid in seen or review["session"] != sid or state["purpose"] not in purposes
+                or any(state[k] != profile[k] for k in ("purpose", "frame_id", "sha256"))
+                or profile["gain_permille"] != gain or not state["ptt_released"]
+                or not review["operator_panel_rx"] or not review["operator_audio_stopped"]):
+            raise ValueError("wrong run, missing review or unconfirmed release")
+        seen.add(sid)
+        config = {e["field"]: e["raw"] for e in events if e["event"] == "config"}
+        settings = tuple(profile[k] for k in (
+            "device_sha256", "power_code", "usb_gain", "lead_ms", "load_watts",
+            "max_watts", "swr_hundredths", "max_swr_code", "release_ms"
+        ))
+        if not index:
+            baseline = settings, config
+        if not config or (settings, config) != baseline:
+            raise ValueError("station or settings differ")
+        mixer = {(e["left_db"], e["right_db"], e["left_muted"], e["right_muted"])
+                 for e in events if e["event"] == "mixer"}
+        peaks = [e["peak_counts"] for e in events if e["event"] == "pcm"]
+        if (mixer != {(-10, -10, False, False)} or len(peaks) != 1
+                or not (0 < peaks[0] <= 1638 if gain else peaks[0] == 0)):
+            raise ValueError("unmatched mixer or PCM")
+        audit = analyze(result)
+        start = audit["first_accept_ms"]
+        if start is None or start >= audit["release_request_ms"]:
+            raise ValueError("missing playback interval")
+        polls = [dict(ms=round(e["ms"] - start, 3), meter=e["meter"], raw=e["raw"])
+                 for e in audit["samples"] if e["phase"] == "playback"]
+        if any(a["ms"] >= b["ms"] for a, b in zip(polls, polls[1:])):
+            raise ValueError("unordered playback polls")
+        rows.append(dict(purpose=state["purpose"], playback_ms=round(audit["release_request_ms"] - start, 3),
+                         first_positive_alc_ms=next((p["ms"] for p in polls
+                                                     if p["meter"] == "alc" and int(p["raw"])), None),
+                         samples=polls))
+    common = min(row["playback_ms"] for row in rows)
+    for row in rows:
+        row["samples"] = [p for p in row["samples"] if p["ms"] <= common]
+    return dict(common_ms=common, runs=rows)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--alc-replay", action="store_true",
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--compare-playback", action="store_true",
+                      help="zero control followed by reviewed 5% runs, aligned to ALSA acceptance")
+    mode.add_argument("--alc-replay", action="store_true",
                         help="compare ALC stops on recorded dummy-sweep samples only")
     parser.add_argument("results", nargs="+", type=Path)
     args = parser.parse_args()
+    if args.compare_playback:
+        try:
+            records = []
+            for path in args.results:
+                if not re.fullmatch(r"result-[0-9a-f]{32}", path.name):
+                    raise ValueError("expected result file")
+                review = path.with_name("review-" + path.name[7:])
+                records.append((json.loads(path.read_text()), json.loads(review.read_text())))
+            print(json.dumps(compare_playback(records), allow_nan=False))
+        except (ValueError, KeyError, TypeError, OSError):
+            parser.error("need matching, reviewed zero and 5% results with playback evidence")
+        return
     for index, path in enumerate(args.results, 1):
         try:
             summary = analyze(json.loads(path.read_text(encoding="utf8")))

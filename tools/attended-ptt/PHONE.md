@@ -19,6 +19,7 @@ prompt. Releasing early requests a stop.
 | --- | --- | --- |
 | [Bench commissioning](#one-physical-attempt) | `dummy-silent`, then `dummy-frame` | `review` |
 | [Gain sweep](#dummy-load-audio-sweep) | `dummy-sweep` | `sweep-review` |
+| [Matched playback comparison](#matched-playback-comparison) | `dummy-pair-zero`, then `dummy-pair-five` | `sweep-review` |
 | [Single-count ALC check](#single-count-alc-check) | `dummy-alc-one` | `sweep-review` |
 | [Silent ALC comparison](#silent-dummy-load-alc-diagnostic) | `dummy-alc`, then `dummy-alc-muted` | `sweep-review` |
 | [Unscored antenna check](#separate-unscored-antenna-check) | `reception-check` or `operator-start` | `check-review` |
@@ -350,6 +351,59 @@ requires a clean, reviewed, fully played preceding frame with all three
 meters, unchanged limits and a new authorization record. Keep raw journal
 events private. Compare samples after the play event to the keyed lead-in.
 A functional digital path and inactive ALC cannot alone prove RF output.
+
+## Matched playback comparison
+
+Both observations **key the radio**. Use the [dummy-load setup](#dummy-load-audio-sweep),
+including direct rated load, isolated antenna and AA-600, bypassed amp
+and tuner, operator at the manual power stop, LOW and USB 239.
+Install matching supervisor, station, client and phone files. Keep
+the radio in RX while preparing each new private profile.
+
+Use the same equipment and limits for both holds. Set `start` to
+`operator-start`, `lead_ms` to 120, `release_ms` to 500 and
+`max_forward_code` to 1. Keep the idle mixer unmuted at −20 dB.
+Both runs select −10 dB and use the same ALSA player and CI-V poll
+order. Give each a fresh approval, frame ID and matching source hash.
+
+| Hold | Purpose | Gain in thousandths | Source | Rehearsal |
+| --- | --- | ---: | --- | --- |
+| A | `dummy-pair-zero` | 0 | 258,048 zero mono samples, 48 kHz PCM16 WAV | `none` |
+| B | `dummy-pair-five` | 50 | Full verified BW500 reference | Reviewed A session ID |
+
+For A only, launch the zero control with the following command.
+
+```sh
+python3 -B -E -s "$T/phone.py" dummy-pair-zero --bind "$BIND" --cert "$CERT" --key "$KEY"
+```
+
+Verify the certificate, **DUMMY LOAD · MATCHED PAIR** and **A · keyed
+digital silence**. Check both boxes. Hold continuously until the RX
+prompt. Release to abort. Cut power locally if PTT persists. Confirm
+panel RX and stopped audio before selecting **Close observation**.
+Use `sweep-review` for interrupted review. Confirm −20 dB idle gain.
+
+The supervisor permits one raw ALC 1 after it sees ALSA accept frames.
+Earlier, larger or repeated positive ALC, forward above 1, an SWR trip,
+lost hold or a fault stops the run. The observation ends on the first
+supervisor tick at least 1 s after the TX reply. The 1.2 s software
+limit from assertion reserves 100 ms for a pending transaction.
+A normal end requires at least 36,000 observed accepted frames and two
+polls per meter. The player is intentionally stopped before drain.
+Expect `audio_complete` false for both runs, including a clean window.
+Three RX confirmations must arrive within 500 ms of release request.
+
+Only a completed, reviewed, unused A can support B. After loading the
+separate B profile and reference, repeat the same checks and launch B.
+
+```sh
+python3 -B -E -s "$T/phone.py" dummy-pair-five --bind "$BIND" --cert "$CERT" --key "$KEY"
+```
+
+Verify **B · 5% audio** before the separate hold. Use the same release,
+review and idle checks. Compare [saved meter polls](README.md#compare-saved-alc-and-forward-readings)
+over the common interval. A missing tail is unknown. Neither result
+qualifies RF output, authorizes a gain step or triggers another hold.
 
 ## Single-count ALC check
 

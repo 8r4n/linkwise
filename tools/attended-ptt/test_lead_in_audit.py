@@ -5,7 +5,7 @@ import unittest
 
 from drive_replay import observations
 
-from lead_in_audit import analyze, replay_alc
+from lead_in_audit import analyze, compare_playback, replay_alc
 
 
 def event(action, ms, **fields):
@@ -19,6 +19,42 @@ def trial(*samples):
                 event("rx", 330), event("rx", 380), event("rx", 425),
                 event("rx_check_complete", 426)],
     )
+
+
+class Comparison(unittest.TestCase):
+    def run_record(self, gain):
+        sid = str(gain)
+        purpose = "dummy-alc-one" if gain else "dummy-pair-zero"
+        result = trial(event("config", 0, field="mode", raw="0102"),
+                       event("pcm", 10, peak_counts=819 if gain else 0),
+                       event("mixer", 20, left_db=-10, right_db=-10, left_muted=False, right_muted=False),
+                       event("play", 110), event("alsa_first", 120 if gain else 150),
+                       event("poll", 180, field="alc", raw="0000" if gain else "0001"),
+                       event("poll", 290, field="alc", raw="0001"))
+        fields = dict(purpose=purpose, frame_id=sid, sha256=sid)
+        result["status"].update(fields, session_id=sid, ptt_released=True)
+        profile = dict(fields, gain_permille=gain, device_sha256="unit", power_code=0, usb_gain=239,
+                       lead_ms=120, load_watts=50, max_watts=25, swr_hundredths=300,
+                       max_swr_code=80, release_ms=500)
+        return result, dict(profile=profile, session=sid, operator_panel_rx=True, operator_audio_stopped=True)
+
+    def test_align_and_truncate(self):
+        out = compare_playback([self.run_record(0), self.run_record(50)])
+        self.assertEqual(out["common_ms"], 150)
+        zero, five = out["runs"]
+        self.assertEqual([s["ms"] for s in zero["samples"]], [30, 140])
+        self.assertEqual([s["ms"] for s in five["samples"]], [60])
+        self.assertEqual(five["first_positive_alc_ms"], 170)
+
+    def test_wrong_control_or_mixer(self):
+        for gains in ((50, 0), (0,), (0, 50, 50)):
+            with self.assertRaises(ValueError):
+                compare_playback([self.run_record(g) for g in gains])
+        for key, value in (("left_db", 0), ("right_muted", True)):
+            five = self.run_record(50)
+            five[0]["events"][3][key] = value
+            with self.assertRaises(ValueError):
+                compare_playback([self.run_record(0), five])
 
 
 class DriveReplay(unittest.TestCase):

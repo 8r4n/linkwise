@@ -306,6 +306,38 @@ sampled its meter. No reading establishes calibrated watts or RF release.
 Use one attempt per input. Files without TX and release boundaries,
 malformed BCD and inconsistent timing stop the command with an error.
 
+### Compare digital silence with playback
+
+Use the same offline requirements as above. Supply one reviewed
+`dummy-pair-zero` result first, then one or more distinct reviewed 5%
+`dummy-pair-five`, `dummy-sweep` or `dummy-alc-one` results. Retain
+each original `result-<session>` filename and its adjacent private
+`review-<session>` file. Set the shell variables to those result paths.
+
+```sh
+python3 -B tools/attended-ptt/lead_in_audit.py --compare-playback \
+    "$zero_result" "$five_result" "$other_five_result"
+```
+
+The utility checks the device, radio configuration, recorded profiles,
+mixer observations, PCM peaks and operator release reviews. It accepts
+reviewed endpoint stops for analysis only. It rejects mismatches,
+missing ALSA acceptance and unordered playback polls. All times in
+the JSON are milliseconds relative to each run's first observed ALSA
+acceptance. `common_ms` ends at the earliest relative release request.
+Each run's `samples` contains only actual polls in that common interval.
+The separately reported `first_positive_alc_ms` uses all available
+playback polls and can fall beyond the shared interval. Null means no
+positive reading observed. The utility never fills in missing polls.
+
+Compare the stop policies as well as the displayed results. The
+ordinary sweep stops at the first positive ALC. The single-count and
+[matched observations](PHONE.md#matched-playback-comparison) permit
+one 0001 under specific conditions. Earlier records may have a
+different hard forward limit. Matching recorded settings cannot verify
+physical load wiring, RF output or uninterrupted hardware state.
+This analysis does not authorize another hold or mark a control clean.
+
 ### Replay the ALC stop offline
 
 Pass only saved `dummy-sweep` results to this optional comparison. It

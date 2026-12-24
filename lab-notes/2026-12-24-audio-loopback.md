@@ -365,3 +365,76 @@ a stop on unexpected output. No automatic retry or escalation.
 virtual audio binaries. The saved-frame replay reproduced the meter
 offsets for both station journals. The raw logs and references remain
 private.
+
+## Matched dummy-load comparison
+
+**Finding on 24 December UTC.** The IC-7200 returned ALC 0001 twice
+while the player was submitting digital zeros. A nonzero Linkwise
+waveform is unnecessary for this indication. This observation cannot
+distinguish a meter offset from a transient or an analog or RF effect.
+
+**Method.** The [matched MCP diagnostic](../tools/attended-ptt/PHONE.md#matched-playback-comparison)
+uses the same player, mixer, poll order and 120 ms lead-in for both
+holds. The target is one second from the TX reply with a 1.2 s software
+limit from the keying request. A second positive ALC ends either hold.
+The 5% arm depends on a clean, reviewed, single-use zero control.
+
+**New zero control at 16:42 UTC.** The operator confirmed the direct
+50 W dummy-load configuration through the phone. The source contained
+258,048 zero samples. Peak and RMS were both zero. Four hardware
+observations showed the unmuted mixer at −10 dB on both channels.
+The last ALSA progress report confirmed at least 10,560 accepted samples.
+
+| Event | Milliseconds from TX reply | Raw observation |
+| --- | ---: | --- |
+| Lead-in ALC | 48.327 | 0000 |
+| Playback request | 129.194 | |
+| First ALSA acceptance | 129.522 | |
+| ALC allowance used | 182.747 | 0001 |
+| Forward poll | 208.480 | 0000 |
+| SWR poll | 238.169 | 0000 |
+| ALC stop | 316.565 | 0001 |
+| Release request | 316.711 | |
+
+**Release.** The supervisor reported an ALC endpoint fault and three
+RX replies in 131.278 ms against the 500 ms limit. The operator
+confirmed panel RX and stopped audio. The listener closed, the session
+was spent and the review closed without qualification. Follow-up checks
+confirmed RX, idle ALC, forward and SWR at zero and playback closed
+with both channels unmuted at −20 dB.
+
+**Comparison with two earlier 5% observations.** The zero control
+ended early. The operator retained the clean-control requirement and
+selected the saved records for comparison. No new 5% transmission
+was armed. The [offline comparison](../tools/attended-ptt/README.md#compare-digital-silence-with-playback)
+verified the device and radio settings across all three runs, including
+7.098500 MHz USB filter 2, LOW, USB input 239, compression and tuner
+off. All recorded mixer checks agreed. Each run used an effective
+forward stop above 1. The earlier profiles had a separate hard limit
+of 83 and the new profile set that limit to 1. The 16:08 sweep stopped
+on the first positive ALC. The other two allowed one count.
+
+Times below start at each run's first ALSA acceptance. The shared
+interval ends at 187.189 ms. The last column uses each available
+record through its own release request.
+
+| UTC and input | ALC polls in the shared interval, ms | Raw ALC replies | First positive ALC, ms |
+| --- | --- | --- | ---: |
+| 16:42 digital zeros | 53.225, 187.043 | 0001, 0001 | 53.225 |
+| 16:08 saved 5% | 57.128 | 0000 | 321.496 |
+| 16:29 saved 5% | 47.395, 179.200 | 0000, 0000 | 584.995 |
+
+All three runs had one forward and one SWR poll in the shared interval,
+both zero. No observations were interpolated. Polls are asynchronous,
+and ALSA acceptance is a host event. Neither the missing tail of the
+control nor the small number of observations supports an inference
+about ALC versus gain. The control cannot establish zero RF, a fixed
+correction, calibrated watts or headroom for 10%. Independent RF
+observation remains open in [issue #205](https://github.com/8r4n/linkwise/issues/205).
+
+**Software verification.** The 126 predeployment tests passed with the
+installed MCP executable, simulated radio and virtual audio path. After
+adding the common-interval comparison, all 128 tests passed. The
+comparison reproduced the table from the three private station
+journals. The station files matched the tested supervisor, client,
+station policy and phone implementation.

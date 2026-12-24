@@ -7,7 +7,7 @@ import select
 import subprocess
 import time
 
-from station import MODEM, ROOT, approved_dial, require
+from station import MODEM, ROOT, PAIR, approved_dial, require
 
 
 class Client:
@@ -124,7 +124,7 @@ def main():
         require(
             result["ptt_released"]
             and result["phase"] == "closed"
-            and (result["audio_complete"] or args.purpose in ("dummy-silent", "dummy-alc", "dummy-alc-muted")),
+            and (result["audio_complete"] or args.purpose in ("dummy-silent", "dummy-alc", "dummy-alc-muted", *PAIR)),
             "check station locally, session fault",
         )
     finally:

@@ -450,6 +450,12 @@ class McpTests(unittest.TestCase):
             self.p = start_on_hold(probe(), root)
             if self._testMethodName == "test_muted_alc_mcp":
                 self.p["purpose"] = "dummy-alc-muted"
+        elif self._testMethodName in ("test_zero_pair_mcp", "test_five_pair_mcp"):
+            from test_matched import control, signal
+            from phone_run import start_on_hold
+
+            p = control() if self._testMethodName == "test_zero_pair_mcp" else signal("a"*32)
+            self.p = start_on_hold(p, root)
         elif self._testMethodName in ("test_sweep_mcp", "test_one_count_mcp"):
             from test_sweep import one_count, sweep
             from phone_run import start_on_hold
@@ -507,6 +513,35 @@ class McpTests(unittest.TestCase):
         self.assertGreaterEqual(status["meters"]["alc"]["samples"], 2)
         self.assertEqual(self.radio.writes, [True, False])
         self.assertFalse(any(e["event"] == "play" for e in self.s.events))
+
+    def test_zero_pair_mcp(self):
+        self.matched_mcp(False)
+
+    def test_five_pair_mcp(self):
+        self.matched_mcp(True)
+
+    def matched_mcp(self, trip):
+        self.s.mixer_check = lambda observe: observe(1, (118, 118))
+        player = Player()
+
+        def accepted():
+            if not getattr(player, "progress", 0):
+                player.first_ns = player.progress_ns = time.monotonic_ns()
+                player.progress = 40000
+                if trip:
+                    self.radio.fields["alc"] = "0001"
+            return False
+
+        player.complete = accepted
+        self.s.attach_audio(player)
+        status = self.c.monitor(self.start())
+        self.assertEqual(status["fault"], "sweep endpoint alc" if trip else None)
+        self.assertEqual(status["phase"], "faulted" if trip else "closed")
+        self.assertTrue(status["ptt_released"] and player.stopped)
+        self.assertFalse(status["audio_complete"])
+        self.assertEqual(self.radio.writes, [True, False])
+        self.assertEqual(sum(e["event"] == "matched_window" for e in self.s.events), int(not trip))
+        self.assertEqual(sum(e["event"] == "rx" for e in self.s.events), 3)
 
     def test_one_count_mcp(self):
         self.s.mixer_check = lambda observe: observe(1, (118, 118))

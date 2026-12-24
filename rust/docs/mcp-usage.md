@@ -322,18 +322,19 @@ can produce RF.
 | --- | --- |
 | `dummy-silent`, `dummy-frame` | [Commissioning](../../tools/attended-ptt/PHONE.md#one-physical-attempt) on the bench. The frame requires an accepted silent review with matching settings. |
 | `dummy-sweep` | [Phone-held gain sweep](../../tools/attended-ptt/PHONE.md#dummy-load-audio-sweep). One step per hold at 5%, 10%, 20% or 40% PCM gain. Stop on any ALC, forward above 1, a meter trip or a fault. |
+| `dummy-pair-zero`, `dummy-pair-five` | [Matched playback comparison](../../tools/attended-ptt/PHONE.md#matched-playback-comparison). Two separate holds for digital zeros and 5% with a 1 s observation target and 1.2 s software limit. Normal timed release leaves `audio_complete` false. Only a completed, reviewed zero control can precede the 5% hold. |
 | `dummy-alc-one` | [Single-count ALC check](../../tools/attended-ptt/PHONE.md#single-count-alc-check) at 5% only. After observed ALSA acceptance, allow one raw ALC 1. Stop on any earlier, higher or repeated positive reading or forward above 1. No gain advancement. |
 | `dummy-alc` | [Silent control](../../tools/attended-ptt/PHONE.md#silent-dummy-load-alc-diagnostic) after a reviewed 5% lead-in stop on ALC 9. The codec is reserved with playback disabled and the switch on. |
 | `dummy-alc-muted` | [Matched mute comparison](../../tools/attended-ptt/PHONE.md#matched-control-with-the-playback-switch-muted) after the reviewed unmuted control. The joined hardware playback switch must read off before keying and during PTT polls. |
 | `reception-check` | [Unscored on-air check](../../tools/attended-ptt/PHONE.md#separate-unscored-antenna-check). One phone-held frame. Receiver preparation and station identification are separate from MCP. |
 | `field-frame` | Console-only qualification path with its own acceptance requirements. |
 
-The sweep and all three ALC checks are phone-only diagnostics. They use
-LOW on a direct dummy load with tuner bypass. The two silent controls have a
+The sweep and all ALC checks are phone-only diagnostics. They use
+LOW on a direct dummy load with tuner bypass. The playback-disabled controls have a
 300 ms software limit and stop above raw ALC 9, forward 1 or the
 configured SWR limit. They require a new profile, a fresh phone hold
 and a zero-only reference. Neither can authorize a higher gain or
-change the sweep threshold. The matched test restores attenuation
+change the sweep threshold. The muted test restores attenuation
 before checking receive and enabling the playback switch again.
 
 ### PTT and recovery
@@ -379,7 +380,7 @@ requests cancellation. If release is uncertain, use the independent
 local power stop immediately. A disconnected client cannot verify RX.
 Keep the private journal. The operator uses `review` for bench stages,
 `check-review` for the unscored antenna check and `sweep-review` for
-the sweep and all three ALC checks. These phone actions can only review
+the sweep and all ALC checks. These phone actions can only review
 an existing incident. The console uses `recover`. A review cannot
 convert a fault into a pass or restore a spent permit.
 
@@ -422,7 +423,7 @@ absolute RF timing.
   This reporting convention leaves the raw trip limits unchanged.
 * **Audio** records both input selections, data mode, USB gain, software
   gain and scaled PCM peak, RMS and full-scale sample count. The sweep
-  and all three ALC checks record `left_db`, `right_db`, `left_muted` and
+  and all ALC checks record `left_db`, `right_db`, `left_muted` and
   `right_muted`. The two mute fields reflect one joined hardware switch.
   Compare `play`, `alsa_first` and `drained` in milliseconds after the TX
   reply. These reflect the host request, first accepted frames and
@@ -431,7 +432,7 @@ absolute RF timing.
 * **RX** reads advertised rigctld controls sequentially in one revision
   without requesting PTT or DCD. A broken connection aborts the snapshot.
   The attended route uses cached preflight samples from `operator-start`,
-  `dummy-sweep` and the three ALC diagnostics. Other profiles can have
+  `dummy-sweep` and the ALC diagnostics. Other profiles can have
   missing receiver fields.
   Strength is signed dB relative to S9. The IC-7200 preamp dB value is a
   nominal model mapping. Use `preamp_enabled` for the CI-V switch state.

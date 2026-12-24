@@ -14,7 +14,8 @@ import time
 from ic7200 import connection, require
 from phone import GAP, Hold, LIVE, beat, receive, send
 from telemetry import collect_rx
-from station import CHECK, SWEEP, ONE, DIAGNOSTICS, PROBES, MUTED, ON_DEMAND, PROFILE, Journal, ROOT, trusted, validate
+from station import (CHECK, SWEEP, ONE, ZERO, FIVE, PAIR, DIAGNOSTICS, PROBES, MUTED,
+                     ON_DEMAND, PROFILE, Journal, ROOT, trusted, validate)
 from supervisor import confirm_recovery_rx, prepare, readings, run_armed
 
 CLIENT = Path(__file__).resolve().with_name("client.py")
@@ -51,6 +52,13 @@ def summary(p):
             "7.098500 MHz USB · LOW · dummy load only\n"
             f"PTT up to 300 ms · playback disabled · mixer −10 dB · {setting}\n"
             "Stop above ALC 9, forward 1 or SWR code " + str(p["max_swr_code"])
+        )
+    if p["purpose"] in PAIR:
+        return (
+            "7.098500 MHz USB · LOW · USB 239 · −10 dB\n"
+            "Keys PTT for a 1 s observation (1.2 s software limit). "
+            "Allow ALC 1 once after ALSA accepts samples. Stop on early, higher or repeat ALC, "
+            f"forward above 1 or SWR above {p['max_swr_code']}. Watts unverified."
         )
     if p["purpose"] == ONE:
         return (
@@ -161,6 +169,8 @@ def review(sock, journal, radio, identity, *, reception=False, sweep=False):
         events = json.loads((journal.root / ("result-" + sid)).read_text())["events"]
         elapsed = [ev["elapsed_ms"] for ev in events if ev["event"] == "rx_check_complete"]
         require(len(elapsed) == 1 and elapsed[0] <= p["release_ms"], "release timing")
+        if p["purpose"] in PAIR:
+            detail += "\nObservation ended · partial playback by design"
         detail += f"\nThree RX replies in {elapsed[0]:.1f} ms"
         meters = {
             field: [int(e["raw"]) for e in events if e["event"] == "poll" and e["field"] == field]
@@ -398,6 +408,8 @@ async def operate(ws, action):
     mode = "DUMMY LOAD · SWEEP" if sweep else "ON AIR · UNSCORED" if reception else LIVE
     if action in PROBES:
         mode = "DUMMY LOAD · SILENT ALC"
+    elif action in PAIR:
+        mode = "DUMMY LOAD · MATCHED PAIR"
     elif action == ONE:
         mode = "DUMMY LOAD · ONE COUNT"
     channel, child = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
@@ -420,6 +432,8 @@ async def operate(ws, action):
                 "unexpected stage",
             )
             label = (
+                "A · keyed digital silence" if action == ZERO else
+                "B · 5% audio" if action == FIVE else
                 "5% · single ALC count" if action == ONE else
                 "Muted silent ALC check" if action == MUTED else
                 "Silent ALC check" if action in PROBES else

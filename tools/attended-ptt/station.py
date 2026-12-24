@@ -33,7 +33,10 @@ PROBE = "dummy-alc"
 MUTED = "dummy-alc-muted"
 PROBES = (PROBE, MUTED)
 ONE = "dummy-alc-one"
-DIAGNOSTICS = (SWEEP, ONE, *PROBES)
+ZERO = "dummy-pair-zero"
+FIVE = "dummy-pair-five"
+PAIR = (ZERO, FIVE)
+DIAGNOSTICS = (SWEEP, ONE, *PROBES, *PAIR)
 STEPS = (50, 100, 200, 400)
 ON_DEMAND = "operator-start"
 CHECK_DIALS = (7096500, DIAL)
@@ -107,6 +110,10 @@ def validate(p):
         limits["release_ms"] = (100, 500)
     if p["purpose"] == ONE:
         limits.update(gain_permille=(50, 50), lead_ms=(120, 120), release_ms=(500, 500))
+    if p["purpose"] in PAIR:
+        gain = 0 if p["purpose"] == ZERO else 50
+        limits.update(gain_permille=(gain, gain), lead_ms=(120, 120), release_ms=(500, 500),
+                      max_forward_code=(1, 1))
     if probe:
         limits.update(gain_permille=(0, 0), max_forward_code=(1, 1), release_ms=(500, 500))
     if reception:
@@ -126,12 +133,14 @@ def validate(p):
         require(type(p[k]) is int and low <= p[k] <= high, k)
     approved_dial(p["purpose"], p.get("dial_hz"))
     require(p["purpose"] in ("dummy-silent", "dummy-frame", "field-frame", CHECK, *DIAGNOSTICS), "purpose")
-    if sweep and not probe:
+    if sweep and not probe and p["purpose"] != ZERO:
         require(p["gain_permille"] in STEPS, "unknown sweep step")
+    initial = p["purpose"] in (ZERO, ONE) or (
+        p["purpose"] == SWEEP and p["gain_permille"] == STEPS[0]
+    )
     require(
         (sweep and (
-            p["rehearsal"] == "none" if p["gain_permille"] == STEPS[0]
-            else re.fullmatch("[0-9a-f]{32}", p["rehearsal"])
+            p["rehearsal"] == "none" if initial else re.fullmatch("[0-9a-f]{32}", p["rehearsal"])
         ))
         or (p["purpose"] in ("dummy-silent", CHECK) and p["rehearsal"] == "none")
         or (
@@ -175,7 +184,7 @@ def waveform(p, data, modem):
     with wave.open(io.BytesIO(data)) as w:
         require(w.getparams()[:4] == (1, 2, 48000, 258048), "expected 5.376 s mono PCM16")
         samples = array.array("h", w.readframes(258048))
-    if p.get("purpose") in PROBES:
+    if p.get("purpose") in (*PROBES, ZERO):
         require(p["gain_permille"] == 0 and len(samples) == 258048 and not any(samples),
                 "silent reference required")
         return samples.tobytes()
@@ -251,6 +260,36 @@ class Journal:
 
     def check_prior(self, profile):
         """Only a successful and reviewed preceding stage can qualify the next."""
+        if profile["purpose"] == FIVE:
+            validate(profile)
+            prior = profile["rehearsal"]
+            review = json.loads((self.root / ("review-" + prior)).read_text())
+            old = review["profile"]
+            validate(old)
+            result = json.loads((self.root / ("result-" + prior)).read_text())
+            state, events = result["status"], result["events"]
+            mixers = [e for e in events if e["event"] == "mixer"]
+            require(
+                self.completed(prior) and old["purpose"] == state["purpose"] == ZERO
+                and review["session"] == prior and review.get("interface") == "phone"
+                and review["operator_panel_rx"] is True and review["operator_audio_stopped"] is True
+                and review["accepted"] is False and state["audio_complete"] is False
+                and state["frame_id"] == old["frame_id"] != profile["frame_id"]
+                and state["sha256"] == old["sha256"] != profile["sha256"]
+                and old["approval"] != profile["approval"]
+                and all(old[k] == profile[k] for k in (
+                    "device_sha256", "power_code", "usb_gain", "load_watts", "max_watts",
+                    "max_forward_code", "max_swr_code", "release_ms", "lead_ms", "swr_hundredths"
+                ))
+                and mixers and all(e["left_db"] == e["right_db"] == -10
+                                   and e["left_muted"] is False and e["right_muted"] is False
+                                   for e in mixers)
+                and [e["peak_counts"] for e in events if e["event"] == "pcm"] == [0]
+                and sum(e["event"] == "matched_window" for e in events) == 1
+                and not (self.root / ("advanced-" + prior)).exists(),
+                "need unused reviewed matched zero control",
+            )
+            return
         if profile["purpose"] in PROBES:
             validate(profile)
             prior = profile["rehearsal"]
@@ -316,7 +355,7 @@ class Journal:
                 "prior sweep stopped or already used",
             )
             return
-        if profile["purpose"] in (CHECK, ONE):
+        if profile["purpose"] in (CHECK, ONE, ZERO):
             validate(profile)
             return
         if profile["purpose"] == "dummy-silent":

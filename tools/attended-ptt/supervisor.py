@@ -19,6 +19,9 @@ from station import (
     CHECK,
     SWEEP,
     ONE,
+    PAIR,
+    FIVE,
+    ZERO,
     DIAGNOSTICS,
     MUTED,
     PROBES,
@@ -52,7 +55,8 @@ class Session:
         self.alc_one_used = False
         self.probe = profile["purpose"] in PROBES
         self.silent = self.probe or profile["purpose"] == "dummy-silent"
-        self.limit = 0.30 if self.silent else 6.2
+        self.matched = profile["purpose"] in PAIR
+        self.limit = 1.2 if self.matched else 0.30 if self.silent else 6.2
         self.config = expected(profile)
         self.meters = dict(forward=None, swr=None, alc=None)
         # Keep PTT, forward and SWR at least once every five queries.
@@ -62,7 +66,7 @@ class Session:
         if profile["purpose"] in (CHECK, *DIAGNOSTICS):
             extras.append("tuner")
         order = ("ptt", "forward", "swr", "alc")
-        if profile["purpose"] in (SWEEP, ONE):
+        if profile["purpose"] in (SWEEP, ONE, *PAIR):
             order = ("ptt", "alc", "forward", "swr")
         self.checks = itertools.cycle(field for config in extras for field in (*order, config))
         if profile["purpose"] in (CHECK, *DIAGNOSTICS):
@@ -187,6 +191,8 @@ class Session:
         if hasattr(self.audio, "underruns"):
             self.capture_progress()
             self.event("alsa_exit", underruns=self.audio.underruns)
+            if self.matched and self.audio.underruns and not self.fault:
+                self.fault = "ALSA underrun"
         if self.fault:
             self.phase = "faulted"
         self.event("released" if self.released else "unknown")
@@ -228,6 +234,20 @@ class Session:
             finished = self.playing and self.audio.complete()
             if self.playing:
                 self.capture_progress()
+            if self.matched:
+                if finished:
+                    self.stop("early matched drain")
+                    return
+                # Bound both observations relative to the TX reply. The earlier
+                # assertion deadline, heartbeat and stop checks always win.
+                if time.monotonic_ns() - self.tx_ns >= 1_000_000_000:
+                    if (not self.playing or self.last_frames < 36000
+                            or any(not m or m["samples"] < 2 for m in self.meters.values())):
+                        self.stop("incomplete matched observation")
+                    else:
+                        self.event("matched_window", frames=self.last_frames)
+                        self.stop()
+                    return
             if finished:
                 self.audio_complete = True
                 self.event("drained")
@@ -261,10 +281,10 @@ class Session:
                 if self.probe and field == "alc" and code > 9:
                     self.stop("silent ALC trip")
                     return
-                if self.p["purpose"] in (SWEEP, ONE):
+                if self.p["purpose"] in (SWEEP, ONE, *PAIR):
                     # A play request alone does not establish ALSA acceptance.
                     # Zero samples never replenish this session's allowance.
-                    if (self.p["purpose"] == ONE and field == "alc" and code == 1
+                    if (self.p["purpose"] in (ONE, *PAIR) and field == "alc" and code == 1
                             and self.playing and self.last_frames > 0 and not self.alc_one_used):
                         self.alc_one_used = True
                         self.event("alc_one_used", code=code, frames=self.last_frames)
@@ -507,7 +527,12 @@ def run_armed(journal, radio, p, pcm, *, console=None, operator=None, codec=None
         require(operator is not None, "phone hold required")
     if operator is not None:
         operator.check()
-    if p["purpose"] in PROBES:
+    if p["purpose"] in PAIR:
+        journal.check_prior(p)
+        if p["purpose"] == FIVE:
+            require(len(pcm) == 516096 and 0 < max(map(abs, memoryview(pcm).cast("h"))) <= 1638,
+                    "invalid 5% diagnostic PCM")
+    if p["purpose"] in (*PROBES, ZERO):
         require(len(pcm) == 516096 and not any(pcm), "nonzero diagnostic PCM")
     audio = Audio(pcm)  # exclusive reservation even for the silent trial
     try:
