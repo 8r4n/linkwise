@@ -593,3 +593,38 @@ replies. All four players submitted 258,048 frames with zero underruns.
 no pairing or consumed permit. No RF was requested in these checks.
 The physical serial timing, ALC response and first forward response
 remain open under [#205](https://github.com/8r4n/linkwise/issues/205).
+
+### 24 December UTC · Physical dummy-load attempt at 00:53:05
+
+**Phone access.** The station served the operator page locally during a
+handset timeout. After temporarily disabling Wi-Fi power saving and
+retrying the HTTPS address, the phone paired and completed the hold
+needed for one attempt. These observations do not isolate the cause of
+the original connection failure.
+
+**Observed on the IC-7200.** The attended 5% profile used LOW at
+7.098500 MHz USB with tuner bypass and USB level 239. Both playback
+channels read −10 dB and unmuted. The ready check required idle ALC,
+forward and SWR readings of 0000. Times below use the confirmed TX
+reply as the origin.
+
+| Event | Elapsed (ms) |
+| --- | ---: |
+| PTT readback 01 | 20.856 |
+| First ALC reply 0009 | 49.088 |
+| Release requested | 49.288 |
+| First RX reply | 90.399 |
+| Second RX reply | 136.469 |
+| Third RX reply | 182.508 |
+
+**Outcome.** The ALC stop occurred before the 120 ms playback delay
+elapsed. MCP never requested audio playback. No keyed forward or SWR
+sample was taken. The three RX checks completed in 133.274 ms from the
+release request, within the 500 ms limit. The codec closed and both
+mixer channels returned to −20 dB. No higher step ran.
+
+**Unresolved.** This single lead-in reading cannot establish a response
+to the 5% waveform, actual RF power or independent RF cessation.
+[Issue #205](https://github.com/8r4n/linkwise/issues/205) tracks the
+modulation investigation. Keep the existing stop conditions until the
+source of the pre-playback indication is understood.
