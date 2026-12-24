@@ -69,6 +69,28 @@ def analyze(record):
     )
 
 
+def replay_forward(summary):
+    """Compare sampled stops only, without extrapolating the interrupted burst."""
+    from telemetry import POWER, CURVE, curve
+
+    if summary["purpose"] != "reception-check":
+        raise ValueError("expected reception check")
+    polls = [s for s in summary["samples"] if s["meter"] == "forward"]
+    if not polls or any(a["ms"] >= b["ms"] for a, b in zip(polls, polls[1:])):
+        raise ValueError("missing or unordered forward polls")
+    samples = []
+    for poll in polls:
+        code = int(poll["raw"])
+        nominal = round(curve(code, POWER), 4) if code > 1 else None
+        samples.append(dict(poll, nominal_w=nominal))
+    stops = {str(limit): next((s for s in samples if int(s["raw"]) > limit), None)
+             for limit in (83, 95)}
+    gaps = [b["ms"] - a["ms"] for a, b in zip(polls, polls[1:])]
+    return dict(curve=CURVE, observed_only=True, watts_verified=False,
+                max_poll_gap_ms=round(max(gaps), 3) if gaps else None,
+                first_above=stops, samples=samples)
+
+
 def replay_alc(summary):
     """Compare ALC predicates over the observed prefix only. No pass verdict."""
     if summary["purpose"] != "dummy-sweep":
@@ -155,6 +177,8 @@ def main():
                       help="zero control followed by reviewed 5% runs, aligned to ALSA acceptance")
     mode.add_argument("--alc-replay", action="store_true",
                         help="compare ALC stops on recorded dummy-sweep samples only")
+    mode.add_argument("--forward-replay", action="store_true",
+                      help="compare forward stops at 83 and 95 on saved reception checks")
     parser.add_argument("results", nargs="+", type=Path)
     args = parser.parse_args()
     if args.compare_playback:
@@ -172,6 +196,8 @@ def main():
     for index, path in enumerate(args.results, 1):
         try:
             summary = analyze(json.loads(path.read_text(encoding="utf8")))
+            if args.forward_replay:
+                summary["forward_replay"] = replay_forward(summary)
             if args.alc_replay:
                 summary["alc_replay"] = replay_alc(summary)
         except (ValueError, KeyError, TypeError, OSError):

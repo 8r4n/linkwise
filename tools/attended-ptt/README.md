@@ -372,6 +372,30 @@ This compares only ALC. It never adjusts station settings, grants a
 permit, evaluates RF safety or approves a higher step. See the
 [one-count investigation](../../lab-notes/2026-12-24-audio-loopback.md#assessment-of-raw-alc-0001).
 
+### Replay the forward stop offline
+
+Use a private `reception-check` result from the attended supervisor.
+Run from the checkout root with Python 3.8+ on Linux. The offline
+conversion imports [telemetry.py](telemetry.py) and the Linux transport
+definitions. It opens no device or network connection and needs no
+Hamlib installation.
+
+```sh
+python3 -B tools/attended-ptt/lead_in_audit.py --forward-replay /private/path/result-SESSION
+```
+
+Each JSON line includes `forward_replay`. Its `samples` contain raw
+CI-V 15 11 codes and nominal Hamlib 4.7.2 watts. Codes 0 and 1 have
+no resolved estimate. The maximum interval between forward replies
+is null with one sample. Missing or unordered forward polls are rejected.
+`first_above` gives the first observed sample strictly above each
+ceiling, 83 and 95, including the lead-in. A null entry means the
+recorded polls never exceeded that ceiling. A trip truncates the record.
+The tool cannot predict the rest of playback, measure peak RF, authorize
+an attempt or modify settings. Only the
+[specified attended profile](PHONE.md#nominal-40-rf-with-80-audio)
+permits the 95 option among reception checks.
+
 ## Recheck archived UCSD audio
 
 [receiver_replay.py](receiver_replay.py) is a supplemental offline check

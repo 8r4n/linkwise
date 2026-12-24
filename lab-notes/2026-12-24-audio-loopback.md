@@ -988,3 +988,66 @@ with identical searches was 0.19693. This supports partial reception.
 The search used the intended reference and an estimated time window,
 so it cannot supply a live decode, an absolute RF timestamp or a
 propagation classification. K1 remains open.
+
+## Forward meter review after the 18:12 trip
+
+**Decision.** The operator selected a maximum raw forward code of 95
+for the [nominal 40% RF and 80% audio check](../tools/attended-ptt/PHONE.md#nominal-40-rf-with-80-audio)
+only. The first sample at 96 or higher requests release. The station
+still requires the phone hold, −20 dB mixer, marked ALC zone, raw ALC
+stop at 120, raw SWR stop above 80 and three RX confirmations within
+500 ms. Existing profiles set to 83 retain their original trip at 84.
+The prior attempt remains spent. No RF was generated in this review.
+
+**Conversion check.** The [IC-7200 manual](https://icomuk.co.uk/files/icom/PDF/productManual/IC-7200%20instruction%20manual.pdf#page=35)
+describes Po as a relative indication. The
+[CI-V command table](https://icomuk.co.uk/files/icom/PDF/productManual/IC-7200%20instruction%20manual.pdf#page=94)
+distinguishes control 14 0A from meter 15 11. Readback 0102 is 102/255
+of the control range. Meter bytes 00 84 represent decimal 84 in packed
+BCD. The supervisor compares the raw reading directly to the ceiling.
+
+Compared all 256 inputs of Linkwise's interpolation function with
+`rig_raw2val_float` using the compiled Hamlib 4.7.2
+[IC-7200 power curve](https://github.com/Hamlib/Hamlib/blob/4.7.2/rigs/icom/ic7200.c#L70-L85).
+The largest numerical difference was below 0.000005 nominal W. This
+quantifies software agreement only. Linkwise suppresses watt estimates
+for raw 0 and 1 in operational telemetry.
+
+| Time after first ALSA acceptance (ms) | Forward code | Nominal W |
+| ---: | ---: | ---: |
+| 74.213 | 79 | 18.89 |
+| 212.377 | 80 | 19.17 |
+| 348.324 | 83 | 20.00 |
+| 492.329 | 84 | 20.42 |
+
+**Evidence limits.** The [offline replay](../tools/attended-ptt/README.md#replay-the-forward-stop-offline)
+reproduced the 83 trip. No observed sample exceeded 95. The longest
+interval between forward replies was 144.005 ms. The last reply came
+0.217 ms before the release request. Output later in the 5.376 s frame
+and peaks between polls remain unknown. The three earlier complete
+80% audio runs used LOW and peaked at code 4. They cannot bound this
+run at the higher RF setting.
+
+The [service manual, section 4-5](https://hflink.com/icom/ic7200/Service_Manual_IC_7200.pdf#page=61)
+uses an external RF power meter for the HF adjustments. Its 10 W tune
+target is not a measured reference for the 16:54 tuning cycle. That
+cycle reported codes 51–52, nominally 11.82–12.05 W. The operator had
+no independent RF sampling equipment available. No calibration factor
+was inferred from the tuner, ALC or remote recording. The 95 and 96
+codes map to 25 and 25.5 nominal W. Neither bounds actual peak power.
+[Issue 210](https://github.com/8r4n/linkwise/issues/210) tracks the
+independent measurement and response-time work.
+
+**Offline tests.** The virtual radio replayed the five saved forward
+codes including lead-in, followed by synthetic readings of 95. The
+virtual player completed 258,048 samples. Separate simulated samples
+of 96 under the new ceiling and 84 under the original ceiling each
+stopped playback and produced three RX replies. These checks establish
+the software behavior only. Full-frame operation on air remains untested
+at the new limit.
+
+The full offline suite passed all 145 tests. The installed policy matched
+the tested source. An offline check of the installed module confirmed
+the phone summary at 95, rejection of a ceiling of 96 and rejection of
+the settings template without an approval, frame ID and waveform hash.
+The historical profile and recording were preserved.

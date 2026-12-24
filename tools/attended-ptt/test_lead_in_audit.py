@@ -5,7 +5,7 @@ import unittest
 
 from drive_replay import observations
 
-from lead_in_audit import analyze, compare_playback, replay_alc
+from lead_in_audit import analyze, compare_playback, replay_alc, replay_forward
 
 
 def event(action, ms, **fields):
@@ -19,6 +19,33 @@ def trial(*samples):
                 event("rx", 330), event("rx", 380), event("rx", 425),
                 event("rx_check_complete", 426)],
     )
+
+
+class ForwardReplay(unittest.TestCase):
+    def replay(self, *codes):
+        record = trial(*(event("poll", 105 + 10*i, field="forward", raw=code)
+                         for i, code in enumerate(codes)))
+        record["status"]["purpose"] = "reception-check"
+        return replay_forward(analyze(record))
+
+    def test_interrupted_record(self):
+        r = self.replay("0001", "0079", "0080", "0083", "0084")
+        self.assertIsNone(r["samples"][0]["nominal_w"])
+        self.assertEqual(r["first_above"]["83"]["nominal_w"], 20.4167)
+        self.assertIsNone(r["first_above"]["95"])
+        self.assertFalse(r["watts_verified"])
+        self.assertTrue(r["observed_only"])
+        self.assertEqual(r["max_poll_gap_ms"], 10)
+
+    def test_boundary_and_missing(self):
+        r = self.replay("0095", "0096")
+        self.assertEqual(r["samples"][0]["nominal_w"], 25)
+        self.assertEqual(r["first_above"]["95"]["raw"], "0096")
+        for codes in ((), ("0256",), ("00a1",)):
+            with self.assertRaises(ValueError):
+                self.replay(*codes)
+        with self.assertRaises(ValueError):
+            replay_forward(analyze(trial(event("poll", 130, field="forward", raw="0084"))))
 
 
 class Comparison(unittest.TestCase):

@@ -333,8 +333,12 @@ The optional [nominal 40% RF comparison](../../tools/attended-ptt/PHONE.md#nomin
 uses `reception-check` with a mandatory phone hold, 7.096500 MHz USB,
 80% audio, radio USB level 239 and a locked −20 dB mixer. The supervisor
 verifies power code 102. This requires explicit approval by setting
-because the station cannot measure watts. MCP cannot raise the power
-or adjust the meter trips. A trip spends the single attempt.
+because the station cannot measure watts. Only this profile can specify
+the alternate forward ceiling of 95. It trips on the first observed
+code of 96 or higher. A profile set to 83 still trips at 84. The
+[offline comparison](../../tools/attended-ptt/README.md#replay-the-forward-stop-offline)
+covers recorded samples only. MCP cannot raise the power or adjust the
+meter trips. A trip spends the single attempt.
 
 The sweep and all ALC checks are phone-only diagnostics. They use
 LOW on a direct dummy load with tuner bypass. The playback-disabled controls have a

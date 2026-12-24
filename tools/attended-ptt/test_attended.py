@@ -438,12 +438,15 @@ class McpTests(unittest.TestCase):
             "test_forty_percent_mcp": 400,
             "test_eighty_percent_mcp": 800,
         }
-        if self._testMethodName in ("test_rf40_audio80_mcp", "test_rf40_forward_trip"):
+        if self._testMethodName.startswith("test_rf40_"):
             from test_phone import nominal_forty
             from phone_run import start_on_hold
 
+            profile = nominal_forty()
+            if self._testMethodName != "test_rf40_forward_trip":
+                profile["max_forward_code"] = 95
             with patch("phone_run.live_capture"):
-                self.p = start_on_hold(nominal_forty(), root)
+                self.p = start_on_hold(profile, root)
         elif self._testMethodName in reception_gains:
             from test_phone import manual_profile
             from phone_run import start_on_hold
@@ -643,14 +646,32 @@ class McpTests(unittest.TestCase):
 
     def test_rf40_audio80_mcp(self):
         self.assertEqual(self.radio.fields["power"], "0102")
-        self.baseline_mcp(800)
+        # Reproduce the saved prefix, then hold at the inclusive limit.
+        # The samples after 84 are synthetic.
+        read = self.radio.read
+        forward = iter(("0001", "0079", "0080", "0083", "0084"))
+
+        def sample(field):
+            if self.radio.tx and field == "forward":
+                return next(forward, "0095")
+            return read(field)
+
+        with patch.object(self.radio, "read", sample):
+            self.baseline_mcp(800)
+        self.assertEqual(self.s.meters["forward"]["peak"], 95)
 
     def test_rf40_forward_trip(self):
+        self.forward_trip("0084")
+
+    def test_rf40_higher_forward_trip(self):
+        self.forward_trip("0096")
+
+    def forward_trip(self, raw):
         self.radio.fields["tuner"] = "01"
         self.s.mixer_check = lambda observe: observe(1, (108, 108))
         self.s.attach_audio(Player())
         state = self.start()
-        self.radio.fields["forward"] = "0084"
+        self.radio.fields["forward"] = raw
         status = self.c.monitor(state)
         self.assertEqual(status["fault"], "forward trip")
         self.assertTrue(status["ptt_released"])

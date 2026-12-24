@@ -303,8 +303,17 @@ before holding. The supervisor checks CI-V readback `0102` and locks
 both unmuted mixer channels at −20 dB. It does not set RF power.
 The phone must display **Nominal 40% RF · watts unmeasured** and
 **Audio 80%**. Watch the marked ALC zone throughout the hold. The raw
-forward and SWR thresholds remain at most 83 and 80. A value above
-either threshold or ALC at or above 120 stops the attempt. Check three
+forward ceiling normally stays at or below 83. For the operator-approved
+comparison only, explicitly set `max_forward_code` to 95. Confirm the
+phone displays **Raw trips above 95 forward / 80 SWR** when using
+the standard SWR ceiling. Values 84–94 are invalid as profile ceilings.
+The supervisor releases on a forward sample of 96 or higher with this
+option. Profiles set to 83 continue to trip at 84. SWR above its ceiling
+(at most 80) or ALC at or above 120 also stops the attempt.
+
+[Hamlib's nominal curve](https://github.com/Hamlib/Hamlib/blob/4.7.2/rigs/icom/ic7200.c#L70-L85)
+maps 95 to 25 W. The sampled stop cannot enforce a physical watt
+ceiling. Never use it to infer peak output between polls. Check three
 RX replies within 500 ms of release and review the physical panel and
 audio stop. A new attempt requires a new authorization and frame.
 No calibration or qualification result follows from the control setting.

@@ -356,12 +356,23 @@ class Control(unittest.TestCase):
         self.assertIn("Nominal 40% RF · watts unmeasured", summary(p))
         self.assertIn("Audio 80% · USB level 239", summary(p))
         self.assertNotIn("W limit", summary(p))
+        higher = dict(p, max_forward_code=95)
+        authorize(higher, CHECK)
+        self.assertIn("Raw trips above 95 forward / 80 SWR", summary(higher))
+        with patch("phone_run.live_capture"):
+            self.assertEqual(start_on_hold(higher, self.j.root)["max_forward_code"], 95)
+        for other in (dict(higher, gain_permille=400), dict(higher, usb_gain=238),
+                      dict(higher, max_swr_code=81), dict(higher, release_ms=501),
+                      dict(manual_profile(), max_forward_code=95)):
+            with self.assertRaises(ValueError):
+                authorize(other, CHECK)
         for key, bad in [
             ("gain_permille", 50), ("gain_permille", 799), ("gain_permille", 801),
             ("dial_hz", 7098500), ("power_basis", "watts"), ("max_watts", 25),
             ("power_code", 0), ("power_code", 63), ("power_code", 103),
             ("nominal_percent", 39), ("nominal_percent", 40.0), ("usb_gain", 238),
             ("lead_ms", 99), ("release_ms", 501), ("max_forward_code", 84),
+            ("max_forward_code", 94), ("max_forward_code", 96),
             ("max_swr_code", 81), ("swr_hundredths", 301), ("purpose", "dummy-sweep"),
         ]:
             with self.subTest(key=key, bad=bad), self.assertRaises(ValueError):

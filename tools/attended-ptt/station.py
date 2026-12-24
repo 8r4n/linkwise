@@ -186,7 +186,9 @@ def validate(p):
                 )
             )
             and p["release_ms"] <= 500
-            and p["max_forward_code"] <= 83
+            # Only the exact 40% RF / 80% audio check may opt into 95.
+            # Existing 83 profiles keep their original stop on 84.
+            and (p["max_forward_code"] <= 83 or (setting_only and p["max_forward_code"] == 95))
             and p["max_swr_code"] <= 80
             and (
                 p["gain_permille"] <= 100
