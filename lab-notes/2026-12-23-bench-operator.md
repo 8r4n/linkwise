@@ -512,3 +512,39 @@ verified HTTPS. This checkpoint covers preparation only. The mixer moves
 to −10 dB only after a physical operator hold. The idle readings do
 not measure modulation. [Issue #205](https://github.com/8r4n/linkwise/issues/205)
 tracks the outstanding physical evidence.
+
+### 24 December UTC · IC-7200 telemetry review
+
+The [receive inventory](../docs/testing/data/ic7200-receive-2026-12-14/controls.csv)
+has 58 entries. Forty returned values, including 26 levels, ten functions
+and four basic state fields. Ten requests failed, six controls were
+unreadable and two split readings were unverified. These results cover
+a particular RX profile. They do not qualify transmit accuracy.
+
+The [Hamlib 4.7.2 IC-7200 tables](https://github.com/Hamlib/Hamlib/blob/4.7.2/rigs/icom/ic7200.c)
+and [Icom conversions](https://github.com/Hamlib/Hamlib/blob/4.7.2/rigs/icom/icom.c)
+show why polling additional power names would add little. RFPOWER is
+the setpoint. RFPOWER_METER and RFPOWER_METER_WATTS share CI-V 15 11.
+The former scales the latter by 0.01 on this driver. The watt conversion
+uses a model curve. The first nonzero table point is 21 at 5 W. A raw
+1 also occurred during silent keying. Treat 0–1 as unresolved in these
+trials. An idle SWR of 1.0 follows from the model mapping of zero and
+cannot establish a match.
+
+The earlier LOW and nominal 25% frames had 43 forward samples each.
+Median reply spacing was 132.9 and 134.3 ms respectively, with maximum
+gaps of 141.9 and 145.8 ms. These are pre-ALC journals. They describe
+sampling, not RF onset or peak capture. Do not infer that a brief event
+between polls was absent.
+
+| Recommended addition | Timing and purpose |
+| --- | --- |
+| Meter samples and drive | Correlate PTT, forward, SWR and ALC to keyed silence, actual playback progress and release. Preserve unknowns and independent timestamps. |
+| Transmitter configuration | Publish existing checks of mode, USB input, USB level, tuner, lock, VOX, compressor and RF setting alongside measured mixer state and digital peak/RMS. |
+| Receive conditions | Sample RAWSTR and derive STRENGTH in dB relative to S9. Record AGC, gain, attenuation, squelch, filtering and DSP changes around each recording. |
+| Unsupported observations | Keep split enable, VFO, RIT and XIT unknown without reliable readback. The model lacks advertised voltage, PA current, temperature and separate reflected-watt levels. |
+
+The [implementation task](https://github.com/8r4n/linkwise/issues/206)
+keeps a single serial owner and the existing trip rules. This analysis
+used saved evidence and source inspection. It did not query the live
+radio, change the pending sweep or request RF.
