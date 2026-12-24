@@ -50,8 +50,9 @@ def search(audio, reference):
     return dict(score=best[0], lag_ms=best[1], offset_hz=best[2])
 
 
-def capture(folder, seen):
-    if json.loads((folder / "request.json").read_text())["center_hz"] != 7098000:
+def capture(folder, seen, center_hz=7098000):
+    actual = json.loads((folder / "request.json").read_text())["center_hz"]
+    if type(actual) is not int or actual != center_hz or actual not in (7098000, 14106500, 14115000):
         raise ValueError("wrong receive center")
     data = (folder / "target.wav").read_bytes()
     info = json.loads((folder / "result.json").read_text())
@@ -66,18 +67,22 @@ def capture(folder, seen):
 def compare(run, controls):
     data = (run / "reference/reference.wav").read_bytes()
     profile = json.loads((run / "profile.json").read_text())
-    if hashlib.sha256(data).hexdigest() != profile["sha256"] or profile["dial_hz"] != 7096500:
+    dial = profile["dial_hz"]
+    if type(dial) is not int or dial not in (7096500, 14105000, 14113500):
+        raise ValueError("wrong comparison dial")
+    center = dial + 1500
+    if hashlib.sha256(data).hexdigest() != profile["sha256"]:
         raise ValueError("wrong reference or dial")
     ref = baseband(data, 48000)
     seen = set()
-    audio = capture(run / "ucsd", seen)
+    audio = capture(run / "ucsd", seen, center)
     start = json.loads((run / "window.json").read_text())["estimated_offset_ms"] - SPAN
     if type(start) is not int or start < 0 or start + WINDOW > len(audio):
         raise ValueError("search window outside capture")
     observed = search(audio[start:start + WINDOW], ref)
     windows = []
     for folder in controls:
-        control = capture(folder, seen)
+        control = capture(folder, seen, center)
         for pos in range(0, len(control) - WINDOW + 1, WINDOW):
             windows.append(control[pos:pos + WINDOW])
     if not windows:

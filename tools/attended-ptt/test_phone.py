@@ -395,6 +395,36 @@ class Control(unittest.TestCase):
             verify(self.r, p)
         self.assertEqual(self.r.writes, [])
 
+    def test_twenty_meter_comparison(self):
+        from phone_run import authorize, summary, start_on_hold
+        from station import CHECK, expected, verify, requires_baseline_mixer
+
+        p = dict(nominal_forty(), dial_hz=14113500, max_forward_code=95)
+        authorize(p, CHECK)
+        self.assertTrue(requires_baseline_mixer(p))
+        self.assertEqual(expected(p)["frequency"], "0035111400")
+        self.assertIn("14.113500 MHz USB · 14.115000 MHz center", summary(p))
+        with patch("phone_run.live_capture"):
+            self.assertEqual(start_on_hold(p, self.j.root)["dial_hz"], 14113500)
+        original = dict(p, dial_hz=14105000)
+        authorize(original, CHECK)
+        self.assertEqual(expected(original)["frequency"], "0050101400")
+        self.assertIn("14.105000 MHz USB · 14.106500 MHz center", summary(original))
+        low = dict(manual_profile(), dial_hz=14113500)
+        for bad in (low, dict(low, dial_hz=14105000), dict(low, gain_permille=800, usb_gain=239),
+                    dict(low, power_code=63, nominal_percent=25, gain_permille=50),
+                    dict(p, dial_hz=14113501), dict(p, dial_hz=14105001),
+                    dict(p, dial_hz=14115000), dict(p, max_forward_code=96),
+                    dict(p, gain_permille=400), dict(p, usb_gain=238)):
+            with self.assertRaises(ValueError):
+                authorize(bad, CHECK)
+        self.r.fields.update(expected(nominal_forty()), tuner="01")
+        with self.assertRaisesRegex(ValueError, "wrong frequency"):
+            verify(self.r, p)
+        self.r.fields.update(expected(p))
+        verify(self.r, p)
+        self.assertFalse(self.r.writes)
+
     def test_nominal_quarter_power_requires_explicit_setting(self):
         from phone_run import authorize, summary
         from station import CHECK, expected, validate, verify

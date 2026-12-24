@@ -157,7 +157,9 @@ path result. A failed bench record stays failed.
 
 Use the [profile schema](README.md#profile-and-acceptance) with purpose
 `reception-check` and rehearsal `none`. Include `dial_hz` as an integer.
-Only 7096500 and 7098500 are supported. The phone displays the selected
+On 40 m use 7096500 or 7098500. The 20 m comparison uses 14105000 or 14113500
+only with nominal 40% RF and 80% audio as described below.
+The phone displays the selected
 dial and center. The MCP client compares the dial from the approved
 profile with the reported station state before requesting a permit.
 No dial changes are issued by this mode. Omit `calibration`,
@@ -182,6 +184,9 @@ retain their own tighter limits.
 Start the authorized receiver recording separately on the matching USB dial.
 The 7.096500 MHz dial places the 1500 Hz audio center at 7.098000 MHz.
 The 7.098500 MHz dial puts it at 7.100000 MHz.
+On 20 m the 14.105000 and 14.113500 MHz dials put it at 14.106500
+and 14.115000 MHz respectively. Each change of channel requires separate
+clearance. There is no automatic fallback.
 Confirm live audio, clear channel across the 500 Hz signal at the selected
 center, data privileges, safe antenna area, matched antenna through
 the tuner, amplifier bypassed, analyzer detached, station ID plan and
@@ -295,8 +300,18 @@ values in addition to the ordinary reception checks.
 | Field | Required value |
 | --- | --- |
 | `power_basis`, `nominal_percent`, `power_code` | `setting-only`, 40, 102 |
-| `dial_hz`, `usb_gain`, `gain_permille` | 7096500, 239, 800 |
+| `dial_hz` | 7096500, 14105000 or 14113500 |
+| `usb_gain`, `gain_permille` | 239, 800 |
 | `lead_ms`, `release_ms` | 100, 500 |
+
+For a 20 m comparison, check privileges, local clearance, antenna match
+and equipment ratings on that band. A match on the previous band does
+not establish a match on the new band. Set the receiver to the same USB
+dial with its 300–2600 Hz passband and fixed gain. Bind readiness to the
+new frame ID, approval and dial. Use the same frozen decoder, one fresh
+identifier and 30 seconds of continuous background before and after.
+A successful decode demonstrates reception on that visit. Differences
+in antenna response, interference and time can affect the comparison.
 
 Verify the USB dial, engaged tuner and nominal 40% RF on the panel
 before holding. The supervisor checks CI-V readback `0102` and locks

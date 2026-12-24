@@ -1140,3 +1140,46 @@ mode and K1 timing remain open. The private report package includes
 the editable source and the offline plotting procedure. All 13 pages
 were rendered and inspected. The bookmark, link and 19 form field
 checks passed.
+
+## 20 m comparison • receive checks from 18:46 to 18:53 UTC
+
+We prepared the 40% RF and 80% audio comparison for 14.105000 and
+14.113500 MHz USB. Each profile selects one dial. The phone hold,
+−20 dB mixer, raw meter stops and 500 ms release check remain in force.
+The offline receiver comparison rejects controls from another center.
+
+At Julian, the first two 15 s checks of the 14.106500 MHz center found
+persistent peaks 6.43 and 8.52 dB above the median. A 15 s recheck
+and an extended 45 s check passed. At 18:52:37 UTC the final check
+found activity at 14.106560 MHz, 3.61 dB above the median. This exceeded
+the 3 dB screen. The check stopped before the tuner command. The radio
+returned to 7.098500 MHz USB in receive with nominal 40% selected.
+No tuner carrier or Linkwise frame was sent. The alternate center at
+14.115000 MHz passed two earlier receive checks. It requires separate
+operator clearance before use.
+
+The UCSD KiwiSDR delivered four continuous, unclipped captures with
+manual gain 50 and a 300–2600 Hz USB passband. The values below are
+medians of 20 one-second recorded power measurements in the first
+20 seconds of each visit. Each measurement integrates 1250–1750 Hz
+using 100 ms Hann windows and 50% overlap. The reference is full-scale
+amplitude squared. Times mark packet arrival at the host.
+
+| UTC | Center MHz | Median dBFS |
+| --- | ---: | ---: |
+| 18:46:15 | 14.106500 | −47.89 |
+| 18:47:31 | 7.098000 | −48.48 |
+| 18:48:34 | 14.115000 | −49.79 |
+| 18:52:15 | 14.106500 | −48.84 |
+
+The 14.115 MHz background was 1.31 dB lower than the 7.098 MHz
+background in recordings 62 seconds apart. These samples include
+interference. They cannot establish relative path loss or SNR. The
+18:25 UTC 40 m live decode remains the reference. There is no 20 m
+payload score for this visit. Audio, traces and the reproducible
+comparison remain in the private station archive.
+
+All 149 offline tests passed with the installed attended MCP modem and
+the separate loopback observer. Virtual 20 m checks exercised both
+USB dials and the stop at forward code 96. These checks did not key
+the physical radio or deploy a new live profile.

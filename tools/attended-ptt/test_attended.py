@@ -443,6 +443,8 @@ class McpTests(unittest.TestCase):
             from phone_run import start_on_hold
 
             profile = nominal_forty()
+            if self._testMethodName.startswith("test_rf40_20m_"):
+                profile["dial_hz"] = 14105000 if self._testMethodName.endswith("_original") else 14113500
             if self._testMethodName != "test_rf40_forward_trip":
                 profile["max_forward_code"] = 95
             with patch("phone_run.live_capture"):
@@ -659,6 +661,17 @@ class McpTests(unittest.TestCase):
         with patch.object(self.radio, "read", sample):
             self.baseline_mcp(800)
         self.assertEqual(self.s.meters["forward"]["peak"], 95)
+
+    def test_rf40_20m_comparison(self):
+        self.assertEqual(self.radio.fields["frequency"], "0035111400")
+        self.baseline_mcp(800)
+
+    def test_rf40_20m_original(self):
+        self.assertEqual(self.radio.fields["frequency"], "0050101400")
+        self.baseline_mcp(800)
+
+    def test_rf40_20m_trip(self):
+        self.forward_trip("0096")
 
     def test_rf40_forward_trip(self):
         self.forward_trip("0084")

@@ -50,6 +50,13 @@ class Replay(unittest.TestCase):
             self.assertEqual(len(replay.capture(p, seen)), 1000)
             with self.assertRaisesRegex(ValueError, "duplicate"):
                 replay.capture(p, seen)
+            (p / "request.json").write_text(json.dumps(dict(center_hz=14115000)))
+            with self.assertRaisesRegex(ValueError, "wrong receive center"):
+                replay.capture(p, set())
+            self.assertEqual(len(replay.capture(p, set(), 14115000)), 1000)
+            (p / "request.json").write_text(json.dumps(dict(center_hz=7098000)))
+            with self.assertRaisesRegex(ValueError, "wrong receive center"):
+                replay.capture(p, set(), 14115000)
             (p / "target.wav").write_bytes(data[:-1])
             with self.assertRaisesRegex(ValueError, "hash mismatch"):
                 replay.capture(p, set())

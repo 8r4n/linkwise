@@ -399,7 +399,8 @@ permits the 95 option among reception checks.
 ## Recheck archived UCSD audio
 
 [receiver_replay.py](receiver_replay.py) is a supplemental offline check
-for a completed 7.096500 MHz USB visit with a 7.098000 MHz center.
+for visits on 7.096500, 14.105000 or 14.113500 MHz USB. Use controls from the same
+center frequency as the candidate. The check rejects mixed bands.
 It compares a known local Linkwise reference against independent UCSD
 audio and compares the best candidate with equally searched control
 windows. It never starts an SDR, plays audio, requests PTT, changes
@@ -412,10 +413,10 @@ supplied as `run` must contain these files.
 
 | Relative path | Contents |
 | --- | --- |
-| `profile.json` | Original 7096500 `dial_hz` and reference `sha256` |
+| `profile.json` | Original `dial_hz` (7096500, 14105000 or 14113500) and reference `sha256` |
 | `reference/reference.wav` | Unscaled 258,048-sample 48 kHz mono PCM16 source |
 | `window.json` | Integer `estimated_offset_ms` from capture start to expected playback |
-| `ucsd/request.json` | Recorded `center_hz` of 7098000 |
+| `ucsd/request.json` | Recorded `center_hz` equal to dial plus 1500 (7098000, 14106500 or 14115000) |
 | `ucsd/result.json` | Original `audio_sha256` |
 | `ucsd/target.wav` | Original 12 kHz mono PCM16 capture |
 

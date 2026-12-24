@@ -41,7 +41,9 @@ PAIR = (ZERO, FIVE)
 DIAGNOSTICS = (SWEEP, ONE, *PROBES, *PAIR)
 STEPS = (50, 100, 200, 400)
 ON_DEMAND = "operator-start"
-CHECK_DIALS = (7096500, DIAL)
+TWENTY_M_DIALS = (14105000, 14113500)
+COMPARISON_DIALS = (7096500, *TWENTY_M_DIALS)
+CHECK_DIALS = (*COMPARISON_DIALS, DIAL)
 
 
 def approved_dial(purpose, dial_hz=None):
@@ -135,7 +137,7 @@ def validate(p):
         del limits["max_watts"]
         strings += ("power_basis",)
         limits.update(nominal_percent=(40, 40), gain_permille=(800, 800),
-                      usb_gain=(239, 239), dial_hz=(7096500, 7096500),
+                      usb_gain=(239, 239),
                       lead_ms=(100, 100), release_ms=(500, 500))
     ready = (reception or sweep) and p.get("start") == ON_DEMAND
     if ready:
@@ -170,7 +172,10 @@ def validate(p):
     )
     if not ready:
         require(10 <= p["until_s"] - p["from_s"] <= 60, "approval interval")
+    if reception and p["dial_hz"] in TWENTY_M_DIALS:
+        require(setting_only, "20 m requires the nominal comparison profile")
     if setting_only:
+        require(p["dial_hz"] in COMPARISON_DIALS, "wrong comparison dial")
         require(p["power_basis"] == "setting-only" and requires_baseline_mixer(p),
                 "nominal RF setting required")
     if reception:
@@ -193,7 +198,7 @@ def validate(p):
             and (
                 p["gain_permille"] <= 100
                 or (requires_baseline_mixer(p) and (p["power_code"] == 0 or setting_only)
-                    and p["usb_gain"] == 239 and p["dial_hz"] == 7096500)
+                    and p["usb_gain"] == 239 and p["dial_hz"] in COMPARISON_DIALS)
             ),
             "reception limits",
         )
