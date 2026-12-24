@@ -11,6 +11,7 @@ import subprocess
 import sys
 import time
 
+from fragments import LAYOUTS
 from ic7200 import connection, require
 from phone import GAP, Hold, LIVE, beat, receive, send
 from telemetry import collect_rx
@@ -81,6 +82,12 @@ def summary(p):
         label = p["frame_id"]
         if "payload_text" in p:
             label += " · Payload " + p["payload_text"]
+        if "fragment_mode" in p:
+            mode, index = p["fragment_mode"], p["fragment_index"]
+            layout = LAYOUTS[mode]
+            kind = "data" if index < layout.count else "repair"
+            label += (f" · {mode} {p['transfer_sha256'][:12]} · {kind} slot {index} "
+                      f"(0–{layout.total - 1}) · one 5.376 s playback\n")
         end = (
             "No start countdown"
             if p.get("start") == ON_DEMAND

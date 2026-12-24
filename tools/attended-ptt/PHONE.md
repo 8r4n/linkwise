@@ -74,7 +74,7 @@ sudo chmod -R u=rwX,g=rX,o= "$T/h11"
 ```
 
 Install phone.py, phone.html, phone_http.py, phone_run.py, supervisor.py, station.py,
-telemetry.py, client.py and ic7200.py together in T under root ownership and mode 0640
+fragments.py, telemetry.py, client.py and ic7200.py together in T under root ownership and mode 0640
 with a station-readable group. Install the binaries as described in
 the main procedure. Preserve the persistent journal.
 

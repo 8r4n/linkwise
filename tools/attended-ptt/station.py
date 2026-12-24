@@ -19,6 +19,7 @@ import tempfile
 import time
 import wave
 
+from fragments import LAYOUTS, reference
 from ic7200 import require
 
 PROFILE = Path("/etc/linkwise/attended.json")
@@ -26,6 +27,7 @@ ROOT = Path("/var/lib/linkwise/attended")
 PLAYER = Path("/usr/local/libexec/linkwise-attended-player")
 MODEM = Path("/usr/local/libexec/linkwise-attended-modem")
 WAV = Path("/etc/linkwise/attended.wav")
+RECORD = Path("/etc/linkwise/attended-record.bin")
 DIAL = 7098500
 CHECK = "reception-check"
 # Hamlib 4.7.2 IC-7200 normalized endpoint. The operator watches the actual panel.
@@ -150,6 +152,14 @@ def validate(p):
     if ready:
         strings += ("start",)
         del limits["from_s"], limits["until_s"]
+    if "fragment_mode" in p:
+        mode = p["fragment_mode"]
+        require(type(mode) is str and mode in LAYOUTS, "unknown transfer mode")
+        require(setting_only and p.get("dial_hz") == 7096500
+                and p.get("power_code") == 102 and p.get("gain_permille") == 800
+                and "payload_text" not in p, "fragment requires the attended 40 m comparison")
+        strings += ("fragment_mode", "transfer_sha256")
+        limits["fragment_index"] = (0, LAYOUTS[mode].total - 1)
     if "payload_text" in p:
         require(setting_only and p.get("dial_hz") == 7096500
                 and p.get("power_code") == 102 and p.get("gain_permille") == 800,
@@ -219,12 +229,19 @@ def validate(p):
     elif not sweep:
         require(min(p["load_watts"], p["meter_watts"]) >= p["max_watts"], "rating")
     require(re.fullmatch("H[A-F0-9]{8}", p["frame_id"]), "frame ID")
+    if "fragment_mode" in p:
+        require(re.fullmatch("[0-9a-f]{64}", p["transfer_sha256"]), "transfer digest")
     for k in ("device_sha256", "sha256"):
         require(re.fullmatch("[0-9a-f]{64}", p[k]), k)
 
 
 def payload_bytes(p):
     """The single-use authorization ID remains independent of optional on-air text."""
+    if "fragment_mode" in p:
+        trusted(RECORD)
+        return LAYOUTS[p["fragment_mode"]].packet(
+            RECORD.read_bytes(), p["transfer_sha256"], p["fragment_index"]
+        )
     if "payload_text" not in p:
         return p["frame_id"].encode("ascii")
     text = p["payload_text"]
@@ -242,6 +259,12 @@ def waveform(p, data, modem):
                 "silent reference required")
         return samples.tobytes()
     require(len(samples) == 258048 and 0 < max(map(abs, samples)) < 32767, "waveform level")
+    expected = payload_bytes(p)
+    level = 1
+    if "fragment_mode" in p:
+        layout = LAYOUTS[p["fragment_mode"]]
+        level = layout.level
+        require(data == reference(modem, layout, expected), "fragment waveform mismatch")
     # Verify exactly the audio to be played, after scaling.
     pcm = array.array("h", (round(x * p["gain_permille"] / 1000) for x in samples)).tobytes()
     with tempfile.TemporaryDirectory() as directory:
@@ -262,8 +285,8 @@ def waveform(p, data, modem):
         report["sample_count"] == 258048
         and report["sample_rate_hz"] == 48000
         and frame["control"] == 153
-        and frame["level"] == 1
-        and bytes.fromhex(frame["payload_hex"]) == payload_bytes(p),
+        and frame["level"] == level
+        and bytes.fromhex(frame["payload_hex"]) == expected,
         "decode mismatch",
     )
     return pcm

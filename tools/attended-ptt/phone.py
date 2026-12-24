@@ -245,6 +245,7 @@ async def run(args):
             "phone_http.py",
             "supervisor.py",
             "station.py",
+            "fragments.py",
             "telemetry.py",
             "ic7200.py",
             "client.py",
