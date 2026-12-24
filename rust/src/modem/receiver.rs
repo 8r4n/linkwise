@@ -375,6 +375,11 @@ impl Receiver {
     /// Flushes a final partial window and candidate, consuming this stream.
     pub fn finish(mut self, mut report: impl FnMut(Reception)) {
         let base = self.position - self.audio.len() as u64;
+        if let Some(scan) = &mut self.pilot_scan {
+            scan.finish(self.audio.make_contiguous(), base, |frame| {
+                report(Reception::from_frame(frame))
+            });
+        }
         if let Some(scan) = &mut self.tone_scan {
             scan.finish(
                 self.audio.make_contiguous(),

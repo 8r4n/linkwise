@@ -822,3 +822,61 @@ digest only from the 80% recording. The receive-only control and
 the four lower-drive captures returned no valid CRC under that same
 single-candidate procedure. A missed decode alone cannot exclude
 reception of a weak waveform.
+
+## 17:45 UTC · Streaming pilot acquisition and an attended 80% repeat
+
+**Result.** The [Level 1 scanner](../rust/src/modem/bw500/scan/weak.rs)
+recovered the exact earlier 80% payload once on continuous replay before
+end of input. At 17:45 UTC the fresh signal was detected at UCSD.
+Neither the live receiver nor replay produced a CRC-valid payload for
+this repeat. Both transmissions remain unscored.
+
+The new path tracks weak peaks, requires support from at least half
+of the 24 pilots and refines timing and frequency before the existing
+error correction and CRC check. The [receiver guide](../rust/docs/modem.md)
+describes both normalizations. The earlier 0.06918 offline score used
+the full audio passband. The comparable rolling FFT peak was 0.21185
+against the old 0.65 gate. Acquisition took no expected bytes or
+transmission timestamp. We compared IDs only after decoding.
+
+| 80% run | In-band peak | Full-band score | Pilot offset | Reference correlation | Valid payloads |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 17:30 replay | 0.21185 | 0.06900 | +9.5 Hz | 0.31874 | 1 exact |
+| 17:45 repeat | 0.14363 | 0.05107 | +7.0 Hz | 0.16190 | 0 |
+
+Instrumented replays supplied the pilot scores above. Four prior
+receive-only recordings and the 5%, 10%, 20% and 40% recordings
+returned no CRC-valid frames. This is a small comparison set.
+
+**Station.** One phone-held MCP check sent 258,048 samples at LOW
+on 7.096500 MHz USB with a 7.098000 MHz center, USB level 239,
+80% software amplitude and a −20 dB mixer. Peak raw codes were 25
+for ALC, 4 for forward and 0 for SWR. Three RX replies took 132.7 ms
+from the release request. The operator confirmed RX, stopped audio,
+ALC within the marked region and CW identification. Readback confirmed
+7.098500 MHz USB, filter 2, RX, LOW and tuner engaged after restoration.
+The installed transmitter binary was unchanged. Output watts remain unknown.
+
+**UCSD.** The independent receiver process streamed the validated
+12 kHz audio through a continuous 4× resampler into `receive-pcm`.
+All 1,433 packets were consecutive with no clipping over 61.141 s.
+The saved audio reproduced the live input exactly at both rates.
+The pilot search put DATA at sample 947,392 at 48 kHz. Removing the
+two lead symbols gives a waveform start at 19.652 s. A separate
+known-waveform search found that same start at +8.4 Hz. Its correlation
+exceeded all 26 prior control windows (maximum 0.05870) and four
+disjoint off-time windows in this visit (guided maximum 0.05021).
+Neither that correlation nor the apparent 209 ms lag measures absolute
+propagation delay. The observations do not distinguish NVIS from other paths.
+
+[Issue 208](https://github.com/8r4n/linkwise/issues/208) tracks offline
+evaluation of frequency tracking and confidence weighting. The reason
+for the repeat's CRC failure is unresolved. The private package retains
+audio, telemetry, control scores, replay instructions and checksums.
+
+**Software verification.** The optimized Jetson CLI ran the live check
+and private replays. The broader optimized test build ended before
+execution. With optimization disabled for the Linkwise test crate,
+five scanner tests and eleven receiver and BW500 tests passed. Cases
+include adjacent weak frames with detuning in both directions, a
+partial final hop, varied input chunks and pilots with erased DATA.
