@@ -104,3 +104,95 @@ LOOPBACK_TEST_BINARY="$bin" python3 -B -m unittest discover \
 The binary enables a full encode, virtual playback, decode and MCP
 stdio test. Without it the five synthetic tests run and the integration
 test is skipped. The tests never enable physical mixer sampling.
+
+## Isolate the IC-7200 from desktop audio
+
+Use this procedure on the station's Jetson with systemd, udev and
+PulseAudio's [udev discovery module](https://wiki.freedesktop.org/Software/PulseAudio/Documentation/User/Modules/).
+The local exclusion keeps direct ALSA control, capture and playback
+available to Linkwise. It applies to PulseAudio discovery across users.
+It cannot block direct ALSA clients or a manually loaded audio module.
+It does not set gain. A hardware reset can still change mixer state.
+
+### Install a port-specific rule
+
+Keep the radio in receive with VOX off, audio clients idle and the
+operator panel closed. The utility needs Python 3.8+, `udevadm`,
+`systemctl --user`, `pactl`, `amixer` and the [collector prerequisites](#run-from-the-repository-root)
+for mixer reads. No compilation is needed for this check. Run the
+following in Bash from the checkout root as the station user. Use
+administrator access only for installing the rule and notifying udev.
+
+The [helper](pulse_isolation.py) uses the station device check to locate
+the IC-7200 serial adapter and PCM2901 on the same USB hub. It emits a
+rule matching the local sound card's port path and USB vendor and
+product. Review that path against the actual wiring. The codec lacks a
+unique audio serial number. An identical codec on that port would also
+match. If the radio moves, remove the old rule and repeat discovery.
+
+```sh
+set -e
+helper=tools/attended-ptt/pulse_isolation.py
+work=$(mktemp -d)
+rule=/etc/udev/rules.d/99-linkwise-ic7200.rules
+python3 -B -E -s "$helper" rule > "$work/radio.rules"
+cat "$work/radio.rules"
+card=$(basename "$(readlink -f /proc/asound/CODEC)")
+test "$(cat "/proc/asound/$card/usbid")" = 08bb:2901
+test "$(systemctl --user is-active pulseaudio.service)" = inactive
+test ! -e "$rule" && test ! -L "$rule" || exit 1
+sudo install -o root -g root -m 0644 "$work/radio.rules" "$rule"
+sudo udevadm control --reload-rules
+sudo udevadm trigger --settle --action=change --subsystem-match=sound --sysname-match="$card"
+udevadm info -q property -p "/sys/class/sound/$card" | grep -x PULSE_IGNORE=1
+amixer -c CODEC sget PCM
+```
+
+### Verify two independent starts
+
+Wait for normal idle exit. The user socket must be listening and the
+service inactive. Confirm both channels unmuted at −20 dB and the
+codec idle. **Verification wakes PulseAudio.** Run only in receive.
+Do not run it alongside the phone supervisor. Use the same shell.
+
+```sh
+python3 -B -E -s "$helper" verify > "$work/first.json"
+python3 -B -E -s "$helper" verify > "$work/second.json"
+cat "$work/first.json" "$work/second.json"
+```
+
+Each invocation checks the tag and pairing, observes five seconds of
+idle baseline, queries PulseAudio sinks, cards and sources, and watches
+through idle exit. Expect `passed: true`, distinct `desktop.activation`
+values and a desktop ALSA output. The check rejects a visible radio,
+an open endpoint, a missing observation or any gain or mute departure.
+Its 25-second observation after the trigger assumes the Jetson's
+20-second service timeout. A different timeout or another desktop
+client may prevent a pass. Sampling can miss brief changes. The helper
+never restores a setting, stops a service, opens CAT or operates PTT.
+After failure leave the radio in receive and check the hardware directly.
+
+For synthetic tests without cold starts, run
+`python3 -B -m unittest discover -s tools/attended-ptt -p test_pulse_isolation.py -v`.
+
+### Roll back
+
+With the same device and port still connected, leave the station in
+receive, close audio clients and wait for PulseAudio to exit. Compare
+the installed file with the saved rule before removing it. Keep the
+saved copy for reinstallation. Use the same shell variables as above.
+
+```sh
+test "$(systemctl --user is-active pulseaudio.service)" = inactive
+cmp "$work/radio.rules" "$rule"
+sudo rm -- "$rule"
+sudo udevadm control --reload-rules
+sudo udevadm trigger --settle --action=change --subsystem-match=sound --sysname-match="$card"
+udevadm info -q property -p "/sys/class/sound/$card"
+```
+
+Confirm that `PULSE_IGNORE=1` has cleared before relying on desktop
+discovery. If still present, check for other rules and verify again
+after a planned reconnect with the station safely shut down. A later
+PulseAudio start may return the hardware to 0 dB. Recheck both channels
+directly before resuming any station work.

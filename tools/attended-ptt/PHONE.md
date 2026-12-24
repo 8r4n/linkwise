@@ -300,7 +300,10 @@ control IDs 3 and 4, a joined switch and two 1 dB playback controls with
 0 dB at 128. Check these names and scales using `amixer -c CODEC contents`.
 Stop other audio clients. Verify an unmuted −20 dB baseline on both
 channels. A desktop audio service restart can change the actual mixer.
-Do not operate with a different codec layout.
+Follow the [PulseAudio isolation check](LOOPBACK.md#isolate-the-ic-7200-from-desktop-audio)
+while idle, especially after changing USB ports. Finish that check
+before launching the phone listener. Do not operate with a different
+codec layout.
 
 The operator must physically isolate the antenna and AA-600 and connect
 a rated 50 W or larger dummy load directly. Bypass the amplifier and

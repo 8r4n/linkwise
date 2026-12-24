@@ -93,3 +93,73 @@ checked isolation from station configuration, single-tool discovery,
 digital failure reporting and invalid report handling. All 23 Rust
 radio tests, the MCP control shape test and 11 manual checks passed.
 The station's installed transmitter software remained unchanged.
+
+## PulseAudio isolation on the Julian Jetson
+
+**Installed.** The IC-7200 serial adapter and PCM2901 were paired on
+the same USB hub. The serial identity matched the station profile.
+The audio device lacks a unique serial number. A root-owned udev rule
+at `/etc/udev/rules.d/99-linkwise-ic7200.rules` therefore matches
+the USB port path, 08bb:2901 and sound card events. After a rule
+reload and a change event for that card alone, only the radio had
+`PULSE_IGNORE=1`. Direct ALSA remained available. The
+[installation, verification and rollback procedure](../tools/attended-ptt/LOOPBACK.md#isolate-the-ic-7200-from-desktop-audio)
+generates a local rule without publishing the station identity.
+
+**Verified in receive.** Two independent socket activations queried
+PulseAudio sinks, cards and sources after a five-second idle baseline.
+The service exited after each activation. Each inventory retained a
+desktop ALSA output and two sources. The radio was absent throughout
+the inventory queries. No sampled radio playback or capture endpoint
+opened. The switch remained on and both channels read −20 dB.
+
+| Start UTC | Duration (s) | Observations | Missing | Gain or mute changes |
+| --- | ---: | ---: | ---: | ---: |
+| 16:05:32 | 30.254 | 289 | 0 | 0 |
+| 16:06:03 | 30.259 | 287 | 0 | 0 |
+
+The rule isolates this USB position from PulseAudio discovery.
+It does not set the gain or exclude other direct ALSA clients.
+Reconnect, suspend/resume and reboot behavior remain unverified
+under [issue #207](https://github.com/8r4n/linkwise/issues/207).
+
+## Attended 5% repeat after isolation
+
+**One physical attempt at 16:08 UTC.** The operator confirmed the
+direct 50 W dummy load and local stop. The 7.098500 MHz USB session
+used LOW, filter 2, tuner bypass, USB level 239 and a 120 ms lead-in.
+The previous stop thresholds remained in force. All five hardware
+checks around keying read −10 dB on both channels with playback
+enabled, the temporary sweep setting. The scaled reference peaked
+at 819 counts with no full-scale samples.
+
+Times below are host observations relative to the first TX reply.
+
+| Event | Time (ms) | Reading |
+| --- | ---: | --- |
+| ALC during lead-in | 48.658 | 0000 |
+| Playback request | 128.655 | |
+| First ALSA acceptance | 129.015 | |
+| ALC during playback | 186.143, 318.426 | 0000, 0000 |
+| ALC stop | 450.511 | 0001 |
+| Release request | 450.590 | |
+| Three RX replies | 490.02, 535.64, 579.68 | RX confirmed |
+
+**Release and review.** The supervisor measured 129.116 ms for three
+RX replies against the 500 ms limit. The latest recorded ALSA progress
+was 17,280 accepted samples, a lower bound. The frame was interrupted.
+The operator confirmed panel RX and stopped audio through the phone.
+The review closed without qualification. No higher step ran. The
+listener closed. Follow-up readback showed RX and idle forward, SWR
+and ALC codes of 0000. All 88 passive readings over the following
+20-second check showed both channels unmuted at −20 dB with playback
+closed.
+
+**Interpretation.** The [two earlier 5% attempts](2026-12-23-bench-operator.md#24-december-utc--repeat-and-silent-alc-investigation)
+stopped on code 0009 before playback. This attempt reached playback
+and stopped 321.496 ms after the first ALSA acceptance. All three
+forward and all three SWR samples read 0000. No SWR ratio or calibrated
+watts can be inferred. One repeat cannot establish why the ALC changed
+or confirm physical RF cessation. [Issue #205](https://github.com/8r4n/linkwise/issues/205)
+remains open. The 29 focused isolation, loopback, sweep, silent ALC
+and journal tests passed.

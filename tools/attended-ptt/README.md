@@ -91,8 +91,9 @@ The tests in `test_telemetry.py` use synthetic clocks and require no radio.
 Run the [receive-only loopback](LOOPBACK.md) in a separate process to
 check the actual playback loop against a virtual ALSA target. A passive
 mixer watch can track gain, mute and playback ownership. On this Jetson
-even a PulseAudio status query can wake the service and reset both
-hardware gains. Check with `amixer -c CODEC sget PCM` while idle.
+a status query could wake PulseAudio and reset both hardware gains.
+The [port-specific exclusion and two-start verification](LOOPBACK.md#isolate-the-ic-7200-from-desktop-audio)
+keep the radio available to direct ALSA. Check with `amixer -c CODEC sget PCM` while idle.
 The loopback MCP reader cannot request a permit or arm an attempt.
 
 ## Audit saved audio without opening the radio
