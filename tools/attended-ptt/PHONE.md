@@ -166,8 +166,17 @@ Use the minimum setting unless the nominal quarter-power option below
 was approved. Keep the meter and timing limits, a fresh approval and a
 unique waveform. The watt and SWR limits are operator ceilings. Raw trips
 are additional guards and cannot establish actual watts or ratio.
-The radio must report RX, zero idle meter codes and the tuner engaged.
-No tune is attempted. Keep all other station checks in force.
+The radio must report RX, zero idle forward, SWR and ALC codes and the
+tuner engaged. No tune is attempted. Keep all other station checks in force.
+
+Select the ALC meter and watch the [marked zone on the IC-7200](https://icomuk.co.uk/files/icom/PDF/productManual/IC-7200%20instruction%20manual.pdf#page=48).
+Release the hold at the top of the zone or if you lose sight of it.
+Use the manual stop if release is uncertain. The supervisor also stops
+this check on a raw ALC sample of 120 or higher. That backup threshold
+comes from the [Hamlib IC-7200 normalization endpoint](https://github.com/Hamlib/Hamlib/blob/4.7.2/rigs/icom/ic7200.c#L65-L69).
+Its correspondence to the panel mark is unverified. Polling can miss
+brief peaks. Leave the approved drive fixed. The dummy-load modes
+retain their own tighter limits.
 
 Start the authorized receiver recording separately on the matching USB dial.
 The 7.096500 MHz dial places the 1500 Hz audio center at 7.098000 MHz.

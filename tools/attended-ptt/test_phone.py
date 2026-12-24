@@ -389,6 +389,28 @@ class Control(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.j.check_prior(dict(self.p, purpose="field-frame", rehearsal=self.s.sid))
 
+    def test_check_alc_guard(self):
+        p = reception_profile()
+        self.r.fields["tuner"] = "01"
+        s = Session(self.r, Player(), self.j, p)
+        self.r.fields["alc"] = "0001"
+        with self.assertRaisesRegex(ValueError, "idle meters"):
+            s.command(dict(op="permit", session=s.sid, revision=1))
+        self.assertEqual(self.r.writes, [])
+        self.r.fields["alc"] = "0000"
+        permit = s.command(dict(op="permit", session=s.sid, revision=1))
+        s.command(dict(op="start", session=s.sid, permit=permit["transmit_permit_id"]))
+        s.checks = iter(["alc", "alc"])
+        self.r.fields["alc"] = "0119"
+        s.tick()
+        self.assertTrue(s.active)
+        self.r.fields["alc"] = "0120"
+        s.poll_at = 0
+        s.tick()
+        self.assertEqual(s.fault, "reception ALC trip")
+        self.assertTrue(s.released)
+        self.assertEqual(self.r.writes, [True, False])
+
     def test_check_meter_trip(self):
         p = reception_profile()
         self.r.fields["tuner"] = "01"

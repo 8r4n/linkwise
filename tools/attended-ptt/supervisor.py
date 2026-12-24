@@ -17,6 +17,7 @@ from ic7200 import bcd, connection, require
 from station import (
     Audio,
     CHECK,
+    CHECK_ALC_STOP,
     SWEEP,
     ONE,
     PAIR,
@@ -278,6 +279,9 @@ class Session:
                         value == ("01" if field == "ptt" else self.config[field]),
                         "changed " + field,
                     )
+                if self.p["purpose"] == CHECK and field == "alc" and code >= CHECK_ALC_STOP:
+                    self.stop("reception ALC trip")
+                    return
                 if self.probe and field == "alc" and code > 9:
                     self.stop("silent ALC trip")
                     return

@@ -678,8 +678,9 @@ class McpTests(unittest.TestCase):
         self.addCleanup(self.s.audio.abort)
         self.s.silent = False
         self.s.limit = 6.2
+        state = self.start()
         self.radio.fields["alc"] = "0017"
-        status = self.c.monitor(self.start())
+        status = self.c.monitor(state)
         for field in ("forward", "swr", "alc"):
             self.assertGreater(status["meters"][field]["samples"], 0)
         self.assertEqual(status["meters"]["alc"]["peak"], 17)

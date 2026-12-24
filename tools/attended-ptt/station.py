@@ -28,6 +28,8 @@ MODEM = Path("/usr/local/libexec/linkwise-attended-modem")
 WAV = Path("/etc/linkwise/attended.wav")
 DIAL = 7098500
 CHECK = "reception-check"
+# Hamlib 4.7.2 IC-7200 normalized endpoint. The operator watches the actual panel.
+CHECK_ALC_STOP = 120
 SWEEP = "dummy-sweep"
 PROBE = "dummy-alc"
 MUTED = "dummy-alc-muted"
@@ -560,7 +562,7 @@ def verify(radio, p, check=None, observe=None):
     elif p["purpose"] == CHECK:
         require(tuner == "01", "tuner not engaged")
         require(
-            radio.read("forward") == radio.read("swr") == "0000",
+            radio.read("forward") == radio.read("swr") == radio.read("alc") == "0000",
             "unexpected idle meters",
         )
     else:

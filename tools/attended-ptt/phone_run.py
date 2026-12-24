@@ -14,7 +14,7 @@ import time
 from ic7200 import connection, require
 from phone import GAP, Hold, LIVE, beat, receive, send
 from telemetry import collect_rx
-from station import (CHECK, SWEEP, ONE, ZERO, FIVE, PAIR, DIAGNOSTICS, PROBES, MUTED,
+from station import (CHECK, CHECK_ALC_STOP, SWEEP, ONE, ZERO, FIVE, PAIR, DIAGNOSTICS, PROBES, MUTED,
                      ON_DEMAND, PROFILE, Journal, ROOT, trusted, validate)
 from supervisor import confirm_recovery_rx, prepare, readings, run_armed
 
@@ -83,6 +83,7 @@ def summary(p):
             f"{p['frame_id']} · {p['dial_hz'] / 1e6:.6f} MHz USB · "
             f"{(p['dial_hz'] + 1500) / 1e6:.6f} MHz center\n"
             f"{setting} · {p['max_watts']} W limit · SWR ≤ {p['swr_hundredths'] / 100:g}\n"
+            f"Stop at panel ALC limit. Backup trip at raw {CHECK_ALC_STOP}.\n"
             f"Raw trips above {p['max_forward_code']} forward / {p['max_swr_code']} SWR\n"
             f"RX ≤ {p['release_ms']} ms · {end}"
         )

@@ -508,3 +508,70 @@ observations remain open in [issue #205](https://github.com/8r4n/linkwise/issues
 on a second run. All 131 offline tests passed, including signed
 frequency offsets, search boundaries and rejection of duplicate,
 corrupt, truncated and silent inputs.
+
+## UCSD tuning carrier and Linkwise reception
+
+**Question.** Could the UCSD KiwiSDR hear an attended 40 m match and
+then identify one BW500 frame from Julian? Both visits used 7.096500 MHz
+USB at UCSD for a 7.098000 MHz RF center. The recordings remain private.
+This was an unscored reception check under [issue #205](https://github.com/8r4n/linkwise/issues/205).
+
+**ALC limit.** The operator chose the top of the marked panel zone as a
+ceiling. The [phone procedure](../tools/attended-ptt/PHONE.md#separate-unscored-antenna-check)
+now calls for watching that mark. The reception check requires zero
+idle ALC and stops at raw 120 or higher as a backup. The exact panel
+mapping remains unverified. Dummy-load limits are unchanged. All 132
+offline tests passed, including rejection of idle ALC 1 and the keyed
+119 to 120 transition with PTT release. The installed supervisor,
+station and phone runner matched the tested files byte for byte.
+
+**Observations on 24 December UTC.** Local 15 s screens before tuning
+and playback gave persistent peaks 1.86 and 1.21 dB above median.
+All three 12 kHz UCSD recordings had consecutive 512-sample packets
+and zero clipping flags. The preflight control lasted 21.461 s.
+
+| Event | IC-7200 and operator | UCSD |
+| --- | --- | --- |
+| Match, 16:54:02 | 14 TX polls, forward 51–52, SWR 0. Operator saw STATUS go out and SWR stay green. | 41.387 s, 970 packets. A brief tone at 1508–1509 Hz coincided with the match. |
+| Frame, 16:57:19 | LOW, 5% audio, USB level 239. Mixer at −20 dB before and after. | 59.904 s, 1,404 packets. No decoded BW500 frame. |
+
+The tune peak reached 21.36 dB above the median of the 1250–1750 Hz
+spectrum in a 1 s Hann window, stepped by 100 ms. The 1506–1511 Hz
+bins peaked at 9.82 dB outside ±3 s of the first local TX report.
+This is evidence consistent with reception of the tuner carrier.
+The peak compares individual bins and supplies no 500 Hz SNR.
+Browser arrival times give only approximate alignment. The longest
+packet arrival gap during the frame visit was 417 ms. Absolute timing
+and propagation delay remain unverified.
+
+**Frame and release.** The operator held the phone control and
+reported ALC within the zone. ALSA accepted 258,048 samples at
+48 kHz, starting 105.648 ms after the local TX event. Each meter
+returned 41 readings. Peak ALC, forward and SWR codes were 2, 1 and 0.
+Forward and ALC already read 1 during lead-in. These readings cannot
+establish watts, modulation or an SWR ratio. The supervisor requested
+release at 5505.408 ms and confirmed three RX replies within 133.142 ms
+against a 500 ms limit. The operator confirmed panel RX and audio stop,
+closed the review and completed CW identification. We verified RX back
+on 7.098500 MHz USB, filter 2, LOW, tuner engaged. The phone service
+closed. Independent RF release remains unmeasured.
+
+**Receiver analysis.** The decoder recovered the exact ID from the
+unscaled reference. It found zero data frames in the complete capture,
+in the 9.376 s window around the expected start at 18.556 s, or in a
+copy of that window shifted down 8.5 Hz. The [offline search](../tools/attended-ptt/receiver_replay.py)
+compared the exact reference against the same 24 archived controls as
+above, plus two nonoverlapping windows from today's control. The second
+search used the tuner offset as an exploratory guide. We applied each
+search to all 26 controls.
+
+| Search around estimated start | Peak | Control median | Control maximum | Controls at least as high |
+| --- | ---: | ---: | ---: | ---: |
+| ±2 s, ±20 Hz | 0.05602 | 0.05323 | 0.05964 | 3 of 26 |
+| ±1 s, +6.5 to +10.5 Hz | 0.04401 | 0.04719 | 0.05362 | 24 of 26 |
+
+The broad search recovered the synthetic control at +137 ms and
++3.2 Hz with a score of 0.10901. The physical frame remains
+unconfirmed. The tune and frame used different excitation. This
+comparison cannot distinguish weak SSB drive from fading or establish
+NVIS propagation or a skip zone.
