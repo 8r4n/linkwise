@@ -68,7 +68,7 @@ def trusted(path):
 
 
 def requires_baseline_mixer(p):
-    return p["purpose"] == CHECK and p["gain_permille"] in (200, 400)
+    return p["purpose"] == CHECK and p["gain_permille"] in (200, 400, 800)
 
 
 def validate(p):

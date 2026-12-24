@@ -301,6 +301,9 @@ class Control(unittest.TestCase):
     def test_forty_percent_reception(self):
         self.check_baseline_reception(400)
 
+    def test_eighty_percent_reception(self):
+        self.check_baseline_reception(800)
+
     def check_baseline_reception(self, gain):
         from phone_run import authorize, summary, start_on_hold
         from station import CHECK, expected
@@ -312,6 +315,7 @@ class Control(unittest.TestCase):
         for key, bad in [("gain_permille", 101), ("gain_permille", 199),
                          ("gain_permille", 201), ("gain_permille", 300),
                          ("gain_permille", 399), ("gain_permille", 401),
+                         ("gain_permille", 799), ("gain_permille", 801),
                          ("dial_hz", 7098500), ("usb_gain", 240)]:
             with self.subTest(key=key), self.assertRaises(ValueError):
                 authorize(dict(p, **{key: bad}), CHECK)

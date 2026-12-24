@@ -433,11 +433,16 @@ class McpTests(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         root = Path(tmp.name)
-        if self._testMethodName in ("test_twenty_percent_mcp", "test_forty_percent_mcp"):
+        reception_gains = {
+            "test_twenty_percent_mcp": 200,
+            "test_forty_percent_mcp": 400,
+            "test_eighty_percent_mcp": 800,
+        }
+        if self._testMethodName in reception_gains:
             from test_phone import manual_profile
             from phone_run import start_on_hold
 
-            gain = 400 if self._testMethodName == "test_forty_percent_mcp" else 200
+            gain = reception_gains[self._testMethodName]
             p = dict(manual_profile(), dial_hz=7096500, gain_permille=gain, usb_gain=239)
             with patch("phone_run.live_capture"):
                 self.p = start_on_hold(p, root)
@@ -625,6 +630,9 @@ class McpTests(unittest.TestCase):
         time.sleep(0.7)
         self.assertFalse(self.radio.tx)
         self.assertEqual(self.s.fault, "heartbeat lost")
+
+    def test_eighty_percent_mcp(self):
+        self.baseline_mcp(800)
 
     def test_forty_percent_mcp(self):
         self.baseline_mcp(400)

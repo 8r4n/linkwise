@@ -623,7 +623,7 @@ tuner engaged and RX. Audio, meter polls and plots remain private.
 
 ### Repeat with 20% audio drive
 
-**Station change.** The [phone procedure](../tools/attended-ptt/PHONE.md#20-or-40-audio-at-minimum-rf-power)
+**Station change.** The [phone procedure](../tools/attended-ptt/PHONE.md#higher-audio-drive-at-minimum-rf-power)
 now supports one additional operator-started audio setting. It requires
 LOW, 7.096500 MHz USB, radio USB level 239 and 200 thousandths digital
 gain. The phone displays both audio settings. The supervisor locks
@@ -685,7 +685,7 @@ per-poll details remain private.
 ### Repeat with 40% audio drive
 
 **Purpose and setup.** The operator selected one 40% phone-held attempt
-on the same 7.098000 MHz center. The [MCP station profile](../tools/attended-ptt/PHONE.md#20-or-40-audio-at-minimum-rf-power)
+on the same 7.098000 MHz center. The [MCP station profile](../tools/attended-ptt/PHONE.md#higher-audio-drive-at-minimum-rf-power)
 accepts this additional digital gain only at LOW, USB level 239 and
 7.096500 MHz USB with the same operator start and −20 dB mixer lock
 as 20%. The meter stops, hold, time limits and review stayed in force.
@@ -744,3 +744,81 @@ the phone review and completed CW identification. Readback confirmed
 7.098500 MHz USB, filter 2, LOW, RX, tuner engaged and mixer −20 dB.
 The phone service closed. Private evidence includes the audio, the
 four-drive comparison, per-poll meters and the control searches.
+
+### 80% drive and a CRC-valid offline decode
+
+**Result.** The UCSD recording yielded the exact nine-byte Linkwise
+ID with control 153 and a valid CRC in an offline Level 1 pilot search.
+The standard streaming decoder returned no frame. This single attended,
+unscored Julian-to-UCSD trial establishes reception of the data in
+the recording. It does not establish the propagation mode, path delay,
+RF watts or reliability of unattended reception.
+
+**Station and execution.** We added 80% to the [operator-started
+audio settings](../tools/attended-ptt/PHONE.md#higher-audio-drive-at-minimum-rf-power)
+with LOW power, 7.096500 MHz USB, radio USB level 239 and the locked
+−20 dB mixer. The RF center was 7.098000 MHz. The LDG remained engaged.
+All 139 offline tests passed, including virtual MCP playback and
+rejection of neighboring gains, scheduled starts, the wrong mixer
+setting and quarter-power operation at 80%.
+
+The first pairing disconnected before the permit. No PTT was issued.
+UCSD saved 14.891 s of background. A fresh pairing and ID followed.
+The local 15 s screen measured a persistent peak 1.14 dB above median.
+The operator held for one frame with recording live. First ALSA
+acceptance was 17:30:49.442 UTC on 24 December, 106.045 ms after the
+reported TX transition. The 258,048 samples peaked at 13,107 counts,
+RMS −10.97 dBFS, with no clipping. Both channels stayed unmuted at
+−20 dB on all 42 checks. The digital level rose 6.02 dB from 40%.
+
+| Measurement | 40% | 80% |
+| --- | ---: | ---: |
+| Raw ALC before playback | 2 | 4 |
+| Peak raw ALC during playback | 4 | 25 |
+| Forward above zero during playback | 4 of 40 | 40 of 40 |
+| Peak raw forward | 1 | 4 |
+| Peak raw SWR | 0 | 0 |
+| Release to three RX replies | 132.845 ms | 131.495 ms |
+
+ALC fell from 25 on the first playback reading to 8 on the last.
+The operator reported ALC inside the marked zone. Forward readings
+were 2 twice, 3 on 34 polls and 4 on four polls. No meter trip or
+fault occurred. The operator verified RX, stopped audio and completed
+CW identification. Phone review closed. The restored radio reported
+7.098500 MHz USB, filter 2, LOW, RX, tuner engaged, mixer −20 dB.
+
+**UCSD evidence.** The 76.885 s original WAV contains 922,624 samples
+in 1,802 consecutive packets without clipping. The maximum arrival gap
+was 402 ms. The known waveform peaked at 35.538 s, +219 ms from the
+packet-based estimate and +9.4 Hz from nominal. Both halves selected
+the same start to the millisecond. Their offsets were +9.4 and +9.5 Hz.
+The broad and guided peaks both scored 0.31874. None of 26 background
+windows reached this value. The largest broad control scored 0.05748.
+Six disjoint off-time windows peaked at 0.05205 in the guided search.
+The four earlier references each scored at most 0.11329 against the
+current window. These comparison scores are separate from pilot scores.
+
+**Offline verification.** The stock BW500 decoder returned zero frames
+on the complete capture, target window, shifted windows and aligned
+copies. We separately searched the entire original WAV for the 24
+protocol pilots without a waveform, expected payload or start hint.
+At 35.539083 s and +9.5 Hz the selected candidate scored 0.06918
+after resampling. This falls below the normal Level 1 acquisition
+threshold of 0.65. The offline tool passed that candidate directly
+to the existing [aligned decoder](../rust/src/modem/bw500.rs).
+It retained the existing error correction and CRC. The payload matched
+the fresh ID after decoding. A second search in the shorter target
+window recovered the same ID. These are replays of the same RF event.
+The installed receiver thresholds remain unchanged.
+
+The private package includes the WAVs, meter polls, comparison results,
+the replay source and instructions. Only aggregate results belong in
+the repository. The 500 Hz channel power rose about 0.83 dB relative
+to adjacent time windows. This comparison includes background noise
+and interference and cannot establish the signal's SNR.
+
+The packaged pilot replay recovered the correct nine-byte payload
+digest only from the 80% recording. The receive-only control and
+the four lower-drive captures returned no valid CRC under that same
+single-candidate procedure. A missed decode alone cannot exclude
+reception of a weak waveform.

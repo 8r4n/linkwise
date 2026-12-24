@@ -243,16 +243,17 @@ a single internal 30-second authorization for the local MCP exchange.
 The five-second permit and 6.2-second maximum key interval still apply.
 A new frame or a later attempt requires a fresh profile and new pairing.
 
-#### 20% or 40% audio at minimum RF power
+#### Higher audio drive at minimum RF power
 
 For an explicitly authorized comparison, use `operator-start` with
 `purpose` set to `reception-check`, `dial_hz` 7096500, `power_code` 0,
-`usb_gain` 239 and `gain_permille` 200 for 20% or 400 for 40%. Use a fresh
-reference, ID and phone hold for each individually authorized attempt.
+`usb_gain` 239 and `gain_permille` 200, 400 or 800 for 20%, 40% or 80% digital
+drive respectively. Use a fresh reference, ID and phone hold for
+each individually authorized attempt.
 The phone displays the digital audio percentage and radio USB level.
-Check those values before holding. The software accepts these two
-specific steps in addition to the existing range through 10%. Neither
-step is available for scheduled starts or the quarter-power setting.
+Check those values before holding. The software accepts these three
+steps in addition to the existing range through 10%. All three require
+a phone hold at minimum RF power and the baseline mixer lock.
 
 Before this check, verify both PCM playback channels are unmuted at
 −20 dB. The supervisor locks the switch and volume controls without
