@@ -1,0 +1,400 @@
+% !TeX program = lualatex
+% Build twice with LuaLaTeX and a current TeX Live installation.
+% Standalone source. All drawings, survey statistics and model data are embedded.
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=1in,headheight=27pt,headsep=21pt,footskip=36pt]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{fontspec}
+\usepackage[protrusion=true,expansion=true]{microtype}
+\usepackage{xcolor,booktabs,tabularx,longtable,fancyhdr,tikz,lastpage,colortbl}
+\usepackage{enumitem,mdframed}
+\usetikzlibrary{arrows.meta,plotmarks,calc}
+\definecolor{paper}{HTML}{F6EBD6}
+\definecolor{ink}{HTML}{25231F}
+\definecolor{umber}{HTML}{755635}
+\definecolor{hair}{HTML}{AC916B}
+\definecolor{wash}{HTML}{ECDBBE}
+\definecolor{field}{HTML}{FFF8E9}
+\usepackage[colorlinks=true,allcolors=ink,bookmarksopen=true]{hyperref}
+\hypersetup{pdftitle={HF Across San Diego County | Executive summary | Julian to UC San Diego},
+  pdfauthor={Linkwise},pdfsubject={BW500 reception at UC San Diego | Public edition}}
+\pagecolor{paper}
+\color{ink}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0pt}
+\setlength{\emergencystretch}{12pt}
+\linespread{1.085}
+\widowpenalty=10000 \clubpenalty=10000
+\raggedbottom
+\pagestyle{fancy}
+\fancyhf{}
+\newcommand{\topic}{Test objective}
+\lhead{\small\textsc{Linkwise}\enspace / \enspace LW–UCSD–01}
+\rhead{\small\textsc{NVIS test report}\enspace · \enspace\topic}
+\lfoot{\small Linkwise\quad Report 4.3\quad Public edition}
+\rfoot{\small 24 December 2026\qquad\textbf{\thepage}\,/\,\pageref*{LastPage}}
+\renewcommand{\headrulewidth}{0.72pt}
+\renewcommand{\footrulewidth}{0.45pt}
+\let\oldheadrule\headrule
+\let\oldfootrule\footrule
+\renewcommand{\headrule}{{\color{hair}\oldheadrule}}
+\renewcommand{\footrule}{{\color{hair}\oldfootrule}}
+\renewcommand{\arraystretch}{1.25}
+\newcommand{\vlu}[1]{\mbox{#1}}
+\newcommand{\MHz}[1]{\vlu{#1\,MHz}}
+\newcommand{\band}[1]{\vlu{#1\,m}}
+\newcommand{\fo}{\mbox{foF2}}
+\newcommand{\tagline}[1]{{\sffamily\bfseries\fontsize{9}{11}\selectfont\color{umber}\textls[105]{\MakeUppercase{#1}}}}
+\newcommand{\side}[2]{\par\addvspace{8pt}{\small\textcolor{umber}{\textbf{#1}}\enspace #2\par}\addvspace{8pt}}
+\newcommand{\tbl}{\par\addvspace{7pt}\small\setlength{\tabcolsep}{4pt}}
+\newcommand{\captionline}[1]{\par\addvspace{5pt}{\small\itshape #1\par}\addvspace{8pt}}
+\newenvironment{notice}{\begin{mdframed}[topline=false,rightline=false,bottomline=false,
+  linewidth=1pt,linecolor=hair,backgroundcolor=wash,innerleftmargin=12pt,
+  innerrightmargin=12pt,innertopmargin=11pt,innerbottommargin=11pt,
+  skipabove=10pt,skipbelow=9pt,nobreak=true]}{\end{mdframed}}
+\makeatletter
+\renewcommand{\section}{\@startsection{section}{1}{0pt}{-6pt}{9pt}%
+  {\normalfont\bfseries\fontsize{13.5}{16}\selectfont\color{umber}}}
+\renewcommand{\subsection}{\@startsection{subsection}{2}{0pt}{-17pt}{6pt}%
+  {\normalfont\bfseries\fontsize{13}{16}\selectfont\color{umber}}}
+\makeatother
+\newcommand{\leaf}[2]{\clearpage\renewcommand{\topic}{#1}%
+  \tagline{#1}\par
+  \section{#2}\label{leaf:\thesection}}
+\newcommand{\go}[2]{\hyperref[leaf:#1]{#2}}
+\newcommand{\navrow}[3]{\go{#1}{\textbf{#2}} & #3 & \pageref{leaf:#1}\\}
+\newcommand{\markcheck}[1]{\CheckBox[name=#1,width=13pt,height=13pt,
+  borderwidth=.7,bordercolor={.675 .569 .420},backgroundcolor={1 .973 .914},
+  color={.145 .137 .122},charsize=10pt,print]{}}
+\newenvironment{checks}{\begin{itemize}[leftmargin=25pt,itemsep=10pt,topsep=6pt,parsep=0pt]}{\end{itemize}}
+\newcommand{\checkline}[1]{\item[\markcheck{#1}]}
+\newcommand{\answer}[2]{\TextField[name=#1,width=#2,height=17pt,charsize=9pt,
+  borderwidth=.5,bordercolor={.675 .569 .420},backgroundcolor={1 .973 .914},
+  color={.145 .137 .122},print]{}}
+\newcommand{\repo}[2]{\href{https://github.com/8r4n/linkwise/blob/837f3775bc4cd1113bfbb5223fbb7396918b156f/#1}{\textcolor{umber}{\underline{#2}}}}
+\newcommand{\gap}{\par\vspace{7pt}}
+\newcommand{\block}[1]{\par\addvspace{13pt}{\bfseries\color{umber}\fontsize{13}{16}\selectfont #1\par}\nobreak\vspace{5pt}}
+\newcommand{\figtitle}[1]{\par\addvspace{13pt}\tagline{#1}\par\nobreak\smallskip}
+\tikzset{axis/.style={font=\sffamily\fontsize{9}{11}\selectfont,text=ink,inner sep=2pt},
+gridline/.style={draw=hair,opacity=.55,line width=.35pt},
+wire/.style={draw=umber,line width=.85pt,-{Latex[length=2.1mm]}}}
+
+% BEGIN GROUPED UCSD PLOTS
+\newcommand{\firstzoom}{
+\fill[umber!79!hair] (0,0) rectangle ++(1,1);
+\fill[ink!44!umber] (0,1) rectangle ++(1,1);
+\fill[hair!32!wash] (0,2) rectangle ++(1,1);
+\fill[wash!0!field] (0,3) rectangle ++(1,1);
+\fill[umber!22!hair] (0,4) rectangle ++(1,1);
+\fill[umber!2!hair] (0,5) rectangle ++(1,1);
+\fill[ink!100!umber] (0,6) rectangle ++(1,1);
+\fill[ink!100!umber] (1,0) rectangle ++(1,1);
+\fill[hair!76!wash] (1,1) rectangle ++(1,1);
+\fill[ink!57!umber] (1,2) rectangle ++(1,1);
+\fill[wash!18!field] (1,3) rectangle ++(1,1);
+\fill[wash!91!field] (1,4) rectangle ++(1,1);
+\fill[hair!56!wash] (1,5) rectangle ++(1,1);
+\fill[wash!52!field] (1,6) rectangle ++(1,1);
+\fill[wash!56!field] (2,0) rectangle ++(1,1);
+\fill[ink!75!umber] (2,1) rectangle ++(1,1);
+\fill[umber!77!hair] (2,2) rectangle ++(1,1);
+\fill[umber!16!hair] (2,3) rectangle ++(1,1);
+\fill[ink!23!umber] (2,4) rectangle ++(1,1);
+\fill[wash!0!field] (2,5) rectangle ++(1,1);
+\fill[wash!4!field] (2,6) rectangle ++(1,1);
+\fill[umber!52!hair] (3,0) rectangle ++(1,1);
+\fill[ink!30!umber] (3,1) rectangle ++(1,1);
+\fill[hair!17!wash] (3,2) rectangle ++(1,1);
+\fill[hair!39!wash] (3,3) rectangle ++(1,1);
+\fill[umber!63!hair] (3,4) rectangle ++(1,1);
+\fill[wash!46!field] (3,5) rectangle ++(1,1);
+\fill[wash!75!field] (3,6) rectangle ++(1,1);
+\fill[umber!14!hair] (4,0) rectangle ++(1,1);
+\fill[wash!79!field] (4,1) rectangle ++(1,1);
+\fill[ink!15!umber] (4,2) rectangle ++(1,1);
+\fill[wash!75!field] (4,3) rectangle ++(1,1);
+\fill[hair!74!wash] (4,4) rectangle ++(1,1);
+\fill[umber!97!hair] (4,5) rectangle ++(1,1);
+\fill[hair!1!wash] (4,6) rectangle ++(1,1);
+\fill[hair!24!wash] (5,0) rectangle ++(1,1);
+\fill[wash!0!field] (5,1) rectangle ++(1,1);
+\fill[wash!0!field] (5,2) rectangle ++(1,1);
+\fill[ink!26!umber] (5,3) rectangle ++(1,1);
+\fill[umber!58!hair] (5,4) rectangle ++(1,1);
+\fill[umber!38!hair] (5,5) rectangle ++(1,1);
+\fill[ink!100!umber] (5,6) rectangle ++(1,1);
+\fill[hair!39!wash] (6,0) rectangle ++(1,1);
+\fill[hair!11!wash] (6,1) rectangle ++(1,1);
+\fill[wash!0!field] (6,2) rectangle ++(1,1);
+\fill[umber!22!hair] (6,3) rectangle ++(1,1);
+\fill[umber!95!hair] (6,4) rectangle ++(1,1);
+\fill[hair!64!wash] (6,5) rectangle ++(1,1);
+\fill[wash!65!field] (6,6) rectangle ++(1,1);
+\fill[ink!64!umber] (7,0) rectangle ++(1,1);
+\fill[umber!40!hair] (7,1) rectangle ++(1,1);
+\fill[wash!71!field] (7,2) rectangle ++(1,1);
+\fill[ink!24!umber] (7,3) rectangle ++(1,1);
+\fill[umber!41!hair] (7,4) rectangle ++(1,1);
+\fill[wash!0!field] (7,5) rectangle ++(1,1);
+\fill[hair!77!wash] (7,6) rectangle ++(1,1);
+\fill[ink!16!umber] (8,0) rectangle ++(1,1);
+\fill[umber!28!hair] (8,1) rectangle ++(1,1);
+\fill[ink!29!umber] (8,2) rectangle ++(1,1);
+\fill[umber!25!hair] (8,3) rectangle ++(1,1);
+\fill[wash!45!field] (8,4) rectangle ++(1,1);
+\fill[umber!43!hair] (8,5) rectangle ++(1,1);
+\fill[umber!100!hair] (8,6) rectangle ++(1,1);
+\fill[ink!20!umber] (9,0) rectangle ++(1,1);
+\fill[umber!15!hair] (9,1) rectangle ++(1,1);
+\fill[ink!100!umber] (9,2) rectangle ++(1,1);
+\fill[umber!69!hair] (9,3) rectangle ++(1,1);
+\fill[hair!97!wash] (9,4) rectangle ++(1,1);
+\fill[hair!60!wash] (9,5) rectangle ++(1,1);
+\fill[ink!1!umber] (9,6) rectangle ++(1,1);
+\fill[hair!37!wash] (10,0) rectangle ++(1,1);
+\fill[hair!13!wash] (10,1) rectangle ++(1,1);
+\fill[ink!3!umber] (10,2) rectangle ++(1,1);
+\fill[ink!100!umber] (10,3) rectangle ++(1,1);
+\fill[umber!25!hair] (10,4) rectangle ++(1,1);
+\fill[umber!94!hair] (10,5) rectangle ++(1,1);
+\fill[hair!51!wash] (10,6) rectangle ++(1,1);
+\fill[hair!1!wash] (11,0) rectangle ++(1,1);
+\fill[wash!53!field] (11,1) rectangle ++(1,1);
+\fill[umber!65!hair] (11,2) rectangle ++(1,1);
+\fill[ink!100!umber] (11,3) rectangle ++(1,1);
+\fill[umber!8!hair] (11,4) rectangle ++(1,1);
+\fill[umber!19!hair] (11,5) rectangle ++(1,1);
+\fill[ink!40!umber] (11,6) rectangle ++(1,1);
+\fill[umber!34!hair] (12,0) rectangle ++(1,1);
+\fill[wash!39!field] (12,1) rectangle ++(1,1);
+\fill[umber!37!hair] (12,2) rectangle ++(1,1);
+\fill[wash!85!field] (12,3) rectangle ++(1,1);
+\fill[umber!96!hair] (12,4) rectangle ++(1,1);
+\fill[umber!9!hair] (12,5) rectangle ++(1,1);
+\fill[hair!97!wash] (12,6) rectangle ++(1,1);
+\fill[wash!67!field] (13,0) rectangle ++(1,1);
+\fill[hair!50!wash] (13,1) rectangle ++(1,1);
+\fill[wash!20!field] (13,2) rectangle ++(1,1);
+\fill[umber!63!hair] (13,3) rectangle ++(1,1);
+\fill[hair!16!wash] (13,4) rectangle ++(1,1);
+\fill[umber!65!hair] (13,5) rectangle ++(1,1);
+\fill[wash!79!field] (13,6) rectangle ++(1,1);
+\fill[wash!70!field] (14,0) rectangle ++(1,1);
+\fill[hair!17!wash] (14,1) rectangle ++(1,1);
+\fill[wash!55!field] (14,2) rectangle ++(1,1);
+\fill[wash!45!field] (14,3) rectangle ++(1,1);
+\fill[ink!100!umber] (14,4) rectangle ++(1,1);
+\fill[hair!4!wash] (14,5) rectangle ++(1,1);
+\fill[wash!0!field] (14,6) rectangle ++(1,1);
+\fill[umber!7!hair] (15,0) rectangle ++(1,1);
+\fill[hair!99!wash] (15,1) rectangle ++(1,1);
+\fill[hair!42!wash] (15,2) rectangle ++(1,1);
+\fill[hair!7!wash] (15,3) rectangle ++(1,1);
+\fill[wash!88!field] (15,4) rectangle ++(1,1);
+\fill[umber!15!hair] (15,5) rectangle ++(1,1);
+\fill[wash!69!field] (15,6) rectangle ++(1,1);
+\fill[wash!24!field] (16,0) rectangle ++(1,1);
+\fill[wash!0!field] (16,1) rectangle ++(1,1);
+\fill[umber!100!hair] (16,2) rectangle ++(1,1);
+\fill[ink!36!umber] (16,3) rectangle ++(1,1);
+\fill[wash!83!field] (16,4) rectangle ++(1,1);
+\fill[umber!24!hair] (16,5) rectangle ++(1,1);
+\fill[wash!91!field] (16,6) rectangle ++(1,1);
+\fill[umber!100!hair] (17,0) rectangle ++(1,1);
+\fill[umber!57!hair] (17,1) rectangle ++(1,1);
+\fill[hair!83!wash] (17,2) rectangle ++(1,1);
+\fill[umber!90!hair] (17,3) rectangle ++(1,1);
+\fill[ink!98!umber] (17,4) rectangle ++(1,1);
+\fill[hair!40!wash] (17,5) rectangle ++(1,1);
+\fill[hair!40!wash] (17,6) rectangle ++(1,1);
+}
+\newcommand{\textzoom}{
+\fill[umber!27!hair] (0,0) rectangle ++(1,1);
+\fill[hair!12!wash] (0,1) rectangle ++(1,1);
+\fill[ink!4!umber] (0,2) rectangle ++(1,1);
+\fill[wash!0!field] (0,3) rectangle ++(1,1);
+\fill[umber!9!hair] (0,4) rectangle ++(1,1);
+\fill[umber!24!hair] (0,5) rectangle ++(1,1);
+\fill[hair!15!wash] (0,6) rectangle ++(1,1);
+\fill[wash!68!field] (1,0) rectangle ++(1,1);
+\fill[wash!43!field] (1,1) rectangle ++(1,1);
+\fill[hair!38!wash] (1,2) rectangle ++(1,1);
+\fill[wash!0!field] (1,3) rectangle ++(1,1);
+\fill[hair!84!wash] (1,4) rectangle ++(1,1);
+\fill[umber!63!hair] (1,5) rectangle ++(1,1);
+\fill[wash!0!field] (1,6) rectangle ++(1,1);
+\fill[wash!0!field] (2,0) rectangle ++(1,1);
+\fill[umber!31!hair] (2,1) rectangle ++(1,1);
+\fill[hair!17!wash] (2,2) rectangle ++(1,1);
+\fill[umber!66!hair] (2,3) rectangle ++(1,1);
+\fill[ink!13!umber] (2,4) rectangle ++(1,1);
+\fill[wash!0!field] (2,5) rectangle ++(1,1);
+\fill[wash!74!field] (2,6) rectangle ++(1,1);
+\fill[ink!29!umber] (3,0) rectangle ++(1,1);
+\fill[wash!93!field] (3,1) rectangle ++(1,1);
+\fill[hair!55!wash] (3,2) rectangle ++(1,1);
+\fill[hair!91!wash] (3,3) rectangle ++(1,1);
+\fill[umber!87!hair] (3,4) rectangle ++(1,1);
+\fill[umber!81!hair] (3,5) rectangle ++(1,1);
+\fill[wash!0!field] (3,6) rectangle ++(1,1);
+\fill[wash!28!field] (4,0) rectangle ++(1,1);
+\fill[umber!83!hair] (4,1) rectangle ++(1,1);
+\fill[wash!0!field] (4,2) rectangle ++(1,1);
+\fill[hair!79!wash] (4,3) rectangle ++(1,1);
+\fill[ink!100!umber] (4,4) rectangle ++(1,1);
+\fill[ink!100!umber] (4,5) rectangle ++(1,1);
+\fill[ink!100!umber] (4,6) rectangle ++(1,1);
+\fill[ink!100!umber] (5,0) rectangle ++(1,1);
+\fill[umber!51!hair] (5,1) rectangle ++(1,1);
+\fill[umber!8!hair] (5,2) rectangle ++(1,1);
+\fill[umber!81!hair] (5,3) rectangle ++(1,1);
+\fill[hair!26!wash] (5,4) rectangle ++(1,1);
+\fill[umber!40!hair] (5,5) rectangle ++(1,1);
+\fill[ink!21!umber] (5,6) rectangle ++(1,1);
+\fill[ink!100!umber] (6,0) rectangle ++(1,1);
+\fill[umber!42!hair] (6,1) rectangle ++(1,1);
+\fill[umber!54!hair] (6,2) rectangle ++(1,1);
+\fill[ink!23!umber] (6,3) rectangle ++(1,1);
+\fill[umber!47!hair] (6,4) rectangle ++(1,1);
+\fill[hair!23!wash] (6,5) rectangle ++(1,1);
+\fill[ink!74!umber] (6,6) rectangle ++(1,1);
+\fill[umber!61!hair] (7,0) rectangle ++(1,1);
+\fill[umber!71!hair] (7,1) rectangle ++(1,1);
+\fill[ink!43!umber] (7,2) rectangle ++(1,1);
+\fill[hair!78!wash] (7,3) rectangle ++(1,1);
+\fill[hair!77!wash] (7,4) rectangle ++(1,1);
+\fill[umber!50!hair] (7,5) rectangle ++(1,1);
+\fill[umber!17!hair] (7,6) rectangle ++(1,1);
+\fill[ink!7!umber] (8,0) rectangle ++(1,1);
+\fill[umber!64!hair] (8,1) rectangle ++(1,1);
+\fill[umber!70!hair] (8,2) rectangle ++(1,1);
+\fill[hair!54!wash] (8,3) rectangle ++(1,1);
+\fill[hair!73!wash] (8,4) rectangle ++(1,1);
+\fill[hair!30!wash] (8,5) rectangle ++(1,1);
+\fill[umber!49!hair] (8,6) rectangle ++(1,1);
+\fill[ink!100!umber] (9,0) rectangle ++(1,1);
+\fill[hair!85!wash] (9,1) rectangle ++(1,1);
+\fill[ink!28!umber] (9,2) rectangle ++(1,1);
+\fill[umber!14!hair] (9,3) rectangle ++(1,1);
+\fill[umber!75!hair] (9,4) rectangle ++(1,1);
+\fill[wash!0!field] (9,5) rectangle ++(1,1);
+\fill[umber!37!hair] (9,6) rectangle ++(1,1);
+\fill[wash!0!field] (10,0) rectangle ++(1,1);
+\fill[hair!74!wash] (10,1) rectangle ++(1,1);
+\fill[hair!91!wash] (10,2) rectangle ++(1,1);
+\fill[hair!76!wash] (10,3) rectangle ++(1,1);
+\fill[ink!15!umber] (10,4) rectangle ++(1,1);
+\fill[umber!37!hair] (10,5) rectangle ++(1,1);
+\fill[umber!10!hair] (10,6) rectangle ++(1,1);
+\fill[hair!92!wash] (11,0) rectangle ++(1,1);
+\fill[umber!57!hair] (11,1) rectangle ++(1,1);
+\fill[wash!0!field] (11,2) rectangle ++(1,1);
+\fill[umber!37!hair] (11,3) rectangle ++(1,1);
+\fill[hair!14!wash] (11,4) rectangle ++(1,1);
+\fill[hair!10!wash] (11,5) rectangle ++(1,1);
+\fill[wash!0!field] (11,6) rectangle ++(1,1);
+\fill[wash!62!field] (12,0) rectangle ++(1,1);
+\fill[umber!30!hair] (12,1) rectangle ++(1,1);
+\fill[hair!45!wash] (12,2) rectangle ++(1,1);
+\fill[hair!19!wash] (12,3) rectangle ++(1,1);
+\fill[umber!62!hair] (12,4) rectangle ++(1,1);
+\fill[wash!0!field] (12,5) rectangle ++(1,1);
+\fill[umber!93!hair] (12,6) rectangle ++(1,1);
+\fill[wash!87!field] (13,0) rectangle ++(1,1);
+\fill[hair!6!wash] (13,1) rectangle ++(1,1);
+\fill[hair!53!wash] (13,2) rectangle ++(1,1);
+\fill[wash!14!field] (13,3) rectangle ++(1,1);
+\fill[wash!0!field] (13,4) rectangle ++(1,1);
+\fill[wash!43!field] (13,5) rectangle ++(1,1);
+\fill[wash!48!field] (13,6) rectangle ++(1,1);
+\fill[wash!0!field] (14,0) rectangle ++(1,1);
+\fill[hair!30!wash] (14,1) rectangle ++(1,1);
+\fill[wash!44!field] (14,2) rectangle ++(1,1);
+\fill[wash!0!field] (14,3) rectangle ++(1,1);
+\fill[umber!86!hair] (14,4) rectangle ++(1,1);
+\fill[hair!41!wash] (14,5) rectangle ++(1,1);
+\fill[wash!0!field] (14,6) rectangle ++(1,1);
+\fill[wash!0!field] (15,0) rectangle ++(1,1);
+\fill[umber!81!hair] (15,1) rectangle ++(1,1);
+\fill[hair!68!wash] (15,2) rectangle ++(1,1);
+\fill[ink!9!umber] (15,3) rectangle ++(1,1);
+\fill[wash!0!field] (15,4) rectangle ++(1,1);
+\fill[wash!87!field] (15,5) rectangle ++(1,1);
+\fill[ink!33!umber] (15,6) rectangle ++(1,1);
+\fill[wash!5!field] (16,0) rectangle ++(1,1);
+\fill[wash!20!field] (16,1) rectangle ++(1,1);
+\fill[wash!13!field] (16,2) rectangle ++(1,1);
+\fill[wash!0!field] (16,3) rectangle ++(1,1);
+\fill[wash!0!field] (16,4) rectangle ++(1,1);
+\fill[wash!0!field] (16,5) rectangle ++(1,1);
+\fill[wash!59!field] (16,6) rectangle ++(1,1);
+\fill[umber!41!hair] (17,0) rectangle ++(1,1);
+\fill[umber!61!hair] (17,1) rectangle ++(1,1);
+\fill[wash!0!field] (17,2) rectangle ++(1,1);
+\fill[wash!0!field] (17,3) rectangle ++(1,1);
+\fill[wash!78!field] (17,4) rectangle ++(1,1);
+\fill[wash!33!field] (17,5) rectangle ++(1,1);
+\fill[umber!56!hair] (17,6) rectangle ++(1,1);
+}
+% END GROUPED UCSD PLOTS
+\begin{document}
+\arrayrulecolor{hair}
+\color{ink}
+
+\renewcommand{\topic}{Executive summary}
+\tagline{Executive summary\quad / \quad 24 December 2026}\par\vspace{8pt}
+{\fontsize{27}{32}\selectfont\bfseries\color{umber}HF Across San Diego County\par}
+\vspace{3pt}
+{\large Julian to UC San Diego\quad ·\quad 40 m and 20 m NVIS field tests\par}
+\vspace{9pt}
+\section{UCSD recovered two 40 m messages in full}\label{leaf:1}
+Linkwise decoded two messages live at \MHz{7.098000} using only UCSD
+audio. Both matched all nine transmitted bytes and passed the error check
+(CRC). Replay confirmed each result. The public model spans 63 km.
+\par\addvspace{9pt}\tagline{Recorded at UCSD\hfill Live result}\par
+\vspace{3pt}
+\noindent\begin{tikzpicture}[x=1mm,y=1mm, every node/.style=axis]
+\newcommand{\reception}[4]{%
+\begin{scope}[shift={(0,#1)}]
+\node[anchor=west,inner sep=0pt,font=\sffamily\bfseries\small] at (0,29.5){#2};
+\node[anchor=east,inner sep=0pt,font=\sffamily\footnotesize,text=umber] at (119,29.5){#3};
+\begin{scope}[x=6.61111mm,y=3.57143mm]\csname #4zoom\endcsname\end{scope}
+\draw[hair] (0,0) rectangle (119,25);
+\fill[wash] (122,0) rectangle (158,25);
+\node[font=\bfseries\fontsize{19}{21}\selectfont,text=umber] at (140,17.5){9\,/\,9};
+\node[font=\sffamily\bfseries\footnotesize] at (140,10.7){bytes matched};
+\draw[umber,line width=1pt,line cap=round,line join=round] (128.8,5.1)--(130.1,3.9)--(132.4,6.5);
+\node[anchor=west,inner sep=0pt,font=\sffamily\footnotesize,text=umber] at (134,5.2){CRC passed};
+\end{scope}}
+\reception{36}{18:25 UTC\quad Random identifier}{10:25 a.m. PST}{first}
+\reception{0}{19:46 UTC\quad Padded text}{11:46 a.m. PST}{text}
+\foreach \x/\s in {0/0,29.75/1.344,59.5/2.688,89.25/4.032,119/5.376}{
+\draw[hair] (\x,0)--++(0,-1.2);}
+\node[below right,inner sep=1pt] at (0,-1.4){0 s};
+\foreach \x/\s in {29.75/1.344,59.5/2.688,89.25/4.032}{\node[below,inner sep=1pt] at (\x,-1.4){\s\ s};}
+\node[below left,inner sep=1pt] at (119,-1.4){5.376 s};
+\end{tikzpicture}\par
+\vspace{3pt}
+{\small Each panel shows a 5.376 s message in seven frequency bands, lowest at the bottom.
+Lighter cells indicate stronger signals relative to the background in that band.\par}
+\par\addvspace{8pt}
+{\small\setlength{\tabcolsep}{7pt}\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\linewidth}{@{}Xrrrr@{}}
+\toprule
+UCSD recording & Before & Frame & After & Total audio\\
+\midrule
+Random identifier & 44.822 s & 5.376 s & 38.335 s & 88.533 s\\
+Padded text & 45.300 s & 5.376 s & 38.028 s & 88.704 s\\
+\bottomrule
+\end{tabularx}\par}
+\smallskip
+{\small Both captures had at least 30 s on either side of the frame, with no gaps or clipping.\par}
+\par\addvspace{9pt}\textbf{\textcolor{umber}{Band comparison.}}\quad
+Both used nominal 40\% RF and 80\% USB audio. RF watts remain unknown. On 20 m, two attempts stopped early
+and the one complete message failed to decode.
+\smallskip\par
+\textbf{\textcolor{umber}{Next test.}}\quad Three ridges obstruct the modeled direct path. Near vertical
+incidence skywave (NVIS) is plausible but unconfirmed. Repeat on a different
+day with a second receiver.
+\end{document}
