@@ -305,3 +305,33 @@ Neither boundary establishes actual modulation or the instant the radio
 sampled its meter. No reading establishes calibrated watts or RF release.
 Use one attempt per input. Files without TX and release boundaries,
 malformed BCD and inconsistent timing stop the command with an error.
+
+### Replay the ALC stop offline
+
+Pass only saved `dummy-sweep` results to this optional comparison. It
+uses the same inputs and prerequisites as the audit above.
+
+```sh
+python3 -B tools/attended-ptt/lead_in_audit.py --alc-replay /private/path/result-SWEEP
+```
+
+The extra `alc_replay` object reports the first recorded ALC sample
+that would stop each rule. Before the first ALSA acceptance all three
+rules stop on any nonzero code. During playback they differ as follows.
+
+| Field | Stop condition during recorded playback |
+| --- | --- |
+| `current_stop` | Any positive code |
+| `playback_above_one_stop` | Any code above 1 |
+| `playback_one_exception_stop` | Any code above 1 or a second positive sample, even after intervening zeros |
+
+`first_nonzero_after_accept_ms` is the interval from first acceptance
+to the current stop if it occurred during playback. `next_observed_alc`
+is the next recorded ALC reply after that stop, if present. Times on
+the sample objects remain relative to confirmed TX. Missing or unordered
+ALC polls invalidate the comparison. Null means no matching observation
+in the available record. In particular, if a trip ended collection,
+the replay cannot recover the remaining waveform or predict completion.
+This compares only ALC. It never adjusts station settings, grants a
+permit, evaluates RF safety or approves a higher step. See the
+[one-count investigation](../../lab-notes/2026-12-24-audio-loopback.md#assessment-of-raw-alc-0001).

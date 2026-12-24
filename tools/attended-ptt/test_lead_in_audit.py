@@ -2,7 +2,7 @@
 
 import unittest
 
-from lead_in_audit import analyze
+from lead_in_audit import analyze, replay_alc
 
 
 def event(action, ms, **fields):
@@ -47,6 +47,47 @@ class Audit(unittest.TestCase):
         summary = analyze(data)
         self.assertEqual(summary["release_to_rx_check_ms"], 126)
         self.assertEqual(summary["supervisor_release_ms"], 125.97)
+
+    def test_last_count_is_censored(self):
+        result = replay_alc(analyze(trial(
+            event("play", 130), event("alsa_first", 150),
+            event("poll", 170, field="alc", raw="0000"),
+            event("poll", 250, field="alc", raw="0001"),
+        )))
+        self.assertEqual(result["current_stop"]["raw"], "0001")
+        self.assertEqual(result["first_nonzero_after_accept_ms"], 100)
+        for field in ("playback_above_one_stop", "playback_one_exception_stop", "next_observed_alc"):
+            self.assertIsNone(result[field])
+
+    def test_no_pre_play_exception(self):
+        for ms in (125, 145):
+            result = replay_alc(analyze(trial(
+                event("play", 130), event("alsa_first", 150),
+                event("poll", ms, field="alc", raw="0001"),
+            )))
+            self.assertEqual(result["playback_above_one_stop"], result["current_stop"])
+            self.assertEqual(result["playback_one_exception_stop"], result["current_stop"])
+
+    def test_hypothetical_followups(self):
+        for codes, above, once in [
+            ([1, 0], None, None), ([1, 1], None, 1), ([1, 0, 1], None, 1),
+            ([1, 2], 2, 2), ([2, 0], 2, 2), ([0, 0], None, None),
+        ]:
+            samples = [event("poll", 160 + 40*i, field="alc", raw=f"{code:04d}")
+                       for i, code in enumerate(codes)]
+            result = replay_alc(analyze(trial(event("play", 130), event("alsa_first", 150), *samples)))
+            for field, expected in (("playback_above_one_stop", above),
+                                    ("playback_one_exception_stop", once)):
+                stop = result[field]
+                self.assertEqual(int(stop["raw"]) if stop else None, expected)
+
+    def test_reject_unusable_replay(self):
+        poll = event("poll", 130, field="alc", raw="0000")
+        data = trial(poll)
+        data["status"]["purpose"] = "dummy-alc"
+        for record in (trial(), data, trial(poll, poll)):
+            with self.assertRaises(ValueError):
+                replay_alc(analyze(record))
 
     def test_bad_or_ambiguous_journal(self):
         for e in (event("poll", 122, field="alc", raw="0a09"),

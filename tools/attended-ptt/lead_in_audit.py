@@ -69,15 +69,48 @@ def analyze(record):
     )
 
 
+def replay_alc(summary):
+    """Compare ALC predicates over the observed prefix only. No pass verdict."""
+    if summary["purpose"] != "dummy-sweep":
+        raise ValueError("ALC replay requires a dummy sweep")
+    alc = [s for s in summary["samples"] if s["meter"] == "alc"]
+    if not alc or any(a["ms"] >= b["ms"] for a, b in zip(alc, alc[1:])):
+        raise ValueError("missing or unordered ALC polls")
+    accept = summary["first_accept_ms"]
+    trip = next((i for i, s in enumerate(alc) if int(s["raw"])), None)
+    first = alc[trip] if trip is not None else None
+    after = alc[trip + 1:] if trip is not None else []
+    # Keep pre-playback strict. Never infer that another poll would be zero.
+    above_one = next((s for s in alc if int(s["raw"]) > (1 if s["phase"] == "playback" else 0)), None)
+    once = first
+    if first and first["phase"] == "playback" and first["raw"] == "0001":
+        once = next((s for s in after if int(s["raw"])), None)
+    return dict(
+        current_stop=first,
+        playback_above_one_stop=above_one,
+        playback_one_exception_stop=once,
+        first_nonzero_after_accept_ms=(
+            round(first["ms"] - accept, 3) if first and first["phase"] == "playback" else None
+        ),
+        next_observed_alc=after[0] if after else None,
+        last_observed_alc_ms=alc[-1]["ms"],
+        observed_only=True,
+    )
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--alc-replay", action="store_true",
+                        help="compare ALC stops on recorded dummy-sweep samples only")
     parser.add_argument("results", nargs="+", type=Path)
     args = parser.parse_args()
     for index, path in enumerate(args.results, 1):
         try:
             summary = analyze(json.loads(path.read_text(encoding="utf8")))
+            if args.alc_replay:
+                summary["alc_replay"] = replay_alc(summary)
         except (ValueError, KeyError, TypeError, OSError):
-            parser.error(f"input {index} is unreadable or lacks unambiguous TX and release data")
+            parser.error(f"input {index} is unreadable or lacks valid data for this analysis")
         print(json.dumps(summary, allow_nan=False))
 
 

@@ -163,3 +163,71 @@ watts can be inferred. One repeat cannot establish why the ALC changed
 or confirm physical RF cessation. [Issue #205](https://github.com/8r4n/linkwise/issues/205)
 remains open. The 29 focused isolation, loopback, sweep, silent ALC
 and journal tests passed.
+
+## Assessment of raw ALC 0001
+
+**Decision on 24 December UTC.** Keep the current sweep stop on the
+first positive ALC code. One count is a small meter indication. Its
+appearance alone does not demonstrate overload. The record also cannot
+show that continuing at the same drive would have been safe or that
+the indication would have stayed small.
+
+**Meter interpretation.** The [Icom command table](https://icomuk.co.uk/files/icom/PDF/productManual/IC-7200%20instruction%20manual.pdf#page=94)
+identifies CI-V 15 13 as the ALC readout. [Hamlib 4.7.2](https://github.com/Hamlib/Hamlib/blob/4.7.2/rigs/icom/ic7200.c#L65-L69)
+maps codes 0 and 120 to 0 and 1. Linear interpolation puts 0001
+at about 0.83% on this scale. This does not measure gain reduction
+in dB, watts, distortion or remaining headroom. [Icom's PC audio guidance](https://icomuk.co.uk/files/icom/PDF/productManual/IC-7200%20instruction%20manual.pdf#page=48)
+uses the front-panel ALC zone for SSB data mode. The actual profile
+used USB sideband with DATA off and the [USB modulation input](https://icomuk.co.uk/files/icom/PDF/productManual/IC-7200%20instruction%20manual.pdf#page=82).
+The manual gives no validated one-count exception for this setup.
+
+**Additional evidence.** At 16:11 UTC, after isolation, the idle
+receiver returned 0000 on 72 polls each of ALC, forward and SWR over
+7.67 seconds. PTT remained in receive at each check. No new keying or
+playback was requested. Receive readings cannot establish the keyed
+baseline. The earlier zero-playback controls ended before this event's
+450.511 ms observation time and predated isolation. Their positive
+readings cannot serve as a fixed correction.
+
+The saved frame hash matched the private profile and journal. Scaling
+the source to 5% reproduced 819 peak counts and 579.24 RMS counts.
+The first 17,280 samples, the latest confirmed submission count,
+contained 36 successive 10 ms intervals. Peak magnitude stayed at
+819 counts and RMS rounded to 576–582 counts across these intervals.
+No large digital level step appeared in the submitted prefix. These
+times cannot align physical RF or DAC output to a specific meter poll.
+
+**Replay.** The [offline comparison](../tools/attended-ptt/README.md#replay-the-alc-stop-offline)
+preserved the lead-in stop in all cases. The numeric entries below
+are the first observed stop codes, with no extrapolation past release.
+
+| 5% trial UTC | Current rule | Allow repeated 0001 | Allow a single 0001 |
+| --- | --- | --- | --- |
+| 00:53 | 0009 | 0009 | 0009 |
+| 00:59 | 0009 | 0009 | 0009 |
+| 16:08 | 0001 | End of record | End of record |
+
+The last ALC poll came 132.085 ms after the previous zero. No later
+ALC reply was recorded. The final forward observation preceded the
+trip by 104.001 ms. The last SWR observation preceded it by 78.072 ms.
+Neither observation establishes output power or match at the trip.
+An above-one rule would tolerate a continuous stream of 0001 readings.
+The single-exception alternative would stop on the next positive reply.
+Neither is enabled. The replay and related regression tests passed
+33 focused checks.
+
+**Separate limits.** The [supervisor](../tools/attended-ptt/supervisor.py)
+also stops on a forward code above 1. The [next-step check](../tools/attended-ptt/station.py)
+requires a clean, fully played and reviewed preceding trial with peak
+ALC zero and forward at most 1, along with the other interlocks.
+The diagnostic is designed to find the first response. Completion
+of all four levels is not its acceptance criterion.
+
+**Evidence needed to reconsider.** Under [issue #205](https://github.com/8r4n/linkwise/issues/205),
+compare matched post-isolation keyed silence and 5% trials with
+independent RF observation. Repeat the existing protected 5% setting
+before changing any limit. The current short silent mode cannot reach
+the 450 ms comparison point. Extending observation past a trip would
+require a separately reviewed, bounded bench diagnostic and fresh
+operator authorization. Preserve immediate stops, release monitoring
+and the prohibition on advancing after a fault.
