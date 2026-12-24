@@ -12,6 +12,9 @@ The [phone interface](PHONE.md) supports bench commissioning and is
 required for the unscored antenna check, gain sweep and silent ALC
 diagnostics. The console supports commissioning and the field stage.
 
+See [signed BW500 fragments](FRAGMENTS.md) for offline planning, recovery
+and the one-slot extension to attended reception checks.
+
 ## What the operator controls
 
 A person at the station owns the antenna or load selection, independent

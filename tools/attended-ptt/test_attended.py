@@ -655,6 +655,38 @@ class McpTests(unittest.TestCase):
         self.assertFalse(self.radio.tx)
         self.assertEqual(self.s.fault, "heartbeat lost")
 
+    def test_rf40_detached_mcp(self):
+        self.fragment_mcp("detached", 0)
+
+    def test_rf40_full_repair_mcp(self):
+        self.fragment_mcp("full", 122)
+
+    def fragment_mcp(self, mode, index, record=b"\x00\x0aTEST FRAME" + bytes(3309)):
+        import station
+        from fragments import digest
+        from fragment_transfer import stage
+        from test_phone import nominal_forty
+        from phone_run import start_on_hold
+
+        binary = Path(os.environ["ATTENDED_TEST_BINARY"]).resolve()
+        template = dict(nominal_forty(), max_forward_code=95)
+        profile, data = stage(template, record, digest(record), mode, index, binary)
+        root = self.s.journal.root
+        path = root / "record"
+        path.write_bytes(record)
+        with patch("phone_run.live_capture"):
+            self.p.update(start_on_hold(profile, root))
+        self.assertEqual(self.s.p, self.p)
+        with patch.object(station, "RECORD", path), patch.object(station, "trusted") as trust:
+            samples = station.waveform(self.p, data, binary)
+            trust.assert_called_once_with(path)
+            with self.assertRaisesRegex(ValueError, "fragment waveform"):
+                station.waveform(dict(self.p, fragment_index=(0 if index else 1)), data, binary)
+        self.radio.fields["tuner"] = "01"
+        self.s.mixer_check = lambda observe: observe(1, (108, 108))
+        self.virtual_player(samples)
+        self.assertEqual(sum(e["event"] == "rx" for e in self.s.events), 3)
+
     def test_rf40_audio80_mcp(self):
         self.assertEqual(self.radio.fields["power"], "0102")
         # Reproduce the saved prefix, then hold at the inclusive limit.
@@ -805,6 +837,12 @@ class McpTests(unittest.TestCase):
         self.assertEqual(len(samples), 516096)
         with self.assertRaises(ValueError):
             station.waveform(self.p, data + b"x", binary)
+        self.virtual_player(samples)
+
+    def virtual_player(self, samples):
+        import station
+
+        root = self.s.journal.root
         here = Path(__file__).resolve().parent
         player = root / "virtual"
         subprocess.run(
