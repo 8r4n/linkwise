@@ -628,3 +628,11 @@ to the 5% waveform, actual RF power or independent RF cessation.
 [Issue #205](https://github.com/8r4n/linkwise/issues/205) tracks the
 modulation investigation. Keep the existing stop conditions until the
 source of the pre-playback indication is understood.
+
+**Operator review at 00:55 UTC.** The initial review timed out and
+the lockout remained in place. A subsequent read-only check returned
+three RX replies and idle forward, ALC and SWR codes of 0000. The
+operator paired with the release-only page and confirmed panel RX and
+stopped audio. The journal closed the review without qualifying the
+step. The one-use permit was spent, the listener closed and station
+Wi-Fi power saving was restored.
