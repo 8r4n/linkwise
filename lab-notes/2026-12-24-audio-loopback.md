@@ -1551,3 +1551,22 @@ and 38.028 s after it. The reconstructed PCM hash matched the live
 input and a full replay reproduced one exact frame. The separate
 40 m payload criterion passed. These two successes on the same day
 do not determine path mode, calibrated RF power or absolute delay.
+
+### Draft 4.3 · One-page reception summary
+
+The first page of the private field report now pairs the two 40 m
+spectrograms with their live decode results. A standalone copy uses
+the same evidence. For each visit, the transmitted waveform, live
+decoder log and fresh full-recording replay agreed on all nine bytes.
+Both recordings were continuous and unclipped, with more than 30 s
+of background on each side of the frame.
+
+The rings show a separate comparison made after reception. Direct
+projection of the saved audio reproduced all plotted cells and the
+96 and 80 strongest-tone matches across 126 intervals per frame.
+These counts describe individual tones. The live payload checks
+establish delivery. The propagation mechanism remains unresolved.
+
+Reviewed all 17 pages and the standalone brief, checked the links,
+and saved and reopened all 19 worksheet fields in a test copy.
+This review used existing recordings only.
