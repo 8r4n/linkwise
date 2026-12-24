@@ -50,8 +50,15 @@ def analyze(record):
     rx = [e["monotonic_ns"] for e in events if e["event"] == "rx"]
     if check is not None and (len(rx) != 3 or not end <= min(rx) <= max(rx) <= check):
         raise ValueError("inconsistent RX timing")
+    # The supervisor starts its timer just before logging the release request
+    # and reads it just before logging completion. Preserve its own duration.
+    reported = next((e.get("elapsed_ms") for e in events
+                     if e["event"] == "rx_check_complete"), None)
+    if reported is not None and not (type(reported) in (int, float) and 0 <= reported < float("inf")):
+        raise ValueError("invalid release duration")
     return dict(
         purpose=record["status"]["purpose"],
+        supervisor_release_ms=reported,
         play_ms=offset(play),
         first_accept_ms=offset(accepted),
         release_request_ms=offset(end),

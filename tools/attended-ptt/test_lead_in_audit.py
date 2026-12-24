@@ -40,6 +40,14 @@ class Audit(unittest.TestCase):
                          ["play_requested", "playback"])
         self.assertEqual(summary["counts"]["alc"], 0)
 
+    def test_preserve_supervisor_release_timer(self):
+        data = trial()
+        self.assertIsNone(analyze(data)["supervisor_release_ms"])
+        data["events"][-1]["elapsed_ms"] = 125.97
+        summary = analyze(data)
+        self.assertEqual(summary["release_to_rx_check_ms"], 126)
+        self.assertEqual(summary["supervisor_release_ms"], 125.97)
+
     def test_bad_or_ambiguous_journal(self):
         for e in (event("poll", 122, field="alc", raw="0a09"),
                   event("poll", 122, field="alc", raw="0256"),

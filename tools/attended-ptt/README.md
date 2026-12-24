@@ -274,7 +274,9 @@ python3 -B tools/attended-ptt/lead_in_audit.py /path/to/first/result-* /path/to/
 
 Each line contains one JSON object in input order. Times in milliseconds
 start at the first confirmed TX reply except `release_to_rx_check_ms`,
-which starts at the release request. Inspect `samples` for the original
+which starts at the logged release request, and `supervisor_release_ms`,
+the supervisor's elapsed reading for the release limit. The two durations
+can differ slightly because logging and timer reads occur separately. Inspect `samples` for the original
 four-digit meter codes. A zero in `counts` means no observation of that
 meter. An absent playback request, first ALSA acceptance or completed RX
 check gives a null time. Older journals can lack ALSA observations.

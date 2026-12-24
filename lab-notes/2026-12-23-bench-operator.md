@@ -675,3 +675,49 @@ playback disabled. The diagnostic ends on raw ALC above 9, forward
 above 1, SWR above 80 or a fault. It cannot advance the gain sweep.
 The ordinary sweep retains its stop on any ALC. All 82 attended tests
 passed including the MCP simulation, trip checks and replay tests.
+
+### 24 December UTC · Silent check at 01:05:14
+
+**Measured on the dummy load.** One separate phone hold keyed the
+IC-7200 at LOW, 7.098500 MHz USB with the tuner bypassed. The player
+reserved the codec with an all-zero buffer. Playback remained disabled.
+Both mixer channels read −10 dB. The following times use the confirmed
+TX reply as the origin. All meter values are raw CI-V codes.
+
+| Time (ms) | Observation | Value |
+| ---: | --- | ---: |
+| 50.117 | ALC | 0009 |
+| 76.507 | Forward | 0000 |
+| 102.139 | SWR | 0000 |
+| 132.476 | ALC | 0009 |
+| 163.442 | Release requested | |
+
+The software requested release 204.425 ms after requesting key-up.
+The supervisor measured 134.382 ms from its release timer start through
+three RX checks. The event log spans 134.440 ms between the release
+request and completion entries. The timer and event log sampled the same clock at
+different points in the code. The operator confirmed panel RX and no
+audio. The control page closed and the one-use profile was spent.
+A subsequent station read returned RX with all three meters at zero.
+Both mixer channels returned to −20 dB and Wi-Fi power saving was
+restored.
+
+**Interpretation.** The second ALC reading still equalled 9 beyond the
+normal 120 ms playback delay. A first-poll exception would leave the
+same unexplained reading at the second observation. ALC is repeatable
+during keyed silence under this setup. These two samples do not
+establish continuous ALC activity, a universal offset or the cause.
+The single forward reading cannot exclude a brief pulse. The SWR
+reading has insufficient forward indication to interpret as a match.
+The diagnostic gives no basis for choosing a higher gain or
+subtracting 9 from future readings.
+
+[Issue #205](https://github.com/8r4n/linkwise/issues/205) tracks the
+remaining question of whether the indication originates in the USB
+path or the radio. A separately authorized comparison with the codec
+muted at the hardware mixer and independent RF observation would help
+distinguish the two. No additional transmission was requested.
+
+**Verification.** The offline audit now displays the supervisor timer
+and the event interval separately. All 83 tests passed after this
+change. The audit processed all seven private result journals.
