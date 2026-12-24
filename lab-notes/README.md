@@ -126,3 +126,10 @@ The [0.1.1 release record](2026-12-15-native-chat-release.md) links the
 public installers, extracted program hashes, platform tests, enrollment
 and rollback trials. It distinguishes the preview’s
 [late reply loss](2026-12-15-pq-late-loss.md) from the subsequent modem fix.
+
+## Julian to La Jolla, 22 December 2026
+
+The [UCSD path review](2026-12-22-ucsd.md) records the receiver access
+check, estimated geometry and evening foF2 snapshot before the
+[one-way BW500 test](../docs/testing/julian-ucsd.md). See the
+[24 December reception record](2026-12-24-ucsd.md) for the two exact live decodes.

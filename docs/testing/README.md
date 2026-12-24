@@ -1,5 +1,21 @@
 # Linkwise test documents
 
+[HF Across San Diego County · Report 4.3](julian-ucsd.pdf) documents two
+live 40 m decodes at UC San Diego and the 20 m comparison. Start with the
+[one-page executive summary](julian-ucsd-summary.pdf). The
+[public evidence and field procedure](julian-ucsd.md) explain the tests,
+limitations and build commands. Both the [full LaTeX source](julian-ucsd.tex)
+and the [summary source](julian-ucsd-summary.tex) are self-contained.
+
+- Pages 2–5 cover the initial attempts, station, meter stops and first success.
+- Pages 6–10 cover public terrain, the antenna, surveys and timing limits.
+- Pages 11–15 explain the grouped spectrograms, band comparison and repeat.
+- Page 16 and the [offline 3D view](julian-ucsd-path.html) illustrate one
+  possible route between public landmarks. Page 17 is a fillable worksheet.
+
+The [3.9 archive](https://github.com/8r4n/linkwise/blob/698db3aeba2f26d4ee2f8873cd84d7e626ff458a/docs/testing/julian-ucsd.pdf) retains the earlier
+29-page field plan, detailed timing records, UPS tests and all antenna plots.
+
 The [RMS gateway evidence contract](rms-gateway.md) covers the current
 host rejection, synthetic replay and independent delivery stages.
 
@@ -97,3 +113,7 @@ map, because PDF graphic inclusion drops source annotations. PNG previews cannot
 contain clickable PDF annotations. Recheck candidate HTTP access with
 `python3 tools/check-kiwisdr-candidates.py`; results overwrite the dated
 `data/kiwisdr-access-check.json` report and do not open audio streams.
+
+The [ten-minute WWVB check](../../lab-notes/2026-12-22-ucsd.md#ten-minutes-of-wwvb-at-kk6uc)
+is summarized on page 10 of report 4.3. See the [offline decoder](../../tools/wwvb/README.md)
+for input requirements and timing limits.
