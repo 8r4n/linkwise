@@ -291,3 +291,77 @@ The listener closed and no retry ran. Readback confirmed RX with all
 three idle meter codes at 0000.
 All 87 passive checks over the following 20-second observation period
 showed both channels unmuted at −20 dB and the playback device closed.
+
+## Why ALC 0001 can coincide with forward 0000
+
+**Decision.** Hold the physical sweep at 5%. The two post-isolation
+trials stopped on ALC. Neither yielded a clean, fully played 5% step.
+There is evidence for digital headroom at 10%. The radio's modulation
+headroom remains unknown. This investigation used saved records and a
+virtual player. No new PTT, mixer write or station profile change occurred.
+
+**What the meters observe.** The [IC-7200 service manual](https://manualzz.com/doc/4192174/icom-ic-7200-transceiver-service-manual)
+describes a forward detector compared with the power setpoint and
+protection circuitry that also acts on the control path. The CPU reads
+separate ALC and forward signals on pins 86 and 88. The [CI-V table](https://icomuk.co.uk/files/icom/PDF/productManual/IC-7200%20instruction%20manual.pdf#page=94)
+and [Linkwise queries](../tools/attended-ptt/ic7200.py) agree on
+15 11 for power, 15 12 for SWR and 15 13 for ALC. The transport
+checks the echoed command in each response and validates the BCD digits.
+
+[Hamlib's IC-7200 curves](https://github.com/Hamlib/Hamlib/blob/4.7.2/rigs/icom/ic7200.c#L65-L83)
+put ALC 1 at 1/120 of the normalized scale. The first positive forward
+calibration point is code 21 at 5 W. This is an interpolation point,
+not a measured detection threshold. [Icom specifies](https://www.icomjapan.com/lineup/products/IC-7200/)
+a 2–100 W SSB range. The LOW setting does not guarantee 2 W from an
+arbitrary input. A small offset, quantization or a real low-level
+control response could produce these observations. None is established.
+The [MCP conversion](../tools/attended-ptt/telemetry.py) withholds watts
+for forward codes 0 and 1, which also occurred during silent controls.
+
+**Timing evidence.** Both runs used LOW, DATA off, USB input code 03,
+level 239, compression off and −10 dB at all observed hardware checks.
+All nine forward and nine SWR polls returned 0000. Times below are
+milliseconds. Forward offsets refer to the corresponding ALC reply.
+
+| Trial UTC | ALC 0001 after first ALSA acceptance | Prior forward offset | Next forward offset |
+| --- | ---: | ---: | ---: |
+| 16:08 | 321.496 | −104.001 | None before stop |
+| 16:29 | 584.995 | −105.725 | +31.778 |
+| 16:29 | 723.481 | −106.708 | None before stop |
+
+The first 16:29 count was bracketed by forward zeros. The second
+followed the last forward poll by over 100 ms. Neither observation
+measures simultaneous RF. The earlier muted control showed positive
+ALC without submitted audio, but it predated isolation and ended too
+early for a matched comparison. No constant offset can be inferred.
+
+**Digital check.** The [saved-frame replay](../tools/attended-ptt/LOOPBACK.md#replay-a-saved-5-attempt)
+verified both source hashes. The two submitted prefixes covered 36 and
+76 complete 10 ms windows. Each window peaked at 819 counts with RMS
+between 576 and 583 counts. No digital amplitude jump was present.
+For both references the virtual player returned all 258,048 samples at
+each level with exact decode, zero mismatches and no full-scale samples.
+
+| Gain | Peak counts | Peak dBFS | RMS dBFS |
+| ---: | ---: | ---: | ---: |
+| 5% | 819 | −32.0433 | −35.0518 |
+| 10% | 1,638 | −26.0227 | −29.0311 |
+
+At fixed mixer gain the proposed increase adds 6.02 dB of drive.
+The virtual return excludes the USB DAC, analog modulator and RF stages.
+It cannot predict the change in watts or validate a higher ALC trip.
+
+**Open question under [#205](https://github.com/8r4n/linkwise/issues/205).**
+A matched post-isolation silent control covering the same keyed interval,
+followed separately by 5% with independent RF observation, would help
+distinguish a keyed baseline from audio-dependent behavior. A suitable
+observation is a receiver on a properly attenuated, rated RF sampler
+at the dummy load. The AA-600 stays disconnected. The short silent
+mode cannot cover this interval. Any longer check needs separate
+operator approval, bounded duration, existing release protection and
+a stop on unexpected output. No automatic retry or escalation.
+
+**Regression evidence.** All 115 offline tests passed with the MCP and
+virtual audio binaries. The saved-frame replay reproduced the meter
+offsets for both station journals. The raw logs and references remain
+private.

@@ -100,10 +100,10 @@ def compare(pcm, returned):
     )
 
 
-def trial(modem, player, data, gain):
+def trial(modem, player, data, gain, *, token=TOKEN):
     # Apply the actual supervised gain/scaling and reference decode checks.
     profile = dict(sha256=hashlib.sha256(data).hexdigest(), gain_permille=gain * 10,
-                   frame_id=TOKEN, purpose="dummy-sweep")
+                   frame_id=token, purpose="dummy-sweep")
     pcm = waveform(profile, data, modem) if gain else bytes(2 * COUNT)
     returned = capture(player, pcm)
     metrics = compare(pcm, returned)

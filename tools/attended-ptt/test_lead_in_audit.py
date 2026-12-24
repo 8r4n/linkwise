@@ -1,6 +1,9 @@
 """Synthetic journal checks. No radio, station configuration or credentials."""
 
+import hashlib
 import unittest
+
+from drive_replay import observations
 
 from lead_in_audit import analyze, replay_alc
 
@@ -16,6 +19,45 @@ def trial(*samples):
                 event("rx", 330), event("rx", 380), event("rx", 425),
                 event("rx_check_complete", 426)],
     )
+
+
+class DriveReplay(unittest.TestCase):
+    def setUp(self):
+        self.record = trial(
+            event("mixer_checked", 100, gain_permille=50),
+            event("poll", 115, field="forward", raw="0001"),
+            event("play", 120), event("alsa_first", 140),
+            event("poll", 150, field="alc", raw="0001"),
+            event("poll", 180, field="forward", raw="0000"),
+            event("poll", 290, field="alc", raw="0001"),
+        )
+        self.record["status"].update(purpose="dummy-alc-one", frame_id="H12345678",
+                                     sha256=hashlib.sha256(b"ref").hexdigest())
+
+    def test_separate_polls(self):
+        for purpose in ("dummy-sweep", "dummy-alc-one"):
+            self.record["status"]["purpose"] = purpose
+            first, last = observations(self.record, b"ref")["positive_alc"]
+            self.assertIsNone(first["previous_forward"])
+            self.assertEqual(first["after_accept_ms"], 10)
+            self.assertEqual(first["next_forward"], dict(raw="0000", offset_ms=30))
+            self.assertEqual(last["previous_forward"], dict(raw="0000", offset_ms=-110))
+            self.assertIsNone(last["next_forward"])
+
+    def test_wrong_source_and_gain(self):
+        with self.assertRaises(ValueError):
+            observations(self.record, b"other")
+        self.record["events"][1]["gain_permille"] = 100
+        with self.assertRaises(ValueError):
+            observations(self.record, b"ref")
+
+    def test_no_playback_or_unordered(self):
+        self.record["events"][6]["monotonic_ns"] = 145000000
+        with self.assertRaisesRegex(ValueError, "unordered"):
+            observations(self.record, b"ref")
+        self.record["events"].pop(4)
+        with self.assertRaisesRegex(ValueError, "no accepted"):
+            observations(self.record, b"ref")
 
 
 class Audit(unittest.TestCase):

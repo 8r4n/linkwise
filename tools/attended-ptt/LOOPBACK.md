@@ -94,6 +94,36 @@ shows why the desktop volume can disagree with the physical control.
 Use the direct hardware readback before any separately approved bench
 work. Preserve all existing interlocks.
 
+## Replay a saved 5% attempt
+
+Use [drive_replay.py](drive_replay.py) to compare a private journal with
+the exact BW500 reference from that attempt. Use the same build, trusted
+modem and Linux dependencies as above. No radio, mixer or credentials
+are needed. Set `result` to the private `result-<session>` file and
+`reference` to the matching original WAV, before gain scaling. Keep
+both inputs private. Use the private work directory created above.
+
+```sh
+python3 -B -E -s tools/attended-ptt/drive_replay.py \
+    --modem "$bin" "$result" "$reference" > "$work/drive.json"
+```
+
+The tool requires a recorded 5% `dummy-sweep` or `dummy-alc-one`
+attempt with a matching reference hash and an ALSA acceptance event.
+It reports each positive ALC code relative to the first accepted frames
+and the preceding and following forward reports in the same phase.
+Offsets are milliseconds from the ALC observation. Negative values
+precede it. A missing neighbor is null. The code never interpolates
+between polls. A zero count of ALC polls means no ALC evidence.
+
+The `virtual_only` array compares the entire reference at 5% and 10%
+through the isolated file and null path, even when the recorded attempt
+ended early. Both returned files should decode to the original ID with
+zero mismatches and clips. A nonzero exit signals an invalid input,
+failed digital check or execution error. This report is for offline
+analysis only. It does not change a session, authorize a gain step,
+or predict RF power, analog clipping or ALC.
+
 ## Offline regression tests
 
 ```sh
