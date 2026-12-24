@@ -6,6 +6,7 @@ import datetime
 import fcntl
 import hashlib
 import io
+import math
 import json
 import os
 from pathlib import Path
@@ -326,7 +327,17 @@ class Audio:
     """The player owns the exclusive ALSA handle before any PTT assertion."""
 
     def __init__(self, pcm):
+        samples = memoryview(pcm).cast("h")
+        self.pcm = dict(
+            peak_counts=max(map(abs, samples), default=0),
+            rms_counts=math.sqrt(sum(x*x for x in samples) / max(1, len(samples))),
+            clips=sum(abs(x) >= 32767 for x in samples),
+        )
+        self.calculated_ns = time.monotonic_ns()
         self.progress = 0
+        self.first_ns = self.progress_ns = self.drained_ns = None
+        self.underruns = None
+        self.remainder = b""
         self.done = False
         trusted(PLAYER)
         fd = os.memfd_create("burst", os.MFD_ALLOW_SEALING)
@@ -364,23 +375,37 @@ class Audio:
         require(self.child.stdin.write(b"G") == 1, "player did not start")
         self.started = self.last = time.monotonic()
 
+    def read_progress(self):
+        chunk = self.child.stdout.read(32768)
+        if not chunk:
+            return
+        packet = self.remainder + chunk
+        size = len(packet) // 16 * 16
+        self.remainder = packet[size:]
+        for stamp, frames in struct.iter_unpack("=QQ", packet[:size]):
+            require(not self.done and (self.progress_ns or 0) <= stamp <= time.monotonic_ns(),
+                    "player timestamp")
+            if frames == 0:
+                require(self.progress == 258048, "incomplete player drain")
+                self.done, self.drained_ns = True, stamp
+            else:
+                require(self.progress < frames <= min(258048, self.progress + 256),
+                        "player progress")
+                self.first_ns = self.first_ns or stamp
+                self.progress_ns, self.progress = stamp, frames
+            self.last = stamp / 1e9
+
     def complete(self):
-        chunk = self.child.stdout.read(256) or b""
-        if chunk:
-            require(not self.done and re.fullmatch(rb"\.*D?", chunk), "player protocol")
-            self.progress += chunk.count(b".")
-            self.last = time.monotonic()
-            self.done = chunk.endswith(b"D")
+        self.read_progress()
         rc = self.child.poll()
-        require(
-            time.monotonic() - self.last < 0.25 and rc in (None, 0),
-            "audio stall or exit",
-        )
+        if rc == 11:
+            self.underruns = 1
+            raise ValueError("ALSA underrun")
+        require(time.monotonic() - self.last < 0.25 and rc in (None, 0), "audio stall or exit")
         if self.done and rc == 0:
-            require(
-                self.progress == 126 and time.monotonic() - self.started >= 5.30,
-                "early playback completion",
-            )
+            require(not self.remainder and time.monotonic() - self.started >= 5.30,
+                    "early playback completion")
+            self.underruns = 0
             return True
         return False
 
@@ -390,7 +415,14 @@ class Audio:
 
     def closed(self):
         try:
-            self.child.wait(timeout=0.1)
+            rc = self.child.wait(timeout=0.1)
+            if rc == 11:
+                self.underruns = 1
+            if not self.child.stdout.closed:
+                try:
+                    self.read_progress()
+                except ValueError:
+                    return False
             self.child.stdin.close()
             self.child.stdout.close()
             return True
@@ -418,23 +450,29 @@ def expected(p):
     )
 
 
-def verify(radio, p, check=None):
+def verify(radio, p, check=None, observe=None):
     require(not radio.asserted(), "radio already keyed")
     for field, value in expected(p).items():
         if check is not None:
             check()
-        require(radio.read(field) == value, "wrong " + field)
+        actual = radio.read(field)
+        if observe:
+            observe(field, actual)
+        require(actual == value, "wrong " + field)
+    tuner = radio.read("tuner")
+    if observe:
+        observe("tuner", tuner)
     if p["purpose"] == SWEEP:
-        require(radio.read("tuner") == "00", "bypass tuner on dummy load")
+        require(tuner == "00", "bypass tuner on dummy load")
         require(all(radio.read(k) == "0000" for k in ("forward", "swr", "alc")), "idle meter")
     elif p["purpose"] == CHECK:
-        require(radio.read("tuner") == "01", "tuner not engaged")
+        require(tuner == "01", "tuner not engaged")
         require(
             radio.read("forward") == radio.read("swr") == "0000",
             "unexpected idle meters",
         )
     else:
-        require(radio.read("tuner") in ("00", "01"), "tuner busy")
+        require(tuner in ("00", "01"), "tuner busy")
     try:
         require(radio.read("split") == "00", "split active")
     except ValueError as e:
@@ -461,9 +499,13 @@ def sweep_mixer(codec):
             require(value[16:60].split(b"\0")[0] == name, "wrong mixer element")
             return struct.unpack_from("qq", value, 72)
 
-        def verify_gain(level):
-            require(read(3, b"PCM Playback Switch")[0] == 1, "muted codec")
-            require(read(4, b"PCM Playback Volume") == (level, level), "wrong mixer gain")
+        def verify_gain(level, observe=None):
+            enabled = read(3, b"PCM Playback Switch")[0]
+            channels = read(4, b"PCM Playback Volume")
+            if observe:
+                observe(enabled, channels)
+            require(enabled == 1, "muted codec")
+            require(channels == (level, level), "wrong mixer gain")
 
         def set_gain(level):
             value = bytearray(1224)
@@ -475,6 +517,6 @@ def sweep_mixer(codec):
         verify_gain(108)
         try:
             set_gain(118)
-            yield lambda: verify_gain(118)
+            yield lambda observe=None: verify_gain(118, observe)
         finally:
             set_gain(108)

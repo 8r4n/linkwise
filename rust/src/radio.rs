@@ -22,6 +22,34 @@ use uuid::Uuid;
 pub mod attended;
 mod bench;
 
+/// A sample is timestamped when the reply or local event was observed.
+/// Age is measured at snapshot generation, before transport to the client.
+#[derive(Debug, Serialize, Deserialize, schemars::JsonSchema)]
+pub struct TelemetryField {
+    pub value: Option<serde_json::Value>,
+    pub unit: String,
+    pub source: String,
+    pub sampled_at_utc: Option<String>,
+    pub age_ms: Option<u64>,
+    pub validity: String,
+    pub phase: String,
+}
+
+#[derive(Debug, Serialize, Deserialize, schemars::JsonSchema)]
+pub struct Telemetry {
+    pub session_id: Option<String>,
+    pub observed_at_utc: String,
+    pub fields: BTreeMap<String, TelemetryField>,
+}
+
+#[derive(Clone, Copy, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum TelemetryKind {
+    Tx,
+    Rx,
+    Audio,
+}
+
 /// Raw IC-7200 CI-V meter readings during a single PTT session.
 /// Each field is polled independently. A missing sample differs from a zero.
 #[derive(Debug, Serialize, Deserialize, schemars::JsonSchema)]
@@ -374,6 +402,12 @@ pub trait RadioControlPort: Send + Sync {
         value: ControlValue,
         expected_revision: Option<u64>,
     ) -> Result<RadioState, RadioError>;
+    /// Never infer readings from defaults or from a different radio backend.
+    async fn telemetry(&self, _kind: TelemetryKind) -> Result<Telemetry, RadioError> {
+        Err(RadioError::Unsupported(
+            "telemetry unavailable on this route".into(),
+        ))
+    }
     /// Any device without an explicit bench implementation is inhibited.
     async fn bench_status(&self) -> Option<BenchStatus> {
         None
@@ -1211,6 +1245,86 @@ impl RigctldRadio {
 
 #[async_trait]
 impl RadioControlPort for RigctldRadio {
+    async fn telemetry(&self, kind: TelemetryKind) -> Result<Telemetry, RadioError> {
+        if !matches!(kind, TelemetryKind::Rx) {
+            return Err(RadioError::Unsupported("attended telemetry only".into()));
+        }
+        // Keep one connection and revision. No PTT, DCD, VFO or split queries.
+        let _revision = self.command_revision.lock().await;
+        let caps = self.capabilities_unlocked().await?;
+        let mut fields = BTreeMap::new();
+        let mut stamps = Vec::new();
+        for (id, unit) in [
+            ("level:RAWSTR", "raw"),
+            ("level:STRENGTH", "dB relative to S9"),
+            ("level:AGC", "Hamlib code"),
+            ("level:RF", "fraction"),
+            ("level:PREAMP", "dB"),
+            ("level:ATT", "dB"),
+            ("level:SQL", "fraction"),
+            ("passband_hz", "Hz"),
+            ("level:PBT_IN", "fraction"),
+            ("level:PBT_OUT", "fraction"),
+            ("function:NR", "bool"),
+            ("function:NB", "bool"),
+            ("function:ANF", "bool"),
+            ("function:MN", "bool"),
+            ("level:NR", "fraction"),
+            ("level:NB", "fraction"),
+        ] {
+            let mut field = TelemetryField {
+                value: None,
+                source: format!("rigctld/{id}"),
+                unit: unit.into(),
+                sampled_at_utc: None,
+                age_ms: None,
+                validity: "unsupported".into(),
+                phase: "rx_snapshot".into(),
+            };
+            if caps
+                .controls
+                .iter()
+                .any(|c| c.control_id == id && c.readable)
+            {
+                let result = self.control_unlocked(id).await;
+                let stamp = std::time::Instant::now();
+                field.value = match result {
+                    Ok(ControlValue::Number(n)) => Some(serde_json::json!(n)),
+                    Ok(ControlValue::PassbandHz(n)) => Some(serde_json::json!(n)),
+                    Ok(ControlValue::Boolean(b)) => Some(serde_json::json!(b)),
+                    Err(e @ (RadioError::Unavailable(_) | RadioError::Protocol(_))) => {
+                        return Err(e);
+                    }
+                    Err(e) => {
+                        field.validity = e.code().into();
+                        None
+                    }
+                    _ => return Err(RadioError::Protocol("unexpected RX telemetry type".into())),
+                };
+                if field.value.is_some() {
+                    field.sampled_at_utc = Some(chrono::Utc::now().to_rfc3339());
+                    field.validity = "valid".into();
+                    stamps.push((id, stamp));
+                }
+            }
+            fields.insert(id.to_owned(), field);
+        }
+        let now = std::time::Instant::now();
+        for (id, stamp) in stamps {
+            let age = now.duration_since(stamp);
+            let field = fields.get_mut(id).unwrap();
+            field.age_ms = Some(age.as_millis() as u64);
+            if age > Duration::from_secs(5) {
+                field.validity = "stale".into();
+            }
+        }
+        Ok(Telemetry {
+            session_id: None,
+            observed_at_utc: chrono::Utc::now().to_rfc3339(),
+            fields,
+        })
+    }
+
     async fn capabilities(&self) -> Result<RadioCapabilities, RadioError> {
         let _revision = self.command_revision.lock().await;
         self.capabilities_unlocked().await
@@ -1851,6 +1965,62 @@ mod tests {
         answer_mode(stream, width).await;
         answer(stream, "+t", "get_ptt:\nPTT: 0\nRPRT 0\n").await;
         answer(stream, "+l RFPOWER", "get_level: RFPOWER\n0.25\nRPRT 0\n").await;
+    }
+
+    #[tokio::test]
+    async fn rx_snapshot_preserves_signed_strength_and_disabled_controls() {
+        let (radio, listener) = test_rig().await;
+        let backend = tokio::spawn(async move {
+            let mut stream = accept(&listener).await;
+            answer(
+                &mut stream,
+                "+1",
+                "dump_caps:\nPTT type: None\nCan get Mode: Y\nGet level: RAWSTR STRENGTH\nRPRT 0\n",
+            )
+            .await;
+            for (key, value) in [("RAWSTR", "88"), ("STRENGTH", "-11")] {
+                answer(
+                    &mut stream,
+                    "+l ?",
+                    "get_level: ?\nRAWSTR STRENGTH\nRPRT 0\n",
+                )
+                .await;
+                answer(
+                    &mut stream,
+                    &format!("+l {key}"),
+                    &format!("get_level: {key}\n{value}\nRPRT 0\n"),
+                )
+                .await;
+            }
+            answer_mode(&mut stream, 2400).await;
+        });
+        let rx = radio.telemetry(TelemetryKind::Rx).await.unwrap();
+        assert_eq!(
+            rx.fields["level:STRENGTH"].value,
+            Some(serde_json::json!(-11.0))
+        );
+        assert_eq!(
+            rx.fields["passband_hz"].value,
+            Some(serde_json::json!(2400))
+        );
+        assert!(rx.fields["level:RAWSTR"].age_ms.is_some());
+        assert!(rx.fields["level:RF"].value.is_none());
+        assert_eq!(rx.fields["level:RF"].validity, "unsupported");
+        assert!(!rx.fields.contains_key("ptt"));
+        assert!(radio.telemetry(TelemetryKind::Tx).await.is_err());
+        backend.await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn broken_rx_snapshot_does_not_reconnect_mid_sample() {
+        let (radio, listener) = test_rig().await;
+        let backend = tokio::spawn(async move {
+            let mut stream = accept(&listener).await;
+            answer(&mut stream, "+1", "dump_caps:\nCan get Mode: Y\nRPRT 0\n").await;
+            answer(&mut stream, "+m", "get_mode:\nMode: USB\n").await;
+        });
+        assert!(radio.telemetry(TelemetryKind::Rx).await.is_err());
+        backend.await.unwrap();
     }
 
     #[tokio::test]

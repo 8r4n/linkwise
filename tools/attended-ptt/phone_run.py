@@ -13,6 +13,7 @@ import time
 
 from ic7200 import connection, require
 from phone import GAP, Hold, LIVE, beat, receive, send
+from telemetry import collect_rx
 from station import CHECK, SWEEP, ON_DEMAND, PROFILE, Journal, ROOT, trusted, validate
 from supervisor import confirm_recovery_rx, prepare, readings, run_armed
 
@@ -322,6 +323,8 @@ def worker(sock, action):
                 live_capture(p, ROOT)
             elif not manual:
                 wait_window(sock, p)
+            if manual:
+                radio.receiver_samples = collect_rx(radio)
             report(sock, phase="ready", purpose=action, detail=summary(p))
             op = Operator(sock)
             require(

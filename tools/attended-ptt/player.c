@@ -7,6 +7,16 @@
 #include <stdint.h>
 #include <sys/prctl.h>
 #include <unistd.h>
+#include <time.h>
+
+// Pipe records fit in PIPE_BUF. Positive counts are cumulative ALSA accepts.
+// Zero is reserved for confirmed drain and close. No writes to disk while keyed.
+static int progress(uint64_t frames) {
+    struct timespec ts;
+    if (clock_gettime(CLOCK_MONOTONIC, &ts)) return -1;
+    uint64_t record[] = { (uint64_t)ts.tv_sec * 1000000000 + ts.tv_nsec, frames };
+    return write(1, record, sizeof record) == (ssize_t)sizeof record ? 0 : -1;
+}
 
 int main(int argc, char **argv) {
     if (argc != 3 || prctl(PR_SET_PDEATHSIG, SIGKILL) ||
@@ -31,14 +41,19 @@ int main(int argc, char **argv) {
             int left = 256 - offset;
             snd_pcm_sframes_t n = snd_pcm_writei(pcm, block + offset, left);
             if (n == -EAGAIN) {
-                if (++waits > 3 || snd_pcm_wait(pcm, 40) != 1) return 10;
+                if (++waits > 3) return 10;
+                int ready = snd_pcm_wait(pcm, 40);
+                if (ready != 1) return ready == -EPIPE ? 11 : 10;
                 continue;
             }
+            if (n == -EPIPE) return 11;
             if (n <= 0 || n > left) return 6;
             offset += (int)n;
+            if (progress((uint64_t)i * 256 + offset)) return 7;
         }
-        if (i % 8 == 7 && write(1, ".", 1) != 1) return 7;
     }
-    if (snd_pcm_drain(pcm) < 0 || snd_pcm_close(pcm) < 0) return 8;
-    return write(1, "D", 1) == 1 ? 0 : 9;
+    int drain = snd_pcm_drain(pcm);
+    if (drain == -EPIPE) return 11;
+    if (drain < 0 || snd_pcm_close(pcm) < 0) return 8;
+    return progress(0) ? 9 : 0;
 }

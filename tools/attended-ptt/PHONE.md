@@ -48,7 +48,7 @@ sudo chmod -R u=rwX,g=rX,o= "$T/h11"
 ```
 
 Install phone.py, phone.html, phone_http.py, phone_run.py, supervisor.py, station.py,
-client.py and ic7200.py together in T under root ownership and mode 0640
+telemetry.py, client.py and ic7200.py together in T under root ownership and mode 0640
 with a station-readable group. Install the binaries as described in
 the main procedure. Preserve the persistent journal.
 
@@ -258,12 +258,18 @@ measure Wi-Fi stability, physical release, RF output or instrument accuracy.
 
 ## Dummy-load audio sweep
 
+The [telemetry fields](../../rust/docs/mcp-usage.md#reading-radio-and-audio-snapshots)
+are available in the private result journal even on an early meter trip.
+Pairing starts an RX preflight. Waiting at the hold screen can make those
+samples stale. The separate safety checks still run immediately before
+the permit and key-up. Do not open a second serial client to refresh RX.
+
 This unscored diagnostic has its own profile and review. It cannot qualify
 a bench or field stage. Each launch permits one held attempt. No automatic
 step, retry, station identification or antenna operation is provided.
 
 Use the installation and LAN controls above. Install the matching MCP
-binary and supervisor together. The mixer guard targets the station's
+binary, supervisor, telemetry module and ALSA player together. The mixer guard targets the station's
 64-bit little-endian Linux sound control ABI and paired PCM2901. It uses
 control IDs 3 and 4, a joined switch and two 1 dB playback controls with
 0 dB at 128. Check these names and scales using `amixer -c CODEC contents`.

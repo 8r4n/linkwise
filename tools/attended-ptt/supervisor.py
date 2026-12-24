@@ -12,6 +12,7 @@ import sys
 import struct
 import time
 
+from telemetry import snapshot
 from ic7200 import bcd, connection, require
 from station import (
     Audio,
@@ -37,7 +38,7 @@ HEARTBEAT = 0.50
 
 class Session:
     def __init__(self, radio, audio, journal, profile):
-        self.radio, self.audio, self.journal, self.p = radio, audio, journal, profile
+        self.radio, self.journal, self.p = radio, journal, profile
         self.sid = secrets.token_hex(16)
         self.phase = "armed"
         self.permit = self.nonce = self.released = self.fault = None
@@ -64,6 +65,35 @@ class Session:
         self.operator_check = None
         self.mixer_check = None
         self.event("armed", utc=utc())
+        self.events.extend(getattr(radio, "receiver_samples", []))
+        self.attach_audio(audio)
+
+    def attach_audio(self, audio):
+        require(not self.active and not self.playing and not getattr(self, "audio", None),
+                "player already reserved")
+        self.audio = audio
+        if hasattr(audio, "pcm"):
+            self.events.append(dict(event="pcm", monotonic_ns=audio.calculated_ns, **audio.pcm))
+        self.last_frames = 0
+
+    def config_read(self, field, raw):
+        self.event("config", field=field, raw=raw)
+
+    def mixer_read(self, enabled, channels):
+        self.event("mixer", left_db=channels[0]-128, right_db=channels[1]-128,
+                   left_muted=not enabled, right_muted=not enabled)
+
+    def capture_progress(self):
+        frames = getattr(self.audio, "progress", 0)
+        if frames > self.last_frames:
+            if not self.last_frames:
+                self.events.append(dict(event="alsa_first", monotonic_ns=self.audio.first_ns))
+            self.events.append(dict(event="alsa_progress", monotonic_ns=self.audio.progress_ns,
+                                    frames=frames))
+            self.last_frames = frames
+
+    def telemetry(self, kind):
+        return snapshot(kind, self.sid, self.p, self.events)
 
     def event(self, action, **extra):
         self.events.append(dict(event=action, monotonic_ns=time.monotonic_ns(), **extra))
@@ -143,12 +173,16 @@ class Session:
                 if not self.fault
                 else self.fault + "; audio closure unknown"
             )
+        if hasattr(self.audio, "underruns"):
+            self.capture_progress()
+            self.event("alsa_exit", underruns=self.audio.underruns)
         if self.fault:
             self.phase = "faulted"
         self.event("released" if self.released else "unknown")
         try:
             name = "repeat-stop-" + secrets.token_hex(8) if prior else "result-" + self.sid
-            self.journal.save(name, dict(status=self.status(), events=self.events))
+            self.journal.save(name, dict(status=self.status(), events=self.events,
+                                        telemetry={k: self.telemetry(k) for k in ("tx", "rx", "audio")}))
         except Exception:
             self.phase, self.fault = "faulted", "result journal failure"
         return self.observation(False)
@@ -177,10 +211,13 @@ class Session:
                 self.stop("heartbeat lost")
                 return
             if not self.silent and not self.playing and now >= self.play_at:
+                self.event("play")
                 self.audio.start()
                 self.playing = True
-                self.event("play")
-            if self.playing and self.audio.complete():
+            finished = self.playing and self.audio.complete()
+            if self.playing:
+                self.capture_progress()
+            if finished:
                 self.audio_complete = True
                 self.event("drained")
                 self.stop()
@@ -188,7 +225,7 @@ class Session:
             if now >= self.poll_at:
                 field = next(self.checks)
                 if field == "ptt" and self.mixer_check:
-                    self.mixer_check()
+                    self.mixer_check(self.mixer_read)
                 value = self.radio.read(field)
                 self.event("poll", field=field, raw=value)
                 code = None
@@ -222,13 +259,15 @@ class Session:
         op = m["op"]
         if op == "stop":
             return self.stop("operator stop")
+        if op == "telemetry":
+            return self.telemetry(m["kind"])
         if op == "status":
             return self.status()
         if op == "ptt":
             return self.radio.asserted()
         if op == "state":
             require(not self.active, "use session while active")
-            verify(self.radio, self.p, self.operator_check)
+            verify(self.radio, self.p, self.operator_check, self.config_read)
             return dict(
                 radio_info="IC-7200",
                 frequency_hz=approved_dial(self.p["purpose"], self.p.get("dial_hz")),
@@ -260,7 +299,7 @@ class Session:
         require(self.window(self.limit + 1), "insufficient window")
         if op == "permit":
             require(self.phase == "armed" and m["revision"] == 1, "permit refused")
-            verify(self.radio, self.p, self.operator_check)
+            verify(self.radio, self.p, self.operator_check, self.config_read)
             self.journal.consume(self.sid, self.p)
             require(self.window(self.limit + 1), "expired during journal write")
             self.phase = "permitted"
@@ -281,7 +320,7 @@ class Session:
             "no current permit",
         )
         self.permit = None
-        verify(self.radio, self.p, self.operator_check)
+        verify(self.radio, self.p, self.operator_check, self.config_read)
         if self.audio:
             require(self.audio.child.poll() is None, "player gone")
         require(
@@ -290,7 +329,7 @@ class Session:
         )
         if self.p["purpose"] == SWEEP:
             require(self.mixer_check is not None, "sweep mixer unavailable")
-            self.mixer_check()
+            self.mixer_check(self.mixer_read)
             self.event("mixer_checked", mixer_db=-10, gain_permille=self.p["gain_permille"])
         require(not self.cancel_pending(), "stop, disconnect or concurrent input before key")
         self.active = True  # includes an ambiguous write or lost acknowledgment

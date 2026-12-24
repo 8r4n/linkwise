@@ -548,3 +548,48 @@ The [implementation task](https://github.com/8r4n/linkwise/issues/206)
 keeps a single serial owner and the existing trip rules. This analysis
 used saved evidence and source inspection. It did not query the live
 radio, change the pending sweep or request RF.
+
+### 24 December UTC · MCP telemetry and sweep preflight
+
+[Issue #206](https://github.com/8r4n/linkwise/issues/206) adds
+[three read-only snapshots](../rust/docs/mcp-usage.md#reading-radio-and-audio-snapshots).
+The attended supervisor records receiver controls before the phone
+hold and reuses its existing checks while keyed. The release path
+requests RX before closing the player or saving telemetry. The nominal
+power conversion uses one forward sample. SWR interpretation requires
+a forward code of at least 21 and fresh, same-phase observations within
+150 ms. The lower stop threshold for the diagnostic remains in force.
+
+**Verified on the station in receive.** The IC-7200 reported a 2,400 Hz
+passband, fast AGC and full RF gain. One raw strength sample of 52 maps
+to about 31 dB below S9. Playing 258,048 digital zero samples on the
+physical USB codec completed with zero reported underruns and 152 RX
+checks during playback. The radio read LOW, 7.098500 MHz USB, USB
+level 239 and tuner bypass. Both mixer channels read −20 dB after
+playback. This check supplied no modulated drive.
+
+**Journal replay and offline verification.** The two prior completed
+reception checks both ended with raw forward and SWR codes of 0000.
+Replay kept ALC, estimated watts and the SWR ratio unknown. The test
+suite passed 71 attended cases, 23 Rust radio tests and 15 station
+integration tests including the separately invoked virtual BW500 test.
+Coverage includes a lead-in trip, missing readings, clock
+age, mixer drift, partial ALSA transfers and an underrun.
+
+**Virtual sweep with the installed MCP binary.** Each row used a
+simulated radio with idle meter replies and a virtual PCM device. RMS
+is calculated from the scaled reference before the hardware mixer.
+The last column times the release request through three synthetic RX
+replies. All four players submitted 258,048 frames with zero underruns.
+
+| Audio | RMS (dBFS) | First ALSA accept after TX (ms) | Longest same-field poll gap (ms) | Release (ms) |
+| ---: | ---: | ---: | ---: | ---: |
+| 5% | −35.05 | 120.49 | 141.05 | 50.78 |
+| 10% | −29.03 | 125.11 | 140.17 | 50.41 |
+| 20% | −23.01 | 120.63 | 140.19 | 50.58 |
+| 40% | −16.99 | 124.02 | 137.78 | 50.45 |
+
+**Physical sweep pending at 00:43 UTC.** The 5% phone session had
+no pairing or consumed permit. No RF was requested in these checks.
+The physical serial timing, ALC response and first forward response
+remain open under [#205](https://github.com/8r4n/linkwise/issues/205).

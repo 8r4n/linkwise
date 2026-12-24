@@ -110,6 +110,9 @@ impl RadioControlPort for Attended {
     fn attended(&self) -> bool {
         true
     }
+    async fn telemetry(&self, kind: TelemetryKind) -> Result<Telemetry, RadioError> {
+        self.exchange(json!({"op":"telemetry", "kind":kind})).await
+    }
     async fn attended_status(&self) -> Result<Option<AttendedStatus>, RadioError> {
         self.exchange(json!({"op":"status"})).await.map(Some)
     }

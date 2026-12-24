@@ -479,7 +479,7 @@ class McpTests(unittest.TestCase):
         )
 
     def test_sweep_mcp(self):
-        self.s.mixer_check = lambda: None
+        self.s.mixer_check = lambda observe: observe(1, (118, 118))
         self.s.audio = Player()
         self.s.play_at = 0
         self.assertIsNone(self.c.call("link_get_ptt_session")["attended"]["meters"]["alc"])
@@ -488,6 +488,11 @@ class McpTests(unittest.TestCase):
         status = self.c.monitor(state)
         self.assertEqual(status["meters"]["alc"]["peak"], 3)
         self.assertEqual(status["fault"], "sweep endpoint alc")
+        tx = self.c.call("radio_get_tx_telemetry")["fields"]
+        self.assertEqual(tx["alc"]["value"], "0003")
+        self.assertIsNone(tx["rf_onset"]["value"])
+        self.assertEqual(self.c.call("radio_get_audio_telemetry")["fields"]["left_db"]["value"], -10)
+        self.assertIsNone(self.c.call("radio_get_rx_telemetry")["fields"]["level:RF"]["value"])
         self.assertTrue(status["ptt_released"])
         self.assertFalse(status["audio_complete"])
         self.assertEqual(self.radio.writes, [True, False])
@@ -582,7 +587,7 @@ class McpTests(unittest.TestCase):
             check=True,
         )
         with patch.object(station, "PLAYER", player), patch.object(station, "trusted"):
-            self.s.audio = station.Audio(samples)
+            self.s.attach_audio(station.Audio(samples))
         self.addCleanup(self.s.audio.abort)
         self.s.silent = False
         self.s.limit = 6.2
@@ -594,6 +599,11 @@ class McpTests(unittest.TestCase):
         self.assertEqual(status["meters"], self.c.call("link_get_ptt_session")["attended"]["meters"])
         self.assertEqual(status["phase"], "closed")
         self.assertTrue(status["audio_complete"])
+        fields = self.c.call("radio_get_audio_telemetry")["fields"]
+        self.assertEqual(fields["submitted_frames"]["value"], 258048)
+        self.assertEqual(fields["underruns"]["value"], 0)
+        self.assertGreaterEqual(fields["alsa_first"]["value"], fields["play"]["value"])
+        self.assertLess(fields["rms_dbfs"]["value"], fields["peak_dbfs"]["value"])
         self.assertTrue(status["ptt_released"])
         self.assertEqual(self.radio.writes, [True, False])
         self.c.close()

@@ -64,6 +64,25 @@ checks progress every 250 ms or less and retains the original hard
 deadline. The virtual device exercises a partial eighth write followed
 by EAGAIN and verifies the exact unsent suffix before proceeding.
 
+### Player and journal compatibility
+
+Deploy `telemetry.py`, the supervisor, the MCP binary and the ALSA
+player from one revision. Older byte-progress players are incompatible.
+After readiness, each successful write reports two native-endian unsigned
+64-bit values over the private pipe, a monotonic timestamp in nanoseconds
+and the cumulative accepted frame count. A final count of zero indicates
+successful drain and close. The player exits on the first underrun.
+An interrupted submission may leave only a lower bound on frames.
+
+The supervisor saves `telemetry.tx`, `telemetry.rx` and `telemetry.audio`
+alongside the original events after requesting release and checking RX.
+See the [MCP field guide](../../rust/docs/mcp-usage.md#reading-radio-and-audio-snapshots).
+To replay a private result offline, pass the session ID, matching profile,
+event list and snapshot clocks in nanoseconds to `telemetry.snapshot`.
+Supply both clocks from the same observation. With no matching UTC
+anchor use only relative intervals. Keep identifiers and journals private.
+The tests in `test_telemetry.py` use synthetic clocks and require no radio.
+
 ## Audit saved audio without opening the radio
 
 Run [drive_audit.py](drive_audit.py) from the checkout root on a

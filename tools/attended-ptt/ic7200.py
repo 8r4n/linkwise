@@ -33,6 +33,9 @@ READS = dict(
     forward="1511",
     swr="1512",
     alc="1513",
+    rawstr="1502", agc="1612", rf_gain="1402", preamp="1602", att="11",
+    sql="1403", width="1a02", pbt_in="1407", pbt_out="1408",
+    nr="1640", nb="1622", anf="1641", mn="1648", nr_level="1406", nb_level="1412",
 )
 
 

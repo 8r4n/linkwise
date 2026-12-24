@@ -275,10 +275,52 @@ malformed BCD reply. These readings cannot establish watts or RF release.
 See the [dummy-load sweep](../../tools/attended-ptt/PHONE.md#dummy-load-audio-sweep)
 for the separate unscored diagnostic.
 
+### Reading radio and audio snapshots
+
+Call any of the three telemetry tools below with `{}`. Inspect
+`data.fields` and check each field's `validity`, `age_ms`, `phase`,
+`unit` and `source` before using its `value`. Missing values are null.
+The attended snapshot includes a session ID. The host computes sample
+UTC from monotonic observations and a wall clock reading at snapshot
+time. Age is relative to that snapshot. The clocks do not establish
+absolute RF timing.
+
+* **TX** keeps the requested power code, the readback code and
+  `RFPOWER` (setpoint fraction) separate from the forward, SWR and ALC
+  meter replies. Raw CI-V replies are hex strings with leading zeros.
+  Decode BCD meter digits as decimal. The IC-7200 Hamlib 4.7.2 model 3061
+  curve converts one forward reading into nominal watts and a fraction
+  of 100 W. Codes 0 and 1 overlap the silent control and give no estimate.
+  A ratio requires a forward code of at least 21, the first nonzero
+  model knot, and two fresh readings within 150 ms in the same phase.
+  This reporting convention leaves the raw trip limits unchanged.
+* **Audio** records both input selections, data mode, USB gain, software
+  gain and scaled PCM peak, RMS and full-scale sample count. The sweep
+  also observes both mixer channels and their joined mute switch.
+  Compare `play`, `alsa_first` and `drained` in milliseconds after the TX
+  reply. These reflect the host request, first accepted frames and
+  observed completion. Interrupted counts are lower bounds. Underruns
+  are unknown on an unconfirmed exit. RF onset remains unknown.
+* **RX** reads advertised rigctld controls sequentially in one revision
+  without requesting PTT or DCD. A broken connection aborts the snapshot.
+  The attended route uses only cached operator-start preflight samples.
+  Strength is signed dB relative to S9. The IC-7200 preamp dB value is a
+  nominal model mapping. Use `preamp_enabled` for the CI-V switch state.
+
+Attended requests use the existing serial owner's cache. They neither
+refresh a heartbeat nor request additional meter polls. Readings can
+span preflight, keyed lead-in, requested playback, ALSA playback and
+release. Allow for sequential sampling. Meter, PTT and mixer fields
+become stale after 400 ms. Configuration and RX fields become stale
+after five seconds. Historical events remain in the local result journal.
+
 ## Tool reference
 
 | Tool | Purpose | Inputs / important behavior |
 | --- | --- | --- |
+| `radio_get_tx_telemetry` | Read attended TX configuration and raw and nominal meter views. | No arguments. Attended only. |
+| `radio_get_audio_telemetry` | Read input, mixer, scaled PCM and ALSA evidence. | No arguments. Attended only. |
+| `radio_get_rx_telemetry` | Read strength, gain, passband, PBT and DSP. | No arguments. Rigctld or attended preflight. |
 | `radio_get_state` | Observe common radio state. | No arguments. Returns per-field errors, timestamp, and Linkwise-local `state_revision`. |
 | `radio_get_controls` | Get the concise discovered control catalog. | No arguments. Use descriptor flags, ranges, enums, and exact IDs to select controls. |
 | `radio_get_capabilities` | Get catalog plus raw backend capability dump. | No arguments. Use for diagnostics; the raw dump may be large. |

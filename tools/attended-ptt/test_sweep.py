@@ -29,7 +29,7 @@ class Sweep(unittest.TestCase):
         self.r = Fake(self.p)
         self.a = Player()
         self.s = Session(self.r, self.a, self.j, self.p)
-        self.s.mixer_check = lambda: None
+        self.s.mixer_check = lambda observe: observe(1, (118, 118))
 
     def key(self):
         ticket = self.s.command(dict(op="permit", session=self.s.sid, revision=1))
