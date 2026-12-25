@@ -1,0 +1,91 @@
+{
+  "kind": "receive-only metadata diagnostic",
+  "audio_retained": false,
+  "rf_transmitted": false,
+  "target_dial_hz": 7098500,
+  "reference_dial_hz": 10000000,
+  "mode": "USB",
+  "passband_hz": [
+    300,
+    2600
+  ],
+  "first": {
+    "trace_sha256": "6540f77ba68cd32692f009aee2a3262baed8ad8332b1de978d5ea301157f2e16",
+    "sequence": [
+      136,
+      5159
+    ],
+    "packets": 5024,
+    "starlink": [
+      {
+        "offset_ms": -1.614,
+        "rtt_ms": 2.764,
+        "stratum": 1
+      },
+      {
+        "offset_ms": -0.842,
+        "rtt_ms": 4.534,
+        "stratum": 1
+      }
+    ],
+    "result": "rejected",
+    "reason": "browser clock step",
+    "browser_clock_range_ms": 28
+  },
+  "repeat": {
+    "trace_sha256": "3239c945818644f80267642a98a1e56579a861d8aacaeaa78de33bec019163fc",
+    "sequence": [
+      127,
+      5227
+    ],
+    "packets": 5101,
+    "starlink": [
+      {
+        "offset_ms": -0.777,
+        "rtt_ms": 4.583,
+        "stratum": 1
+      },
+      {
+        "offset_ms": -1.021,
+        "rtt_ms": 3.873,
+        "stratum": 1
+      }
+    ],
+    "result": "pass",
+    "fit": {
+      "before": {
+        "minute_utc": "2026-12-22T16:59:00.000+00:00",
+        "tone_hz": 1000,
+        "sample": 297780,
+        "contrast_db": 30.0,
+        "dominance_db": 21.0,
+        "apparent_delay_ms": 149.33,
+        "candidate": true,
+        "ticks": 9,
+        "stream_sample": 297780,
+        "delay_ms": 148.553
+      },
+      "after": {
+        "minute_utc": "2026-12-22T17:02:00.000+00:00",
+        "tone_hz": 1000,
+        "sample": 145920,
+        "contrast_db": 26.0,
+        "dominance_db": 22.0,
+        "apparent_delay_ms": 145.5,
+        "candidate": true,
+        "ticks": 9,
+        "stream_sample": 2457600,
+        "delay_ms": 144.479
+      },
+      "effective_delay_ms": 146.516,
+      "delay_change_ms": -4.074,
+      "sample_slip_ms": -15.0,
+      "start_utc": "2026-12-22T16:59:39.828Z",
+      "target_packets": 2859,
+      "packets": 5101,
+      "browser_clock_range_ms": 3.5,
+      "observed_allowance_ms": 28,
+      "absolute_timing_verified": false
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "kind": "synthetic",
+  "hours": 72,
+  "counts": {
+    "policy_denied": 216,
+    "released": 12,
+    "duplicate_denied": 42,
+    "not_ready": 12,
+    "grant_denied": 12,
+    "aborted_and_released": 12,
+    "clock_rollback": 6,
+    "crash_before": 6,
+    "inhibited_restart": 18,
+    "crash_after": 6,
+    "uncertain_release": 6
+  }
+}
