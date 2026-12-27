@@ -1,2 +1,3 @@
 /usr/bin/linkwise-modemd -- gen_context(system_u:object_r:linkwise_modem_exec_t,s0)
 /etc/linkwise(/.*)? gen_context(system_u:object_r:linkwise_modem_etc_t,s0)
+/run/linkwise-modem(/.*)? gen_context(system_u:object_r:linkwise_modem_run_t,s0)

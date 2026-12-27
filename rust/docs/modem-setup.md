@@ -175,8 +175,10 @@ the file. For native sessions owned by a supervisor, see the
 
 Native two-way processes need write access to `$HOME/.linkwise/audio-leases`
 on Unix or `%LOCALAPPDATA%\.linkwise\audio-leases` on Windows. The Linux
-system unit sets `HOME=/nonexistent`. Use the per-user service or a
-foreground process with a writable home for two-way audio. Passing
+system unit uses `HOME=/run/linkwise-modem` for private runtime locks.
+If your installed unit still uses `HOME=/nonexistent`, use a per-user
+service or foreground process with a writable home for two-way audio.
+Passing
 `--check-station` does not test the device locks. Locks apply to device
 names within one lock directory. Avoid running multiple station accounts
 against the same hardware.
