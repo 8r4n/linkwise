@@ -50,3 +50,20 @@ enabled. Do not generate broad allow rules from the audit log.
 
 See linkwise-station(5), linkwise-modemd(8) and
 /usr/share/doc/linkwise-modem/Install.md for configuration and removal.
+
+## System service and retained configuration
+
+The system service uses /run/linkwise-modem as a private runtime home.
+Systemd creates the directory with mode 0700. The daemon keeps its
+audio lease locks under .linkwise/audio-leases in this directory. The
+policy labels the directory and locks linkwise_modem_run_t. No lease
+state is needed after the service stops. Avoid running a second station
+against the same devices.
+
+On final removal, the policy scriptlet asks restorecon to apply the active
+file-context defaults to retained paths under /etc/linkwise that still
+have the old configuration type or have become unlabeled. It leaves
+other valid types alone. Keep any site-specific mappings independent of
+types defined by this package. If SELinux was disabled during removal,
+check the retained configuration labels after re-enabling it. Use
+`restorecon -nRv /etc/linkwise` to preview changes before making repairs.

@@ -28,6 +28,7 @@ jobs:
       - name: Verify public review inputs and stage the exact SRPM
         run: |
           set -euo pipefail
+          test "$(uname -m)" = "${{ matrix.arch }}"
           work="$RUNNER_TEMP/linkwise-rpm"
           mkdir -p "$work"/{logs,SRPMS}
           (cd sources && sha256sum -c SHA256SUMS) | tee "$work/logs/sources.log"
@@ -57,10 +58,12 @@ jobs:
           docker run --rm --network none -v "$GITHUB_WORKSPACE:/source:ro" linkwise-rawhide-build bash -euo pipefail -c '
             cd "$(mktemp -d)"
             rpm --define "_pkgverify_level digest" -K /source/review/*.src.rpm
-            rpm2cpio /source/review/*.src.rpm | cpio --quiet -idm
+            rpm2cpio /source/review/*.src.rpm > source.cpio
+            cpio --quiet -idm < source.cpio
+            rm source.cpio
             cmp linkwise-modem.spec /source/review/linkwise-modem.spec
             sha256sum -c /source/sources/SHA256SUMS
-            test "$(find . -type f | wc -l)" = 11
+            test "$(find . -type f | wc -l)" = 12
           ' 2>&1 | tee "$RUNNER_TEMP/linkwise-rpm/logs/srpm.log"
 
       - name: Rebuild in a clean Rawhide Mock root and lint the RPMs
@@ -88,6 +91,9 @@ jobs:
           docker network disconnect bridge linkwise-mock
           run_mock --offline --no-clean --rebuild "$input" 2>&1 | tee logs/rebuild.log
           sha256sum --check logs/srpm.sha256
+          grep -F 'Binary modem CLI checks passed' mock-results/build.log
+          grep -F 'SIMULATION ONLY:' mock-results/build.log
+          grep '^test result:' mock-results/build.log
           docker exec linkwise-mock bash -euo pipefail -c '
             binaries=()
             for rpm_file in /results/*.rpm; do
