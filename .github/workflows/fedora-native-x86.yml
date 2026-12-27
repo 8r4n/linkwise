@@ -1,0 +1,48 @@
+name: Fedora native x86_64
+on:
+  push:
+    branches: [codex/fedora-native-x86-20261226]
+    paths:
+      - '.github/workflows/fedora-native-x86.yml'
+      - 'packaging/fedora/native-ci/**'
+permissions:
+  contents: read
+jobs:
+  rawhide:
+    name: Rawhide 46 offline Mock (x86_64)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+        working-directory: packaging/fedora/native-ci
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          sparse-checkout: packaging/fedora/native-ci
+      - name: Verify native processor and pinned inputs
+        run: |
+          test "$RUNNER_ARCH" = X64
+          test "$(uname -m)" = x86_64
+          mkdir "$RUNNER_TEMP/results"
+          lscpu | sed -n "1,14p" | tee "$RUNNER_TEMP/results/host.txt"
+          bash prepare.sh "$RUNNER_TEMP/kit" 2>&1 | tee "$RUNNER_TEMP/results/prepare.log"
+      - name: Install Mock in a disposable Rawhide builder
+        run: |
+          docker build --pull --build-arg "BUILDER_UID=$(id -u)" -t linkwise-native - < Dockerfile 2>&1 | tee "$RUNNER_TEMP/results/host.log"
+          test "$(docker image inspect -f '{{.Architecture}}' linkwise-native)" = amd64
+      - name: Rebuild offline and compare with the ARM and December 21 results
+        run: |
+          docker run --rm --network none --cap-add SYS_ADMIN --security-opt apparmor=unconfined \
+            -v "$PWD:/ci:ro" -v "$RUNNER_TEMP/kit:/kit:ro" -v "$RUNNER_TEMP/results:/work" \
+            linkwise-native bash /ci/build.sh 2>&1 | tee "$RUNNER_TEMP/results/runner.log"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: linkwise-native-x86_64
+          retention-days: 14
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/results/
+            !${{ runner.temp }}/results/run/extracted/**
