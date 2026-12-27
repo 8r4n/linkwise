@@ -1,7 +1,7 @@
 name: Verify Linkwise Fedora review SRPM
 on:
   push:
-    branches: [codex/fedora-linkwise-review-r4-20261226]
+    branches: [fedora-review-0.1.1-7397860]
     paths:
       - 'review/**'
       - '.github/workflows/fedora-review.yml'
