@@ -1,0 +1,34 @@
+diff -ruN a/packaging/selinux/linkwise_modem.fc b/packaging/selinux/linkwise_modem.fc
+--- a/packaging/selinux/linkwise_modem.fc
++++ b/packaging/selinux/linkwise_modem.fc
+@@ -1,2 +1,3 @@
+ /usr/bin/linkwise-modemd -- gen_context(system_u:object_r:linkwise_modem_exec_t,s0)
+ /etc/linkwise(/.*)? gen_context(system_u:object_r:linkwise_modem_etc_t,s0)
++/run/linkwise-modem(/.*)? gen_context(system_u:object_r:linkwise_modem_run_t,s0)
+diff -ruN a/packaging/selinux/linkwise_modem.te b/packaging/selinux/linkwise_modem.te
+--- a/packaging/selinux/linkwise_modem.te
++++ b/packaging/selinux/linkwise_modem.te
+@@ -34,3 +34,9 @@
+ 
+ # PID 1 can inherit its named notification socket from early boot.
+ kernel_dgram_send(linkwise_modem_t)
++
++# Systemd creates a private runtime home for the daemon's audio leases.
++type linkwise_modem_run_t;
++files_pid_file(linkwise_modem_run_t)
++allow linkwise_modem_t linkwise_modem_run_t:dir { add_name create getattr search write };
++allow linkwise_modem_t linkwise_modem_run_t:file { create getattr lock open read write };
+diff -ruN a/packaging/systemd/linkwise-modem.service b/packaging/systemd/linkwise-modem.service
+--- a/packaging/systemd/linkwise-modem.service
++++ b/packaging/systemd/linkwise-modem.service
+@@ -7,7 +7,9 @@
+ Type=notify
+ ExecStart=/usr/bin/linkwise-modemd --serve-station /etc/linkwise/station.json
+ DynamicUser=yes
+-Environment=HOME=/nonexistent
++RuntimeDirectory=linkwise-modem
++RuntimeDirectoryMode=0700
++Environment=HOME=/run/linkwise-modem
+ SupplementaryGroups=audio
+ NoNewPrivileges=yes
+ ProtectSystem=strict
