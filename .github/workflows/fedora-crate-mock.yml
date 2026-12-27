@@ -1,0 +1,78 @@
+name: Fedora native review builds
+on:
+  push:
+    branches: [codex/fedora-crate-mock-20261226]
+    paths:
+      - '.github/workflows/fedora-crate-mock.yml'
+      - 'packaging/fedora/dual-ci/**'
+permissions:
+  contents: read
+jobs:
+  crates:
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x86_64, aarch64]
+        group: [audio, mail, mcp]
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    name: Mock ${{ matrix.group }} on ${{ matrix.arch }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          sparse-checkout: packaging/fedora/dual-ci
+      - name: Build and verify in a new offline Mock root per SRPM
+        working-directory: packaging/fedora/dual-ci
+        run: bash lane.sh "${{ matrix.arch }}" "${{ matrix.group }}"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: crates-${{ matrix.arch }}-${{ matrix.group }}
+          retention-days: 30
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/results/
+            !${{ runner.temp }}/results/*/run/extracted/**
+  linkwise:
+    needs: crates
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x86_64, aarch64]
+        group: [linkwise]
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    name: Mock ${{ matrix.group }} on ${{ matrix.arch }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          sparse-checkout: packaging/fedora/dual-ci
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: crates-${{ matrix.arch }}-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/incoming
+      - name: Build and verify in a new offline Mock root per SRPM
+        working-directory: packaging/fedora/dual-ci
+        run: bash lane.sh "${{ matrix.arch }}" "${{ matrix.group }}"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: linkwise-${{ matrix.arch }}
+          retention-days: 30
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/results/
+            !${{ runner.temp }}/results/*/run/extracted/**

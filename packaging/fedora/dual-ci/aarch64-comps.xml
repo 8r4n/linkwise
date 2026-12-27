@@ -1,0 +1,92 @@
+<?xml version='1.0' encoding='utf-8'?>
+<comps><group>
+    <id>buildsys-build</id>
+    <name>Buildsystem building group</name>
+    <name xml:lang="ar">مجموعة بناء النظام</name>
+    <name xml:lang="as">Buildsystem নিৰ্মাণৰ সমষ্টি</name>
+    <name xml:lang="ast">Sistema de costrucción de grupos</name>
+    <name xml:lang="bal">گروه شرکنوکی Buildsystem </name>
+    <name xml:lang="bg">Група за изграждане на система</name>
+    <name xml:lang="bn">Buildsystem নির্মাণের সংকলন</name>
+    <name xml:lang="bn_IN">Buildsystem নির্মাণের সংকলন</name>
+    <name xml:lang="ca">Grup de muntatge del sistema de muntatge</name>
+    <name xml:lang="cs">Skupina nástrojů pro tvorbu (balíčků) systému</name>
+    <name xml:lang="da">Byggesystem bygningsgruppe</name>
+    <name xml:lang="de">Buildsystem-Baugruppe</name>
+    <name xml:lang="el">Ομάδα χτισίματος Buildsystem</name>
+    <name xml:lang="en_GB">Buildsystem building group</name>
+    <name xml:lang="es">Sistema de construcción</name>
+    <name xml:lang="et">Ehitussüsteemi ehitamise grupp</name>
+    <name xml:lang="fa">گروه تولید ساخت سیستم</name>
+    <name xml:lang="fi">Ryhmä käännösjärjestelmän rakentamiseen</name>
+    <name xml:lang="fr">Groupe de construction de l'environnement de compilation</name>
+    <name xml:lang="fur">Grup pe creazion dal buildsystem</name>
+    <name xml:lang="gl">Sistema de construción de grupos</name>
+    <name xml:lang="gu">બીલ્ડસિસ્ટમ બીલ્ડીંગ જૂથ</name>
+    <name xml:lang="he">קבוצת חבילות להקמת מערכת בניית תכנה</name>
+    <name xml:lang="hi">बिल्डतंत्र बिल्डिंग समूह</name>
+    <name xml:lang="hu">Összeállítási rendszer összeállítási csoport</name>
+    <name xml:lang="ia">Gruppo del medios de compilation</name>
+    <name xml:lang="id">Kelompok untuk membangun sistem pembangun</name>
+    <name xml:lang="is">Buildsystem building group</name>
+    <name xml:lang="it">Gruppo per la creazione di buildsystem</name>
+    <name xml:lang="ja">Buildsystem ビルドグループ</name>
+    <name xml:lang="kk">Құрастыру жүйесін құрастыру тобы</name>
+    <name xml:lang="kn">ನಿರ್ಮಾಣವ್ಯವಸ್ಥೆಯನ್ನು(ಬಿಲ್ಡ್‍ಸಿಸ್ಟಂ) ನಿರ್ಮಿಸುವ ಸಮೂಹ</name>
+    <name xml:lang="ko">작성시스템 작성 그룹</name>
+    <name xml:lang="lo">ກຸ່ມການສ້າງລະບົບບິລດ໌ (Buildsystem)</name>
+    <name xml:lang="lv">Būvsistēmas būvēšanas grupa</name>
+    <name xml:lang="mai">बिल्डसिस्टम बिल्डिंग समूह</name>
+    <name xml:lang="ml">ബിള്‍ഡ് സിസ്റ്റം ഉണ്ടാക്കുന്ന കൂട്ടം</name>
+    <name xml:lang="mr">बिल्ड प्रणाली स्थापन समुह</name>
+    <name xml:lang="nb">Byggegruppe for byggsystem</name>
+    <name xml:lang="ne">निर्माण प्रणाली निर्माण समूह</name>
+    <name xml:lang="nl">Groep voor het bouwen van compileersystemen</name>
+    <name xml:lang="or">ନିର୍ମିତ ତନ୍ତ୍ର ନିର୍ମାଣ ସମୂହ</name>
+    <name xml:lang="pa">ਬਿਲਡ-ਸਿਸਟਮ ਬਿਲਡਿੰਗ ਗਰੁੱਪ</name>
+    <name xml:lang="pl">Grupa systemu budowania</name>
+    <name xml:lang="pt">Grupo de criação do sistema de compilações</name>
+    <name xml:lang="pt_BR">Grupo de construção do Buildsystem</name>
+    <name xml:lang="ru">Группа системы сборки</name>
+    <name xml:lang="sk">Skupina zostavovania systému</name>
+    <name xml:lang="sr">Група за изградњу система изградње</name>
+    <name xml:lang="sr@Latn">Grupa za izgradnju sistema izgradnje</name>
+    <name xml:lang="sr@latin">Grupa za izgradnju sistema izgradnje</name>
+    <name xml:lang="sv">Byggsystem byggrupp</name>
+    <name xml:lang="ta">Buildsystem குழுவை உருவாக்குகிறது</name>
+    <name xml:lang="te">బుల్డ్‍‌సిస్టమ్ నిర్మాణ సమూహం</name>
+    <name xml:lang="tg">Гуруҳи эҷодкунии Buildsystem</name>
+    <name xml:lang="th">กลุ่มการสร้าง Buildsystem</name>
+    <name xml:lang="tr">Derleme sistemleri grubu</name>
+    <name xml:lang="uk">Група системи збирання</name>
+    <name xml:lang="zh_CN">Buildsystem 构建组</name>
+    <name xml:lang="zh_TW">系統建構群組</name>
+    <description />
+    <default>false</default>
+    <uservisible>false</uservisible>
+    <packagelist>
+      <packagereq type="mandatory">bash</packagereq>
+      <packagereq type="mandatory">bzip2</packagereq>
+      <packagereq type="mandatory">coreutils</packagereq>
+      <packagereq type="mandatory">cpio</packagereq>
+      <packagereq type="mandatory">diffutils</packagereq>
+      <packagereq type="mandatory">fedora-release-common</packagereq>
+      <packagereq type="mandatory">findutils</packagereq>
+      <packagereq type="mandatory">gawk</packagereq>
+      <packagereq type="mandatory">glibc-minimal-langpack</packagereq>
+      <packagereq type="mandatory">grep</packagereq>
+      <packagereq type="mandatory">gzip</packagereq>
+      <packagereq type="mandatory">info</packagereq>
+      <packagereq type="mandatory">patch</packagereq>
+      <packagereq type="mandatory">redhat-rpm-config</packagereq>
+      <packagereq type="mandatory">rpm-build</packagereq>
+      <packagereq type="mandatory">sed</packagereq>
+      <packagereq type="mandatory">shadow-utils</packagereq>
+      <packagereq type="mandatory">tar</packagereq>
+      <packagereq type="mandatory">unzip</packagereq>
+      <packagereq type="mandatory">util-linux</packagereq>
+      <packagereq type="mandatory">which</packagereq>
+      <packagereq type="mandatory">xz</packagereq>
+    </packagelist>
+  </group>
+  </comps>
