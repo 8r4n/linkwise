@@ -1,13 +1,13 @@
 %global upstream_version 0.1.1
 %global commit 7397860c25f155d8bd78f3eb72bc49a360f09408
 
-%global review_sources https://raw.githubusercontent.com/8r4n/linkwise/dc486cd9b004323344b5ffe2846de0b8ffe4c102/sources
+%global review_sources https://raw.githubusercontent.com/8r4n/linkwise/3ab1fbfa0d6758bd5ff0d7bf04811dca18bc73c2/sources
 
 %global modem_license (0BSD OR Apache-2.0 OR MIT) AND Apache-2.0 AND (Apache-2.0 OR Apache-2.0 WITH LLVM-exception OR MIT) AND (Apache-2.0 OR MIT) AND (Apache-2.0 OR MIT OR Zlib) AND BSD-2-Clause-Views AND BSD-3-Clause AND MIT AND (MIT OR Unlicense) AND Unicode-3.0
 
 Name:           linkwise-modem
 Version:        %{upstream_version}~preview^20261215.%{sub %{commit} 1 7}
-Release:        3%{?dist}
+Release:        4%{?dist}
 Summary:        Software modem and station tools for HF radio
 # Linkwise and the policy are Apache-2.0. The main package also includes
 # statically linked crates (LICENSE.dependencies) and file-level grants for
@@ -31,8 +31,10 @@ Source6:        %{review_sources}/Install.md
 Source7:        %{review_sources}/Unicode-3.0.txt
 Source8:        %{review_sources}/SELinux.md
 Source9:        %{review_sources}/license-map.py
+Patch0:         %{review_sources}/linkwise-runtime.patch
 
 BuildRequires:  cargo-rpm-macros
+BuildRequires:  patch
 BuildRequires:  gcc
 BuildRequires:  make
 BuildRequires:  pkgconfig(alsa)
@@ -52,13 +54,16 @@ License:        Apache-2.0
 BuildArch:      noarch
 Requires:       %{name} = %{version}-%{release}
 %{?selinux_requires_min}
+Requires(postun): findutils
+Requires(postun): libselinux-utils
+Requires(postun): policycoreutils
 
 %description selinux
 This policy confines the station service and labels its configuration
 directory and TCP ports 8300 and 8301.
 
 %prep
-%setup -q -n linkwise-%{upstream_version}
+%autosetup -n linkwise-%{upstream_version} -p1
 install -pm0644 %{SOURCE8} SELinux.md
 install -pm0644 %{SOURCE6} Install.md
 sed 's|](modem-runtime.md|](https://github.com/8r4n/linkwise/blob/%{commit}/rust/docs/modem-runtime.md|' rust/docs/modem-setup.md > Station-setup.md
@@ -116,6 +121,19 @@ target/rpm/linkwise-modemd --simulate
 %postun selinux
 %selinux_modules_uninstall -s targeted linkwise_modem_ports linkwise_modem
 
+# On final erase there is no incoming policy package to run posttrans.
+# After the targeted module goes away, its old labels can appear as
+# unlabeled_t. Leave valid site labels alone and consult local fcontexts.
+if [ "$1" -eq 0 ] && [ "${SELINUXTYPE:-}" = targeted ] && selinuxenabled; then
+    config=%{_sysconfdir}/linkwise
+    if [ -d "$config" ] && [ ! -L "$config" ]; then
+        find -P "$config" -xdev \
+            \( -context '*:linkwise_modem_etc_t:*' -o -context '*:unlabeled_t:*' \) \
+            -exec restorecon -F -i -- {} + || \
+            echo "linkwise-modem: check retained labels under $config" >&2
+    fi
+fi
+
 %posttrans selinux
 %selinux_relabel_post
 
@@ -141,6 +159,10 @@ target/rpm/linkwise-modemd --simulate
 %{_datadir}/selinux/packages/%{name}/
 
 %changelog
+* Sat Dec 26 2026 Linkwise Developers <linkwise.dev@gmail.com> - 0.1.1~preview^20261215.7397860-4
+- Give the system daemon a private, labeled runtime home for audio locks.
+- Restore retained configuration labels after final policy removal.
+
 * Mon Dec 21 2026 Linkwise Developers <linkwise.dev@gmail.com> - 0.1.1~preview^20261215.7397860-3
 - Document the SELinux policy and clarify its description.
 - Index vendored crate declarations, target dependencies and notice paths.
