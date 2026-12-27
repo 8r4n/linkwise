@@ -56,7 +56,7 @@
 \title{Linkwise: Radio, Modem, and Link Management Research\\[0.4em]
 \large Lab notes and evidence ledger}
 \author{Engineering research log}
-\date{14 December 2026}
+\date{27 December 2026}
 
 \begin{document}
 \maketitle
@@ -79,8 +79,9 @@ reached level 13 at 500~Hz and level 14 at both wider bandwidths with an
 independent software peer. Public stock recordings verified reception at
 those levels. The Windows trial supported live tests through level 4.
 The 11--13 December entry records Windows packaging and WinGet qualification;
-unattended installation remains blocked by SmartScreen. Controlled RF
-qualification remains open.
+unattended installation remains blocked by SmartScreen. The 22--27 December
+entry records two live UCSD decodes and tests coherent reception across
+separate KiwiSDRs. Controlled RF qualification remains open.
 \end{abstract}
 
 {\small\tableofcontents}
@@ -5594,6 +5595,199 @@ instrumented emergency-stop and recovery trials. Issue~\#73 needs an
 independent reference, calibration recordings and a separate blinded
 physical evaluation. The worksheet lists the equipment, observations
 and stop conditions for the attended session.
+
+\clearpage
+\section{BW500 field reception, 22--27 December 2026}
+\label{sec:dec27-field}
+
+\textbf{Question.} Can two or more remote receivers recover a message
+more reliably than the best receiver alone? We first established reception
+at UC San Diego (UCSD), then tested combining on simulated channels and
+on recordings from separate KiwiSDRs. The bench measured a decoding
+threshold. The field recordings measured signal-to-noise ratio (SNR)
+on individual transmissions.
+
+\subsection{Julian to UC San Diego, 22--24 December}
+
+On 22--23 December, 23 of 24 scheduled 40~m background visits and
+24 of 24 on 20~m passed the timing checks. The measurements helped
+select a listening window. They did not establish message reception.
+
+On 24 December the UCSD audio stream yielded two exact 5.376~s
+BW500 Level~1 frames on 7.098000~MHz. The decoder recovered all nine
+bytes and control 153 with a valid CRC on each occasion. Replaying each
+complete recording gave the same result. Both captures had continuous,
+unclipped audio for more than 30~s on either side.
+
+\begin{center}
+\begin{tabular}{lrrrrl}
+\toprule
+UTC & Before (s) & Frame (s) & After (s) & Total (s) & Exact frames \\
+\midrule
+18:25 & 44.822 & 5.376 & 38.335 & 88.533 & 1 live, 1 replay \\
+19:46 & 45.300 & 5.376 & 38.028 & 88.704 & 1 live, 1 replay \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The six comparison visits also included two early stops on 20~m
+and one complete but unsuccessful frame per band at lower drive.
+Settings and channel conditions varied. A delivery rate and the
+propagation mode remain open. See
+\href{https://github.com/8r4n/linkwise/blob/main/docs/testing/julian-ucsd.pdf}{\emph{HF Across San Diego County}, report 4.3}.
+
+\subsection{Testing the clocks offline, 27 December}
+
+The bench used Level~2 waveforms, independent noise and 100 paired
+events per input level. The threshold was the lowest tested input SNR
+with at least 95 exact messages at that level and every higher level.
+The reference band was 300--3300~Hz. Lower thresholds are better.
+
+\begin{center}
+\begin{tabular}{lrrr}
+\toprule
+Trial and method & Best single & Combined & Gain \\
+\midrule
+Equal paths, coherent sum & $-12.5$ dB & $-15.5$ dB & $+3.0$ dB \\
+Clock drift, separate pilot fits & $-12.5$ dB & $-11.0$ dB & $-1.5$ dB \\
+Fresh events, joint HF search & $-12.5$ dB & $-15.0$ dB & $+2.5$ dB \\
+Same events, simulated WWVB & $-12.5$ dB & $-15.0$ dB & $+2.5$ dB \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Separate fits sometimes chose inconsistent frequency offsets. A joint
+cross-ambiguity check used agreement between recordings to choose among
+candidate fits. At $-15$~dB per site, it recovered 100 of 100 messages
+on the fresh events. Each site alone recovered zero. Synthetic WWVB gave
+the same threshold on the planned grid.
+
+At $-15.5$~dB the joint search recovered 88 messages and the assisted
+method recovered 92. The equal thresholds leave room for differences
+between individual levels. Even the perfect-clock control returned one
+wrong output at $-16.5$~dB. These simulations do not establish a field
+decoding advantage or qualify unattended delivery.
+
+\clearpage
+\subsection{Three field visits on 40 metres, 27 December}
+
+\includegraphics[width=\linewidth]{figures/bw500-california.jpg}
+
+{\small \textbf{California receiving sites.} The diamond marks the Julian
+town reference. Circles show the campus reference and three public receiver
+locations. Distances are approximate ground distances, in kilometres.
+The radio paths were unmeasured. Relief from
+\href{https://registry.opendata.aws/terrain-tiles/}{Mapzen Terrain Tiles},
+with \href{https://www.naturalearthdata.com/}{Natural Earth} boundaries.
+The eastern survey sites lie outside this map.\par}
+
+All times below are UTC playback requests. The operator sent one
+Level~1 frame at 7.098000~MHz on each visit. UCSD supplied an independent
+audio check. Only GPS-tagged in-phase and quadrature (I/Q) recordings
+entered the combinations.
+
+\textbf{18:21. Palomar and Point Reyes.}
+Both sites and UCSD recovered the message. Palomar ARC measured
+7.654~dB and KPH~\#3 measured 18.287~dB in 500~Hz. Combining yielded
+18.630~dB, a \textbf{0.343~dB gain} over KPH. Using the later background
+gave 0.325~dB. KPH already led by 10.63~dB. Even with perfect alignment
+and independent noise, adding linear SNRs predicts just 0.36~dB extra.
+Neither 60~kHz stream passed the WWVB phase stability check. The two
+later surveys recorded HF alone, so the field benefit remains unknown.
+
+\textbf{21:56. Eastern survey.}
+UCSD decoded the message. W9AD, KT4RS and K2ZN failed individually,
+in pairs and together. The visit ended with a capture fault after the data
+step. Offline inspection of the intact interval yielded no gain estimate.
+
+\textbf{22:35. California survey.}
+Palomar, KPH and W6REK each decoded the message. UCSD returned no
+frame. A background disturbance disqualified KPH and W6REK under the
+original survey rule. The next page records a separate exploratory replay.
+
+\clearpage
+\subsection{An interference check on the 22:35 recording}
+
+A single 128~ms block about 19.5~s before the message midpoint contained
+95\% of the energy at KPH and 80\% at W6REK in a 5.376~s background
+window. The source is unknown. A guard-band detector blanked 75~ms
+at KPH and 70~ms at W6REK. It left the message unchanged.
+
+\textbf{Does the improvement survive a different noise estimate?}
+Each row compares maximum-ratio combining with the best individual
+receiver under the same treatment. We pooled powers before converting
+to decibels and calculated differences before rounding.
+
+\begin{center}
+\begin{tabular}{llrrr}
+\toprule
+Windows & Treatment & Best single (dB) & Trio (dB) & Gain (dB) \\
+\midrule
+Two before & Untreated & Palomar 14.17 & 9.71 & $-4.46$ \\
+Two before & Blanked & KPH 19.98 & 21.19 & $+1.20$ \\
+Four after & Untreated & KPH 19.62 & 20.85 & $+1.23$ \\
+All six & Untreated & Palomar 14.06 & 13.86 & $-0.20$ \\
+All six & Blanked & KPH 19.74 & 20.96 & $\mathbf{+1.22}$ \\
+All six & Common samples & KPH 19.73 & 20.95 & $+1.22$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The common-sample check excluded the affected times at every site.
+The four later windows needed no blanking. Their agreement supports
+a combining gain on this frame. All six windows share one transmission.
+
+\textbf{Which receiver helped?}
+We used 26 pilots to align the recordings and 100 data symbols to
+score them. All three pairwise ambiguity checks agreed with the pilot
+fits. After blanking, KPH and Palomar together gained 1.03~dB over KPH.
+Adding W6REK contributed another 0.19~dB. The total 1.22~dB gain
+corresponds to about 32\% higher linear SNR.
+
+\begin{center}
+\begin{tabular}{lrrr}
+\toprule
+Receiver or method & SNR (dB) & SNDR (dB) & RMS error \\
+\midrule
+Palomar ARC & 14.06 & 12.08 & 24.89\% \\
+KPH~\#3 & 19.74 & 2.49 & 75.03\% \\
+W6REK & 7.35 & $-0.73$ & 108.71\% \\
+Trio, maximum ratio & \textbf{20.96} & 4.87 & 57.09\% \\
+Trio, pilot stability & 15.89 & \textbf{12.97} & 22.46\% \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{Waveform fidelity.} Signal-to-noise-and-distortion ratio (SNDR)
+uses the residual during the frame. Weighting stable pilots more heavily
+raised SNDR by 0.89~dB over Palomar. This gain and the SNR gain use
+different weights and cannot be added.
+
+\begin{center}
+\small
+\definecolor{palomar}{HTML}{584574}
+\definecolor{pointreyes}{HTML}{00645D}
+\definecolor{sanjose}{HTML}{285580}
+\textbf{Share of the voltage weights after noise calibration}\par
+\textcolor{palomar}{\rule{1em}{.75em} Palomar}\quad
+\textcolor{pointreyes}{\rule{1em}{.75em} KPH}\quad
+\textcolor{sanjose}{\rule{1em}{.75em} W6REK}\par
+\setlength{\fboxsep}{0pt}
+\newcommand{\siteweight}[3]{\colorbox{#1}{\makebox[#2]{%
+  \rule[-4pt]{0pt}{16pt}\textcolor{white}{\textbf{#3\%}}}}}
+\begin{tabular}{@{}lr@{}}
+Maximum ratio &
+\siteweight{palomar}{81pt}{27}\siteweight{pointreyes}{168pt}{56}\siteweight{sanjose}{51pt}{17}\\[3pt]
+Pilot stability &
+\siteweight{palomar}{243pt}{81}\siteweight{pointreyes}{21pt}{7}\siteweight{sanjose}{36pt}{12}
+\end{tabular}
+\end{center}
+
+\textbf{Next test.} Freeze site selection, blanking and weights before
+collecting independent weak frames. Count exact decodes, missed frames
+and wrong outputs against each single receiver. The
+\href{https://github.com/8r4n/linkwise/blob/main/lab-notes/2026-12-27-bw500.md}{dated record}
+links the public tables and arithmetic checks.
 
 \clearpage
 \section{Next work}

@@ -133,3 +133,12 @@ The [UCSD path review](2026-12-22-ucsd.md) records the receiver access
 check, estimated geometry and evening foF2 snapshot before the
 [one-way BW500 test](../docs/testing/julian-ucsd.md). See the
 [24 December reception record](2026-12-24-ucsd.md) for the two exact live decodes.
+
+## BW500 receiver combining, 27 December 2026
+
+The [field and bench record](2026-12-27-bw500.md) follows the UCSD
+receptions through the clock simulations and three field visits.
+[Pages 103–105 of the ledger](lab-notes.pdf#page=103) show the California
+terrain, receiver weights and sensitivity to a contaminated background
+window. The [offline check](evidence/2026-12-27-bw500/verify.py)
+recomputes the threshold shifts and field gains from public data.
