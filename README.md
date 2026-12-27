@@ -21,4 +21,4 @@ cmp review/linkwise-modem.spec "$out/linkwise-modem.spec"
 mock -r "fedora-rawhide-$(uname -m)" --rebuild review/*.src.rpm
 ```
 
-The files under evidence/ are the historical revision 3 baseline. For revision 4 use the build logs associated with the new review commit.
+[Revision 4 results and lifecycle checks](evidence/revision4/README.md) are available alongside the historical revision 3 baseline in evidence/.

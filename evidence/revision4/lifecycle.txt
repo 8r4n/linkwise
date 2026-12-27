@@ -1,0 +1,140 @@
+'r4/linkwise-modem-0.1.1~preview^20261215.7397860-4.fc46.aarch64.rpm': OK
+'r4/linkwise-modem-selinux-0.1.1~preview^20261215.7397860-4.fc46.noarch.rpm': OK
+active
+system_u:system_r:linkwise_modem_t:s0
+LISTEN 0      128        127.0.0.1:8300 0.0.0.0:* users:(("linkwise-modemd",pid=1507,fd=9))
+Upgrading from running revision 3 PID 1507
+Verifying...                          ########################################
+Preparing...                          ########################################
+Updating / installing...
+linkwise-modem-0.1.1~preview^20261215.########################################
+linkwise-modem-selinux-0.1.1~preview^2########################################
+Cleaning up / removing...
+linkwise-modem-0.1.1~preview^20261215.########################################
+linkwise-modem-selinux-0.1.1~preview^2########################################
+active
+/etc/linkwise/station.json: OK
+active
+system_u:system_r:linkwise_modem_t:s0
+LISTEN 0      128        127.0.0.1:8300 0.0.0.0:* users:(("linkwise-modemd",pid=2883,fd=9))
+Upgrade restarted confined service as PID 2883
+linkwise-modem-0.1.1~preview^20261215.7397860-4.fc46.aarch64
+linkwise-modem-selinux-0.1.1~preview^20261215.7397860-4.fc46.noarch
+/usr/bin/linkwise-modemd verified.
+/etc/linkwise verified.
+/etc/linkwise/station.json verified.
+200 linkwise_modem       pp
+200 linkwise_modem_ports cil
+linkwise_modem_port_t          tcp      8300, 8301
+Environment=HOME=/run/linkwise-modem
+{'ready': True, 'received_frames': 0, 'last_level': None}
+Configuration valid for N0CALL.
+active
+system_u:system_r:linkwise_modem_t:s0
+LISTEN 0      128        127.0.0.1:8300 0.0.0.0:* users:(("linkwise-modemd",pid=3058,fd=10))
+drwx------. 3 linkwise-modem linkwise-modem system_u:object_r:linkwise_modem_run_t:s0 60 Dec 27 05:22 /run/linkwise-modem
+-rw-------. 1 linkwise-modem linkwise-modem system_u:object_r:linkwise_modem_run_t:s0  0 Dec 27 05:22 /run/linkwise-modem/.linkwise/audio-leases/796664cc9002ab9a07023070ca466aa0e9fe2f0491e3136311ba40adc5043a9f.lock
+/run/linkwise-modem verified.
+/run/linkwise-modem/.linkwise/audio-leases/796664cc9002ab9a07023070ca466aa0e9fe2f0491e3136311ba40adc5043a9f.lock verified.
+system_u:object_r:linkwise_modem_run_t:s0
+LISTEN 0      128        127.0.0.1:8301 0.0.0.0:* users:(("linkwise-modemd",pid=3058,fd=11))
+Both local sockets accepted connections
+Upgrade duplex passed
+Job for linkwise-modem.service failed because the control process exited with error code.
+See "systemctl status linkwise-modem.service" and "journalctl -xeu linkwise-modem.service" for details.
+active
+system_u:system_r:linkwise_modem_t:s0
+LISTEN 0      128        127.0.0.1:8300 0.0.0.0:* users:(("linkwise-modemd",pid=3104,fd=10))
+drwx------. 3 linkwise-modem linkwise-modem system_u:object_r:linkwise_modem_run_t:s0 60 Dec 27 05:22 /run/linkwise-modem
+-rw-------. 1 linkwise-modem linkwise-modem system_u:object_r:linkwise_modem_run_t:s0  0 Dec 27 05:22 /run/linkwise-modem/.linkwise/audio-leases/796664cc9002ab9a07023070ca466aa0e9fe2f0491e3136311ba40adc5043a9f.lock
+/run/linkwise-modem verified.
+/run/linkwise-modem/.linkwise/audio-leases/796664cc9002ab9a07023070ca466aa0e9fe2f0491e3136311ba40adc5043a9f.lock verified.
+system_u:object_r:linkwise_modem_run_t:s0
+LISTEN 0      128        127.0.0.1:8301 0.0.0.0:* users:(("linkwise-modemd",pid=3104,fd=11))
+Both local sockets accepted connections
+type=AVC msg=audit(1798348933.213:380): avc:  denied  { name_bind } for  pid=3091 comm="linkwise-modemd" src=18300 scontext=system_u:system_r:linkwise_modem_t:s0 tcontext=system_u:object_r:unreserved_port_t:s0 tclass=tcp_socket permissive=0
+Negative control and recovery passed
+Active final erase upgraded
+active
+Enforcing
+/etc/linkwise/station.json: OK
+drwxr-xr-x. 1 root root system_u:object_r:etc_t:s0  24 Dec 27 05:22 /etc/linkwise
+-rw-r--r--. 1 root root system_u:object_r:etc_t:s0 177 Dec 27 05:22 /etc/linkwise/station.json
+/etc/linkwise verified.
+/etc/linkwise/station.json verified.
+inactive
+Final erase passed upgraded
+Clean installation of revision 4
+Verifying...                          ########################################
+Preparing...                          ########################################
+Updating / installing...
+linkwise-modem-0.1.1~preview^20261215.########################################
+linkwise-modem-selinux-0.1.1~preview^2########################################
+linkwise-modem-0.1.1~preview^20261215.7397860-4.fc46.aarch64
+linkwise-modem-selinux-0.1.1~preview^20261215.7397860-4.fc46.noarch
+/usr/bin/linkwise-modemd verified.
+/etc/linkwise verified.
+/etc/linkwise/station.json verified.
+200 linkwise_modem       pp
+200 linkwise_modem_ports cil
+linkwise_modem_port_t          tcp      8300, 8301
+Environment=HOME=/run/linkwise-modem
+active
+system_u:system_r:linkwise_modem_t:s0
+LISTEN 0      128        127.0.0.1:8300 0.0.0.0:* users:(("linkwise-modemd",pid=3941,fd=10))
+drwx------. 3 linkwise-modem linkwise-modem system_u:object_r:linkwise_modem_run_t:s0 60 Dec 27 05:24 /run/linkwise-modem
+-rw-------. 1 linkwise-modem linkwise-modem system_u:object_r:linkwise_modem_run_t:s0  0 Dec 27 05:24 /run/linkwise-modem/.linkwise/audio-leases/796664cc9002ab9a07023070ca466aa0e9fe2f0491e3136311ba40adc5043a9f.lock
+/run/linkwise-modem verified.
+/run/linkwise-modem/.linkwise/audio-leases/796664cc9002ab9a07023070ca466aa0e9fe2f0491e3136311ba40adc5043a9f.lock verified.
+system_u:object_r:linkwise_modem_run_t:s0
+LISTEN 0      128        127.0.0.1:8301 0.0.0.0:* users:(("linkwise-modemd",pid=3941,fd=11))
+Both local sockets accepted connections
+Clean install duplex passed
+unconfined_u:object_r:linkwise_modem_etc_t:s0
+Active final erase clean
+active
+Enforcing
+/etc/linkwise/station.json: OK
+drwxr-xr-x. 1 root root system_u:object_r:etc_t:s0  90 Dec 27 05:24 /etc/linkwise
+-rw-r--r--. 1 root root system_u:object_r:etc_t:s0 177 Dec 27 05:24 /etc/linkwise/station.json
+/etc/linkwise verified.
+/etc/linkwise/station.json verified.
+inactive
+Final erase passed clean
+/etc/linkwise/site.conf: OK
+/etc/linkwise/mapped.conf: OK
+'/etc/linkwise/subdir/test profile.json': OK
+external.txt: OK
+/etc/linkwise/subdir verified.
+/etc/linkwise/subdir/test profile.json verified.
+/etc/linkwise/mapped.conf verified.
+/etc/linkwise/fixture verified.
+/etc/linkwise/site.conf unconfined_u:object_r:bin_t:s0
+/etc/linkwise/mapped.conf system_u:object_r:usr_t:s0
+/etc/linkwise/fixture system_u:object_r:etc_t:s0
+external.txt unconfined_u:object_r:user_tmp_t:s0
+Preserved nested configuration, local policy mapping, valid custom type and symlink target
+enabled 1
+failure 1
+pid 590
+rate_limit 0
+backlog_limit 64
+lost 0
+backlog 0
+backlog_wait_time 60000
+backlog_wait_time_actual 0
+loginuid_immutable 0 unlocked
+lost 0
+AUID="builder"
+AUID="builder"
+AUID="builder"
+AUID="builder"
+AUID="builder"
+AUID="builder"
+AUID="builder"
+AUID="builder"
+AUID="builder"
+AUID="builder"
+AUID="builder"
+AUID="builder"
+PASS enforcing tests
