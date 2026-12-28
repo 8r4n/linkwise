@@ -6,6 +6,12 @@
 - [`presentation.tex`](presentation.tex) is a Beamer progress briefing.
 - Generated PDFs and LaTeX auxiliary files go in `build/`.
 
+The [27 December BW500 study](2026-12-27-bw500.md) has a
+[reproduction package](../tools/kiwi-pair/README.md) and a
+[claim-by-claim evidence index](../tools/kiwi-pair/EVIDENCE.md).
+They separate simulated decoding thresholds from field SNR and explain
+the limits of the public data.
+
 Build both PDFs from this directory with:
 
 ```sh

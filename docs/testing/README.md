@@ -18,6 +18,11 @@ UCSD audio with independent KiwiSDR receptions. It includes the clock
 simulations, two- and three-site coherent combining results, an unsuccessful
 survey and the limits of the WWVB timing test.
 
+Use the [BW500 reproduction guide](../../tools/kiwi-pair/README.md)
+to rebuild the seeded simulations, run a synthetic field replay and
+check the published power tables. The [claim index](../../tools/kiwi-pair/EVIDENCE.md)
+identifies the measurements that still require private captures.
+
 The [3.9 archive](https://github.com/8r4n/linkwise/blob/698db3aeba2f26d4ee2f8873cd84d7e626ff458a/docs/testing/julian-ucsd.pdf) retains the earlier
 29-page field plan, detailed timing records, UPS tests and all antenna plots.
 
