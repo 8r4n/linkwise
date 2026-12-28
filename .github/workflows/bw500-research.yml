@@ -13,6 +13,36 @@ permissions:
   contents: read
 
 jobs:
+  archive:
+    if: github.event_name == 'pull_request'
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.platform }}
+    timeout-minutes: 55
+    env:
+      RUSTUP_TOOLCHAIN: "1.100.1"
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - name: Rebuild the reference studies in the original numerical environment
+        run: |
+          set -euo pipefail
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+          make -C tools/kiwi-pair package
+          cd tools/kiwi-pair/build/release
+          python3 -m zipfile -e linkwise-bw500-research-1.0.zip "$RUNNER_TEMP/replay"
+          cd "$RUNNER_TEMP/replay/linkwise-bw500-research-1.0"
+          sha256sum --check --quiet SHA256SUMS
+          JOBS=4 bash tools/kiwi-pair/archive.sh || {
+            cat tools/kiwi-pair/build/archive/studies/comparison.diff || true
+            exit 1
+          }
+          test ! -s tools/kiwi-pair/build/archive/studies/comparison.diff
+          sha256sum --check --quiet SHA256SUMS
+
   reproduce:
     strategy:
       fail-fast: false
@@ -55,11 +85,11 @@ jobs:
           cmp build/release/SHA256SUMS "$GITHUB_WORKSPACE/tools/kiwi-pair/build/release/SHA256SUMS"
           cd ../..
           sha256sum --check --quiet SHA256SUMS
-      - name: Rebuild all 4,100 simulated event and input combinations
+      - name: Verify the independent Python 3.11 reproduction across all 4,100 cases
         if: github.event_name == 'pull_request'
         run: |
           cd "$RUNNER_TEMP/clean/linkwise-bw500-research-1.0"
-          make -C tools/kiwi-pair bench JOBS=4 || {
+          make -C tools/kiwi-pair bench-modern JOBS=4 || {
             cat tools/kiwi-pair/build/studies/comparison.diff || true
             exit 1
           }
@@ -95,7 +125,7 @@ jobs:
           set -euo pipefail
           sha256sum --check SHA256SUMS
           sha256sum --check <<'DIGESTS'
-          5ec6bdd7508a0750eba484ca7697ba92fd311c0b9b800b3111659a167855d4a9  linkwise-bw500-research-1.0.zip
+          4a1841c93adb4272b5954f122aa1fd7632f4b3751b57ea93717c0a260ac72499  linkwise-bw500-research-1.0.zip
           75e5ceb3c38792aa1455df4745de49932723e0a1e27bd2e1b21a1f8924f826c0  BW500-study.html
           8b0dc58d96f8c3c9bbb56d4e5b052867f6b2d16004f85c0b7682a9bc39270ed4  figure-data.json
           DIGESTS

@@ -51,11 +51,12 @@ Linux ARM64, rustc 1.100.1, Python 3.8.10, NumPy 1.17.4 and SciPy 1.3.3.
 Preserve discrepancies across arithmetic libraries and platforms. Use
 the archival versions only in a suitably isolated environment.
 
-## Run offline
+## Run the checks
 
 ```sh
 make -C tools/kiwi-pair smoke
-make -C tools/kiwi-pair bench JOBS=2
+make -C tools/kiwi-pair bench-modern JOBS=2
+JOBS=2 bash tools/kiwi-pair/archive.sh
 ```
 
 - **smoke** builds the adapter, runs the nine prototype tests, the extended
@@ -65,11 +66,17 @@ make -C tools/kiwi-pair bench JOBS=2
   candidates, and the same HF decision when the timing arrays are absent.
   The three-site demo should show about +2.63 dB after blanking. A lone
   CRC-valid wrong result can still pass the experimental candidate policy.
-- **bench** generates 100 paired events for each of three seeded studies.
+- **archive.sh** needs Docker and a network connection to build the original
+  numerical environment. It runs **bench** offline. This generates 100 paired events for each of three seeded studies.
   Allow tens of minutes on a small system. Require all 97 count rows to
   match, including one wrong output. Inspect `build/studies/comparison.diff`
   on any difference. See [sweeps](SWEEPS.md), [signal model](METHODS.md)
   and [independent clocks](CLOCKS.md) for seeds, controls and optional analyses.
+- **bench-modern** checks the separate Python 3.11 results. Three individual
+  decode decisions differed across four rows. All combined counts, errors and
+  thresholds matched. See [numerical reproducibility](PORTABILITY.md) before
+  interpreting a mismatch. Running **bench** directly in that newer environment
+  will report these differences and exit with a failure.
 - **field** accepts only a local manifest. Try the generated example below.
   The result should match the saved demo. See the [I/Q specification](field/README.md)
   for converting authorized native recordings and supplying the reference.

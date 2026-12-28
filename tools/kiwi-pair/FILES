@@ -12,6 +12,7 @@ rust/src/modem/bw500.rs
 rust/src/modem/coding.rs
 rust/src/modem/waveform.rs
 tools/hf-live/watterson.py
+tools/kiwi-pair/Archive.Dockerfile
 tools/kiwi-pair/CITATION.cff
 tools/kiwi-pair/CLOCKS.md
 tools/kiwi-pair/DATA.md
@@ -19,10 +20,12 @@ tools/kiwi-pair/EVIDENCE.md
 tools/kiwi-pair/FILES
 tools/kiwi-pair/METHODS.md
 tools/kiwi-pair/Makefile
+tools/kiwi-pair/PORTABILITY.md
 tools/kiwi-pair/README.md
 tools/kiwi-pair/REPLICATION.md
 tools/kiwi-pair/START.md
 tools/kiwi-pair/SWEEPS.md
+tools/kiwi-pair/archive.sh
 tools/kiwi-pair/bench.py
 tools/kiwi-pair/bridge.rs
 tools/kiwi-pair/build.sh
@@ -50,6 +53,7 @@ tools/kiwi-pair/followup.py
 tools/kiwi-pair/jointbench.py
 tools/kiwi-pair/jointcaf.py
 tools/kiwi-pair/jointreplay.py
+tools/kiwi-pair/modern.diff
 tools/kiwi-pair/package.py
 tools/kiwi-pair/pair.py
 tools/kiwi-pair/paper.py

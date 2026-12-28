@@ -73,7 +73,7 @@ def projection(output):
             raise ValueError(f'Unexpected grid for {study}: {list(rows)}')
 
 
-def compare(output, reference):
+def compare(output, reference, modern=False):
     result = output / 'bench.csv'
     with result.open('x', encoding='utf-8', newline='') as stream:
         writer = csv.writer(stream, lineterminator='\n')
@@ -87,6 +87,16 @@ def compare(output, reference):
     with (output / 'comparison.diff').open('x', encoding='utf-8') as stream:
         for line in delta:
             print(line, file=stream)
+    if modern:
+        # The archive comparison stays visible. Require exactly the separate,
+        # full cross-version observation from both architectures, line by line.
+        expected = (TOOLS / 'modern.diff').read_text(encoding='utf-8').splitlines()
+        if not expected or delta != expected:
+            print('Unexpected modern results. Inspect comparison.diff.', file=sys.stderr)
+            return 1
+        print('Matched the Python 3.11 reproduction. Four single-site rows differ '
+              'from the archival table. See comparison.diff and PORTABILITY.md.')
+        return 0
     if delta:
         print('Counts differ. Inspect comparison.diff and per-study outputs.', file=sys.stderr)
         return 1
@@ -103,6 +113,8 @@ def main():
     parser.add_argument('--jobs', type=int, default=2, help='Worker processes per study (default 2)')
     parser.add_argument('--reference', type=Path, default=REFERENCE,
                         help='Ledger bench.csv to compare after scoring (default: in this checkout)')
+    parser.add_argument('--modern', action='store_true',
+                        help='Check the observed Python 3.11 differences against modern.diff')
     args = parser.parse_args()
     if args.jobs < 1:
         parser.error('--jobs must be positive')
@@ -118,7 +130,7 @@ def main():
         parser.error('Output already exists. Use a fresh directory to preserve previous runs.')
     generate(output, Path(lib).resolve(), args.jobs)
     summarize(output)
-    return compare(output, args.reference)
+    return compare(output, args.reference, args.modern)
 
 
 if __name__ == '__main__':
