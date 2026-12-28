@@ -13,6 +13,11 @@ and the [summary source](julian-ucsd-summary.tex) are self-contained.
 - Page 16 and the [offline 3D view](julian-ucsd-path.html) illustrate one
   possible route between public landmarks. Page 17 is a fillable worksheet.
 
+The [27 December follow-up](../../lab-notes/2026-12-27-bw500.md) compares
+UCSD audio with independent KiwiSDR receptions. It includes the clock
+simulations, two- and three-site coherent combining results, an unsuccessful
+survey and the limits of the WWVB timing test.
+
 The [3.9 archive](https://github.com/8r4n/linkwise/blob/698db3aeba2f26d4ee2f8873cd84d7e626ff458a/docs/testing/julian-ucsd.pdf) retains the earlier
 29-page field plan, detailed timing records, UPS tests and all antenna plots.
 
