@@ -13,7 +13,7 @@ export PYTHONDONTWRITEBYTECODE := 1
 unexport PYTHONPATH PYTHONHOME PYTHONOPTIMIZE
 ROOT := ../..
 NATIVE := $(addprefix $(ROOT)/rust/src/modem/,bw500.rs waveform.rs coding.rs)
-.PHONY: help smoke test bench bench-modern field report verify examples package demo
+.PHONY: help smoke test bench bench-modern bench-x86-focal field report verify examples package demo
 help:
 	@printf '%s\n' 'make smoke      Build modem, run tests, generate and replay synthetic examples' \
 	  'make bench      Strict original 97-row count comparison (see archive.sh)' \
@@ -39,6 +39,8 @@ bench: $(PAIR_LIB)
 	$(PYTHON) -B run_sweeps.py "$(OUT)/studies" --jobs "$(JOBS)"
 bench-modern: $(PAIR_LIB)
 	$(PYTHON) -B run_sweeps.py "$(OUT)/studies" --jobs "$(JOBS)" --modern
+bench-x86-focal: $(PAIR_LIB)
+	$(PYTHON) -B run_sweeps.py "$(OUT)/studies" --jobs "$(JOBS)" --x86-focal
 field: $(PAIR_LIB)
 	@test -n "$(MANIFEST)" || { echo 'Provide MANIFEST=/path/to/manifest.json or use make demo for synthetic clips.' >&2; exit 2; }
 	$(PYTHON) -I -B field/replay_field.py "$(MANIFEST)" --output "$(OUT)/field.json"

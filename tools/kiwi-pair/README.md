@@ -67,10 +67,12 @@ JOBS=2 bash tools/kiwi-pair/archive.sh
   The three-site demo should show about +2.63 dB after blanking. A lone
   CRC-valid wrong result can still pass the experimental candidate policy.
 - **archive.sh** needs Docker and a network connection to build the original
-  numerical environment. It runs **bench** offline. This generates 100 paired events for each of three seeded studies.
-  Allow tens of minutes on a small system. Require all 97 count rows to
-  match, including one wrong output. Inspect `build/studies/comparison.diff`
-  on any difference. See [sweeps](SWEEPS.md), [signal model](METHODS.md)
+  numerical environment. It runs the three studies offline, each with
+  100 paired events. Allow tens of minutes on a small system. The ARM64
+  reference requires all 97 rows to match, including one wrong output.
+  With the historical packages on x86-64 the separate check requires
+  exactly the three documented single-site differences. See
+  `build/archive/studies/comparison.diff`. See [sweeps](SWEEPS.md), [signal model](METHODS.md)
   and [independent clocks](CLOCKS.md) for seeds, controls and optional analyses.
 - **bench-modern** checks the separate Python 3.11 results. Three individual
   decode decisions differed across four rows. All combined counts, errors and

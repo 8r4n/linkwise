@@ -40,7 +40,13 @@ jobs:
             cat tools/kiwi-pair/build/archive/studies/comparison.diff || true
             exit 1
           }
-          test ! -s tools/kiwi-pair/build/archive/studies/comparison.diff
+          diff_file=tools/kiwi-pair/build/archive/studies/comparison.diff
+          test -f "$diff_file"
+          if [[ "$RUNNER_ARCH" == ARM64 ]]; then
+            test ! -s "$diff_file"
+          else
+            cmp tools/kiwi-pair/x86-focal.diff "$diff_file"
+          fi
           sha256sum --check --quiet SHA256SUMS
 
   reproduce:
@@ -125,7 +131,7 @@ jobs:
           set -euo pipefail
           sha256sum --check SHA256SUMS
           sha256sum --check <<'DIGESTS'
-          4a1841c93adb4272b5954f122aa1fd7632f4b3751b57ea93717c0a260ac72499  linkwise-bw500-research-1.0.zip
+          957c74d8fcd6db9b44f563e614c552d5a1ee1d0078c1f10f689ac177d5680c6d  linkwise-bw500-research-1.0.zip
           75e5ceb3c38792aa1455df4745de49932723e0a1e27bd2e1b21a1f8924f826c0  BW500-study.html
           8b0dc58d96f8c3c9bbb56d4e5b052867f6b2d16004f85c0b7682a9bc39270ed4  figure-data.json
           DIGESTS
@@ -140,6 +146,8 @@ jobs:
           Download **linkwise-bw500-research-1.0.zip** for the offline package. Verify it against SHA256SUMS, extract it and open README.md or report/index.html. The illustrated report and its numerical data are also available separately.
 
           The joint HF simulation improved the decoding threshold by 2.5 dB. Two California frames showed a 0.343 dB SNR improvement and an exploratory 1.22 dB improvement respectively. All contributing sites already decoded each frame. The field trials establish neither a weak-frame rescue nor a WWVB benefit.
+
+          The historical ARM64 build matched all 97 simulation rows. Three single-site rows differed on historical x86-64 and four with newer wheels. Combined counts, wrong outputs and threshold crossings agreed. See PORTABILITY.md for exact comparisons.
 
           The software regenerates the simulations and synthetic I/Q examples. Public field tables permit arithmetic checks. Private recordings, machine histories and transmitter controls are excluded. Independent field replication remains open.
 

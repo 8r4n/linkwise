@@ -70,3 +70,4 @@ tools/kiwi-pair/test_pair.py
 tools/kiwi-pair/verify.py
 tools/kiwi-pair/voltage.py
 tools/ucsd_plots.py
+tools/kiwi-pair/x86-focal.diff

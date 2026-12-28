@@ -1,4 +1,4 @@
-# Why four rows differ in a newer environment
+# Numerical reproducibility across processors and libraries
 
 The original ARM64 run used Python 3.8.10, NumPy 1.17.4, SciPy 1.3.3
 and reference BLAS 3.9.0 on Ubuntu 20.04. Rebuilding the historical kit
@@ -7,7 +7,20 @@ byte for byte. The published 97-row CSV has SHA-256
 `f5ca7627dfc096f8c4f81b7cdd29eb16d483ac5f83569c152528a35f437a0abc`.
 It remains the reference for the paper.
 
-## Exact comparison with the archival table
+| Configuration | Matching rows out of 97 | Combined, wrong and threshold results |
+|---|---:|---|
+| Ubuntu 20.04 ARM64, original packages | 97 | All matched |
+| Ubuntu 20.04 x86-64, same package versions | 94 | All matched |
+| Python 3.11 wheel lock, either architecture | 93 | All matched |
+
+Each comparison keeps the original CSV unchanged. `make bench` always
+requires an exact archival match. The two additional comparisons require
+the entire observed difference file to match, line by line. They also
+check the combined and wrong counts at every level, and the best single
+and combined threshold for each method. Run the matching profile for your
+machine. Keep a new deviation for investigation.
+
+## Historical packages
 
 On a Linux computer with Docker Engine, rustup, the pinned compiler
 and the usual Debian or Ubuntu CA bundle, run this from the package root.
@@ -21,9 +34,16 @@ JOBS=4 bash tools/kiwi-pair/archive.sh
 
 [archive.sh](archive.sh) builds [the reference environment](Archive.Dockerfile)
 for the native CPU, mounts the toolchain and sources read-only, disconnects
-networking and executes `make bench` in a fresh output directory. Set
-`OUT` to a new absolute directory to rerun. Expect an empty
-`build/archive/studies/comparison.diff` under `tools/kiwi-pair`. The OS
+networking and uses a fresh output directory. Set `OUT` to a new absolute
+directory to rerun. Inspect `build/archive/studies/comparison.diff` under
+`tools/kiwi-pair`. On ARM64 this runs `make bench` and requires an empty diff.
+On x86-64 this runs `make bench-x86-focal` and checks the [three observed
+differences](x86-focal.diff) from the [first container builds](https://github.com/8r4n/linkwise/actions/runs/52201480305).
+All three are in the follow-up at −14 and −13 dB. The flat study matched
+the archive on that build. The ARM64 event diagnosis below does not
+identify the differing event indices on x86-64.
+
+The OS
 and packages are historical. Use this only for trusted offline work.
 The recipe depends on continued availability of the base image and Ubuntu
 packages. The image and compiler are separate from the research ZIP.

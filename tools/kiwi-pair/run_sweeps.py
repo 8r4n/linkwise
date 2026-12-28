@@ -73,7 +73,21 @@ def projection(output):
             raise ValueError(f'Unexpected grid for {study}: {list(rows)}')
 
 
-def compare(output, reference, modern=False):
+def same_scientific_results(reference, result):
+    # Check combined successes, wrong outputs and each threshold independently
+    # of the recorded single-site differences between numerical environments.
+    from paper import bench
+    def metrics(path):
+        with path.open(encoding='utf-8', newline='') as stream:
+            groups = bench(list(csv.DictReader(stream)))
+        return {key: (data['single_db'], data['combined_db'],
+                      {db: (counts['combined_exact'], counts['wrong'])
+                       for db, counts in data['levels'].items()})
+                for key, data in groups.items()}
+    return metrics(reference) == metrics(result)
+
+
+def compare(output, reference, modern=False, x86_focal=False):
     result = output / 'bench.csv'
     with result.open('x', encoding='utf-8', newline='') as stream:
         writer = csv.writer(stream, lineterminator='\n')
@@ -87,15 +101,14 @@ def compare(output, reference, modern=False):
     with (output / 'comparison.diff').open('x', encoding='utf-8') as stream:
         for line in delta:
             print(line, file=stream)
-    if modern:
-        # The archive comparison stays visible. Require exactly the separate,
-        # full cross-version observation from both architectures, line by line.
-        expected = (TOOLS / 'modern.diff').read_text(encoding='utf-8').splitlines()
-        if not expected or delta != expected:
-            print('Unexpected modern results. Inspect comparison.diff.', file=sys.stderr)
+    if modern or x86_focal:
+        profile = 'modern' if modern else 'x86-focal'
+        expected = (TOOLS / (profile + '.diff')).read_text(encoding='utf-8').splitlines()
+        if not expected or delta != expected or not same_scientific_results(reference, result):
+            print(f'Unexpected {profile} results. Inspect comparison.diff.', file=sys.stderr)
             return 1
-        print('Matched the Python 3.11 reproduction. Four single-site rows differ '
-              'from the archival table. See comparison.diff and PORTABILITY.md.')
+        print(f'Matched the {profile} run. Single-site counts differ from the '
+              'ARM64 archive. See comparison.diff and PORTABILITY.md.')
         return 0
     if delta:
         print('Counts differ. Inspect comparison.diff and per-study outputs.', file=sys.stderr)
@@ -113,7 +126,10 @@ def main():
     parser.add_argument('--jobs', type=int, default=2, help='Worker processes per study (default 2)')
     parser.add_argument('--reference', type=Path, default=REFERENCE,
                         help='Ledger bench.csv to compare after scoring (default: in this checkout)')
-    parser.add_argument('--modern', action='store_true',
+    profiles = parser.add_mutually_exclusive_group()
+    profiles.add_argument('--x86-focal', action='store_true',
+                          help='Compare against the measured x86-64 Ubuntu 20.04 differences')
+    profiles.add_argument('--modern', action='store_true',
                         help='Check the observed Python 3.11 differences against modern.diff')
     args = parser.parse_args()
     if args.jobs < 1:
@@ -130,7 +146,7 @@ def main():
         parser.error('Output already exists. Use a fresh directory to preserve previous runs.')
     generate(output, Path(lib).resolve(), args.jobs)
     summarize(output)
-    return compare(output, args.reference, args.modern)
+    return compare(output, args.reference, args.modern, args.x86_focal)
 
 
 if __name__ == '__main__':

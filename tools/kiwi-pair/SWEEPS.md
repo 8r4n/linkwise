@@ -3,7 +3,9 @@
 For the archival test use [the pinned environment](PORTABILITY.md).
 The direct commands below assume those numerical libraries. With the
 Python 3.11 wheels add `--modern` to check the published cross-version
-differences. Both modes preserve the full comparison with the archive.
+differences. On x86-64 with the historical Ubuntu packages use
+`--x86-focal` for the measured three-row comparison. Each mode keeps the
+full diff from the archive.
 
 Run from the repository root on Linux. Install the documented Rust
 toolchain, linker, Bash, Python, NumPy and SciPy dependencies first.
@@ -40,7 +42,7 @@ By default the expected file is
 The driver checks the file exists before starting, then reads the
 counts only after generating and scoring the event logs.
 
-In archival mode exit status 0 requires matching published counts and an empty
+Without profile flags exit status 0 requires matching published counts and an empty
 `comparison.diff`. Status 1 means a discrepancy or execution failure.
 Status 2 means invalid arguments. Check the diff and each study's
 `setup.json`, `events.jsonl`, `complete.json`, `rates.csv` and
