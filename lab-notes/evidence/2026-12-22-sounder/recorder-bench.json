@@ -1,0 +1,19 @@
+{
+  "revision": "4eb733e6b6147f7fbeb97ced64cdac029b202d18",
+  "clean": {
+    "samples": 1444352,
+    "pcm_sha256": "89b1c4c5dc3a6bebfa7fba119664f7638e105eef5cef5de18d9ab0ccf254d907",
+    "verified": {
+      "packets": 2821,
+      "samples": 1444352,
+      "first_sequence": 132,
+      "last_sequence": 2952,
+      "log_sha256": "d30d36322d35b323550c94559953b9e45306838d9cddc5045f029cfcd8ee6d74"
+    }
+  },
+  "drop": {
+    "samples": 1443840,
+    "pcm_sha256": "2888e68de0e2a47555ac04fb9ead56d37c723394387e3c8449065c211ac8ed69",
+    "rejected": "nonconsecutive KiwiClient blocks 902 and 904"
+  }
+}

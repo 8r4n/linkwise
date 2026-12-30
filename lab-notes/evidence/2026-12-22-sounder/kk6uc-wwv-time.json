@@ -1,0 +1,57 @@
+{
+  "candidates": [
+    {
+      "minute_utc": "2026-12-22T16:40:00.000+00:00",
+      "tone_hz": 1000,
+      "sample": 565680,
+      "contrast_db": 10.0,
+      "dominance_db": 15.0,
+      "apparent_delay_ms": 158.0,
+      "candidate": true
+    },
+    {
+      "minute_utc": "2026-12-22T16:40:00.000+00:00",
+      "tone_hz": 1200,
+      "sample": 566040,
+      "contrast_db": -0.5,
+      "dominance_db": -15.0,
+      "apparent_delay_ms": 188.0,
+      "candidate": false
+    },
+    {
+      "minute_utc": "2026-12-22T16:41:00.000+00:00",
+      "tone_hz": 1000,
+      "sample": 1285620,
+      "contrast_db": 27.0,
+      "dominance_db": 19.5,
+      "apparent_delay_ms": 153.0,
+      "candidate": true
+    },
+    {
+      "minute_utc": "2026-12-22T16:41:00.000+00:00",
+      "tone_hz": 1200,
+      "sample": 1285620,
+      "contrast_db": 0.0,
+      "dominance_db": -19.5,
+      "apparent_delay_ms": 153.0,
+      "candidate": false
+    }
+  ],
+  "repeated_markers": [
+    {
+      "tone_hz": 1000,
+      "separation_samples": 719940,
+      "deviation_ms": -5.0,
+      "tick_contrast_median_db": 18.0,
+      "ticks_over_10_db": 54,
+      "omitted_tick_contrast_db": [
+        3.5,
+        5.5
+      ]
+    }
+  ],
+  "absolute_timing_verified": false,
+  "bin_ms": 5,
+  "trace_sha256": "b8e541375df6530e0ebe795976adc9a6e1183b2b54a5272854155779b186a02f",
+  "levels_sha256": "79fd8b612999693d7a413a07fc3eb6d81128769a9ff4331ab8efef102c14e932"
+}

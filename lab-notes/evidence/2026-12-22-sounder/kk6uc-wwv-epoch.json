@@ -1,0 +1,125 @@
+{
+  "before": {
+    "symbols": "-??001100P011001000P111001000P011001010P110000000P00?000100P",
+    "blind_search_agrees": true,
+    "median_edge_score": 4.27,
+    "ticks": 56,
+    "markers": [
+      {
+        "minute_utc": "2026-12-22T17:16:00.000+00:00",
+        "tone_hz": 1000,
+        "sample": 286440,
+        "contrast_db": 17.0,
+        "dominance_db": 17.0,
+        "apparent_delay_ms": 158.0,
+        "candidate": true,
+        "ticks": 8,
+        "stream_sample": 286440,
+        "delay_ms": 157.164,
+        "packet_delay_ms": 178.164
+      },
+      {
+        "minute_utc": "2026-12-22T17:17:00.000+00:00",
+        "tone_hz": 1000,
+        "sample": 1006380,
+        "contrast_db": 19.0,
+        "dominance_db": 16.0,
+        "apparent_delay_ms": 153.0,
+        "candidate": true,
+        "ticks": 9,
+        "stream_sample": 1006380,
+        "delay_ms": 152.864,
+        "packet_delay_ms": 185.864
+      }
+    ],
+    "decoded_utc": "2026-12-22T17:16:00.000+00:00"
+  },
+  "after": {
+    "symbols": "-00?01100P000000100P1110?1000??11?01010P110000000??01000100P",
+    "blind_search_agrees": true,
+    "median_edge_score": 4.51,
+    "ticks": 55,
+    "markers": [
+      {
+        "minute_utc": "2026-12-22T17:20:00.000+00:00",
+        "tone_hz": 1000,
+        "sample": 145440,
+        "contrast_db": 21.0,
+        "dominance_db": 21.0,
+        "apparent_delay_ms": 162.0,
+        "candidate": true,
+        "ticks": 9,
+        "stream_sample": 3166240,
+        "delay_ms": 161.866,
+        "packet_delay_ms": 176.865
+      },
+      {
+        "minute_utc": "2026-12-22T17:21:00.000+00:00",
+        "tone_hz": 1000,
+        "sample": 865380,
+        "contrast_db": 21.0,
+        "dominance_db": 21.0,
+        "apparent_delay_ms": 157.0,
+        "candidate": true,
+        "ticks": 9,
+        "stream_sample": 3886180,
+        "delay_ms": 156.254,
+        "packet_delay_ms": 226.254
+      }
+    ],
+    "decoded_utc": "2026-12-22T17:20:00.000+00:00"
+  },
+  "utc_labels_match": true,
+  "marker_packets_within_250_ms": true,
+  "held_out_ms": [
+    -0.833,
+    -0.833
+  ],
+  "packets": 7890,
+  "target_blocks": 2813,
+  "browser_clock_range_ms": 3.0,
+  "reference_rate_hz": 11999.16667,
+  "wwv_target_start_utc": "2026-12-22T17:17:39.913+00:00",
+  "first_target_packet_arrival_utc": "2026-12-22T17:17:40.108+00:00",
+  "first_target_packet_lag_ms": 195.062,
+  "scenario": {
+    "assumed_max_samples_s": 12012,
+    "assumed_clock_error_ms": 25,
+    "assumed_marker_error_ms": 25,
+    "first_sample_earliest": "2026-12-22T17:17:39.846+00:00",
+    "first_sample_latest": "2026-12-22T17:17:40.051+00:00",
+    "all_samples_min_error_ms": -196,
+    "all_samples_max_error_ms": 193,
+    "within_250_ms_under_assumptions": true
+  },
+  "absolute_adc_timing_verified": false,
+  "field_eligible": false,
+  "reference_carrier_hz": 10000000,
+  "trace_sha256": "fb6f810bba87f9aae8a6fb27d7d166642c12012f15de8d08155ff186992f14af",
+  "ntp": [
+    {
+      "utc": "2026-12-22T17:15:36.257+00:00",
+      "offset_ms": -0.836,
+      "rtt_ms": 2.034,
+      "stratum": 1
+    },
+    {
+      "utc": "2026-12-22T17:17:13.327+00:00",
+      "offset_ms": -0.136,
+      "rtt_ms": 3.149,
+      "stratum": 1
+    },
+    {
+      "utc": "2026-12-22T17:19:48.340+00:00",
+      "offset_ms": -0.134,
+      "rtt_ms": 2.737,
+      "stratum": 1
+    },
+    {
+      "utc": "2026-12-22T17:21:13.355+00:00",
+      "offset_ms": -0.746,
+      "rtt_ms": 4.199,
+      "stratum": 1
+    }
+  ]
+}

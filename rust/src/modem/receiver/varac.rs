@@ -32,23 +32,29 @@ fn station(value: &[u8]) -> Option<String> {
 }
 
 fn beacon(body: [u8; 20]) -> Option<VaracObservation> {
-    // Require an observed version-2 prefix, a full six-character Maidenhead
-    // locator and a space-padded callsign. A generic 20-byte payload isn't enough.
-    if !matches!(
-        body,
+    // Keep K paired with the two observed prefixes. Accepting K in the
+    // existing cross-product would silently recognize unverified 2BK.
+    let prefix = matches!(
+        &body[..3],
         [
             b'2',
             b'0' | b'1' | b'B',
-            b'A' | b'C' | b'G' | b'I' | b'M' | b'O',
+            b'A' | b'C' | b'G' | b'I' | b'M' | b'O'
+        ] | b"20K"
+            | b"21K"
+    );
+    let grid = matches!(
+        &body[3..9],
+        [
             b'A'..=b'R',
             b'A'..=b'R',
             b'0'..=b'9',
             b'0'..=b'9',
             b'A'..=b'X',
-            b'A'..=b'X',
-            ..
+            b'A'..=b'X'
         ]
-    ) {
+    );
+    if !prefix || !grid {
         return None;
     }
     let call = std::str::from_utf8(&body[9..]).ok()?.trim_end_matches(' ');
@@ -223,6 +229,49 @@ mod tests {
         frame.level = 2;
         frame.frame.control = 0x82;
         assert_eq!(frame.varac_observation(), None);
+    }
+
+    #[test]
+    fn k_status_is_bounded_to_two_observed_prefixes() {
+        for prefix in [b"20K", b"21K"] {
+            let mut body = *b"20KDN00AAN0TEST     ";
+            body[..3].copy_from_slice(prefix);
+            assert_eq!(
+                beacon(body),
+                Some(VaracObservation::Beacon {
+                    sender: "N0TEST".to_owned(),
+                    locator: "DN00AA".to_owned(),
+                })
+            );
+            for (index, invalid) in [
+                (3, b'S'),
+                (5, b'A'),
+                (7, b'Y'),
+                (9, b' '),
+                (11, b'/'),
+                (13, b't'),
+                (19, 0),
+                (19, b'X'),
+            ] {
+                let mut damaged = body;
+                damaged[index] = invalid;
+                assert_eq!(beacon(damaged), None, "byte {index}");
+            }
+            for tail in [
+                b"12345      ",
+                b"NOCALL     ",
+                b"K1         ",
+                b"N0TOOLNG   ",
+            ] {
+                body[9..].copy_from_slice(tail);
+                assert_eq!(beacon(body), None);
+            }
+        }
+        for unknown in [b"2BK", b"22K", b"20J", b"21L", b"10K", b"20k"] {
+            let mut body = *b"20KDN00AAN0TEST     ";
+            body[..3].copy_from_slice(unknown);
+            assert_eq!(beacon(body), None);
+        }
     }
 
     #[test]

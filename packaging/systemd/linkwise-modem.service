@@ -7,7 +7,9 @@ StartLimitBurst=3
 Type=notify
 ExecStart=/usr/bin/linkwise-modemd --serve-station /etc/linkwise/station.json
 DynamicUser=yes
-Environment=HOME=/nonexistent
+RuntimeDirectory=linkwise-modem
+RuntimeDirectoryMode=0700
+Environment=HOME=/run/linkwise-modem
 SupplementaryGroups=audio
 NoNewPrivileges=yes
 ProtectSystem=strict

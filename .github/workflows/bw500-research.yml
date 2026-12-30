@@ -1,0 +1,155 @@
+name: BW500 research reproduction
+on:
+  pull_request:
+    paths:
+      - "tools/kiwi-pair/**"
+      - ".github/workflows/bw500-research.yml"
+  push:
+    branches: [main]
+    paths:
+      - "tools/kiwi-pair/releases/research-bw500-1.0.sha256"
+
+permissions:
+  contents: read
+
+jobs:
+  archive:
+    if: github.event_name == 'pull_request'
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.platform }}
+    timeout-minutes: 55
+    env:
+      RUSTUP_TOOLCHAIN: "1.100.1"
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - name: Rebuild the reference studies in the original numerical environment
+        run: |
+          set -euo pipefail
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+          make -C tools/kiwi-pair package
+          cd tools/kiwi-pair/build/release
+          python3 -m zipfile -e linkwise-bw500-research-1.0.zip "$RUNNER_TEMP/replay"
+          cd "$RUNNER_TEMP/replay/linkwise-bw500-research-1.0"
+          sha256sum --check --quiet SHA256SUMS
+          JOBS=4 bash tools/kiwi-pair/archive.sh || {
+            cat tools/kiwi-pair/build/archive/studies/comparison.diff || true
+            exit 1
+          }
+          diff_file=tools/kiwi-pair/build/archive/studies/comparison.diff
+          test -f "$diff_file"
+          if [[ "$RUNNER_ARCH" == ARM64 ]]; then
+            test ! -s "$diff_file"
+          else
+            cmp tools/kiwi-pair/x86-focal.diff "$diff_file"
+          fi
+          sha256sum --check --quiet SHA256SUMS
+
+  reproduce:
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.platform }}
+    timeout-minutes: 55
+    env:
+      RUSTUP_TOOLCHAIN: "1.100.1"
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: "3.11"
+      - name: Install the locked toolchain and wheels
+        run: |
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+          rustc --version
+          python -m pip install --require-hashes --only-binary=:all: -r tools/kiwi-pair/requirements.lock
+      - name: Build and check the release in a clean directory
+        run: |
+          set -euo pipefail
+          make -C tools/kiwi-pair package
+          cd tools/kiwi-pair/build/release
+          sha256sum --check SHA256SUMS
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            cmp SHA256SUMS ../../releases/research-bw500-1.0.sha256
+          fi
+          python -m zipfile -e linkwise-bw500-research-1.0.zip "$RUNNER_TEMP/clean"
+          cd "$RUNNER_TEMP/clean/linkwise-bw500-research-1.0"
+          sha256sum --check --quiet SHA256SUMS
+          make -C tools/kiwi-pair smoke report package
+          cd tools/kiwi-pair
+          make field MANIFEST="$PWD/build/demo/manifest.json"
+          cmp build/demo/results.json build/field.json
+          cmp build/report/index.html ../../report/index.html
+          cmp build/report/figure-data.json ../../report/figure-data.json
+          cmp build/release/SHA256SUMS "$GITHUB_WORKSPACE/tools/kiwi-pair/build/release/SHA256SUMS"
+          cd ../..
+          sha256sum --check --quiet SHA256SUMS
+      - name: Verify the independent Python 3.11 reproduction across all 4,100 cases
+        if: github.event_name == 'pull_request'
+        run: |
+          cd "$RUNNER_TEMP/clean/linkwise-bw500-research-1.0"
+          make -C tools/kiwi-pair bench-modern JOBS=4 || {
+            cat tools/kiwi-pair/build/studies/comparison.diff || true
+            exit 1
+          }
+      - name: Collect the checked package and standalone report
+        if: github.event_name == 'push' && matrix.platform == 'ubuntu-24.04'
+        run: |
+          set -euo pipefail
+          cd tools/kiwi-pair/build/release
+          cp "$RUNNER_TEMP/clean/linkwise-bw500-research-1.0/report/index.html" BW500-study.html
+          cp "$RUNNER_TEMP/clean/linkwise-bw500-research-1.0/report/figure-data.json" .
+          sha256sum BW500-study.html figure-data.json >> SHA256SUMS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: github.event_name == 'push' && matrix.platform == 'ubuntu-24.04'
+        with:
+          name: checked-bw500-1.0
+          path: tools/kiwi-pair/build/release/
+          if-no-files-found: error
+          retention-days: 3
+
+  publish:
+    needs: reproduce
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == '8r4n/linkwise'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: checked-bw500-1.0
+      - name: Check archive and report against reviewed digests
+        run: |
+          set -euo pipefail
+          sha256sum --check SHA256SUMS
+          sha256sum --check <<'DIGESTS'
+          957c74d8fcd6db9b44f563e614c552d5a1ee1d0078c1f10f689ac177d5680c6d  linkwise-bw500-research-1.0.zip
+          75e5ceb3c38792aa1455df4745de49932723e0a1e27bd2e1b21a1f8924f826c0  BW500-study.html
+          8b0dc58d96f8c3c9bbb56d4e5b052867f6b2d16004f85c0b7682a9bc39270ed4  figure-data.json
+          DIGESTS
+      - name: Publish the single research edition without replacing the latest modem release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release create research-bw500-1.0 linkwise-bw500-research-1.0.zip BW500-study.html figure-data.json SHA256SUMS \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest=false \
+            --title "Linkwise BW500 coherent reception · Research edition 1.0" --notes-file - <<'NOTES'
+          Download **linkwise-bw500-research-1.0.zip** for the offline package. Verify it against SHA256SUMS, extract it and open README.md or report/index.html. The illustrated report and its numerical data are also available separately.
+
+          The joint HF simulation improved the decoding threshold by 2.5 dB. Two California frames showed a 0.343 dB SNR improvement and an exploratory 1.22 dB improvement respectively. All contributing sites already decoded each frame. The field trials establish neither a weak-frame rescue nor a WWVB benefit.
+
+          The historical ARM64 build matched all 97 simulation rows. Three single-site rows differed on historical x86-64 and four with newer wheels. Combined counts, wrong outputs and threshold crossings agreed. See PORTABILITY.md for exact comparisons.
+
+          The software regenerates the simulations and synthetic I/Q examples. Public field tables permit arithmetic checks. Private recordings, machine histories and transmitter controls are excluded. Independent field replication remains open.
+
+          [Build guide and evidence index](https://github.com/8r4n/linkwise/tree/research-bw500-1.0/tools/kiwi-pair)
+          NOTES

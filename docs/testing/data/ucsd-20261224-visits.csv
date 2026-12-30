@@ -1,0 +1,7 @@
+utc,center_mhz,rf_setting_pct,drive_pct,forward_raw,swr_raw,alc_raw,player_samples,clip_free,recorded_seconds,live_exact
+1825,7.098000,40,80,87,4,26,258048,True,88.533,True
+1859,14.115000,40,80,96,33,59,12000,True,87.765,False
+1914,14.115000,40,60,96,32,43,31680,True,88.405,False
+1922,14.115000,25,60,68,29,31,258048,True,90.325,False
+1931,7.098000,25,60,30,13,12,258048,True,90.197,False
+1946,7.098000,40,80,87,17,27,258048,True,88.704,True

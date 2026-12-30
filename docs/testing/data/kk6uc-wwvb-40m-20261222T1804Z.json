@@ -1,0 +1,122 @@
+{
+  "packets": 7369,
+  "first_seq": 131,
+  "last_seq": 7499,
+  "browser_range_ms": 4.5,
+  "ntp": {
+    "checks": [
+      {
+        "utc": "2026-12-22T18:03:49.816Z",
+        "offset_ms": 3.07,
+        "rtt_ms": 2.841
+      },
+      {
+        "utc": "2026-12-22T18:04:50.514Z",
+        "offset_ms": 3.927,
+        "rtt_ms": 4.525
+      },
+      {
+        "utc": "2026-12-22T18:05:50.494Z",
+        "offset_ms": 2.852,
+        "rtt_ms": 3.807
+      },
+      {
+        "utc": "2026-12-22T18:06:50.551Z",
+        "offset_ms": 3.344,
+        "rtt_ms": 2.871
+      },
+      {
+        "utc": "2026-12-22T18:07:50.167Z",
+        "offset_ms": 4.523,
+        "rtt_ms": 4.948
+      },
+      {
+        "utc": "2026-12-22T18:08:50.192Z",
+        "offset_ms": 3.44,
+        "rtt_ms": 2.829
+      },
+      {
+        "utc": "2026-12-22T18:09:04.346Z",
+        "offset_ms": 4.256,
+        "rtt_ms": 4.213
+      }
+    ],
+    "wall_monotonic_range_ms": 0.135,
+    "max_spacing_s": 60.698,
+    "rejected": 0
+  },
+  "retunes": [
+    [
+      2,
+      7098500
+    ],
+    [
+      4,
+      59000
+    ]
+  ],
+  "absolute_timing_verified": false,
+  "transmitted": false,
+  "before": {
+    "packets": 1755,
+    "seconds": 74.88,
+    "first_arrival": "2026-12-22T18:03:49.957Z",
+    "last_arrival": "2026-12-22T18:05:04.735Z",
+    "decoder": {
+      "carrier_offset_hz": -0.183105,
+      "phase_ms": 320,
+      "check_phase_ms": 330,
+      "test_edges": 37,
+      "test_positive": 34,
+      "first_second": 10,
+      "frames": [
+        {
+          "bin_index": 1032,
+          "bits": "001110110100011100000110110000011111011001111000110000110110",
+          "utc": "2026-12-22T18:04:00Z"
+        }
+      ],
+      "passed": 1
+    },
+    "utc": "2026-12-22T18:04:00Z",
+    "stream_sample": 123840,
+    "delay_ms": 145.4,
+    "packet_lag_ms": 193.07
+  },
+  "target": {
+    "packets": 2915,
+    "seconds": 124.373,
+    "first_arrival": "2026-12-22T18:05:10.212Z",
+    "last_arrival": "2026-12-22T18:07:14.528Z",
+    "fitted_start": "2026-12-22T18:05:09.986Z"
+  },
+  "after": {
+    "packets": 2444,
+    "seconds": 104.277,
+    "first_arrival": "2026-12-22T18:07:20.041Z",
+    "last_arrival": "2026-12-22T18:09:04.233Z",
+    "decoder": {
+      "carrier_offset_hz": -0.183868,
+      "phase_ms": 160,
+      "check_phase_ms": 160,
+      "test_edges": 52,
+      "test_positive": 50,
+      "first_second": 40,
+      "frames": [
+        {
+          "bin_index": 4016,
+          "bits": "001110110100001010000110110000011111011010000000110000110110",
+          "utc": "2026-12-22T18:08:00Z"
+        }
+      ],
+      "passed": 1
+    },
+    "utc": "2026-12-22T18:08:00Z",
+    "stream_sample": 3003520,
+    "delay_ms": 136.52,
+    "packet_lag_ms": 166.52
+  },
+  "slippage_ms": -26.667,
+  "label_check": true,
+  "sha256": "957c431e9bba0d5c7f17cfb9127e25cb860edbd8baea12114fdcfa0b753fac53"
+}
