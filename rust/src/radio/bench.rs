@@ -10,10 +10,69 @@ const PERMIT: Duration = Duration::from_secs(5);
 const BURST: Duration = Duration::from_secs(1);
 const FREQUENCY: u64 = 7_098_500;
 
+/// Selected once at local startup. No client payload can inject a fault.
+#[derive(
+    Debug,
+    Default,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    serde::Serialize,
+    serde::Deserialize,
+    schemars::JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum BenchScenario {
+    #[default]
+    Normal,
+    StuckPtt,
+    ReadbackLost,
+    CutoffUnavailable,
+    CutoffTimeout,
+    AcceptedStillOn,
+    HostFreeze,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum StopCause {
+    KeyDown,
+    Watchdog,
+    OperatorCutoff,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum CutoffOutcome {
+    OffRequestAccepted,
+    NoCommandSent,
+    OutcomeUnknown,
+}
+
+#[derive(Debug, Clone, Copy, serde::Serialize, schemars::JsonSchema)]
+pub struct SimulatedCutoff {
+    pub outcome: CutoffOutcome,
+    /// Independent simulated load observation. No real hardware is queried.
+    pub simulated_bank_on: Option<bool>,
+    pub power_verified: bool,
+    pub off_requests: u8,
+}
+
+#[derive(Debug, Clone, Copy, serde::Serialize, schemars::JsonSchema)]
+pub struct BenchStop {
+    pub cause: StopCause,
+    /// Release readback before the simulated supply can disappear.
+    pub ptt_after_release: Option<bool>,
+    pub cutoff: Option<SimulatedCutoff>,
+}
+
 #[derive(Debug, serde::Serialize, schemars::JsonSchema)]
 pub struct BenchStatus {
     pub session_id: String,
     pub phase: String,
+    pub scenario: BenchScenario,
+    pub stop: Option<BenchStop>,
     pub state_revision: u64,
     pub remaining_ms: u64,
     pub max_key_up_ms: u64,
@@ -36,6 +95,9 @@ pub(super) struct Bench {
     session: String,
     until: Instant,
     phase: Phase,
+    scenario: BenchScenario,
+    stop: Option<BenchStop>,
+    off_requests: u8,
 }
 
 enum Phase {
@@ -43,6 +105,7 @@ enum Phase {
     Issued { id: String, expires: Instant },
     Keyed { release: Instant },
     Closed,
+    Faulted,
 }
 
 fn denied(reason: &str) -> RadioError {
@@ -50,13 +113,16 @@ fn denied(reason: &str) -> RadioError {
 }
 
 impl Bench {
-    pub(super) fn new(radio: &mut RadioState) -> Self {
+    pub(super) fn new(radio: &mut RadioState, scenario: BenchScenario) -> Self {
         radio.frequency_hz = Some(FREQUENCY);
         radio.passband_hz = Some(2300);
         Self {
             session: Uuid::new_v4().to_string(),
             until: Instant::now() + SESSION,
             phase: Phase::Ready,
+            scenario,
+            stop: None,
+            off_requests: 0,
         }
     }
 
@@ -83,35 +149,107 @@ impl Bench {
             Phase::Ready => Some(self.until),
             Phase::Issued { expires, .. } => Some(expires),
             Phase::Keyed { release } => Some(release),
-            Phase::Closed => None,
+            Phase::Closed | Phase::Faulted => None,
+        }
+    }
+
+    // This models the off-only utility's three outcomes entirely in memory.
+    // The fake load can remain energized even when the request is accepted.
+    fn cut(&mut self) -> SimulatedCutoff {
+        use BenchScenario::*;
+        use CutoffOutcome::*;
+        let (outcome, simulated_bank_on) = match self.scenario {
+            HostFreeze => (NoCommandSent, None),
+            CutoffUnavailable => (NoCommandSent, Some(true)),
+            CutoffTimeout => (OutcomeUnknown, None),
+            AcceptedStillOn => (OffRequestAccepted, Some(true)),
+            _ => (OffRequestAccepted, Some(false)),
+        };
+        if outcome != NoCommandSent {
+            self.off_requests += 1;
+        }
+        SimulatedCutoff {
+            outcome,
+            simulated_bank_on,
+            power_verified: false,
+            off_requests: self.off_requests,
         }
     }
 }
 
 impl Simulation {
-    fn close(&mut self) {
-        if let Some(bench) = self.bench.as_mut() {
-            bench.phase = Phase::Closed;
+    /// The first stop consumes the session. Never replace a failed release
+    /// with a later synthetic successful read or retry an ambiguous cutoff.
+    fn stop(&mut self, cause: StopCause) {
+        let Some(bench) = self.bench.as_mut() else {
+            if self.radio.ptt_asserted != Some(false) {
+                self.transition(Some(false));
+            }
+            return;
+        };
+        if matches!(bench.phase, Phase::Closed | Phase::Faulted) {
+            return;
         }
-        if self.radio.ptt_asserted != Some(false) {
-            self.transition(false);
+        let keyed = matches!(bench.phase, Phase::Keyed { .. });
+        let observed = if keyed {
+            match bench.scenario {
+                BenchScenario::Normal => Some(false),
+                BenchScenario::ReadbackLost | BenchScenario::HostFreeze => None,
+                _ => Some(true),
+            }
+        } else {
+            self.radio.ptt_asserted
+        };
+        let failed = observed != Some(false);
+        let cutoff = (failed || cause == StopCause::OperatorCutoff).then(|| bench.cut());
+        bench.phase = if failed || cutoff.is_some() {
+            Phase::Faulted
+        } else {
+            Phase::Closed
+        };
+        bench.stop = Some(BenchStop {
+            cause,
+            ptt_after_release: observed,
+            cutoff,
+        });
+        // With lost power or an uncertain outcome, current PTT is unreadable.
+        let current = match cutoff {
+            Some(cut) if cut.simulated_bank_on != Some(true) => None,
+            _ => observed,
+        };
+        if keyed || cutoff.is_some() {
+            self.transition(current);
         }
     }
 
-    fn transition(&mut self, asserted: bool) {
-        self.radio.ptt_asserted = Some(asserted);
+    pub(super) fn operator_cutoff(&mut self, session: &str) -> Result<BenchStatus, RadioError> {
+        if self.bench.as_ref().is_none_or(|b| b.session != session) {
+            return Err(denied("wrong or absent simulated bench session"));
+        }
+        self.expire(Instant::now());
+        if matches!(self.bench.as_ref().unwrap().phase, Phase::Closed) {
+            return Err(denied("simulated bench already closed"));
+        }
+        self.stop(StopCause::OperatorCutoff);
+        Ok(self.status().unwrap())
+    }
+
+    fn transition(&mut self, asserted: Option<bool>) {
+        self.radio.ptt_asserted = asserted;
         self.radio.state_revision += 1;
         self.radio.observed_at_utc = Utc::now().to_rfc3339();
     }
 
     pub(super) fn expire(&mut self, now: Instant) {
-        if self
-            .bench
-            .as_ref()
-            .and_then(Bench::deadline)
-            .is_some_and(|end| now >= end)
-        {
-            self.close();
+        let Some(bench) = self.bench.as_mut() else {
+            return;
+        };
+        if bench.deadline().is_some_and(|end| now >= end) {
+            if matches!(bench.phase, Phase::Keyed { .. }) {
+                self.stop(StopCause::Watchdog);
+            } else {
+                bench.phase = Phase::Closed;
+            }
         }
     }
 
@@ -121,11 +259,14 @@ impl Simulation {
         let bench = self.bench.as_ref()?;
         Some(BenchStatus {
             session_id: bench.session.clone(),
+            scenario: bench.scenario,
+            stop: bench.stop,
             phase: match bench.phase {
                 Phase::Ready => "ready",
                 Phase::Issued { .. } => "issued",
                 Phase::Keyed { .. } => "keyed",
                 Phase::Closed => "closed",
+                Phase::Faulted => "faulted",
             }
             .into(),
             state_revision: self.radio.state_revision,
@@ -179,7 +320,7 @@ impl SimulatedRadio {
         let now = Instant::now();
         sim.expire(now);
         if request.action == PttAction::KeyDown {
-            sim.close();
+            sim.stop(StopCause::KeyDown);
         } else {
             let bench = sim
                 .bench
@@ -203,7 +344,7 @@ impl SimulatedRadio {
                 state.lock().await.expire(Instant::now());
             });
             sim.bench.as_mut().unwrap().phase = Phase::Keyed { release };
-            sim.transition(true);
+            sim.transition(Some(true));
         }
         Ok(PttObservation {
             requested_action: request.action,
@@ -238,6 +379,142 @@ mod tests {
             session_id: None,
             transmit_permit_id: None,
         }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn watchdog_trips_without_polling_and_cannot_be_extended() {
+        use BenchScenario::*;
+        use CutoffOutcome::*;
+        for (scenario, observed, outcome, bank, requests) in [
+            (StuckPtt, Some(true), OffRequestAccepted, Some(false), 1),
+            (ReadbackLost, None, OffRequestAccepted, Some(false), 1),
+            (CutoffUnavailable, Some(true), NoCommandSent, Some(true), 0),
+            (CutoffTimeout, Some(true), OutcomeUnknown, None, 1),
+            (
+                AcceptedStillOn,
+                Some(true),
+                OffRequestAccepted,
+                Some(true),
+                1,
+            ),
+            (HostFreeze, None, NoCommandSent, None, 0),
+        ] {
+            let radio = SimulatedRadio::bench_scenario(scenario);
+            let key = reserve(&radio).await;
+            let session = key.session_id.as_deref().unwrap();
+            radio.request_ptt(key.clone()).await.unwrap();
+            tokio::task::yield_now().await;
+            tokio::time::advance(BURST - Duration::from_millis(1)).await;
+            assert_eq!(radio.bench_status().await.unwrap().phase, "keyed");
+            assert!(radio.request_ptt(key.clone()).await.is_err());
+            tokio::time::advance(Duration::from_millis(1)).await;
+            tokio::task::yield_now().await;
+            // Inspect storage directly. A status call could hide a missed timer.
+            {
+                let sim = radio.state.lock().await;
+                let stop = sim.bench.as_ref().unwrap().stop.unwrap();
+                assert_eq!(stop.cause, StopCause::Watchdog);
+                assert_eq!(stop.ptt_after_release, observed);
+                let cutoff = stop.cutoff.unwrap();
+                assert_eq!(cutoff.outcome, outcome);
+                assert_eq!(cutoff.simulated_bank_on, bank);
+                assert!(!cutoff.power_verified);
+                assert_eq!(cutoff.off_requests, requests);
+                assert_eq!(sim.radio.ptt_asserted, bank.filter(|on| *on));
+            }
+            let (down, manual) = tokio::join!(
+                radio.request_ptt(cancel()),
+                radio.simulate_apc_cutoff(session)
+            );
+            assert!(!down.unwrap().release_confirmed);
+            let status = manual.unwrap();
+            assert_eq!(status.phase, "faulted");
+            assert_eq!(status.remaining_ms, 0);
+            assert_eq!(status.state_revision, 2);
+            assert_eq!(status.stop.unwrap().cause, StopCause::Watchdog);
+            assert_eq!(
+                radio
+                    .state
+                    .lock()
+                    .await
+                    .bench
+                    .as_ref()
+                    .unwrap()
+                    .off_requests,
+                requests
+            );
+            assert!(radio.issue_bench_permit(session, 2).await.is_err());
+            assert!(radio.request_ptt(key).await.is_err());
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn overdue_deadline_takes_priority_over_late_operator_stop() {
+        let radio = SimulatedRadio::bench_scenario(BenchScenario::StuckPtt);
+        let key = reserve(&radio).await;
+        let session = key.session_id.clone().unwrap();
+        radio.request_ptt(key).await.unwrap();
+        // Keep the timer task out of the critical section past the deadline.
+        let mut sim = radio.state.lock().await;
+        tokio::time::advance(BURST + Duration::from_secs(2)).await;
+        assert_eq!(sim.radio.ptt_asserted, Some(true));
+        let status = sim.operator_cutoff(&session).unwrap();
+        assert_eq!(status.stop.unwrap().cause, StopCause::Watchdog);
+        drop(sim);
+        tokio::task::yield_now().await;
+        let status = radio.bench_status().await.unwrap();
+        assert_eq!(status.state_revision, 2);
+        assert_eq!(status.stop.unwrap().cutoff.unwrap().off_requests, 1);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn early_stop_and_deadline_share_one_cutoff() {
+        let radio = SimulatedRadio::bench_scenario(BenchScenario::CutoffTimeout);
+        let key = reserve(&radio).await;
+        radio.request_ptt(key).await.unwrap();
+        let (first, second) =
+            tokio::join!(radio.request_ptt(cancel()), radio.request_ptt(cancel()));
+        assert!(!first.unwrap().release_confirmed);
+        assert!(!second.unwrap().release_confirmed);
+        tokio::time::advance(SESSION).await;
+        tokio::task::yield_now().await;
+        let status = radio.bench_status().await.unwrap();
+        assert_eq!(status.stop.unwrap().cause, StopCause::KeyDown);
+        assert_eq!(
+            radio
+                .state
+                .lock()
+                .await
+                .bench
+                .as_ref()
+                .unwrap()
+                .off_requests,
+            1
+        );
+        assert_eq!(status.state_revision, 2);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn expired_unkeyed_permit_never_triggers_power_off() {
+        let radio = SimulatedRadio::bench_scenario(BenchScenario::StuckPtt);
+        let key = reserve(&radio).await;
+        tokio::time::advance(PERMIT).await;
+        assert!(radio.request_ptt(key).await.is_err());
+        let status = radio.bench_status().await.unwrap();
+        assert_eq!(status.phase, "closed");
+        assert!(status.stop.is_none());
+        assert!(radio.simulate_apc_cutoff(&status.session_id).await.is_err());
+        assert_eq!(
+            radio
+                .state
+                .lock()
+                .await
+                .bench
+                .as_ref()
+                .unwrap()
+                .off_requests,
+            0
+        );
     }
 
     #[tokio::test(start_paused = true)]
@@ -351,6 +628,7 @@ mod tests {
         }
         let radio = RigctldRadio::from_env();
         assert!(radio.bench_status().await.is_none());
+        assert!(radio.simulate_apc_cutoff("anything").await.is_err());
         assert!(matches!(
             radio.issue_bench_permit("simulated", 0).await,
             Err(RadioError::PolicyDenied(_))

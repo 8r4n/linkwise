@@ -571,10 +571,15 @@ impl Mcp {
     }
 
     fn bench(fixture: &Fixture) -> Self {
+        Self::bench_scenario(fixture, "normal")
+    }
+
+    fn bench_scenario(fixture: &Fixture, scenario: &str) -> Self {
         let mut command = Command::new(env!("CARGO_BIN_EXE_linkwise"));
         command
             .env_remove("LINKWISE_OLM_CONFIG")
             .env("LINKWISE_RADIO_BACKEND", "simulated-bench")
+            .env("LINKWISE_BENCH_SCENARIO", scenario)
             .env("LINKWISE_AUDIT_PATH", fixture.path("bench.jsonl"));
         let mut server = Self::spawn(command);
         server.initialize();
@@ -1079,6 +1084,8 @@ fn stdio_bench_one_shot_and_timeout() {
     assert_eq!(down["watchdog_active"], false);
     let status = client.tool("link_get_ptt_session", json!({}), "ok");
     assert_eq!(status["simulated_bench"]["phase"], "closed");
+    assert_eq!(status["simulated_bench"]["stop"]["cause"], "watchdog");
+    assert!(status["simulated_bench"]["stop"]["cutoff"].is_null());
     client.close();
     let mut restarted = Mcp::bench(&fixture);
     restarted.tool("radio_ptt_request", key, "denied");
@@ -1135,4 +1142,169 @@ fn stdio_bench_excludes_shadow_profiles() {
         "denied",
     );
     client.close();
+}
+
+fn bench_key(client: &mut Mcp) -> Value {
+    let session = client.tool("link_get_ptt_session", json!({}), "ok");
+    let bench = &session["simulated_bench"];
+    assert_eq!(session["physical_key_up_enabled"], false);
+    assert_eq!(session["independent_watchdog_active"], false);
+    let permit = client.tool(
+        "link_request_ptt_permit",
+        json!({"session_id": bench["session_id"], "expected_state_revision": 0}),
+        "ok",
+    );
+    json!({"action": "key_up", "session_id": bench["session_id"],
+        "transmit_permit_id": permit["transmit_permit_id"]})
+}
+
+#[test]
+fn stdio_bench_apc_escalation_preserves_failure_and_blocks_replay() {
+    for (scenario, outcome, requests, bank) in [
+        ("stuck_ptt", "off_request_accepted", 1, json!(false)),
+        ("readback_lost", "off_request_accepted", 1, json!(false)),
+        ("cutoff_timeout", "outcome_unknown", 1, Value::Null),
+        ("cutoff_unavailable", "no_command_sent", 0, json!(true)),
+        ("accepted_still_on", "off_request_accepted", 1, json!(true)),
+        ("host_freeze", "no_command_sent", 0, Value::Null),
+    ] {
+        let fixture = Fixture::new(json!({}));
+        let mut client = Mcp::bench_scenario(&fixture, scenario);
+        let key = bench_key(&mut client);
+        client.tool("radio_ptt_request", key.clone(), "ok");
+        let release = client.tool(
+            "radio_ptt_request",
+            json!({"action":"key_down"}),
+            "ptt_release_unconfirmed",
+        );
+        assert_eq!(release["release_confirmed"], false);
+        let session = client.tool("link_get_ptt_session", json!({}), "ok");
+        let bench = &session["simulated_bench"];
+        assert_eq!(bench["phase"], "faulted");
+        assert_eq!(bench["scenario"], scenario);
+        assert_eq!(bench["stop"]["cause"], "key_down");
+        let cut = &bench["stop"]["cutoff"];
+        assert_eq!(cut["outcome"], outcome);
+        assert_eq!(cut["simulated_bank_on"], bank);
+        assert_eq!(cut["off_requests"], requests);
+        assert_eq!(cut["power_verified"], false);
+        let repeated = client.tool(
+            "link_simulate_apc_cutoff",
+            json!({"session_id":key["session_id"]}),
+            "ptt_release_unconfirmed",
+        );
+        assert_eq!(&repeated, bench);
+        client.tool("radio_ptt_request", key.clone(), "denied");
+        client.close();
+        let audit = fs::read_to_string(fixture.path("bench.jsonl")).unwrap();
+        assert!(audit.contains("simulated_apc_cutoff"));
+        assert!(audit.contains(outcome));
+        assert!(!audit.contains(key["transmit_permit_id"].as_str().unwrap()));
+    }
+}
+
+#[test]
+fn stdio_bench_watchdog_latches_stuck_ptt_after_client_silence() {
+    let fixture = Fixture::new(json!({}));
+    let mut client = Mcp::bench_scenario(&fixture, "stuck_ptt");
+    let key = bench_key(&mut client);
+    client.tool("radio_ptt_request", key.clone(), "ok");
+    thread::sleep(Duration::from_millis(1100));
+    let state = client.tool("link_get_ptt_session", json!({}), "ok");
+    let stop = &state["simulated_bench"]["stop"];
+    assert_eq!(stop["cause"], "watchdog");
+    assert_eq!(stop["ptt_after_release"], true);
+    assert_eq!(stop["cutoff"]["off_requests"], 1);
+    assert_eq!(state["simulated_bench"]["phase"], "faulted");
+    let radio = client.tool("radio_get_state", json!({}), "ok");
+    assert!(radio["ptt_asserted"].is_null());
+    client.tool("radio_get_ptt_state", json!({}), "unavailable");
+    let audit = fixture.path("bench.jsonl");
+    fs::remove_file(&audit).unwrap();
+    fs::create_dir(&audit).unwrap();
+    let down = client.tool(
+        "radio_ptt_request",
+        json!({"action":"key_down"}),
+        "ptt_release_unconfirmed",
+    );
+    assert_eq!(down["release_confirmed"], false);
+    client.close();
+    fs::remove_dir(&audit).unwrap();
+    let mut restarted = Mcp::bench(&fixture);
+    restarted.tool("radio_ptt_request", key, "denied");
+    restarted.close();
+}
+
+#[test]
+fn stdio_bench_operator_cutoff_is_scoped_and_invalidates_unspent_permit() {
+    let fixture = Fixture::new(json!({}));
+    let mut client = Mcp::bench(&fixture);
+    let key = bench_key(&mut client);
+    client.tool(
+        "link_simulate_apc_cutoff",
+        json!({"session_id":"wrong"}),
+        "denied",
+    );
+    let args = json!({"session_id":key["session_id"]});
+    let stopped = client.tool("link_simulate_apc_cutoff", args.clone(), "ok");
+    assert_eq!(stopped["stop"]["cause"], "operator_cutoff");
+    assert_eq!(stopped["stop"]["cutoff"]["off_requests"], 1);
+    assert_eq!(stopped["phase"], "faulted");
+    assert_eq!(
+        client.tool("link_simulate_apc_cutoff", args.clone(), "ok"),
+        stopped
+    );
+    client.tool("radio_ptt_request", key, "denied");
+    client.close();
+    let mut other = Mcp::start(&fixture);
+    other.initialize();
+    other.tool("link_simulate_apc_cutoff", args, "denied");
+    other.close();
+}
+
+#[test]
+fn stdio_bench_rejects_invalid_or_misrouted_scenarios() {
+    for (backend, scenario) in [
+        ("simulated-bench", "typo"),
+        ("rigctld", "stuck_ptt"),
+        ("simulated", "host_freeze"),
+    ] {
+        let output = Command::new(env!("CARGO_BIN_EXE_linkwise"))
+            .env_remove("LINKWISE_OLM_CONFIG")
+            .env("LINKWISE_RADIO_BACKEND", backend)
+            .env("LINKWISE_BENCH_SCENARIO", scenario)
+            .output()
+            .unwrap();
+        assert_eq!(output.status.code(), Some(2));
+        assert!(String::from_utf8_lossy(&output.stderr).contains("LINKWISE_BENCH_SCENARIO"));
+    }
+}
+
+#[test]
+fn stdio_bench_operator_cutoff_distinguishes_power_failure_and_audit_failure() {
+    for (scenario, expected) in [
+        ("normal", "audit_failure"),
+        ("cutoff_unavailable", "simulated_cutoff_unconfirmed"),
+    ] {
+        let fixture = Fixture::new(json!({}));
+        let mut client = Mcp::bench_scenario(&fixture, scenario);
+        let key = bench_key(&mut client);
+        if scenario == "normal" {
+            client.tool("radio_ptt_request", key.clone(), "ok");
+        }
+        let path = fixture.path("bench.jsonl");
+        fs::remove_file(&path).unwrap();
+        fs::create_dir(path).unwrap();
+        let stopped = client.tool(
+            "link_simulate_apc_cutoff",
+            json!({"session_id":key["session_id"]}),
+            expected,
+        );
+        assert_eq!(stopped["phase"], "faulted");
+        assert_eq!(stopped["stop"]["ptt_after_release"], false);
+        assert_eq!(
+            stopped["stop"]["cutoff"]["simulated_bank_on"],
+            scenario != "normal"
+        );
+    }
 }

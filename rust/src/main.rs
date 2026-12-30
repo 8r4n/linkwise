@@ -276,6 +276,11 @@ async fn main() {
     match arguments {
         (None, None, None) => {
             let backend = env::var("LINKWISE_RADIO_BACKEND").unwrap_or_else(|_| "simulated".into());
+            let scenario = env::var_os("LINKWISE_BENCH_SCENARIO");
+            if scenario.is_some() && backend != "simulated-bench" {
+                eprintln!("LINKWISE_BENCH_SCENARIO requires simulated-bench");
+                std::process::exit(2);
+            }
             let simulated = (backend == "simulated").then(|| Arc::new(SimulatedRadio::from_env()));
             let radio: Arc<dyn RadioControlPort> = match backend.as_str() {
                 "simulated" => simulated.as_ref().expect("initialized simulator").clone(),
@@ -286,7 +291,14 @@ async fn main() {
                         );
                         std::process::exit(2);
                     }
-                    Arc::new(SimulatedRadio::bench())
+                    let scenario = scenario.unwrap_or_else(|| "normal".into());
+                    let Some(scenario) = scenario.to_str().and_then(|name| {
+                        serde_json::from_value(serde_json::Value::String(name.into())).ok()
+                    }) else {
+                        eprintln!("invalid LINKWISE_BENCH_SCENARIO");
+                        std::process::exit(2);
+                    };
+                    Arc::new(SimulatedRadio::bench_scenario(scenario))
                 }
                 "rigctld" => Arc::new(RigctldRadio::from_env()),
                 other => {

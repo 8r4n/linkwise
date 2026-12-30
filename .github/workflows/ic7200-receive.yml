@@ -6,6 +6,8 @@ on:
       - 'tools/ic7200-qualification/**'
       - 'docs/testing/data/ic7200-offline-*/**'
       - 'rust/src/radio.rs'
+      - 'rust/src/radio/bench.rs'
+      - 'rust/src/main.rs'
       - 'rust/src/mcp.rs'
       - 'rust/tests/olm_station.rs'
       - 'docs/testing/data/ic7200-receive-*/**'
@@ -53,8 +55,8 @@ jobs:
           persist-credentials: false
       - name: Test typed radio, framing, and station queries
         run: |
-          cargo +stable test --locked --manifest-path rust/Cargo.toml --lib radio::tests
-          cargo +stable test --locked --manifest-path rust/Cargo.toml --test olm_station stdio_mcp
+          cargo +stable test --locked --manifest-path rust/Cargo.toml --lib radio::
+          cargo +stable test --locked --manifest-path rust/Cargo.toml --test olm_station stdio_
           cargo +stable test --locked --manifest-path rust/Cargo.toml --test olm_station restart
       - name: Replay IC-7200 observations over MCP without hardware
         run: |
