@@ -1,0 +1,15 @@
+cff-version: 1.2.0
+message: "Please cite this version of the software and the accompanying research record."
+title: "Linkwise BW500 coherent reception: simulation, replay and field evidence"
+type: software
+authors:
+  - name: "Linkwise contributors"
+version: "1.0"
+repository-code: "https://github.com/8r4n/linkwise"
+url: "https://github.com/8r4n/linkwise/releases/tag/research-bw500-1.0"
+license: Apache-2.0
+abstract: >-
+  Offline simulation and coherent combining of Linkwise BW500 signals.
+  The package provides a native modem, synthetic examples, a portable I/Q
+  replay tool and aggregate data for checking the published field arithmetic.
+  Receiver recordings and reference waveforms are excluded.

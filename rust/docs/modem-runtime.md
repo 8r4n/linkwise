@@ -328,9 +328,10 @@ restart after checking the route.
 
 The device locks are per name under `$HOME/.linkwise/audio-leases` on
 Unix or `%LOCALAPPDATA%\.linkwise\audio-leases` on Windows. The current
-Linux system unit uses `HOME=/nonexistent`. Use the per-user service or
-a foreground account with writable storage for native two-way operation
-pending [issue #166](https://github.com/8r4n/linkwise/issues/166).
+Linux system unit sets `HOME=/run/linkwise-modem`. Systemd creates
+this private directory at startup and removes it when the unit stops.
+On older installations with `HOME=/nonexistent`, use a per-user service
+or foreground account with writable storage for two-way operation.
 The locks protect processes sharing that directory. A separate account
 cannot rely on them to detect hardware use elsewhere.
 
