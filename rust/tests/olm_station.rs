@@ -559,13 +559,30 @@ impl Mcp {
     fn start_with_binary(fixture: &Fixture, binary: &Path) -> Self {
         let process_temp = fixture.path("process-temp");
         fs::create_dir_all(&process_temp).unwrap();
-        let mut child = Command::new(binary)
+        let mut command = Command::new(binary);
+        command
             .env("LINKWISE_RADIO_BACKEND", "simulated")
             .env("LINKWISE_OLM_CONFIG", fixture.path("station.json"))
             .env("LINKWISE_AUDIT_PATH", fixture.path("radio.jsonl"))
             .env("TMPDIR", &process_temp)
             .env("TEMP", &process_temp)
-            .env("TMP", &process_temp)
+            .env("TMP", &process_temp);
+        Self::spawn(command)
+    }
+
+    fn bench(fixture: &Fixture) -> Self {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_linkwise"));
+        command
+            .env_remove("LINKWISE_OLM_CONFIG")
+            .env("LINKWISE_RADIO_BACKEND", "simulated-bench")
+            .env("LINKWISE_AUDIT_PATH", fixture.path("bench.jsonl"));
+        let mut server = Self::spawn(command);
+        server.initialize();
+        server
+    }
+
+    fn spawn(mut command: Command) -> Self {
+        let mut child = command
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .spawn()
@@ -1030,4 +1047,92 @@ async fn refresh_journal_failure_blocks_preparation_even_with_cached_inventory()
         olm.prepare(ranking, ALPHA).await,
         Err(Error::Denied(_))
     ));
+}
+
+#[test]
+fn stdio_bench_one_shot_and_timeout() {
+    let fixture = Fixture::new(json!({}));
+    let mut client = Mcp::bench(&fixture);
+    let status = client.tool("link_get_ptt_session", json!({}), "ok");
+    assert_eq!(status["physical_key_up_enabled"], false);
+    assert_eq!(status["independent_watchdog_active"], false);
+    let bench = &status["simulated_bench"];
+    assert_eq!(bench["phase"], "ready");
+    let state = client.tool("radio_get_state", json!({}), "ok");
+    assert_eq!(state["frequency_hz"], 7098500);
+    assert_eq!(state["rf_power_fraction"], 0.0);
+    let args = json!({"session_id": bench["session_id"], "expected_state_revision": state["state_revision"]});
+    let permit = client.tool("link_request_ptt_permit", args.clone(), "ok");
+    client.tool("link_request_ptt_permit", args, "denied");
+    let key = json!({"action": "key_up", "session_id": bench["session_id"],
+        "transmit_permit_id": permit["transmit_permit_id"]});
+    let observation = client.tool("radio_ptt_request", key.clone(), "ok");
+    assert_eq!(observation["observed_ptt_asserted"], true);
+    assert_eq!(observation["release_confirmed"], false);
+    client.tool("radio_ptt_request", key.clone(), "denied");
+    thread::sleep(Duration::from_millis(
+        permit["max_key_up_ms"].as_u64().unwrap() + 100,
+    ));
+    let down = client.tool("radio_get_ptt_state", json!({}), "ok");
+    assert_eq!(down["route"], "simulated_bench");
+    assert_eq!(down["observed_state"], false);
+    assert_eq!(down["watchdog_active"], false);
+    let status = client.tool("link_get_ptt_session", json!({}), "ok");
+    assert_eq!(status["simulated_bench"]["phase"], "closed");
+    client.close();
+    let mut restarted = Mcp::bench(&fixture);
+    restarted.tool("radio_ptt_request", key, "denied");
+    restarted.close();
+    let audit = fs::read_to_string(fixture.path("bench.jsonl")).unwrap();
+    assert!(audit.contains("ptt_permit_completed"));
+    assert!(!audit.contains(permit["transmit_permit_id"].as_str().unwrap()));
+}
+
+#[test]
+fn stdio_bench_audit_failure_blocks_issuance_and_key_up_but_never_release() {
+    let fixture = Fixture::new(json!({}));
+    let mut client = Mcp::bench(&fixture);
+    let status = client.tool("link_get_ptt_session", json!({}), "ok");
+    let id = &status["simulated_bench"]["session_id"];
+    let args = json!({"session_id": id, "expected_state_revision": 0});
+    let path = fixture.path("bench.jsonl");
+    fs::create_dir(&path).unwrap();
+    client.tool("link_request_ptt_permit", args.clone(), "audit_failure");
+    fs::remove_dir(&path).unwrap();
+    let permit = client.tool("link_request_ptt_permit", args, "ok");
+    let key = json!({"action": "key_up", "session_id": id,
+        "transmit_permit_id": permit["transmit_permit_id"]});
+    fs::remove_file(&path).unwrap();
+    fs::create_dir(&path).unwrap();
+    client.tool("radio_ptt_request", key.clone(), "audit_failure");
+    let release = client.tool(
+        "radio_ptt_request",
+        json!({"action":"key_down"}),
+        "audit_failure",
+    );
+    assert_eq!(release["release_confirmed"], true);
+    fs::remove_dir(&path).unwrap();
+    client.tool("radio_ptt_request", key, "denied");
+    client.close();
+}
+
+#[test]
+fn stdio_bench_excludes_shadow_profiles() {
+    let fixture = Fixture::new(json!({}));
+    let rejected = Command::new(env!("CARGO_BIN_EXE_linkwise"))
+        .env("LINKWISE_RADIO_BACKEND", "simulated-bench")
+        .env("LINKWISE_OLM_CONFIG", fixture.path("station.json"))
+        .output()
+        .unwrap();
+    assert_eq!(rejected.status.code(), Some(2));
+    let mut client = Mcp::start(&fixture);
+    client.initialize();
+    let status = client.tool("link_get_ptt_session", json!({}), "ok");
+    assert!(status["simulated_bench"].is_null());
+    client.tool(
+        "link_request_ptt_permit",
+        json!({"session_id":"shadow", "expected_state_revision":0}),
+        "denied",
+    );
+    client.close();
 }

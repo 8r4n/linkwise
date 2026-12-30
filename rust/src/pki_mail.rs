@@ -145,7 +145,8 @@ pub fn run(args: &[std::ffi::OsString]) -> Result<(), Failure> {
             } else {
                 bytes
             };
-            let protected = protect(&config, &original, encrypted, None).map_err(Failure::operation)?;
+            let protected =
+                protect(&config, &original, encrypted, None).map_err(Failure::operation)?;
             mailbox.enqueue(&protected).map_err(Failure::operation)
         }
         Some("submit") => {
@@ -157,7 +158,8 @@ pub fn run(args: &[std::ffi::OsString]) -> Result<(), Failure> {
                 .read_to_end(&mut raw)
                 .map_err(Failure::operation)?;
             let original = mime::import(&raw, LIMIT).map_err(Failure::operation)?;
-            let protected = protect(&config, &original, true, Some(to)).map_err(Failure::operation)?;
+            let protected =
+                protect(&config, &original, true, Some(to)).map_err(Failure::operation)?;
             mailbox.enqueue(&protected).map_err(Failure::operation)
         }
         Some("export") => {

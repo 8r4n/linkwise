@@ -18,6 +18,9 @@ use tokio::{
 };
 use uuid::Uuid;
 
+mod bench;
+pub use bench::{BenchPermit, BenchStatus};
+
 const DEFAULT_RIGCTLD_ADDR: &str = "hamlib:4532";
 const DEFAULT_TIMEOUT_MS: u64 = 2_000;
 const MAX_RIGCTLD_REPLY_BYTES: u64 = 512 * 1024;
@@ -58,22 +61,22 @@ pub enum ControlValue {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
-/// Requested PTT operation. Current backends permit release but deny key-up.
+/// Requested PTT operation. Only the opt-in simulator can assert PTT.
 pub enum PttAction {
-    /// Request transmit/key-up. Currently denied until an authorization arbiter exists.
+    /// Request transmit/key-up. Denied on physical devices.
     KeyUp,
     /// Request receive/key-down. Release is intended to remain available as a safety action.
     KeyDown,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
-/// PTT request metadata. The optional IDs are not currently validated as authorization.
+/// PTT request metadata. Only the bench simulator consumes the IDs.
 pub struct PttRequest {
     /// Requested transition.
     pub action: PttAction,
-    /// Reserved for future session-bound transmit authorization.
+    /// Required session handle for simulated key-up.
     pub session_id: Option<String>,
-    /// Reserved for a future one-use transmit permit; not currently enforced.
+    /// One-use permit for the simulated bench.
     pub transmit_permit_id: Option<String>,
 }
 
@@ -332,8 +335,21 @@ pub trait RadioControlPort: Send + Sync {
         value: ControlValue,
         expected_revision: Option<u64>,
     ) -> Result<RadioState, RadioError>;
-    /// Request key-up or release. Current adapters deny key-up; callers must
-    /// not treat this API as transmit authorization.
+    /// Any device without an explicit bench implementation is inhibited.
+    async fn bench_status(&self) -> Option<BenchStatus> {
+        None
+    }
+    /// Allow only a locally installed simulation to reserve a burst.
+    async fn issue_bench_permit(
+        &self,
+        _session: &str,
+        _revision: u64,
+    ) -> Result<BenchPermit, RadioError> {
+        Err(RadioError::PolicyDenied(
+            "no simulated bench session".into(),
+        ))
+    }
+    /// Request a PTT transition. Physical key-up remains denied.
     async fn request_ptt(&self, request: PttRequest) -> Result<PttObservation, RadioError>;
 }
 
@@ -1473,7 +1489,7 @@ impl RadioControlPort for RigctldRadio {
     async fn request_ptt(&self, request: PttRequest) -> Result<PttObservation, RadioError> {
         if request.action == PttAction::KeyUp {
             return Err(RadioError::PolicyDenied(
-                "PTT key-up is unavailable until the session authorization and one-use permit arbiter is configured".into(),
+                "physical PTT key-up is disabled".into(),
             ));
         }
         // Release owns a separate connection and bypasses ordinary CAT locking.
@@ -1495,28 +1511,39 @@ impl RadioControlPort for RigctldRadio {
 }
 
 /// No-device backend used by Compose development and simulation profiles.
-/// Values are mutable in memory; PTT key-up is never allowed.
+/// Only the dedicated bench constructor enables simulated PTT.
 /// In-memory radio backend for MCP development; it does not model rigctld or RF.
 #[derive(Clone)]
 pub struct SimulatedRadio {
-    state: Arc<Mutex<RadioState>>,
+    state: Arc<Mutex<bench::Simulation>>,
 }
 
 impl SimulatedRadio {
     pub fn from_env() -> Self {
+        Self::new(false)
+    }
+
+    /// Local process startup grants one simulation session. No CAT or audio.
+    pub fn bench() -> Self {
+        Self::new(true)
+    }
+
+    fn new(commissioning: bool) -> Self {
+        let mut radio = RadioState {
+            radio_info: Some("Linkwise simulated radio (no hardware connection)".into()),
+            frequency_hz: Some(28_120_000),
+            mode: Some("USB".into()),
+            passband_hz: Some(2_400),
+            ptt_asserted: Some(false),
+            rf_power_fraction: Some(0.0),
+            observed_at_utc: chrono::Utc::now().to_rfc3339(),
+            state_revision: 0,
+            field_error_codes: BTreeMap::new(),
+            field_errors: BTreeMap::new(),
+        };
+        let bench = commissioning.then(|| bench::Bench::new(&mut radio));
         Self {
-            state: Arc::new(Mutex::new(RadioState {
-                radio_info: Some("Linkwise simulated radio (no hardware connection)".into()),
-                frequency_hz: Some(28_120_000),
-                mode: Some("USB".into()),
-                passband_hz: Some(2_400),
-                ptt_asserted: Some(false),
-                rf_power_fraction: Some(0.0),
-                observed_at_utc: chrono::Utc::now().to_rfc3339(),
-                state_revision: 0,
-                field_error_codes: BTreeMap::new(),
-                field_errors: BTreeMap::new(),
-            })),
+            state: Arc::new(Mutex::new(bench::Simulation { radio, bench })),
         }
     }
 }
@@ -1524,6 +1551,7 @@ impl SimulatedRadio {
 #[async_trait]
 impl RadioControlPort for SimulatedRadio {
     async fn capabilities(&self) -> Result<RadioCapabilities, RadioError> {
+        let writable = self.state.lock().await.bench.is_none();
         Ok(RadioCapabilities {
             backend_dump: "Linkwise simulated radio (no hardware connection)".into(),
             controls: vec![
@@ -1532,7 +1560,7 @@ impl RadioControlPort for SimulatedRadio {
                     supported: true,
                     read_reason: None,
                     readable: true,
-                    writable: true,
+                    writable,
                     access_class: "simulation_only".into(),
                     description: "Simulated VFO frequency".into(),
                     value_type: "frequency_hz".into(),
@@ -1546,7 +1574,7 @@ impl RadioControlPort for SimulatedRadio {
                     supported: true,
                     read_reason: None,
                     readable: true,
-                    writable: true,
+                    writable,
                     access_class: "simulation_only".into(),
                     description: "Simulated operating mode".into(),
                     value_type: "mode".into(),
@@ -1560,7 +1588,7 @@ impl RadioControlPort for SimulatedRadio {
                     supported: true,
                     read_reason: None,
                     readable: true,
-                    writable: true,
+                    writable,
                     access_class: "simulation_only".into(),
                     description: "Simulated normalized RF power".into(),
                     value_type: "rf_power_fraction".into(),
@@ -1576,7 +1604,7 @@ impl RadioControlPort for SimulatedRadio {
                     readable: true,
                     writable: false,
                     access_class: "ptt_arbiter_only".into(),
-                    description: "PTT state (always receive in simulation)".into(),
+                    description: "Simulated PTT readback".into(),
                     value_type: "ptt_state".into(),
                     minimum: None,
                     maximum: None,
@@ -1588,10 +1616,12 @@ impl RadioControlPort for SimulatedRadio {
         })
     }
     async fn state(&self) -> Result<RadioState, RadioError> {
-        Ok(self.state.lock().await.clone())
+        let mut sim = self.state.lock().await;
+        sim.expire(tokio::time::Instant::now());
+        Ok(sim.radio.clone())
     }
     async fn control(&self, control_id: &str) -> Result<ControlValue, RadioError> {
-        let state = self.state.lock().await;
+        let state = self.state().await?;
         match control_id {
             "frequency_hz" => state
                 .frequency_hz
@@ -1606,7 +1636,10 @@ impl RadioControlPort for SimulatedRadio {
                 .rf_power_fraction
                 .map(ControlValue::RfPowerFraction)
                 .ok_or_else(|| RadioError::Unavailable("simulated power unavailable".into())),
-            "ptt" => Ok(ControlValue::PttState(false)),
+            "ptt" => state
+                .ptt_asserted
+                .map(ControlValue::PttState)
+                .ok_or_else(|| RadioError::Unavailable("simulated PTT unavailable".into())),
             other => Err(RadioError::Unsupported(other.into())),
         }
     }
@@ -1616,7 +1649,13 @@ impl RadioControlPort for SimulatedRadio {
         value: ControlValue,
         expected_revision: Option<u64>,
     ) -> Result<RadioState, RadioError> {
-        let mut state = self.state.lock().await;
+        let mut sim = self.state.lock().await;
+        if sim.bench.is_some() {
+            return Err(RadioError::PolicyDenied(
+                "simulated bench configuration is fixed".into(),
+            ));
+        }
+        let state = &mut sim.radio;
         if expected_revision.is_some_and(|revision| revision != state.state_revision) {
             return Err(RadioError::PolicyDenied(
                 "stale simulated state revision".into(),
@@ -1668,18 +1707,20 @@ impl RadioControlPort for SimulatedRadio {
         Ok(state.clone())
     }
 
+    async fn bench_status(&self) -> Option<BenchStatus> {
+        self.state.lock().await.status()
+    }
+
+    async fn issue_bench_permit(
+        &self,
+        session: &str,
+        revision: u64,
+    ) -> Result<BenchPermit, RadioError> {
+        self.state.lock().await.issue(session, revision)
+    }
+
     async fn request_ptt(&self, request: PttRequest) -> Result<PttObservation, RadioError> {
-        if request.action == PttAction::KeyUp {
-            return Err(RadioError::PolicyDenied(
-                "PTT key-up is disabled in simulation".into(),
-            ));
-        }
-        Ok(PttObservation {
-            requested_action: PttAction::KeyDown,
-            observed_ptt_asserted: Some(false),
-            release_confirmed: true,
-            observed_at_utc: chrono::Utc::now().to_rfc3339(),
-        })
+        self.simulate_ptt(request).await
     }
 }
 

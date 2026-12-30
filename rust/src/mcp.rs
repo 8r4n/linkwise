@@ -14,7 +14,10 @@ use serde::Deserialize;
 
 use crate::{
     olm::{self, Olm},
-    radio::{ApiResult, ControlValue, PttAction, PttRequest, RadioControlPort, RadioError},
+    radio::{
+        ApiResult, BenchPermit, BenchStatus, ControlValue, PttAction, PttRequest, RadioControlPort,
+        RadioError,
+    },
 };
 use chrono::{TimeDelta, Utc};
 use serde_json::Value;
@@ -56,6 +59,20 @@ pub struct PttState {
     pub watchdog_active: bool,
     /// UTC RFC 3339 observation timestamp.
     pub observed_at_utc: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct PermitRequest {
+    session_id: String,
+    expected_state_revision: u64,
+}
+
+#[derive(serde::Serialize, JsonSchema)]
+struct PttReadiness {
+    physical_key_up_enabled: bool,
+    independent_watchdog_active: bool,
+    simulated_bench: Option<BenchStatus>,
 }
 
 #[derive(Deserialize, JsonSchema)]
@@ -169,6 +186,18 @@ impl RadioMcp {
         }
     }
 
+    // Only a successful simulated reservation or assertion can reach here.
+    async fn cancel_simulation(&self) {
+        let _ = self
+            .radio
+            .request_ptt(PttRequest {
+                action: PttAction::KeyDown,
+                session_id: None,
+                transmit_permit_id: None,
+            })
+            .await;
+    }
+
     fn station(&self) -> Result<&Arc<Olm>, olm::Error> {
         self.station
             .as_ref()
@@ -271,7 +300,12 @@ impl RadioMcp {
     async fn radio_get_ptt_state(&self) -> Json<ApiResult<PttState>> {
         match self.radio.control("ptt").await {
             Ok(ControlValue::PttState(observed_state)) => Json(ApiResult::ok(PttState {
-                route: "radio_backend".into(),
+                route: if self.radio.bench_status().await.is_some() {
+                    "simulated_bench"
+                } else {
+                    "radio_backend"
+                }
+                .into(),
                 requested_state: None,
                 observed_state: Some(observed_state),
                 readback_supported: true,
@@ -348,12 +382,64 @@ impl RadioMcp {
     }
 
     #[tool(
+        annotations(read_only_hint = true),
+        description = "Inspect the local PTT inhibit and any simulated bench session. Does not contact a device, authorize RF or return a permit."
+    )]
+    async fn link_get_ptt_session(&self) -> Json<ApiResult<PttReadiness>> {
+        Json(ApiResult::ok(PttReadiness {
+            physical_key_up_enabled: false,
+            independent_watchdog_active: false,
+            simulated_bench: self.radio.bench_status().await,
+        }))
+    }
+
+    #[tool(
+        description = "Reserve the sole simulated burst in an existing simulated-bench session. Requires session_id from link_get_ptt_session and the observed state revision. No physical key-up."
+    )]
+    async fn link_request_ptt_permit(
+        &self,
+        Parameters(request): Parameters<PermitRequest>,
+    ) -> Json<ApiResult<BenchPermit>> {
+        let correlation_id = Uuid::new_v4().to_string();
+        let audit = |event: &str, status: &str| {
+            append_audit(&serde_json::json!({
+                "event": event, "status": status, "correlation_id": correlation_id,
+                "observed_at_utc": Utc::now().to_rfc3339(), "session_id": request.session_id,
+                "expected_state_revision": request.expected_state_revision
+            }))
+        };
+        if let Err(error) = audit("ptt_permit_request", "requested") {
+            let mut result = ApiResult::failed(format!("permit audit failed: {error}"));
+            result.status = "audit_failure".into();
+            result.correlation_id = correlation_id;
+            return Json(result);
+        }
+        let mut result = match self
+            .radio
+            .issue_bench_permit(&request.session_id, request.expected_state_revision)
+            .await
+        {
+            Ok(permit) => ApiResult::ok(permit),
+            Err(error) => error_result(error).0,
+        };
+        if let Err(error) = audit("ptt_permit_completed", &result.status) {
+            if result.data.is_some() {
+                self.cancel_simulation().await;
+            }
+            result = ApiResult::failed(format!("permit result audit failed: {error}"));
+            result.status = "audit_failure".into();
+        }
+        result.correlation_id = correlation_id;
+        Json(result)
+    }
+
+    #[tool(
         annotations(
             title = "Request PTT state",
             read_only_hint = false,
             open_world_hint = true
         ),
-        description = "Request PTT key-up or key-down. In the current implementation, key-up is denied because the session/permit arbiter is not implemented; key-down requests radio release. Use radio_get_ptt_state to inspect observed PTT. The watchdog is inactive, so this server is not qualified for transmitting."
+        description = "Request release without a permit, or exercise one bounded key-up on simulated-bench only. Key-down cancels pending simulation permits. Physical key-up is disabled."
     )]
     async fn radio_ptt_request(
         &self,
@@ -363,7 +449,9 @@ impl RadioMcp {
         let requested_action = request.action;
         let record = serde_json::json!({
             "event": "ptt_request", "correlation_id": correlation_id.clone(),
-            "observed_at_utc": chrono::Utc::now().to_rfc3339(), "request": request
+            "observed_at_utc": chrono::Utc::now().to_rfc3339(),
+            "request": {"action": requested_action, "session_id": request.session_id,
+                "permit_present": request.transmit_permit_id.is_some()}
         });
         // Release takes precedence over the audit file, including when the file stalls.
         let release = if requested_action == PttAction::KeyDown {
@@ -417,6 +505,10 @@ impl RadioMcp {
             "status": result.status.clone(), "errors": result.errors.clone(),
             "data": result.data
         })) {
+            if requested_action == PttAction::KeyUp && result.data.is_some() {
+                self.cancel_simulation().await;
+                result.data = None;
+            }
             result.status = "audit_failure".into();
             result.errors.push(format!(
                 "PTT result could not be appended to audit log: {error}"

@@ -100,11 +100,12 @@ uncertain.
 
 `radio_ptt_request` is deliberately asymmetric: key-up fails closed when the
 initial audit append fails, while key-down is still allowed so release can
-proceed. The current rigctld backend denies key-up because no session/permit
-arbiter is implemented. `radio_get_ptt_state` reports no active watchdog.
-Do not describe the current code as transmit-qualified or infer authorization
-from `session_id` or `transmit_permit_id`; those fields are not currently
-validated by the backend.
+proceed. The rigctld adapter denies every key-up before opening a connection.
+Only the [bench simulator](mcp-usage.md#simulated-bench-ptt) consumes permit
+IDs. Its state machine in `radio/bench.rs` shares a lock with the simulated
+radio snapshot. Verification, permit consumption and timer installation
+happen in one critical section. No lock spans audit I/O. The in-process
+timer provides no independent protection. Keep physical key-up inhibited.
 
 ## Error/result mapping
 

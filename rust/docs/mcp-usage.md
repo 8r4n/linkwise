@@ -159,6 +159,71 @@ Fields and limits vary by backend and station profile. A descriptor with
 `writable: false` must be treated as read-only; do not repeatedly retry a
 denied write.
 
+## Simulated bench PTT
+
+Use the revision containing this section. The earlier pinned quickstart
+predates the bench tools. The bench process supplies one fixed simulated
+radio and one startup session. It has no Hamlib connection, serial port,
+audio playback or RF output. It rejects a simultaneous OLM profile.
+The default simulator and the physical backend still deny key-up.
+
+From the checkout root, with Rust 1.88 or newer and a native linker, run
+the following tests. The second command launches the actual stdio executable
+with temporary audit paths. Neither command needs a transceiver.
+
+```sh
+cargo test --locked --manifest-path rust/Cargo.toml --lib radio::bench
+cargo test --locked --manifest-path rust/Cargo.toml --test olm_station stdio_bench
+```
+
+For manual inspection, configure an MCP stdio client to launch the following
+command from the checkout root after a local build. Use a new private
+directory for the log. The shell example assumes a Unix host.
+
+```sh
+cargo build --locked --manifest-path rust/Cargo.toml --bin linkwise
+umask 077
+work=$(mktemp -d) || exit 1
+unset LINKWISE_OLM_CONFIG
+LINKWISE_RADIO_BACKEND=simulated-bench LINKWISE_AUDIT_PATH="$work/audit.jsonl" \
+    "${CARGO_TARGET_DIR:-rust/target}/debug/linkwise"
+```
+
+1. Call `link_get_ptt_session` with `{}`. Inspect `data.simulated_bench`.
+   Stop if it is absent, null or outside `ready`. The server cannot issue
+   a new session through MCP. It starts a 60-second clock at local launch.
+2. Call `radio_get_state`. Expect 7,098,500 Hz USB, a 2,300 Hz filter,
+   zero normalized power, PTT down and revision zero. The controls are
+   locked throughout this exercise. These values apply only in memory.
+3. Call `link_request_ptt_permit` with the returned `session_id` and
+   `expected_state_revision` copied from the snapshot. A successful
+   reservation spends the session's entire budget and returns
+   `transmit_permit_id`. It expires five seconds after issuance. At least
+   six seconds must remain at reservation time.
+4. In the same process, call `radio_ptt_request` with `action` set to
+   `key_up` and both returned identifiers. A valid request changes simulated
+   PTT to asserted for at most one second of simulated time. No argument
+   extends the interval. A second reservation or replay is denied.
+5. To cancel at any stage, call `radio_ptt_request` with only
+   `{"action":"key_down"}`. This closes the simulation even before issuance.
+   It is safe to repeat. The OLM `link_abort_session` tool addresses a
+   separate shadow attempt. It does not control this bench.
+6. Read `radio_get_ptt_state` and `link_get_ptt_session` again. Expect
+   `observed_state` false and phase `closed` after release or expiry.
+   `remaining_ms` counts down to the current phase deadline. The status
+   endpoint never returns a permit. Do not retry a lost response with a
+   fresh grant. Inspect status and release.
+
+The audit records request and result pairs. The normal PTT audit omits the
+permit value. An unavailable log blocks issuance and assertion. Release
+precedes audit I/O, so an audit error can accompany confirmed release.
+The timer runs inside Tokio and state reads also check expiry. Scheduling
+delays remain possible. A process exit discards all simulated state.
+`watchdog_active` remains false. This exercise cannot establish physical
+inhibition, power, antenna match, RF timing, emission or hardware release.
+See the [qualification worksheet](../../tools/ic7200-qualification/bench.md)
+for the independent measurements.
+
 ## Tool reference
 
 | Tool | Purpose | Inputs / important behavior |
@@ -169,7 +234,9 @@ denied write.
 | `radio_get_control` | Read one control. | `{ "control_id": "<exact ID from catalog>" }`. Returns a tagged `ControlValue`. |
 | `radio_set_control` | Request a policy-checked write. | `{ "control_id": "<exact writable ID>", "value": <tagged ControlValue>, "expected_state_revision": <latest revision or null> }`. Physical writes need server-side configuration and can still be denied. |
 | `radio_get_ptt_state` | Observe PTT and route/watchdog metadata. | No arguments. `watchdog_active` is currently false. |
-| `radio_ptt_request` | Request PTT key-up or key-down. | Key-up is currently denied because the session/permit arbiter is not implemented. Key-down requests release. This prototype is not qualified for transmission. |
+| `link_get_ptt_session` | Read local inhibit flags and any simulated lease. | No arguments. Does not access hardware. |
+| `link_request_ptt_permit` | Reserve one simulated burst. | Requires `session_id` and `expected_state_revision`. |
+| `radio_ptt_request` | Request release or simulated assertion. | Key-down needs no permit. Only the explicit bench simulator can assert. |
 
 Every tool returns an `ApiResult` envelope with `status`, optional `data`,
 `warnings`, `errors`, timestamps, and request/correlation IDs. For writes,
@@ -186,9 +253,8 @@ PTT request shape, for clarity:
 }
 ```
 
-`action` is `key_up` or `key_down`. A key-up request is denied by this
-implementation regardless of supplied IDs; the optional fields are part of
-the request schema and are not authorization credentials by themselves.
+`action` is `key_up` or `key_down`. Only the simulated bench consumes
+the two IDs. A physical key-up request is always denied.
 
 Common non-`ok` statuses include:
 
@@ -285,7 +351,7 @@ control is writable and the configured policy permits the value):
   local state revision, and verifies write readback. A revision is maintained
   by this Linkwise process and may not detect a change made by another
   controller.
-- `radio_ptt_request` key-up is denied in this implementation. Its request
+- `radio_ptt_request` denies physical key-up. Its request
   fields do not constitute authorization. `radio_get_ptt_state` currently
   reports `watchdog_active: false`; do not use this prototype to transmit.
 - Tool descriptions, annotations, or an AI prompt do not enforce safety.
