@@ -1,0 +1,23 @@
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -22,20 +22,3 @@
+ categories = ["compression", "multimedia::encoding", "multimedia::audio"]
+ license = "Apache-2.0"
+ repository = "https://github.com/ruuda/claxon"
+-[dev-dependencies.hound]
+-version = "3.0"
+-
+-[dev-dependencies.mp4parse]
+-version = "0.8"
+-
+-[dev-dependencies.ogg]
+-version = "0.5.1"
+-
+-[dev-dependencies.time]
+-version = "0.1"
+-
+-[dev-dependencies.walkdir]
+-version = "1.0"
+-[badges.travis-ci]
+-branch = "v0.4.3"
+-repository = "ruuda/claxon"

@@ -1,5 +1,10 @@
-48688b64dec47c6fe1f2d795e27a5ef797ec75e5d0af86c50197da211610fc68  rust-claxon/rust-claxon-0.4.3-2.fc46.src.rpm
-a047db5585f2a0be2f0591021c73b8614f1be0962f15376c3c436b6630fb8b2a  rust-claxon/rust-claxon.spec
+f1b389ffd311d8daec7576ad9339bfd9f3fd8498c52cac2d9fb711d6a941ca72  rust-claxon/rust-claxon-0.4.3-1.fc46.src.rpm
+26126260fb1d42146950220472dd21d7537268e9b4c40662d024206d40965834  rust-claxon/rust-claxon.spec
+09e16a5143db6b1b80713a961652f2134582c531b9584c66fcff52a1c3369cc3  rust-claxon/rust2rpm.toml
+1ebe9e67fd0edfb8e06d9144e92ce2f48369fc8e24a1eacaf2d7d73f6af3e3e8  rust-claxon/claxon-linux.patch
+c5c56b6e36209778be1a499d9fcfa818c2223c4443bfb4b1c7905d5aa5e89d7f  rust-claxon/repack.py
+81069cd3a4a93d7b9557cff2871fa7f031501a7cd585c412fb7da900d9d33bce  rust-claxon/roundtrip.sh
+c165f737dd09314fe5b8a332a3803bdc1fd0b7876e2863a80a057c323fc34495  rust-claxon/sources.sha256
 16dac4f372399bef6076bc048d9c619dc3e3b0abf472a0abd080879154d624a6  rust-cpal/rust-cpal-0.15.3-1.fc46.src.rpm
 407614c9a521a6fa513414ba18a4f427abf2f8c3c827677315f46273e2cdeb27  rust-cpal/rust-cpal.spec
 4fa80506640508ef909883f743c2f4301afc8c6bb67c48433d681f8375e691aa  rust-dasp_sample/rust-dasp_sample-0.11.0-2.fc46.src.rpm

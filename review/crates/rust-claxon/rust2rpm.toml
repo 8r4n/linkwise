@@ -1,0 +1,33 @@
+[package]
+summary = "FLAC decoder"
+description = "FLAC decoder for Rust."
+url = "https://github.com/ruuda/claxon"
+license-files = ["license"]
+doc-files = ["*.md", "docs/"]
+preamble = """
+# Upstream https://static.crates.io/crates/claxon/claxon-0.4.3.crate
+# Redistribution rights for the recordings in testsamples/ are unclear.
+# See https://bugzilla.redhat.com/show_bug.cgi?id=2447791#c4
+# Excluding them from -devel alone would still ship them in the SRPM.
+# Before building, run python3 repack.py /private/cache/claxon-0.4.3.crate .
+# The script verifies the upstream SHA-256 and omits testsamples/ from Source0.
+%define crates_source %{crate}-%{version}-clean.tar.gz
+"""
+
+[[package.extra-sources]]
+number = 2
+file = "repack.py"
+
+[[package.extra-patches]]
+number = 2
+file = "%{crate}-linux.patch"
+
+[scripts]
+prep.pre = [
+    "# The corpus suite, examples and benchmarks use legacy development crates.",
+    "rm -r tests examples benches tools",
+]
+
+[tests]
+run = "lib"
+comments = ["The integration tests require the excluded audio fixtures."]
