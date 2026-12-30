@@ -1,4 +1,4 @@
-"""Opt-in, bounded Kiwi receiver sessions with paired WWV checks at UCSD."""
+"""Opt-in, bounded Kiwi receiver sessions with paired WWVB or WWV checks at UCSD."""
 import argparse
 from datetime import datetime, timedelta
 import fcntl
@@ -11,6 +11,7 @@ import time
 import wave
 
 import bracket
+import wwvb_time
 from audit_stream import recorded_blocks
 from sounder import FAULTS, UTC, digest, load_json, require, save, schedule, stamp
 
@@ -35,6 +36,9 @@ def record(env, timeout):
 def bounds(slot, config):
     onset = stamp(slot["utc"])
     if bracket.ucsd(config["host"]):
+        if config.get("wwvb_browser") is True:
+            pre, post = wwvb_time.windows(bracket.epoch_seconds(onset))
+            return datetime.utcfromtimestamp(pre - 50), datetime.utcfromtimestamp(post + 80)
         pre, post = bracket.windows(bracket.epoch_seconds(onset))
         return datetime.utcfromtimestamp(pre - 50), datetime.utcfromtimestamp(post + 25)
     return onset - LEAD, onset - LEAD + timedelta(seconds=BUDGET + 2)
@@ -44,9 +48,13 @@ def calibrated_visit(directory, slot, config):
     directory.mkdir(parents=True, exist_ok=False)
     onset = bracket.epoch_seconds(stamp(slot["utc"]))
     center = slot["center_hz"]
-    trace, audio = bracket.acquire(onset, center)
+    lf = config.get("wwvb_browser") is True
+    timing = "WWVB" if lf else "WWV-Starlink"
+    trace, audio = (bracket.acquire(onset, center, wwvb=True) if lf else
+                    bracket.acquire(onset, center))
     save(directory / "trace.json", trace)
-    result = bracket.field_result(trace, onset, center, config["residual_bound_ms"])
+    fit = wwvb_time.field_result if lf else bracket.field_result
+    result = fit(trace, onset, center, config["residual_bound_ms"])
     require(len(audio) == bracket.BLOCKS * 1024, "wrong PCM size")
     path = directory / "audio.wav"
     with wave.open(str(path), "wb") as wav:
@@ -57,8 +65,8 @@ def calibrated_visit(directory, slot, config):
     meta = dict(token=slot["token"], receiver=config["receiver"], kind="field", sha256=sha,
                 mode="USB", dial_hz=center - 1500, low_hz=300, high_hz=2600, fixed_gain=True,
                 continuous=True, overload=False, start_utc=result["start_utc"],
-                uncertainty_ms=result["uncertainty_ms"], timing="WWV-Starlink")
-    return meta, dict(sha256=sha, trace_sha256=digest((directory / "trace.json").read_bytes()),
+                uncertainty_ms=result["uncertainty_ms"], timing=timing)
+    return meta, dict(timing=timing, sha256=sha, trace_sha256=digest((directory / "trace.json").read_bytes()),
                       calibration_sha256=digest((directory / "calibration.json").read_bytes()),
                       residual_bound_ms=config["residual_bound_ms"])
 
@@ -76,9 +84,11 @@ def eligible(plan, config):
             "invalid receiver configuration")
     if bracket.ucsd(config["host"]):
         bound = config.get("residual_bound_ms")
+        lf = config.get("wwvb_browser") is True
+        reference = wwvb_time.CARRIER if lf else bracket.WWV
         require(config["port"] == 443 and config["gain_db"] == 50 and
-                bracket.WWV in config["centers_hz"] and config.get("wwv_browser") is True and
-                type(bound) in (int, float) and 0 < bound < 250, "invalid WWV profile")
+                reference in config["centers_hz"] and lf != (config.get("wwv_browser") is True) and
+                type(bound) in (int, float) and 0 < bound < 250, "invalid UCSD timing profile")
     else:
         require(Path(config["client"]).is_absolute() and Path(config["python"]).is_absolute(),
                 "use absolute client and interpreter paths")

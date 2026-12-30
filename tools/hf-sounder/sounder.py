@@ -18,6 +18,7 @@ import tempfile
 import time
 
 import bracket
+import wwvb_time
 from analysis import PROFILE, RATE, SIZES, analyze, decode, digest, generate, read_audio
 from watch import UTC
 
@@ -114,18 +115,24 @@ def load_json(path):
 
 
 def verify_timing(base, receipt, meta, slot):
-    require(receipt["slot"] == slot and receipt["receiver"] == meta["receiver"] and
-            bracket.ucsd(receipt["host"]) and meta.get("timing") == "WWV-Starlink" and
-            meta["kind"] == "field", "missing WWV session")
+    timing = receipt.get("timing", "WWV-Starlink")
+    require(timing in ("WWVB", "WWV-Starlink") and meta.get("timing") == timing and
+            receipt["slot"] == slot and receipt["receiver"] == meta["receiver"] and
+            bracket.ucsd(receipt["host"]) and meta["kind"] == "field", "missing timing session")
     raw = (base / "trace.json").read_bytes()
     summary = (base / "calibration.json").read_bytes()
     require(digest(raw) == receipt["trace_sha256"] and
-            digest(summary) == receipt["calibration_sha256"], "WWV evidence changed")
-    fit = bracket.field_result(json.loads(raw), bracket.epoch_seconds(stamp(slot["utc"])),
-                               slot["center_hz"], receipt["residual_bound_ms"])
+            digest(summary) == receipt["calibration_sha256"], "timing evidence changed")
+    calibrate = wwvb_time.field_result if timing == "WWVB" else bracket.field_result
+    fit = calibrate(json.loads(raw), bracket.epoch_seconds(stamp(slot["utc"])),
+                    slot["center_hz"], receipt["residual_bound_ms"])
     require(fit == json.loads(summary) and meta["start_utc"] == fit["start_utc"] and
             meta["uncertainty_ms"] == fit["uncertainty_ms"] and meta["low_hz"] == 300 and
-            meta["high_hz"] == 2600, "WWV calibration mismatch")
+            meta["high_hz"] == 2600, "timing calibration mismatch")
+    if timing == "WWVB":
+        return dict(timing=timing, wwvb_before_utc=fit["before"]["utc"],
+                    wwvb_after_utc=fit["after"]["utc"], wwvb_slip_ms=fit["sample_slip_ms"],
+                    calibration_sha256=receipt["calibration_sha256"], trace_sha256=receipt["trace_sha256"])
     return dict(wwv_before_ms=fit["before"]["delay_ms"], wwv_after_ms=fit["after"]["delay_ms"],
                 wwv_effective_ms=fit["effective_delay_ms"], wwv_slip_ms=fit["sample_slip_ms"],
                 calibration_sha256=receipt["calibration_sha256"], trace_sha256=receipt["trace_sha256"])
@@ -196,9 +203,9 @@ def observation(root, slot, node, kind, binary, binary_hash, now):
         if receipt is not None:
             require(receipt["state"] == "recorded" and receipt["sha256"] == meta["sha256"],
                     "incomplete or unconfirmed receiver session")
-        if (meta.get("timing") == "WWV-Starlink" or
+        if (meta.get("timing") in ("WWVB", "WWV-Starlink") or
                 receipt and bracket.ucsd(receipt["host"]) or (base / "calibration.json").exists()):
-            require(receipt is not None, "WWV receipt missing")
+            require(receipt is not None, "timing receipt missing")
             row.update(verify_timing(base, receipt, meta, slot))
         row.update(capture_sha256=meta["sha256"], offset_ms=offset,
                    proof_sha256=digest(proof_bytes),
@@ -216,7 +223,8 @@ def observation(root, slot, node, kind, binary, binary_hash, now):
                 require(any(all(f[k] == oracle["expected"][k] for k in
                                 ("level", "control", "payload_hex"))
                             for f in local["bw500_data_frames"]), "local RF decode mismatch")
-            result = analyze(binary, reference, oracle, audio, offset)
+            result = analyze(binary, reference, oracle, audio, offset,
+                             headroom=row.get("timing") == "WWVB")
             if kind != "synthetic":
                 result["monitor_decoder"] = local
             save(cache, result)

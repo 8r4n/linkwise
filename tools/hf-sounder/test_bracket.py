@@ -131,6 +131,14 @@ class Calibration(unittest.TestCase):
 
     @unittest.skipUnless(os.getenv("LINKWISE_TEST_BINARY"), "set LINKWISE_TEST_BINARY")
     def test_modem_with_calibrated_start(self):
+        self._check_modem(ONSET, SLOT, PLAN, CONFIG, fixture())
+
+    @unittest.skipUnless(os.getenv("LINKWISE_TEST_BINARY"), "set LINKWISE_TEST_BINARY")
+    def test_modem_with_wwvb_time(self):
+        import test_wwvb_time as lf
+        self._check_modem(lf.EPOCH, lf.SLOT, lf.PLAN, lf.CONFIG, lf.fixture())
+
+    def _check_modem(self, onset, slot, plan, config, trace):
         import numpy as np
         from scipy.signal import resample_poly
         from analysis import RATE, digest, pcm, read_audio
@@ -139,30 +147,36 @@ class Calibration(unittest.TestCase):
         binary = Path(os.environ["LINKWISE_TEST_BINARY"])
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            save(root / "plan.json", PLAN)
-            token = prepare(root, binary, SLOT["token"])
+            save(root / "plan.json", plan)
+            token = prepare(root, binary, slot["token"])
             ref = (root / "references" / token / "reference.wav").read_bytes()
             x = read_audio(ref)[1]
             y = np.random.RandomState(40).randn(bracket.BLOCKS * 512) * .002
             samples = resample_poly(x, 1, 4)
             y[600000:600000 + len(samples)] += samples
             raw = np.rint(y * 32767).astype("<i2").tobytes()
-            with patch("bracket.acquire", return_value=(fixture(), raw)):
-                listen(root, CONFIG, clock=lambda: bounds(SLOT, CONFIG)[0])
+            with patch("bracket.acquire", return_value=(trace, raw)):
+                listen(root, config, clock=lambda: bounds(slot, config)[0])
             visit = root / "visits" / token
             monitor = pcm(x * .8)
             (visit / "monitor.wav").write_bytes(monitor)
             save(visit / "proof.json", dict(kind="field", token=token, confirmed=True,
-                 reference_sha256=digest(ref), center_hz=7100000, start_utc=SLOT["utc"],
-                 end_utc=(ONSET + timedelta(seconds=len(x)/RATE)).isoformat() + "Z",
+                 reference_sha256=digest(ref), center_hz=7100000, start_utc=slot["utc"],
+                 end_utc=(onset + timedelta(seconds=len(x)/RATE)).isoformat() + "Z",
                  forward_w=1, reflected_w=0, armed_monitor=True, continuous=True,
                  monitor_sha256=digest(monitor), release_verified=True))
             def score():
-                return run(root, binary, clock=lambda: ONSET + timedelta(hours=1))[0]
+                return run(root, binary, clock=lambda: onset + timedelta(hours=1))[0]
             row = score()
             self.assertEqual(row["outcome"], "exact", row)
-            self.assertAlmostEqual(row["wwv_effective_ms"], 151, delta=2)
-            (visit / "R01/calibration.json").unlink()
+            if config.get("wwvb_browser"):
+                self.assertEqual(row["timing"], "WWVB")
+                self.assertEqual(row["wwvb_before_utc"], "2026-12-22T18:46:00Z")
+                details = load_json(root / "results" / row["details"])
+                self.assertEqual(details["input_gain"], 0.5)
+            else:
+                self.assertAlmostEqual(row["wwv_effective_ms"], 151, delta=2)
+            (visit / config["receiver"] / "calibration.json").unlink()
             self.assertEqual(score()["outcome"], "excluded")
 
     def test_bounds(self):
@@ -208,12 +222,19 @@ class Calibration(unittest.TestCase):
 @unittest.skipUnless(Path("/usr/bin/firefox").exists(), "requires local Firefox")
 class BrowserFixture(unittest.TestCase):
     def test_data_path(self):
+        self._data_path(False)
+
+    def test_wwvb_data_path(self):
+        self._data_path(True)
+
+    def _data_path(self, lf):
         import base64
         from kiwi_browser import browser
         observer = Path(__file__).with_name("bracket.js").read_text()
         with browser() as session:
             session.nav("about:blank")
-            result = session.js("""
+            prefix = "const wwvbTime=true;" if lf else ""
+            result = session.js(prefix + """
                 const ws_snd = {readyState: 1, url: 'wss://kiwisdr.kk6uc.org/fixture',
                     addEventListener(name, fn) {this[name] = fn;}};
                 const retainPcm = true, audio_input_rate = 12000, manGain = 50,
@@ -236,8 +257,14 @@ class BrowserFixture(unittest.TestCase):
                 ws_snd.message({data});
                 const clean = !r.fault;
                 ws_snd.close();
-                return [clean,r.fault,r.packets.length,r.levels.length,r.pcm];
+                return [clean,r.fault,r.packets.length,r.levels.length,r.pcm,r.code];
             """)
         self.assertEqual(result[:4], [True, True, 4, 16])
+        if lf:
+            self.assertEqual(len(result[5]), 8)
+            self.assertEqual(result[5][0], ["before", -2570, 0])
+            self.assertEqual(result[5][4], ["after", -1234, 0])
+        else:
+            self.assertEqual(result[5], [])
         self.assertEqual([base64.b64decode(p) for p in result[4]],
                          [v.to_bytes(2, "little", signed=True) + bytes(1022) for v in (1234, -1234)])
