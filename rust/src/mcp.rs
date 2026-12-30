@@ -55,7 +55,7 @@ pub struct PttState {
     pub observed_state: Option<bool>,
     /// Whether the backend supports state readback.
     pub readback_supported: bool,
-    /// Whether an independent release watchdog is active (currently false).
+    /// Whether an independent release watchdog is active.
     pub watchdog_active: bool,
     /// UTC RFC 3339 observation timestamp.
     pub observed_at_utc: String,
@@ -72,6 +72,7 @@ struct PermitRequest {
 struct PttReadiness {
     physical_key_up_enabled: bool,
     independent_watchdog_active: bool,
+    physical_session: Option<crate::radio::GuardStatus>,
     simulated_bench: Option<BenchStatus>,
 }
 
@@ -186,8 +187,8 @@ impl RadioMcp {
         }
     }
 
-    // Only a successful simulated reservation or assertion can reach here.
-    async fn cancel_simulation(&self) {
+    // Release on a failed completion audit, even after consuming a permit.
+    async fn cancel_burst(&self) {
         let _ = self
             .radio
             .request_ptt(PttRequest {
@@ -295,9 +296,23 @@ impl RadioMcp {
             read_only_hint = true,
             open_world_hint = true
         ),
-        description = "Read PTT state and route metadata. watchdog_active is currently false; this tool does not authorize transmission."
+        description = "Read PTT and watchdog state. This tool does not authorize transmission."
     )]
     async fn radio_get_ptt_state(&self) -> Json<ApiResult<PttState>> {
+        match self.radio.guard_status().await {
+            Err(e) => return error_result(e),
+            Ok(Some(g)) => {
+                return Json(ApiResult::ok(PttState {
+                    route: "guarded".into(),
+                    requested_state: None,
+                    observed_state: Some(g.ptt_asserted),
+                    readback_supported: true,
+                    watchdog_active: g.watchdog_active,
+                    observed_at_utc: Utc::now().to_rfc3339(),
+                }));
+            }
+            Ok(None) => {}
+        }
         match self.radio.control("ptt").await {
             Ok(ControlValue::PttState(observed_state)) => Json(ApiResult::ok(PttState {
                 route: if self.radio.bench_status().await.is_some() {
@@ -383,18 +398,25 @@ impl RadioMcp {
 
     #[tool(
         annotations(read_only_hint = true),
-        description = "Inspect the local PTT inhibit and any simulated bench session. Does not contact a device, authorize RF or return a permit."
+        description = "Inspect backend inhibit and session. The guarded route polls physical feedback. Does not issue a permit."
     )]
     async fn link_get_ptt_session(&self) -> Json<ApiResult<PttReadiness>> {
+        let physical_session = match self.radio.guard_status().await {
+            Ok(s) => s,
+            Err(e) => return error_result(e),
+        };
         Json(ApiResult::ok(PttReadiness {
-            physical_key_up_enabled: false,
-            independent_watchdog_active: false,
+            physical_key_up_enabled: physical_session.as_ref().is_some_and(|s| s.armed),
+            independent_watchdog_active: physical_session
+                .as_ref()
+                .is_some_and(|s| s.watchdog_active),
+            physical_session,
             simulated_bench: self.radio.bench_status().await,
         }))
     }
 
     #[tool(
-        description = "Reserve the sole simulated burst in an existing simulated-bench session. Requires session_id from link_get_ptt_session and the observed state revision. No physical key-up."
+        description = "Reserve one burst in the existing guarded or simulated bench session. Requires session ID and revision. Does not key the radio."
     )]
     async fn link_request_ptt_permit(
         &self,
@@ -424,7 +446,7 @@ impl RadioMcp {
         };
         if let Err(error) = audit("ptt_permit_completed", &result.status) {
             if result.data.is_some() {
-                self.cancel_simulation().await;
+                self.cancel_burst().await;
             }
             result = ApiResult::failed(format!("permit result audit failed: {error}"));
             result.status = "audit_failure".into();
@@ -439,7 +461,7 @@ impl RadioMcp {
             read_only_hint = false,
             open_world_hint = true
         ),
-        description = "Request release without a permit, or exercise one bounded key-up on simulated-bench only. Key-down cancels pending simulation permits. Physical key-up is disabled."
+        description = "Request immediate release without a permit, or consume one permit. The guarded backend keys and plays one approved frame, then verifies release. Raw CAT key-up is disabled."
     )]
     async fn radio_ptt_request(
         &self,
@@ -506,7 +528,7 @@ impl RadioMcp {
             "data": result.data
         })) {
             if requested_action == PttAction::KeyUp && result.data.is_some() {
-                self.cancel_simulation().await;
+                self.cancel_burst().await;
                 result.data = None;
             }
             result.status = "audit_failure".into();

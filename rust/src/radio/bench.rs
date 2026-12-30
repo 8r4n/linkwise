@@ -206,6 +206,7 @@ impl SimulatedRadio {
             sim.transition(true);
         }
         Ok(PttObservation {
+            rf: None,
             requested_action: request.action,
             observed_ptt_asserted: sim.radio.ptt_asserted,
             release_confirmed: sim.radio.ptt_asserted == Some(false),

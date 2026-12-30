@@ -2,7 +2,8 @@
 
 The stdio server exposes typed radio observation, backend-dependent CAT
 controls, and optional station inventory and shadow sessions. Physical key-up
-remains disabled. Use `radio_get_controls` and MCP tool discovery for the
+is disabled by default. The optional guarded prototype requires separate
+hardware qualification. Use `radio_get_controls` and MCP tool discovery for the
 capabilities of the installed backend.
 
 ## Simulated radio MCP quickstart
@@ -159,13 +160,22 @@ Fields and limits vary by backend and station profile. A descriptor with
 `writable: false` must be treated as read-only; do not repeatedly retry a
 denied write.
 
+## Guarded physical PTT prototype
+
+The optional Linux `guarded-ptt` build adds a separate `guarded` backend.
+It requires a qualified independent controller, two supervised feedback
+channels and a protected one-shot profile. It cannot use a manual antenna
+switch as its watchdog. See [hardware requirements, offline tests and
+commissioning limits](../../tools/ptt-guard/README.md). This design has
+no physical qualification record. Leave the station in receive.
+
 ## Simulated bench PTT
 
 Use the revision containing this section. The earlier pinned quickstart
 predates the bench tools. The bench process supplies one fixed simulated
 radio and one startup session. It has no Hamlib connection, serial port,
 audio playback or RF output. It rejects a simultaneous OLM profile.
-The default simulator and the physical backend still deny key-up.
+The default simulator and raw rigctld backend still deny key-up.
 
 From the checkout root, with Rust 1.88 or newer and a native linker, run
 the following tests. The second command launches the actual stdio executable
@@ -233,10 +243,10 @@ for the independent measurements.
 | `radio_get_capabilities` | Get catalog plus raw backend capability dump. | No arguments. Use for diagnostics; the raw dump may be large. |
 | `radio_get_control` | Read one control. | `{ "control_id": "<exact ID from catalog>" }`. Returns a tagged `ControlValue`. |
 | `radio_set_control` | Request a policy-checked write. | `{ "control_id": "<exact writable ID>", "value": <tagged ControlValue>, "expected_state_revision": <latest revision or null> }`. Physical writes need server-side configuration and can still be denied. |
-| `radio_get_ptt_state` | Observe PTT and route/watchdog metadata. | No arguments. `watchdog_active` is currently false. |
-| `link_get_ptt_session` | Read local inhibit flags and any simulated lease. | No arguments. Does not access hardware. |
-| `link_request_ptt_permit` | Reserve one simulated burst. | Requires `session_id` and `expected_state_revision`. |
-| `radio_ptt_request` | Request release or simulated assertion. | Key-down needs no permit. Only the explicit bench simulator can assert. |
+| `radio_get_ptt_state` | Observe PTT and route/watchdog metadata. | The guarded route observes an external controller. |
+| `link_get_ptt_session` | Read inhibit flags and session metadata. | No arguments. The guarded route polls the controller. |
+| `link_request_ptt_permit` | Reserve one guarded or simulated burst. | Requires `session_id` and `expected_state_revision`. |
+| `radio_ptt_request` | Request release or consume one permit. | Key-down needs no permit. Raw CAT cannot assert. |
 
 Every tool returns an `ApiResult` envelope with `status`, optional `data`,
 `warnings`, `errors`, timestamps, and request/correlation IDs. For writes,
@@ -253,8 +263,8 @@ PTT request shape, for clarity:
 }
 ```
 
-`action` is `key_up` or `key_down`. Only the simulated bench consumes
-the two IDs. A physical key-up request is always denied.
+`action` is `key_up` or `key_down`. The simulated bench and guarded backend consume
+the two IDs. The guarded call returns after the burst and release check.
 
 Common non-`ok` statuses include:
 
@@ -351,9 +361,8 @@ control is writable and the configured policy permits the value):
   local state revision, and verifies write readback. A revision is maintained
   by this Linkwise process and may not detect a change made by another
   controller.
-- `radio_ptt_request` denies physical key-up. Its request
-  fields do not constitute authorization. `radio_get_ptt_state` currently
-  reports `watchdog_active: false`; do not use this prototype to transmit.
+- Ordinary rigctld denies physical key-up. Request fields cannot grant
+  authorization. CAT release readback alone cannot verify RF silence.
 - Tool descriptions, annotations, or an AI prompt do not enforce safety.
   Server policy is authoritative, and non-`ok` results must be respected.
 
@@ -362,8 +371,8 @@ control is writable and the configured policy permits the value):
 The catalog is backend-discovered and includes common controls plus generic
 Hamlib levels, functions, and parameters. Memory contents/records, vendor
 extension invocation, typed parameter enums, some non-control rig operations,
-external-controller revision tracking, and physical transmit authorization
-and watchdog integration remain incomplete. The shadow station below can
+external-controller revision tracking, and physical commissioning
+remain incomplete. The shadow station below can
 supervise a local virtual BW500 and B2F peer fixture. Commissioned radio
 operation and live Winlink gateway sessions require separate qualification.
 
