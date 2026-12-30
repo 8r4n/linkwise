@@ -1,6 +1,6 @@
 //! One-use loopback command and DATA attachment for a managed modem.
 
-use super::{ModemPort, tcp};
+use super::{ModemPort, profile::HostProfile, tcp};
 use sha2::{Digest, Sha256};
 use std::{io, net::Ipv4Addr, time::Duration};
 use tokio::{
@@ -81,17 +81,24 @@ impl Capability {
 /// Both endpoints belong to the same capability from the time they are bound.
 pub struct HostReservation<'a> {
     owner: &'a Capability,
+    profile: HostProfile,
     control: TcpListener,
     data: TcpListener,
 }
 
 impl<'a> HostReservation<'a> {
     pub async fn bind(owner: &'a Capability) -> io::Result<Self> {
+        Self::bind_profile(owner, HostProfile::default()).await
+    }
+
+    /// Pin the dialect to the supervisor's reservation before opening sockets.
+    pub async fn bind_profile(owner: &'a Capability, profile: HostProfile) -> io::Result<Self> {
         let loopback = (Ipv4Addr::LOCALHOST, 0);
         let (control, data) =
             tokio::try_join!(TcpListener::bind(loopback), TcpListener::bind(loopback))?;
         Ok(Self {
             owner,
+            profile,
             control,
             data,
         })
@@ -111,12 +118,17 @@ impl<'a> HostReservation<'a> {
             self.owner.accept_socket(self.control, deadline),
             self.owner.accept_socket(self.data, deadline)
         )?;
-        Ok(ReservedPair { control, data })
+        Ok(ReservedPair {
+            control,
+            data,
+            profile: self.profile,
+        })
     }
 }
 
 /// A pair whose command and DATA sockets proved possession of one capability.
 pub struct ReservedPair {
+    profile: HostProfile,
     control: TcpStream,
     data: TcpStream,
 }
@@ -129,7 +141,15 @@ impl ReservedPair {
         notices: mpsc::Receiver<Vec<u8>>,
         received: mpsc::Receiver<Vec<u8>>,
     ) -> io::Result<()> {
-        tcp::serve_pair(self.control, self.data, port, notices, received).await
+        tcp::serve_bound_pair(
+            self.control,
+            self.data,
+            port,
+            notices,
+            received,
+            self.profile,
+        )
+        .await
     }
 }
 

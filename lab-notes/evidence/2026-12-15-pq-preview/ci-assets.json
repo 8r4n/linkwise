@@ -1,0 +1,53 @@
+{
+  "assets": {
+    "linkwise-modem-0.1.1-1.aarch64.rpm": {
+      "archive_sha256": "f669875fc98b4a28be4b1711a6921b1bac053883aa6a31b7c5be99cc1308656b",
+      "artifact": "https://github.com/8r4n/linkwise/actions/runs/49541118200/artifacts/16881665052",
+      "installer_sha256": "1989bfb69ebc63c6be3acb5ca08d6471fa3f487ffa5f540bdbd2ee2b08055b3d",
+      "sidecar_sha256": "3b30673c47da74ba4d9c6e51a4b04a4d725ead89b94db1e74260a8291b35d9bc"
+    },
+    "linkwise-modem-0.1.1-1.x86_64.rpm": {
+      "archive_sha256": "3626b58fdadce97365c18b01e899dde4a4267d52250868b9a45bf1ea8c3c9bcf",
+      "artifact": "https://github.com/8r4n/linkwise/actions/runs/49541118200/artifacts/16880054111",
+      "installer_sha256": "11b80f1276e3d62d999017b177a6718067776dd6bebf9c2f08ab12fab1d85576",
+      "sidecar_sha256": "b7073541fe86f14812c117a62697365fc5d5f947e06b9e5028d94d2969f68dd5"
+    },
+    "linkwise-modem-0.1.1-macos-arm64.pkg": {
+      "archive_sha256": "d8107aa082c8ce7ced9395811a722190a941a37a5d7a9667c2fe27a8822d752e",
+      "artifact": "https://github.com/8r4n/linkwise/actions/runs/49541118200/artifacts/16881915444",
+      "installer_sha256": "26ebdea94a80cc6b922050f5a67e731179dc43e7307ffef1e62bba266765e2fa",
+      "sidecar_sha256": "74539fc512ba286ee664894908714efb24d7cbb79ee4bfcd21096f0c0a88943b"
+    },
+    "linkwise-modem-0.1.1-macos-x86_64.pkg": {
+      "archive_sha256": "76edac9a490e444c754495155ae0c247a743fe086427148f1b73e844821ecdf2",
+      "artifact": "https://github.com/8r4n/linkwise/actions/runs/49541118200/artifacts/16882421195",
+      "installer_sha256": "7766232a03bfcfc9b5a33a447114f0b2ff577bc3b3ff9ecbed36299833c1ab95",
+      "sidecar_sha256": "d1d747414a9a7eb0ce592ebf0b88ff2da628b3692d6976d8ca7d5d4f26be87fa"
+    },
+    "linkwise-modem-0.1.1-windows-arm64.exe": {
+      "archive_sha256": "5167f25a57a21a523ce06121b03983de361cd8b1a1b43716d853f8724de4585a",
+      "artifact": "https://github.com/8r4n/linkwise/actions/runs/49541118200/artifacts/16881216545",
+      "installer_sha256": "a6cb1d93c96332b70a85d62af8bf13014e23b7a9c1b55d27d3735d27f6aaf8a0",
+      "sidecar_sha256": "775b28a4725aa1572d60ea76d2a6d40ddc5bba713bcbe8dfeef0114726198c60"
+    },
+    "linkwise-modem-0.1.1-windows-x86_64.exe": {
+      "archive_sha256": "85002d6b3246b101d6bd83aa47771af0267596b7ff957106bb6fc4bcfc330f72",
+      "artifact": "https://github.com/8r4n/linkwise/actions/runs/49541118200/artifacts/16881161425",
+      "installer_sha256": "676d39d72c518ad1a47575aaf5aeb033e3c4a06662e0acce7c9fddcbb8bdfe53",
+      "sidecar_sha256": "e7982373c3c59bbbcf48a5b89aa9f573bb9208d222484e30338b14ed877d640a"
+    },
+    "linkwise-modem_0.1.1_amd64.deb": {
+      "archive_sha256": "55a35284191226bd81bcf27c5110fbdcd36307acaaf217b06752d0379fa7400a",
+      "artifact": "https://github.com/8r4n/linkwise/actions/runs/49541118200/artifacts/16880602530",
+      "installer_sha256": "46ede64c1322ffbddcea4a024716cc9e832beb46ba1a035d0c97d9f6391954e0",
+      "sidecar_sha256": "ffb94d24cd0e248318126ba5906ca821317e13350f15149e1809c7b3f7a53dcc"
+    },
+    "linkwise-modem_0.1.1_arm64.deb": {
+      "archive_sha256": "cb40cd3202c23c69512fae360cc62da56b25e86bc3fb226da862e0a6fc64d7c5",
+      "artifact": "https://github.com/8r4n/linkwise/actions/runs/49541118200/artifacts/16879769804",
+      "installer_sha256": "1646ffe3e1387551e2fba8375d70ae971179d2ea9584a53e2d7442d0ffbbfb15",
+      "sidecar_sha256": "27ce372a5d62cecb12a29ab6d3bb4802416599b5078e7e327572089ed486a3a7"
+    }
+  },
+  "revision": "908b250e99cceac95949fa8ee08c069fba464545"
+}

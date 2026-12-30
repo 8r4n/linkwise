@@ -1,3 +1,4 @@
+use linkwise::host::profile::HostProfile;
 use linkwise::modem::{
     bw500_waveform::Waveform,
     setup::{LinkSetup, Profile},
@@ -19,6 +20,8 @@ pub(super) struct Station {
     pub(super) input: AudioDevice,
     pub(super) output: AudioDevice,
     pub(super) bandwidth: Option<u16>,
+    #[serde(default)]
+    pub(super) host_profile: HostProfile,
     #[serde(default = "default_command_port")]
     pub(super) command_port: u16,
     #[serde(default = "default_data_port")]
@@ -85,9 +88,16 @@ impl Station {
         {
             return Err("Choose distinct, nonzero command and data ports".into());
         }
+        if station.host_profile == HostProfile::VaracV1 && station.bandwidth.is_none() {
+            return Err("varac-v1 requires an explicit two-way BW500 station".into());
+        }
         if let Some(bandwidth) = station.bandwidth {
-            if !matches!(bandwidth, 500 | 2300 | 2750) {
-                return Err("Choose station bandwidth 500, 2300, or 2750 Hz".into());
+            if !station.host_profile.bandwidths().contains(&bandwidth) {
+                return Err(match station.host_profile {
+                    HostProfile::LinkwiseV1 => "Choose station bandwidth 500, 2300, or 2750 Hz",
+                    HostProfile::VaracV1 => "varac-v1 requires an explicit two-way BW500 station",
+                }
+                .into());
             }
             if bandwidth == 500 && station.bw500_profile.is_none() {
                 return Err("Two-way BW500 requires bw500_profile".into());
@@ -215,4 +225,45 @@ fn check_audio(input: &AudioDevice, output: &AudioDevice) -> Result<(), String> 
         "Use a Linkwise build with the audio-device feature to check input channel {} and output channel {}",
         input.channel, output.channel
     ))
+}
+
+#[cfg(test)]
+mod profile_tests {
+    use super::*;
+
+    fn load(profile: Option<&str>, bandwidth: Option<u16>) -> Result<Station, String> {
+        let mut config = serde_json::json!({
+            "version": 1, "callsign": "w1aw",
+            "input": { "name":"fixture-in", "channel":0 },
+            "output": { "name":"fixture-out", "channel":0 },
+            "bw500_profile":"fixture.json"
+        });
+        if let Some(name) = profile {
+            config["host_profile"] = name.into();
+        }
+        if let Some(width) = bandwidth {
+            config["bandwidth"] = width.into();
+        }
+        let file = tempfile::NamedTempFile::new().unwrap();
+        std::fs::write(file.path(), config.to_string()).unwrap();
+        Station::load(file.path())
+    }
+
+    #[test]
+    fn selecting_a_dialect_never_enables_a_station() {
+        let diagnostic = load(None, None).unwrap();
+        assert_eq!(diagnostic.bandwidth, None);
+        assert_eq!(diagnostic.host_profile, HostProfile::LinkwiseV1);
+        assert!(load(Some("varac-v1"), None).is_err());
+        assert!(load(Some("varac-v1"), Some(2300)).is_err());
+        assert!(load(Some("varac-v2"), Some(500)).is_err());
+        assert_eq!(
+            load(Some("linkwise-v1"), Some(2750)).unwrap().host_profile,
+            HostProfile::LinkwiseV1
+        );
+        assert_eq!(
+            load(Some("varac-v1"), Some(500)).unwrap().host_profile,
+            HostProfile::VaracV1
+        );
+    }
 }

@@ -77,6 +77,10 @@ Installers:
         installer += (f"  - Architecture: {arch}\n"
                       f"    InstallerUrl: {json.dumps(url)}\n"
                       f"    InstallerSha256: {json.dumps(digest)}\n")
+    chat = ""
+    if version == "0.1.1":
+        chat = (" Experimental native encrypted chat is included for isolated testing."
+                " Encryption is off by default. ARM64 requires the Microsoft Visual C++ Redistributable.")
     locale = f"""PackageLocale: en-US
 Publisher: Linkwise project
 PublisherUrl: {REPO}
@@ -86,7 +90,7 @@ PackageUrl: https://8r4n.github.io/linkwise/
 License: Apache-2.0
 LicenseUrl: {REPO}/blob/v{version}-preview/LICENSE
 ShortDescription: HF software modem with native Windows audio and a radio-free simulator.
-Description: This preview includes station diagnostics, a configuration wizard and a Windows service. Secure transfer is not included.
+Description: This preview includes station diagnostics, a configuration wizard and a Windows service.{chat}
 Tags:
   - amateur-radio
   - modem

@@ -3,7 +3,7 @@ Linkwise source packaging
 
 Build from the upstream Linux modem source tarball, with this debian/
 directory at its root. Rename the unchanged archive to
-linkwise_0.1.0~git20261204.fdccaf5.orig.tar.gz for this pre-release snapshot.
+linkwise_0.1.1~git20261215.7397860.orig.tar.gz for this pre-release snapshot.
 The source uses 3.0 (quilt). dpkg-buildpackage -S -us -uc -d can prepare
 the unsigned source for local inspection before the crate build dependencies
 are available. Build the binary from that .dsc in a clean unstable sbuild
@@ -18,6 +18,11 @@ upstream lockfile commit d392db7. See the 0.2.19 release notes before
 considering any distro backport that uses an older package version.
 Cargo tests exercise unit and integration targets. Upstream marks hardware
 and external-capture tests as ignored; package tests use loopback instead.
+
+The binary selects audio-device. The distribution patches use packaged
+base64 0.22, CPAL 0.18, mail-parser 0.11.9 and rmcp 3.10. The manifest
+keeps empty feature names for conditional compilation. It cannot build
+the optional TLS, secure transfer, post-quantum or demo variants.
 
 The public packaging contact is linkwise.dev@gmail.com. When the maintainer
 files the Intent to Package, add its bug number to the changelog before

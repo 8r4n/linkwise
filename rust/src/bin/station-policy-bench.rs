@@ -33,7 +33,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             }
             "--help" | "-h" => {
                 println!(
-                    "station-policy-bench [--manifest FILE] [--split development|heldout] --output NEW_DIRECTORY\n\nRequires a build with --features station-evaluation. Default split is development.\nThe versioned manifest fixes both policies, six synthetic families, seed splits,\nbudgets, deadlines and the paired bootstrap procedure. Existing output is refused.\nWrites manifest, source hashes, privileged latent worlds, policy observations and\noutcomes, summary and immutable station journals. This is synthetic local-client\ntransfer evidence. CMS/recipient delivery and physical radio behavior are unknown."
+                    "station-policy-bench [--manifest FILE] [--split development|heldout] --output NEW_DIRECTORY\n\nRequires a build with --features station-evaluation. Default split is development.\nUse station-deadline-v1.json for the three-policy study. Manifests fix policies,\nfamilies, seeds, budgets and the bootstrap procedure. Existing output is refused.\nWrites manifest, source hashes, privileged latent worlds, policy observations and\noutcomes, summary and immutable station journals. This is synthetic local-client\ntransfer evidence. CMS/recipient delivery and physical radio behavior are unknown."
                 );
                 return Ok(());
             }

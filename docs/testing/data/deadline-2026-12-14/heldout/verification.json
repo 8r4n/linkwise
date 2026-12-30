@@ -1,0 +1,12 @@
+{
+  "executable_bytes_verified": true,
+  "policy_runs": 384,
+  "raw_journal_records_verified": 3678,
+  "scenario_triples": 128,
+  "scope": "Synthetic consistency checks; no authentication, Rust ranker reexecution or physical qualification",
+  "source_bytes_verified": true,
+  "split": "heldout",
+  "summary_sha256": "1c72e94e5da2897672f44ecc4ef98c862dc49270726453890044d746a6e3e762",
+  "verified": true,
+  "verifier_sha256": "2d86f0eca1541c46d437ae9df50332690e899a030ec486a5fc0379e8910929b4"
+}

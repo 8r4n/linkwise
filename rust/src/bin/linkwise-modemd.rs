@@ -30,7 +30,7 @@ use uuid::Uuid;
 
 type Modem = Handle<SimulatedDevice>;
 
-const USAGE: &str = "Usage: linkwise-modemd --help | --version | --audio-devices | --check-config FILE | --check-station FILE | --serve-station FILE | --serve-managed-station FILE | --reconcile-session JOURNAL OWNER EPOCH ACKNOWLEDGED DISCARDED | --simulate | --simulate-audio PROFILE | --serve-bench CALL [CONTROL_PORT DATA_PORT] | --serve-virtual-bw500 CALL PROFILE [--through-level MAX TONE_PROFILE | --rx-through-7 TONE_PROFILE] [CONTROL_PORT DATA_PORT AUDIO_PORT] | --serve-virtual-wide CALL BANDWIDTH [--through-level MAX TONE_PROFILE] [CONTROL_PORT DATA_PORT AUDIO_PORT] | --serve-managed-virtual-bw500 CALL PROFILE | --virtual-audio-device AUDIO_PORT INPUT_DEVICE OUTPUT_DEVICE";
+const USAGE: &str = "Usage: linkwise-modemd --help | --version | --host-capabilities | --audio-devices | --check-config FILE | --check-station FILE | --serve-station FILE | --serve-managed-station FILE | --reconcile-session JOURNAL OWNER EPOCH ACKNOWLEDGED DISCARDED | --simulate | --simulate-audio PROFILE | --serve-bench CALL [CONTROL_PORT DATA_PORT] | --serve-virtual-bw500 CALL PROFILE [--host-profile linkwise-v1|varac-v1 | --varac-ports COMMAND DATA] [--through-level MAX TONE_PROFILE | --rx-through-7 TONE_PROFILE] [CONTROL_PORT DATA_PORT AUDIO_PORT] | --serve-virtual-wide CALL BANDWIDTH [--through-level MAX TONE_PROFILE] [CONTROL_PORT DATA_PORT AUDIO_PORT] | --serve-managed-virtual-bw500 CALL PROFILE [--host-profile linkwise-v1|varac-v1] | --virtual-audio-device AUDIO_PORT INPUT_DEVICE OUTPUT_DEVICE";
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() {
@@ -43,9 +43,34 @@ async fn main() {
         return;
     }
     let args: Vec<_> = std::env::args().skip(1).collect();
+    if args == ["--host-capabilities"] {
+        use linkwise::host::profile::HostProfile::{LinkwiseV1, VaracV1};
+        let profiles = [LinkwiseV1, VaracV1].map(|profile| {
+            serde_json::json!({
+                "name": profile,
+                "bandwidths_hz": profile.bandwidths(),
+                "chat_listen_alias": profile == VaracV1,
+                "companion_callsign": profile == VaracV1,
+                "listen_cq": false,
+                "live_kiss_endpoint": false,
+                "stock_varac_qualified": false,
+            })
+        });
+        println!(
+            "{}",
+            serde_json::json!({
+                "schema_version": 1,
+                "default": LinkwiseV1,
+                "profiles": profiles,
+                "native_audio_build": cfg!(feature="audio-device"),
+                "receive_only": "diagnostic_json",
+            })
+        );
+        return;
+    }
     if args == ["--help"] || args == ["-h"] {
         println!(
-            "{USAGE}\n\n--audio-devices lists native input and output names.\n--check-config validates the station settings and any configured profile.\n--check-station checks audio input, output format, and local port availability.\n--serve-station runs the configured native modem or receive diagnostics.\n--serve-managed-station admits one supervisor-owned native session from a private stdin JSON line.\n--reconcile-session records acknowledged or discarded bytes for a previous native session.\n--simulate and --simulate-audio run local modem simulations.\n--serve-bench serves a simulated echo peer over local TCP.\n--serve-virtual-bw500 and --serve-virtual-wide use a loopback waveform cable.\n--through-level enables bidirectional negotiated DATA on the virtual cable (4–13 at 500 Hz, 4–14 at 2300/2750 Hz). --rx-through-7 selects the BW500 ceiling of 7.\n--serve-managed-virtual-bw500 accepts one capability-bound loopback association.\n--virtual-audio-device attaches isolated audio devices to that cable (audio-device build)."
+            "{USAGE}\n\n--host-capabilities lists static modem host features as JSON without opening devices.\n--audio-devices lists native input and output names.\n--check-config validates the station settings and any configured profile.\n--check-station checks audio input, output format, and local port availability.\n--serve-station runs the configured native modem or receive diagnostics.\n--serve-managed-station admits one supervisor-owned native session from a private stdin JSON line.\n--reconcile-session records acknowledged or discarded bytes for a previous native session.\n--simulate and --simulate-audio run local modem simulations.\n--serve-bench serves a simulated echo peer over local TCP.\n--serve-virtual-bw500 and --serve-virtual-wide use a loopback waveform cable.\n--host-profile selects the virtual BW500 host (default linkwise-v1). --varac-ports adds an exclusive alternate varac-v1 endpoint.\n--through-level enables bidirectional negotiated DATA on the virtual cable (4–13 at 500 Hz, 4–14 at 2300/2750 Hz). --rx-through-7 selects the BW500 ceiling of 7.\n--serve-managed-virtual-bw500 accepts one capability-bound loopback association.\n--virtual-audio-device attaches isolated audio devices to that cable (audio-device build)."
         );
         return;
     }
@@ -132,10 +157,12 @@ async fn main() {
         }
         return;
     }
-    if let [mode, call, profile] = args.as_slice()
+    if let [mode, call, profile, options @ ..] = args.as_slice()
         && mode == "--serve-managed-virtual-bw500"
     {
-        if let Err(error) = virtual_host::serve_managed(call, std::path::Path::new(profile)).await {
+        if let Err(error) =
+            virtual_host::serve_managed(call, std::path::Path::new(profile), options).await
+        {
             eprintln!("Managed virtual modem failed: {error}");
             std::process::exit(1);
         }

@@ -6,6 +6,12 @@
 - [`presentation.tex`](presentation.tex) is a Beamer progress briefing.
 - Generated PDFs and LaTeX auxiliary files go in `build/`.
 
+The [27 December BW500 study](2026-12-27-bw500.md) has a
+[reproduction package](../tools/kiwi-pair/README.md) and a
+[claim-by-claim evidence index](../tools/kiwi-pair/EVIDENCE.md).
+They separate simulated decoding thresholds from field SNR and explain
+the limits of the public data.
+
 Build both PDFs from this directory with:
 
 ```sh
@@ -87,3 +93,58 @@ extend that run to 94 frames without changing its station or state counts.
 
 The [implementation trial](2026-12-14-integration.md) records the combined
 Rust tree, offline tests and three separate 20 m observations.
+
+## Direct chat with a VarAC peer, 14 December 2026
+
+The [CLI peer-mode trial](2026-12-14-varac-peer.md) follows a Linkwise
+terminal through two caller roles, a delayed fragmented reply and loss
+of a virtual cable. It separates those tests from historical stock results.
+
+## VarAC backend review, 14 December 2026
+
+The [local host tests](2026-12-14-varac-backend.md) distinguish virtual
+command replies, peer interoperability and direct client qualification.
+The [proposed architecture](../docs/architecture/application-compatibility.md)
+maps the two links to OSI responsibilities and defines the cross-client tests.
+
+The [first BW500 host implementation](2026-12-14-varac-host.md) records
+the versioned endpoint, private managed attachment, virtual handoff and
+binary transfer tests. It also separates one replayed reception from
+independent decoder evidence.
+
+## Native chat delivery, 15 December 2026
+
+The [two-terminal BW500 bench](2026-12-15-chat-v2.md) distinguishes
+literal text, modem acknowledgments, peer receipts and an incomplete
+incoming record. It documents the boundary with VarAC text mode.
+
+## Post-quantum chat feasibility, 15 December 2026
+
+The [signature and link measurements](2026-12-15-post-quantum.md)
+cover the existing hybrid trials, an isolated ML-DSA-65 check and
+a [compression comparison](evidence/2026-12-15-compression/README.md).
+The [implementation plan](../docs/architecture/post-quantum-chat-plan.md)
+defines the remaining identity, timing and release tests.
+
+## Native chat preview, 15 December 2026
+
+The [0.1.1 release record](2026-12-15-native-chat-release.md) links the
+public installers, extracted program hashes, platform tests, enrollment
+and rollback trials. It distinguishes the preview’s
+[late reply loss](2026-12-15-pq-late-loss.md) from the subsequent modem fix.
+
+## Julian to La Jolla, 22 December 2026
+
+The [UCSD path review](2026-12-22-ucsd.md) records the receiver access
+check, estimated geometry and evening foF2 snapshot before the
+[one-way BW500 test](../docs/testing/julian-ucsd.md). See the
+[24 December reception record](2026-12-24-ucsd.md) for the two exact live decodes.
+
+## BW500 receiver combining, 27 December 2026
+
+The [field and bench record](2026-12-27-bw500.md) follows the UCSD
+receptions through the clock simulations and three field visits.
+[Pages 103–105 of the ledger](lab-notes.pdf#page=103) show the California
+terrain, receiver weights and sensitivity to a contaminated background
+window. The [offline check](evidence/2026-12-27-bw500/verify.py)
+recomputes the threshold shifts and field gains from public data.

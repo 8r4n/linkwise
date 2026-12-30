@@ -24,9 +24,16 @@ use linkwise::{
 const USAGE: &str = "linkwise — radio-control and modem research service
 
 Usage:
+  linkwise pki capabilities   Report available chat encryption and its default as JSON
   linkwise pki check FILE     Validate a shared station identity and trust profile
   linkwise pki verify-chat FILE PROOF  Verify an exported signed chat message
   linkwise pki fingerprint ca|cert FILE  Display a SHA-256 fingerprint
+  Experimental PQ chat builds also support
+  linkwise pki setup          Set up isolated encrypted chat (see pki setup --help)
+  linkwise pki pq-manifest FILE  Inspect public enrollment data without installing
+  linkwise pki pq-enroll|pq-rotate FILE SHA256  Install an independently verified manifest
+  linkwise pki archive-chat FILE PEER  Export current public chat certificates
+  linkwise pki verify-chat-history ARCHIVE SHA256 PROOF  Check a historical signature
   linkwise qsl card|inspect|import|receive  Public certificate postcards (see qsl --help)
   linkwise                 Start the MCP server on stdio
   linkwise analyze-wav PATH  Report bench burst candidates as JSON
@@ -40,7 +47,13 @@ Usage:
   linkwise decode-frame INPUT  Write one decoded payload as raw bytes
   linkwise transmit-frame LEVEL CONTROL INPUT  Play one BW500 frame
   linkwise send SOURCE DESTINATION INPUT [COMMAND_PORT DATA_PORT]  Send via local P2P modem
-  linkwise chat [--pki FILE [--encrypt | --enroll]] [--secure-config FILE] LOCAL [COMMAND_PORT DATA_PORT]  Direct BW500 terminal chat
+  linkwise chat --varac LOCAL [COMMAND_PORT DATA_PORT]  Direct plain text with a VarAC peer
+  linkwise chat [--pki FILE [--encrypt]] [--secure-config FILE] LOCAL [COMMAND_PORT DATA_PORT]
+  linkwise chat --pki FILE --enroll LOCAL [COMMAND_PORT DATA_PORT]  Certificate-only call
+  linkwise chat --pki FILE [--encrypt] [--bandwidth 500|2300|2750] LOCAL [COMMAND_PORT DATA_PORT]
+    Bandwidth selection requires an experimental strict profile. Default 500 Hz.
+    Ordinary chat starts unencrypted. Strict profiles always require encryption.
+    See linkwise chat --help or linkwise chat --varac --help for terminal commands.
   linkwise mail queue [--pki FILE [--encrypt]] MAILBOX ENVELOPE
   linkwise mail import [--pki FILE [--encrypt]] MAILBOX MESSAGE.eml
   linkwise mail export [--pki FILE [--encrypt]] MAILBOX MESSAGE_ID
@@ -49,8 +62,12 @@ Usage:
   linkwise mail imap MAILBOX [PORT [--tls CERT.pem KEY.pem]]
   linkwise mail exchange|listen MAILBOX LOCAL PEER [COMMAND_PORT DATA_PORT]
   linkwise secure send|receive CONFIG FILE  Encrypted P2P transfer (requires secure-transfer feature)
-  linkwise --help
-  linkwise --version
+  linkwise --help | -h
+  linkwise --version | -V
+
+Mail TLS listeners require mail-tls or rocky-mail-tls.
+Manuals: linkwise(1), linkwise-chat(1), linkwise-mail(1), linkwise-pki(1),
+         linkwise-station(5), linkwise-modemd(8).
 
 Environment:
   LINKWISE_RADIO_BACKEND=simulated|rigctld (default: simulated)
@@ -67,7 +84,8 @@ Frame commands accept '-' for stdin or stdout where applicable.
 LEVEL is 1, 2, or 3. CONTROL is a decimal or 0x-prefixed byte.
 INPUT to encode-frame or transmit-frame must be exactly 9, 22, or 34 bytes.
 LINKWISE_AUDIO_OUTPUT names the playback device; LINKWISE_AUDIO_OUTPUT_CHANNEL defaults to 0.
-Use -- before operands to end option parsing.
+Frame commands, send and mail accept -- immediately after the command.
+For chat and decode-wav, place -- after options and before operands.
 
 Receive commands report CRC-valid DATA frames, not established sessions.";
 
@@ -96,8 +114,50 @@ async fn main() {
         );
     }
     if args.first().is_some_and(|arg| arg == "pki") {
+        if args.len() >= 2 && args[1] == "setup" {
+            #[cfg(all(feature = "experimental-pq-chat", any(unix, windows)))]
+            {
+                if let Err(error) = pki::setup::run(&args[2..]) {
+                    let status = if error.kind() == std::io::ErrorKind::InvalidInput {
+                        2
+                    } else {
+                        1
+                    };
+                    fail(status, error.into());
+                }
+                return;
+            }
+            #[cfg(not(all(feature = "experimental-pq-chat", any(unix, windows))))]
+            fail(
+                2,
+                "PKI setup requires an experimental-pq-chat build on Unix or Windows".into(),
+            );
+        }
+        if args.len() == 2 && args[1] == "capabilities" {
+            #[cfg(feature = "experimental-pq-chat")]
+            if let Err(error) = aws_lc_rs::try_fips_mode() {
+                fail(1, error.into());
+            }
+            let strict = cfg!(all(any(unix, windows), feature = "experimental-pq-chat"));
+            let report = serde_json::json!({
+                "experimental_pq_chat": strict,
+                "encryption_default": false,
+                "strict_profile_requires_encryption": strict,
+            });
+            if let Err(error) = writeln!(std::io::stdout().lock(), "{report}") {
+                fail(1, error.into());
+            }
+            return;
+        }
         #[cfg(feature = "secure-transfer")]
         {
+            #[cfg(feature = "experimental-pq-chat")]
+            if let Some(result) = pki::pq_command(&args[1..]) {
+                if let Err(error) = result {
+                    fail(1, error.into());
+                }
+                return;
+            }
             if let [_, check, config] = args.as_slice()
                 && check == "check"
             {

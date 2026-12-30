@@ -16,6 +16,7 @@ use linkwise::{
     api::Command,
     host::{
         Channel, ModemPort, Reply,
+        profile::{HostProfile, SessionEvent},
         reservation::{Capability, HostReservation, ReservedPair},
         session::{Identity, PlaybackToken, SessionLedger},
         tcp::Listener,
@@ -40,8 +41,8 @@ use tokio::{
     time::{Instant, timeout},
 };
 
-const BW500_TURN_RETRIES: u8 = 2;
-const BW500_TURN_RETRY_DELAY: Duration = Duration::from_secs(4);
+const CONTROL_RETRIES: u8 = 2;
+const TURN_RETRY_DELAY: Duration = Duration::from_secs(4);
 const PHASE_TIMEOUT: Duration = Duration::from_secs(12);
 const FINAL_ACK_WAIT: Duration = Duration::from_secs(3);
 const FINAL_QUERY_DELAY: Duration = Duration::from_millis(3200);
@@ -65,6 +66,7 @@ enum HostAction {
 
 enum HostAttachment<'a> {
     Legacy(&'a mut Listener),
+    Alternate(&'a mut Listener, &'a mut Listener),
     Managed(ReservedPair),
 }
 
@@ -271,7 +273,7 @@ struct Engine<'a> {
     retry_on_confirm: bool,
     returned_turn: bool,
     caller_requested_turn: bool,
-    turn_retries: u8,
+    control_retries: u8,
     initial_poll: bool,
     first_responder_poll: bool,
     first_responder_level3: bool,
@@ -321,7 +323,7 @@ impl<'a> Engine<'a> {
             retry_on_confirm: false,
             returned_turn: false,
             caller_requested_turn: false,
-            turn_retries: 0,
+            control_retries: 0,
             initial_poll: false,
             first_responder_poll: false,
             first_responder_level3: false,
@@ -367,7 +369,7 @@ impl<'a> Engine<'a> {
         self.retry_on_confirm = false;
         self.returned_turn = false;
         self.caller_requested_turn = false;
-        self.turn_retries = 0;
+        self.control_retries = 0;
         self.initial_poll = false;
         self.first_responder_poll = false;
         self.first_responder_level3 = false;
@@ -378,9 +380,9 @@ impl<'a> Engine<'a> {
         Ok(())
     }
 
-    fn notify(&self, message: String) -> io::Result<()> {
+    fn notify(&self, event: SessionEvent<'_>) -> io::Result<()> {
         self.notices
-            .try_send(message.into_bytes())
+            .try_send(event.encode()?)
             .map_err(io::Error::other)
     }
 
@@ -399,12 +401,11 @@ impl<'a> Engine<'a> {
             .as_ref()
             .ok_or_else(|| io::Error::other("missing session"))?;
         self.session_log("Modem session connected");
-        self.notify(format!(
-            "CONNECTED {} {} {}\r",
-            link.caller,
-            link.called,
-            self.mode.width()
-        ))
+        self.notify(SessionEvent::Connected {
+            caller: &link.caller,
+            called: &link.called,
+            bandwidth: self.mode.width(),
+        })
     }
 
     async fn disconnect(&mut self, cable: &mut Audio) -> io::Result<()> {
@@ -420,7 +421,7 @@ impl<'a> Engine<'a> {
                 .await?;
         }
         self.reset()?;
-        self.notify("DISCONNECTED\r".into())
+        self.notify(SessionEvent::Disconnected)
     }
 
     async fn fail_delivery(&mut self, cable: &mut Audio, reason: &str) -> io::Result<()> {
@@ -430,8 +431,38 @@ impl<'a> Engine<'a> {
 
     fn transition(&mut self, phase: Phase) {
         self.phase = phase;
-        let timeout = if phase == Phase::TurnGrant && self.mode.bandwidth() == Hz500 {
-            BW500_TURN_RETRY_DELAY
+        self.deadline = Some(Instant::now() + PHASE_TIMEOUT);
+    }
+
+    fn virtual_rates(&self, cable: &Audio) -> bool {
+        self.rates.is_some() && matches!(cable.route, AudioRoute::Virtual(_))
+    }
+
+    // The short and long query round trips can leave less than one full
+    // waveform in the original receive window. Allow one extra query interval
+    // per accepted over, never a sliding timeout on repeated controls.
+    fn extend_receive_for_query(&mut self, virtual_rates: bool) {
+        if virtual_rates
+            && self.phase == Phase::Receiving
+            && !self.rejected_over
+            && let Some(rates) = &mut self.rates
+            && rates.last_reply.is_some()
+            && !rates.query_grace_used
+            && let Some(deadline) = &mut self.deadline
+        {
+            *deadline += FINAL_QUERY_DELAY;
+            rates.query_grace_used = true;
+        }
+    }
+
+    fn retry_turn(&self, cable: &Audio) -> bool {
+        self.mode.bandwidth() == Hz500 || self.virtual_rates(cable)
+    }
+
+    fn await_turn_grant(&mut self, cable: &Audio) {
+        self.phase = Phase::TurnGrant;
+        let timeout = if self.retry_turn(cable) {
+            TURN_RETRY_DELAY
         } else {
             PHASE_TIMEOUT
         };
@@ -490,6 +521,7 @@ impl<'a> Engine<'a> {
                             transfer: None,
                             last_reply: None,
                             last_full_audio: None,
+                            query_grace_used: false,
                         });
                     }
                     self.first_responder_level3 =
@@ -518,12 +550,20 @@ impl<'a> Engine<'a> {
                 }
                 Action::Failed(_) => {
                     self.reset()?;
-                    self.notify("DISCONNECTED\r".into())?;
+                    self.notify(SessionEvent::Disconnected)?;
                     break;
                 }
             }
         }
         Ok(())
+    }
+
+    fn awaiting_bw500_release(&self) -> bool {
+        self.mode.bandwidth() == Hz500
+            && self.rates.is_none()
+            && self.phase == Phase::Received
+            && !self.returned_turn
+            && self.pending.is_empty()
     }
 
     fn accept_command(
@@ -576,12 +616,7 @@ impl<'a> Engine<'a> {
                 }
             }
             Command::Disconnect => {
-                if self.mode.bandwidth() == Hz500
-                    && self.rates.is_none()
-                    && self.phase == Phase::Received
-                    && !self.returned_turn
-                    && self.pending.is_empty()
-                {
+                if self.awaiting_bw500_release() {
                     // The peer still holds the half-duplex turn after our final
                     // ACK. Stock can announce BUFFER 0 while keying its drained
                     // control. A disconnect transmitted then collides with it.
@@ -677,7 +712,7 @@ impl<'a> Engine<'a> {
 
     fn report_buffer(&self) -> io::Result<()> {
         self.owner.queued(self.unacknowledged_bytes())?;
-        self.notify(format!("BUFFER {}\r", self.unacknowledged_bytes()))
+        self.notify(SessionEvent::Buffer(self.unacknowledged_bytes()))
     }
 
     fn plan_delivery(&mut self) -> io::Result<()> {
@@ -727,7 +762,7 @@ impl<'a> Engine<'a> {
     async fn start_delivery(&mut self, cable: &mut Audio) -> io::Result<()> {
         self.plan_delivery()?;
         self.caller_requested_turn = false;
-        self.turn_retries = 0;
+        self.control_retries = 0;
         let link = self.session.as_ref().expect("sending requires a session");
         if self.initial_poll {
             cable
@@ -743,7 +778,7 @@ impl<'a> Engine<'a> {
             cable
                 .send(request.synthesize_on(&link.caller, self.mode.bandwidth()))
                 .await?;
-            self.transition(Phase::TurnGrant);
+            self.await_turn_grant(cable);
         }
         self.initial_poll = false;
         Ok(())
@@ -921,9 +956,24 @@ impl<'a> Engine<'a> {
             self.deadline = Some(Instant::now() + FINAL_QUERY_DELAY);
             return Ok(());
         }
+        // An initial poll can grant the responder a queued greeting instead
+        // of a short ACK. Allow a full phase for either reply. Only repeat
+        // the control itself, without advancing DATA or replacing its plan.
+        if self.phase == Phase::PollAck
+            && self.virtual_rates(cable)
+            && self.control_retries < CONTROL_RETRIES
+            && let Some(link) = &self.session
+        {
+            cable
+                .send(Message::Bw500KeepaliveA.synthesize_on(&link.called, self.mode.bandwidth()))
+                .await?;
+            self.control_retries += 1;
+            self.transition(Phase::PollAck);
+            return Ok(());
+        }
         if self.phase == Phase::TurnGrant
-            && self.mode.bandwidth() == Hz500
-            && self.turn_retries < BW500_TURN_RETRIES
+            && self.retry_turn(cable)
+            && self.control_retries < CONTROL_RETRIES
             && let Some(link) = &self.session
         {
             let request = if link.caller == self.local {
@@ -931,9 +981,11 @@ impl<'a> Engine<'a> {
             } else {
                 Message::Bw500ResponderTurnRequest
             };
-            cable.send(request.synthesize(&link.caller)).await?;
-            self.turn_retries += 1;
-            self.transition(Phase::TurnGrant);
+            cable
+                .send(request.synthesize_on(&link.caller, self.mode.bandwidth()))
+                .await?;
+            self.control_retries += 1;
+            self.await_turn_grant(cable);
             return Ok(());
         }
         if !self.pending.is_empty() {
@@ -941,16 +993,16 @@ impl<'a> Engine<'a> {
             return self
                 .fail_delivery(
                     cable,
-                    if self.phase == Phase::TurnGrant {
-                        "peer did not grant the transmit turn"
-                    } else {
-                        "virtual DATA delivery was not acknowledged"
+                    match self.phase {
+                        Phase::PollAck => "peer did not answer the opening poll",
+                        Phase::TurnGrant => "peer did not grant the transmit turn",
+                        _ => "virtual DATA delivery was not acknowledged",
                     },
                 )
                 .await;
         }
         self.reset()?;
-        self.notify("DISCONNECTED\r".into())
+        self.notify(SessionEvent::Disconnected)
     }
 
     async fn audio(&mut self, samples: &[f32], cable: &mut Audio) -> io::Result<()> {
@@ -1001,7 +1053,7 @@ impl<'a> Engine<'a> {
             ) || !local_caller && matches(Message::SessionDisconnectShort, &link.called)
             {
                 self.reset()?;
-                return self.notify("DISCONNECTED\r".into());
+                return self.notify(SessionEvent::Disconnected);
             }
             let (peer_release, own_release) = if local_caller {
                 (
@@ -1042,7 +1094,8 @@ impl<'a> Engine<'a> {
                             Message::Bw500CallerTurnRequest.synthesize_on(&link.caller, bandwidth),
                         )
                         .await?;
-                    self.transition(Phase::TurnGrant);
+                    self.control_retries = 0;
+                    self.await_turn_grant(cable);
                 }
                 Phase::PollAck if bandwidth == Hz500 || self.rates.is_some() => {
                     let Some(reply) = self.receive_data(samples, start..range.end as usize)? else {
@@ -1087,13 +1140,25 @@ impl<'a> Engine<'a> {
                 {
                     // Repeat the actual verdict. A generic same-rate query answer
                     // would lose a gear change if the original reply dropped.
+                    let last = self.rates.as_ref().and_then(|r| r.last_reply);
+                    let virtual_rates = self.virtual_rates(cable);
+                    if virtual_rates && !self.rejected_over {
+                        // After a lost full DATA burst the peer asks for the
+                        // other parity. Our cached verdict belongs to the
+                        // previous over. A closing ACK is never alternate.
+                        let alternate = matches(Message::Bw500AlternateQuery, &link.called)
+                            || matches(Message::Bw500AlternateQueryShort, &link.called);
+                        if alternate != last.is_some_and(|(_, parity)| parity) {
+                            return Ok(());
+                        }
+                    }
                     let answer = if self.rejected_over {
                         Message::DataReply {
                             responder: !local_caller,
                             step: Bw500IntermediateReply::NotDelivered,
                         }
                         .synthesize_on(&link.called, bandwidth)
-                    } else if let Some(step) = self.rates.as_ref().and_then(|r| r.last_reply) {
+                    } else if let Some((step, _)) = last {
                         Message::DataReply {
                             responder: !local_caller,
                             step,
@@ -1105,6 +1170,7 @@ impl<'a> Engine<'a> {
                         control::synthesize_connected_ack(bandwidth, &link.caller)
                     };
                     cable.send(answer).await?;
+                    self.extend_receive_for_query(virtual_rates);
                 }
                 Phase::TurnGrant | Phase::Collecting
                     if self.rates.is_some()
@@ -1544,6 +1610,13 @@ impl<'a> Engine<'a> {
                         continue;
                     };
                     cable.write(&reply).await?;
+                    if self.disconnect_pending && self.awaiting_bw500_release() {
+                        // A continuation replaced the close timer with a receive
+                        // deadline. Give the peer time to release after this new
+                        // closing ACK, even when the cable still has PCM to play.
+                        let playback = cable.transmission_remaining(reply.len());
+                        self.deadline = Some(Instant::now() + playback + FINAL_QUERY_DELAY);
+                    }
                 }
                 _ => continue,
             }
@@ -2045,7 +2118,7 @@ async fn run(
                 let Some(reply) = abort else { return Ok(()); };
                 cable.discard_after_abort()?;
                 engine.reset()?;
-                engine.notify("DISCONNECTED\r".into())?;
+                engine.notify(SessionEvent::Disconnected)?;
                 let _ = reply.send(Reply::Ok);
             }
             running = step(&mut engine, cable, &mut host) => {
@@ -2088,6 +2161,7 @@ pub async fn serve(args: &[String], wide: bool) -> Result<(), Box<dyn std::error
         [call, profile, ports @ ..] => (call, profile, ports),
         _ => return Err("expected callsign and BW500 profile path or wide bandwidth".into()),
     };
+    let (layout, ports) = HostLayout::parse(ports, wide)?;
     let (bench, ports) = match ports {
         [flag, path, rest @ ..] if !wide && flag == "--rx-through-7" => (Some((7, path)), rest),
         [flag, max, path, rest @ ..] if flag == "--through-level" => {
@@ -2139,6 +2213,7 @@ pub async fn serve(args: &[String], wide: bool) -> Result<(), Box<dyn std::error
         call,
         mode,
         (control, data, audio),
+        layout,
         false,
         stopped,
         || Ok(()),
@@ -2146,7 +2221,21 @@ pub async fn serve(args: &[String], wide: bool) -> Result<(), Box<dyn std::error
     .await
 }
 
-pub(super) async fn serve_managed(call: &str, profile: &Path) -> io::Result<()> {
+pub(super) async fn serve_managed(
+    call: &str,
+    profile: &Path,
+    options: &[String],
+) -> io::Result<()> {
+    let host_profile = match options {
+        [] => HostProfile::default(),
+        [flag, name] if flag == "--host-profile" => name.parse()?,
+        _ => {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "expected a single managed host profile",
+            ));
+        }
+    };
     let capability = Capability::read_from(io::stdin().lock())?;
     let local = normalize_callsign(call)?;
     let profile = super::setup::read_text(profile, 128 * 1024).map_err(io::Error::other)?;
@@ -2158,7 +2247,7 @@ pub(super) async fn serve_managed(call: &str, profile: &Path) -> io::Result<()> 
     };
     let loopback = SocketAddr::from(([127, 0, 0, 1], 0));
     let (host, audio) = tokio::try_join!(
-        HostReservation::bind(&capability),
+        HostReservation::bind_profile(&capability, host_profile),
         TcpListener::bind(loopback)
     )?;
     let (control_port, data_port) = host.ports()?;
@@ -2212,6 +2301,7 @@ pub(super) async fn serve_winlink_test(
             rates: None,
         },
         ports,
+        HostLayout::Single(HostProfile::default()),
         true,
         stop,
         on_bound,
@@ -2219,17 +2309,84 @@ pub(super) async fn serve_winlink_test(
     .await
 }
 
+/// The compatibility profile is opt-in on the isolated BW500 bench. Each
+/// endpoint fixes its interpretation of commands before accepting a client.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum HostLayout {
+    Single(HostProfile),
+    WithVarac(u16, u16),
+}
+
+impl HostLayout {
+    fn parse(args: &[String], wide: bool) -> io::Result<(Self, &[String])> {
+        let (layout, remaining) = match args {
+            [flag, name, rest @ ..] if flag == "--host-profile" => {
+                (Self::Single(name.parse()?), rest)
+            }
+            [flag, control, data, rest @ ..] if flag == "--varac-ports" => {
+                let port = |s: &str| {
+                    s.parse::<u16>().ok().filter(|&p| p != 0).ok_or_else(|| {
+                        io::Error::new(io::ErrorKind::InvalidInput, "expected nonzero VarAC ports")
+                    })
+                };
+                let (control, data) = (port(control)?, port(data)?);
+                if control == data {
+                    return Err(io::Error::new(
+                        io::ErrorKind::InvalidInput,
+                        "VarAC ports must be distinct",
+                    ));
+                }
+                (Self::WithVarac(control, data), rest)
+            }
+            _ => (Self::Single(HostProfile::default()), args),
+        };
+        if remaining
+            .iter()
+            .any(|arg| matches!(arg.as_str(), "--host-profile" | "--varac-ports"))
+        {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "choose one complete host profile option before rate options",
+            ));
+        }
+        if wide && !matches!(layout, Self::Single(HostProfile::LinkwiseV1)) {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "the VarAC profile requires virtual BW500",
+            ));
+        }
+        Ok((layout, remaining))
+    }
+}
+
 async fn serve_mode(
     call: &str,
     mode: Mode,
     (control, data, audio): (u16, u16, u16),
+    layout: HostLayout,
     _service: bool,
     mut stop: tokio::sync::watch::Receiver<bool>,
     on_bound: impl FnOnce() -> io::Result<()>,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let local = normalize_callsign(call)?;
     let address = |port| SocketAddr::from(([127, 0, 0, 1], port));
-    let mut listener = Listener::bind(address(control), address(data), IO_TIMEOUT).await?;
+    let (primary, mut alternate) = match layout {
+        HostLayout::Single(profile) => (profile, None),
+        HostLayout::WithVarac(command, data) => (
+            HostProfile::LinkwiseV1,
+            Some(
+                Listener::bind_profile(
+                    address(command),
+                    address(data),
+                    IO_TIMEOUT,
+                    HostProfile::VaracV1,
+                )
+                .await?,
+            ),
+        ),
+    };
+    let mut listener =
+        Listener::bind_profile(address(control), address(data), IO_TIMEOUT, primary).await?;
     let audio = TcpListener::bind(address(audio)).await?;
     let (control, data) = listener.addresses()?;
     on_bound()?;
@@ -2248,8 +2405,12 @@ async fn serve_mode(
         if _service {
             super::windows_service::log_event("Waveform peer attached", false);
         }
+        let attachment = match alternate.as_mut() {
+            Some(second) => HostAttachment::Alternate(&mut listener, second),
+            None => HostAttachment::Legacy(&mut listener),
+        };
         let result = serve_audio(
-            HostAttachment::Legacy(&mut listener),
+            attachment,
             &local,
             &mode,
             Audio::virtual_cable(Cable::new(stream)),
@@ -2330,7 +2491,7 @@ async fn serve_owned_audio(
     owner: SessionOwner,
 ) -> io::Result<()> {
     let admission = match attachment {
-        HostAttachment::Legacy(_) => Admission::Legacy,
+        HostAttachment::Legacy(_) | HostAttachment::Alternate(..) => Admission::Legacy,
         HostAttachment::Managed(_) => Admission::Available,
     };
     audio.owner = Some(owner.clone());
@@ -2371,6 +2532,7 @@ async fn serve_owned_audio(
         result = async {
             match attachment {
                 HostAttachment::Legacy(listener) => listener.serve_one(&port, control_rx, data_rx).await,
+                HostAttachment::Alternate(a,b) => a.serve_either(b,&port,control_rx,data_rx).await,
                 HostAttachment::Managed(pair) => pair.serve(&port, control_rx, data_rx).await,
             }
         } => result,
@@ -2401,10 +2563,11 @@ pub(super) async fn serve_native(
     let mode = native_mode(station, path, bandwidth)?;
     let local = normalize_callsign(&station.callsign).map_err(|error| error.to_string())?;
     let address = |port| SocketAddr::from(([127, 0, 0, 1], port));
-    let mut listener = Listener::bind(
+    let mut listener = Listener::bind_profile(
         address(station.command_port),
         address(station.data_port),
         IO_TIMEOUT,
+        station.host_profile,
     )
     .await
     .map_err(|error| format!("Bind modem host ports: {error}"))?;
@@ -2606,6 +2769,38 @@ mod tests {
     use super::*;
     use tokio::{net::TcpSocket, sync::watch};
 
+    #[test]
+    fn reject_ambiguous_or_incompatible_host_profile_options() {
+        let check = |options: &str, wide| {
+            let args: Vec<String> = options.split_ascii_whitespace().map(String::from).collect();
+            HostLayout::parse(&args, wide).map(|(layout, _)| layout)
+        };
+        assert_eq!(
+            check("", false).unwrap(),
+            HostLayout::Single(HostProfile::LinkwiseV1)
+        );
+        assert_eq!(
+            check("--host-profile varac-v1", false).unwrap(),
+            HostLayout::Single(HostProfile::VaracV1)
+        );
+        assert_eq!(
+            check("--varac-ports 18880 18881", false).unwrap(),
+            HostLayout::WithVarac(18880, 18881)
+        );
+        assert!(check("--host-profile varac-v1", true).is_err());
+        for input in [
+            "--host-profile",
+            "--host-profile auto",
+            "--varac-ports 0 0",
+            "--varac-ports 1 1",
+            "--varac-ports 2",
+            "--host-profile varac-v1 --varac-ports 5 6",
+            "--host-profile linkwise-v1 --host-profile varac-v1",
+        ] {
+            assert!(check(input, false).is_err(), "{input}");
+        }
+    }
+
     fn wide_mode() -> Mode {
         Mode::Wide {
             bandwidth: Bandwidth::Hz2300,
@@ -2672,6 +2867,361 @@ mod tests {
             };
             let (result, ()) = tokio::join!(server, client);
             result.unwrap();
+        })
+        .await
+        .unwrap();
+    }
+
+    #[tokio::test]
+    async fn deferred_close_survives_a_bw500_peer_continuation() {
+        let mode = narrow_mode();
+        let padded = |samples: Vec<f32>| {
+            let mut burst = vec![0.0; 4800];
+            burst.extend(samples);
+            burst.resize(burst.len() + 4800, 0.0);
+            burst
+        };
+        let request = padded(
+            Message::Bw500ResponderTurnRequest
+                .synthesize("W1AW")
+                .unwrap(),
+        );
+        let release = padded(
+            Message::Bw500ResponderTurnRelease
+                .synthesize("W9SSJ")
+                .unwrap(),
+        );
+        let text = b"5 Reply";
+        let wire = data::short(3, text, "W1AW", 4).unwrap();
+        let continuation = padded(
+            bw500::synthesize(
+                bw500::Level::Three,
+                &[bw500::Frame {
+                    payload: wire[..34].to_vec(),
+                    control: wire[34],
+                }],
+            )
+            .unwrap(),
+        );
+
+        for peer_releases in [false, true] {
+            timeout(Duration::from_secs(10), async {
+                let identity = Identity {
+                    owner: uuid::Uuid::new_v4(),
+                    epoch: uuid::Uuid::new_v4(),
+                };
+                let mut ledger = SessionLedger::memory();
+                ledger.begin(identity, MAX_PAYLOAD).unwrap();
+                let owner = SessionOwner {
+                    identity,
+                    ledger: Arc::new(Mutex::new(ledger)),
+                };
+                let (notices, mut events) = mpsc::channel(8);
+                let (received, mut data) = mpsc::channel(1);
+                let mut engine = Engine::new(
+                    owner.clone(),
+                    "W1AW",
+                    &mode,
+                    Admission::Consumed,
+                    false,
+                    notices,
+                    received,
+                )
+                .unwrap();
+                engine.session = Some(Established {
+                    caller: "W1AW".into(),
+                    called: "W9SSJ".into(),
+                    responder_first_level: 4,
+                    caller_high_speed: false,
+                });
+                let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+                let peer = TcpStream::connect(listener.local_addr().unwrap())
+                    .await
+                    .unwrap();
+                let (stream, _) = listener.accept().await.unwrap();
+                let mut audio = Audio::virtual_cable(Cable::new(stream));
+                audio.owner = Some(owner);
+                let mut peer = Cable::new(peer);
+
+                // The local operator closes just after receiving a delivery.
+                engine.phase = Phase::Received;
+                let (reply, response) = oneshot::channel();
+                assert!(
+                    engine
+                        .accept_command(Command::Disconnect, &audio, reply)
+                        .unwrap()
+                        .is_none()
+                );
+                assert!(matches!(response.await.unwrap(), Reply::Ok));
+                assert!(engine.disconnect_pending && engine.deadline.is_some());
+                let (result, grant) = tokio::join!(engine.audio(&request, &mut audio), peer.read());
+                result.unwrap();
+                assert!(
+                    control::find_turn_grant(Hz500, "W9SSJ", false, &grant.unwrap(), 0).is_some()
+                );
+                assert!(engine.phase == Phase::Receiving);
+
+                let start = Instant::now();
+                let (result, ack) =
+                    tokio::join!(engine.audio(&continuation, &mut audio), peer.read());
+                result.unwrap();
+                let ack = ack.unwrap();
+                assert!(control::find_caller_data_ack(Hz500, "W1AW", &ack, 0).is_some());
+                assert_eq!(data.try_recv().unwrap(), text);
+                assert!(events.try_recv().is_err());
+                assert!(engine.phase == Phase::Received && engine.disconnect_pending);
+                let wait = audio.transmission_remaining(ack.len()) + FINAL_QUERY_DELAY;
+                let deadline = engine.deadline.expect("continuation must rearm close");
+                assert!((start + wait..=Instant::now() + wait).contains(&deadline));
+
+                let (result, close) = if peer_releases {
+                    tokio::join!(engine.audio(&release, &mut audio), peer.read())
+                } else {
+                    tokio::join!(engine.expire(&mut audio), peer.read())
+                };
+                result.unwrap();
+                let disconnect = Message::SessionDisconnect { responder: false };
+                assert!(disconnect.find("W9SSJ", &close.unwrap(), 0).is_some());
+                assert_eq!(events.try_recv().unwrap(), b"DISCONNECTED\r");
+                assert!(events.try_recv().is_err() && data.try_recv().is_err());
+                assert!(engine.session.is_none() && engine.deadline.is_none());
+                assert!(!engine.disconnect_pending);
+            })
+            .await
+            .unwrap();
+        }
+    }
+
+    #[tokio::test]
+    async fn virtual_queries_extend_the_receive_deadline_once_per_full_over() {
+        timeout(Duration::from_secs(15), async {
+            for mode in [narrow_mode(), wide_mode()] {
+                let identity = Identity {
+                    owner: uuid::Uuid::new_v4(),
+                    epoch: uuid::Uuid::new_v4(),
+                };
+                let mut ledger = SessionLedger::memory();
+                ledger.begin(identity, MAX_RATE_PAYLOAD).unwrap();
+                let owner = SessionOwner {
+                    identity,
+                    ledger: Arc::new(Mutex::new(ledger)),
+                };
+                let (notices, mut events) = mpsc::channel(8);
+                let (received, mut data) = mpsc::channel(1);
+                let mut engine = Engine::new(
+                    owner.clone(),
+                    "W9SSJ",
+                    &mode,
+                    Admission::Consumed,
+                    false,
+                    notices,
+                    received,
+                )
+                .unwrap();
+                let width = mode.bandwidth();
+                engine.session = Some(Established {
+                    caller: "W1AW".into(),
+                    called: "W9SSJ".into(),
+                    responder_first_level: 4,
+                    caller_high_speed: true,
+                });
+                let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+                let peer = TcpStream::connect(listener.local_addr().unwrap())
+                    .await
+                    .unwrap();
+                let (stream, _) = listener.accept().await.unwrap();
+                let mut audio = Audio::virtual_cable(Cable::new(stream));
+                audio.owner = Some(owner);
+                let mut peer = Cable::new(peer);
+                let step = Bw500IntermediateReply::IncreaseOne;
+                engine.rates = Some(rates::Session {
+                    lead: Lead::station(width, "W1AW", true).unwrap(),
+                    next_transmit: 4,
+                    next_receive: 6,
+                    max: 7,
+                    transfer: None,
+                    last_reply: Some((step, true)),
+                    last_full_audio: None,
+                    query_grace_used: false,
+                });
+                engine.last_received = Some((
+                    5,
+                    bw500::Frame {
+                        payload: vec![1],
+                        control: 0,
+                    },
+                ));
+                engine.receive_bytes.extend(b"prefix");
+                engine.transition(Phase::Receiving);
+                let original = engine.deadline.unwrap();
+                let burst = |query: Message| {
+                    let mut samples = vec![0.0; 4800];
+                    samples.extend(query.synthesize_on("W9SSJ", width).unwrap());
+                    samples.resize(samples.len() + 4800, 0.0);
+                    samples
+                };
+
+                // No grace on a nonvirtual route, a NAK or an unrelated timer.
+                engine.extend_receive_for_query(false);
+                engine.rejected_over = true;
+                engine.extend_receive_for_query(true);
+                engine.rejected_over = false;
+                engine.phase = Phase::TurnGrant;
+                engine.extend_receive_for_query(true);
+                engine.phase = Phase::Receiving;
+                assert_eq!(engine.deadline, Some(original));
+
+                // A stale query cannot consume this over's allowance.
+                engine
+                    .audio(&burst(Message::Bw500FinalQuery), &mut audio)
+                    .await
+                    .unwrap();
+                assert_eq!(engine.deadline, Some(original));
+                let expected = Message::DataReply {
+                    responder: true,
+                    step,
+                }
+                .synthesize_on("W9SSJ", width)
+                .unwrap();
+                for query in [
+                    Message::Bw500AlternateQueryShort,
+                    Message::Bw500AlternateQuery,
+                    Message::Bw500AlternateQuery,
+                ] {
+                    let samples = burst(query);
+                    let (result, answer) =
+                        tokio::join!(engine.audio(&samples, &mut audio), peer.read());
+                    result.unwrap();
+                    assert!(answer.unwrap() == expected);
+                    assert_eq!(engine.deadline, Some(original + FINAL_QUERY_DELAY));
+                    assert!(engine.phase == Phase::Receiving);
+                    assert_eq!(engine.receive_bytes, b"prefix");
+                    assert!(events.try_recv().is_err() && data.try_recv().is_err());
+                }
+                engine.expire(&mut audio).await.unwrap();
+                assert_eq!(events.try_recv().unwrap(), b"DISCONNECTED\r");
+                assert!(engine.session.is_none() && data.try_recv().is_err());
+            }
+        })
+        .await
+        .unwrap();
+    }
+
+    #[tokio::test]
+    async fn opening_control_retries_leave_data_unresolved_until_a_real_answer() {
+        timeout(Duration::from_secs(15), async {
+            for mode in [narrow_mode(), wide_mode()] {
+                for answer_poll in [false, true] {
+                    let identity = Identity {
+                        owner: uuid::Uuid::new_v4(),
+                        epoch: uuid::Uuid::new_v4(),
+                    };
+                    let mut ledger = SessionLedger::memory();
+                    ledger.begin(identity, MAX_RATE_PAYLOAD).unwrap();
+                    let owner = SessionOwner {
+                        identity,
+                        ledger: Arc::new(Mutex::new(ledger)),
+                    };
+                    let (notices, mut events) = mpsc::channel(8);
+                    let (received, mut data) = mpsc::channel(1);
+                    let mut engine = Engine::new(
+                        owner.clone(),
+                        "W1AW",
+                        &mode,
+                        Admission::Consumed,
+                        false,
+                        notices,
+                        received,
+                    )
+                    .unwrap();
+                    let width = mode.bandwidth();
+                    engine.session = Some(Established {
+                        caller: "W1AW".into(),
+                        called: "W9SSJ".into(),
+                        responder_first_level: 4,
+                        caller_high_speed: true,
+                    });
+                    let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+                    let peer = TcpStream::connect(listener.local_addr().unwrap())
+                        .await
+                        .unwrap();
+                    let (stream, _) = listener.accept().await.unwrap();
+                    let mut audio = Audio::virtual_cable(Cable::new(stream));
+                    audio.owner = Some(owner.clone());
+                    assert!(!engine.virtual_rates(&audio));
+                    assert_eq!(engine.retry_turn(&audio), width == Hz500);
+                    engine.rates = Some(rates::Session {
+                        lead: Lead::station(width, "W1AW", false).unwrap(),
+                        next_transmit: 4,
+                        next_receive: 4,
+                        max: 4,
+                        transfer: None,
+                        last_reply: None,
+                        last_full_audio: None,
+                        query_grace_used: false,
+                    });
+                    let mut peer = Cable::new(peer);
+                    let payload = b"pending";
+                    engine.phase = Phase::CallerReady;
+                    engine.host_data(payload).unwrap();
+                    assert_eq!(events.try_recv().unwrap(), b"BUFFER 7\r");
+                    let (result, poll) =
+                        tokio::join!(engine.start_delivery(&mut audio), peer.read());
+                    result.unwrap();
+                    let poll = poll.unwrap();
+                    assert!(
+                        Message::Bw500KeepaliveA
+                            .find_on("W9SSJ", &poll, 0, width)
+                            .is_some()
+                    );
+                    for _ in 0..2 {
+                        let (result, retry) = tokio::join!(engine.expire(&mut audio), peer.read());
+                        result.unwrap();
+                        assert!(retry.unwrap() == poll);
+                        assert!(engine.phase == Phase::PollAck);
+                    }
+                    if answer_poll {
+                        let mut ack = vec![0.0; 4800];
+                        ack.extend(control::poll_ack(width, "W1AW").unwrap());
+                        ack.resize(ack.len() + 4800, 0.0);
+                        let (result, request) =
+                            tokio::join!(engine.audio(&ack, &mut audio), peer.read());
+                        result.unwrap();
+                        let request = request.unwrap();
+                        assert!(
+                            Message::Bw500CallerTurnRequest
+                                .find_on("W1AW", &request, 0, width)
+                                .is_some()
+                        );
+                        for _ in 0..2 {
+                            let (result, retry) =
+                                tokio::join!(engine.expire(&mut audio), peer.read());
+                            result.unwrap();
+                            assert!(retry.unwrap() == request);
+                            assert!(engine.phase == Phase::TurnGrant);
+                        }
+                    }
+                    assert_eq!(engine.pending, payload);
+                    assert_eq!(engine.unacknowledged_bytes(), payload.len());
+                    assert!(events.try_recv().is_err() && data.try_recv().is_err());
+
+                    // Exhaustion disconnects without authorizing a DATA replay.
+                    let (result, close) = tokio::join!(engine.expire(&mut audio), peer.read());
+                    result.unwrap();
+                    let disconnect = Message::SessionDisconnect { responder: false };
+                    assert!(
+                        disconnect
+                            .find_on("W9SSJ", &close.unwrap(), 0, width)
+                            .is_some()
+                    );
+                    assert_eq!(events.try_recv().unwrap(), b"DISCONNECTED\r");
+                    assert!(engine.session.is_none() && engine.deadline.is_none());
+                    let counts = owner.ledger.lock().unwrap().snapshot().bytes;
+                    assert_eq!(counts.acknowledged, 0);
+                    assert_eq!(counts.unresolved, payload.len());
+                    assert!(counts.balanced());
+                }
+            }
         })
         .await
         .unwrap();

@@ -46,7 +46,7 @@ flate2 = "1"
 image = { version = "0.25.9", default-features = false, features = ["jpeg", "png"], optional = true }
 pdf-writer = { version = "0.14", optional = true }
 qrcode = { version = "0.14", default-features = false, optional = true }
-rqrr = { version = "0.10.1", optional = true }
+rqrr = { version = "0.11.0", optional = true }
 axum = { version = "0.8", features = ["json"], optional = true }
 chrono = { version = "0.4", default-features = false, features = ["clock", "serde"] }
 cpal = { version = "0.15", optional = true }
@@ -63,7 +63,7 @@ tokio-stream = { version = "0.1.19", optional = true }
 uuid = { version = "1", features = ["v4", "serde"] }
 mail-parser = "=0.11.4"
 mail-builder = "=0.4.4"
-crossterm = { version = "0.29", default-features = false, features = ["events", "windows"] }
+crossterm = { version = "0.29", default-features = false, features = ["events", "windows", "use-dev-tty"] }
 unicode-segmentation = "1"
 unicode-width = { version = "0.2", default-features = false }
 openssl = { version = "0.10", optional = true }
@@ -72,6 +72,9 @@ foreign-types = { version = "0.3", optional = true }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 libc = "0.2"
+
+[target.'cfg(all(unix, not(target_os = "android")))'.dependencies]
+rustix = { version = "1.1", features = ["fs", "process"], optional = true }
 
 [target.'cfg(target_os = "android")'.dependencies]
 rustix = { version = "1.1", features = ["fs"] }
@@ -92,6 +95,12 @@ station-evaluation = ["tokio/test-util"]
 audio-device = ["dep:cpal", "dep:windows-service", "dep:windows-sys"]
 demo = ["dep:axum", "dep:tokio-stream"]
 rocky-mail-tls = ["dep:openssl", "dep:tokio-openssl"]
+experimental-pq-chat = [
+    "secure-transfer", "dep:rustix", "rustix/process", "dep:windows-sys",
+    "windows-sys/Win32_Foundation", "windows-sys/Win32_Security_Authorization",
+    "windows-sys/Win32_Storage_FileSystem", "windows-sys/Win32_System_SystemServices",
+    "windows-sys/Win32_System_Threading", "windows-sys/Win32_System_WindowsProgramming",
+]
 pqc-chat = ["secure-transfer", "dep:openssl", "dep:openssl-sys", "dep:foreign-types"]
 mail-tls = ["dep:rustls", "rustls/ring", "rustls/tls12", "dep:tokio-rustls"]
 secure-transfer = ["dep:aws-lc-rs", "dep:rustls", "rustls/fips", "dep:tokio-rustls", "dep:webpki", "dep:x509-cert", "dep:cms", "dep:der", "dep:image", "dep:pdf-writer", "dep:qrcode", "dep:rqrr", "tokio/fs", "tokio/io-std"]

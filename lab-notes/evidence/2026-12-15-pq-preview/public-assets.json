@@ -1,0 +1,43 @@
+{
+  "asset_ids": {
+    "linkwise-modem-0.1.1-1.aarch64.rpm": 885136730,
+    "linkwise-modem-0.1.1-1.aarch64.rpm.sha256": 885136742,
+    "linkwise-modem-0.1.1-1.x86_64.rpm": 885136700,
+    "linkwise-modem-0.1.1-1.x86_64.rpm.sha256": 885136722,
+    "linkwise-modem-0.1.1-macos-arm64.pkg": 885136647,
+    "linkwise-modem-0.1.1-macos-arm64.pkg.sha256": 885136668,
+    "linkwise-modem-0.1.1-macos-x86_64.pkg": 885136599,
+    "linkwise-modem-0.1.1-macos-x86_64.pkg.sha256": 885136641,
+    "linkwise-modem-0.1.1-windows-arm64.exe": 885136593,
+    "linkwise-modem-0.1.1-windows-arm64.exe.sha256": 885136602,
+    "linkwise-modem-0.1.1-windows-x86_64.exe": 885136596,
+    "linkwise-modem-0.1.1-windows-x86_64.exe.sha256": 885136597,
+    "linkwise-modem_0.1.1_amd64.deb": 885136669,
+    "linkwise-modem_0.1.1_amd64.deb.sha256": 885136670,
+    "linkwise-modem_0.1.1_arm64.deb": 885136676,
+    "linkwise-modem_0.1.1_arm64.deb.sha256": 885136699
+  },
+  "published_at": "2026-12-15T12:58:45Z",
+  "release_id": 483231357,
+  "sha256": {
+    "linkwise-modem-0.1.1-1.aarch64.rpm": "1989bfb69ebc63c6be3acb5ca08d6471fa3f487ffa5f540bdbd2ee2b08055b3d",
+    "linkwise-modem-0.1.1-1.aarch64.rpm.sha256": "3b30673c47da74ba4d9c6e51a4b04a4d725ead89b94db1e74260a8291b35d9bc",
+    "linkwise-modem-0.1.1-1.x86_64.rpm": "11b80f1276e3d62d999017b177a6718067776dd6bebf9c2f08ab12fab1d85576",
+    "linkwise-modem-0.1.1-1.x86_64.rpm.sha256": "b7073541fe86f14812c117a62697365fc5d5f947e06b9e5028d94d2969f68dd5",
+    "linkwise-modem-0.1.1-macos-arm64.pkg": "26ebdea94a80cc6b922050f5a67e731179dc43e7307ffef1e62bba266765e2fa",
+    "linkwise-modem-0.1.1-macos-arm64.pkg.sha256": "74539fc512ba286ee664894908714efb24d7cbb79ee4bfcd21096f0c0a88943b",
+    "linkwise-modem-0.1.1-macos-x86_64.pkg": "7766232a03bfcfc9b5a33a447114f0b2ff577bc3b3ff9ecbed36299833c1ab95",
+    "linkwise-modem-0.1.1-macos-x86_64.pkg.sha256": "d1d747414a9a7eb0ce592ebf0b88ff2da628b3692d6976d8ca7d5d4f26be87fa",
+    "linkwise-modem-0.1.1-windows-arm64.exe": "a6cb1d93c96332b70a85d62af8bf13014e23b7a9c1b55d27d3735d27f6aaf8a0",
+    "linkwise-modem-0.1.1-windows-arm64.exe.sha256": "775b28a4725aa1572d60ea76d2a6d40ddc5bba713bcbe8dfeef0114726198c60",
+    "linkwise-modem-0.1.1-windows-x86_64.exe": "676d39d72c518ad1a47575aaf5aeb033e3c4a06662e0acce7c9fddcbb8bdfe53",
+    "linkwise-modem-0.1.1-windows-x86_64.exe.sha256": "e7982373c3c59bbbcf48a5b89aa9f573bb9208d222484e30338b14ed877d640a",
+    "linkwise-modem_0.1.1_amd64.deb": "46ede64c1322ffbddcea4a024716cc9e832beb46ba1a035d0c97d9f6391954e0",
+    "linkwise-modem_0.1.1_amd64.deb.sha256": "ffb94d24cd0e248318126ba5906ca821317e13350f15149e1809c7b3f7a53dcc",
+    "linkwise-modem_0.1.1_arm64.deb": "1646ffe3e1387551e2fba8375d70ae971179d2ea9584a53e2d7442d0ffbbfb15",
+    "linkwise-modem_0.1.1_arm64.deb.sha256": "27ce372a5d62cecb12a29ab6d3bb4802416599b5078e7e327572089ed486a3a7"
+  },
+  "source_sha": "908b250e99cceac95949fa8ee08c069fba464545",
+  "tag": "v0.1.1-preview",
+  "url": "https://github.com/8r4n/linkwise/releases/tag/v0.1.1-preview"
+}

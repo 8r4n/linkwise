@@ -1,0 +1,28 @@
+--- published/bench.csv
++++ regenerated/bench.csv
+@@ -6,7 +6,7 @@
+ flat,coherent,-14.5,100,0,0,100,0
+ flat,coherent,-14.0,100,2,2,100,0
+ flat,coherent,-13.5,100,21,24,100,0
+-flat,coherent,-13.0,100,61,67,100,0
++flat,coherent,-13.0,100,62,67,100,0
+ flat,coherent,-12.5,100,96,95,100,0
+ flat,coherent,-12.0,100,100,100,100,0
+ flat,coherent,-11.5,100,100,100,100,0
+@@ -63,13 +63,13 @@
+ followup,chirp,-14.0,100,2,3,65,0
+ followup,joint,-14.0,100,2,3,100,0
+ followup,wwvb,-14.0,100,2,5,100,0
+-followup,perfect,-14.0,100,3,6,100,0
++followup,perfect,-14.0,100,3,5,100,0
+ followup,chirp,-13.5,100,16,23,68,0
+ followup,joint,-13.5,100,16,23,100,0
+ followup,wwvb,-13.5,100,20,23,100,0
+ followup,perfect,-13.5,100,19,24,100,0
+-followup,chirp,-13.0,100,66,61,68,0
+-followup,joint,-13.0,100,66,61,100,0
++followup,chirp,-13.0,100,67,61,68,0
++followup,joint,-13.0,100,67,61,100,0
+ followup,wwvb,-13.0,100,67,67,100,0
+ followup,perfect,-13.0,100,68,66,100,0
+ followup,chirp,-12.5,100,90,96,72,0

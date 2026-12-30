@@ -38,6 +38,17 @@ installer, without a client test result.
 | aarch64-pc-windows-msvc | Unsigned 0.1.1 EXE from PR 42 | `6c1e070835aa9d0dbf7cccdce9013aa50424d3a1c2f0f6572d9dda689386b46c` |
 | x86_64-pc-windows-msvc | Staged x64 EXE from PR 42 | `f7c80915b0e5fa12228d5adb4d7fcc6a95dcca2f5e0de7819665fde3e4293859` |
 
+## Optional encrypted chat in the 15 December preview builds
+
+The [installer checks](../.github/workflows/modem-packages.yml) require
+the experimental capability in the standard Windows, macOS, Ubuntu and
+Fedora packages, with encryption off by default. The historical hashes
+above predate this change. They cannot qualify these builds. Record the
+CLI, provider, host and package evidence together for each target. See
+the [Linux bench](../lab-notes/2026-12-15-pq-bundle.md) and
+[Windows storage scope](../lab-notes/2026-12-15-pq-windows.md).
+No row establishes an independently reviewed secure deployment.
+
 ## Additional bench evidence
 
 The [11 November lab entries](../lab-notes/lab-notes.tex) record a Pat

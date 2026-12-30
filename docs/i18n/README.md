@@ -17,16 +17,21 @@ has a language switcher linking to the equivalent page.
   from the repository, including installation, PKI, packaging, test plans,
   architecture, whitepapers, and the lab notes. Each document has an entry
   in every locale. Entries with only an English reference label that source.
-- Complete editions in all eleven languages cover **linkwise-station(5)**,
+- Translations in all eleven languages cover **linkwise-station(5)**,
   **linkwise-modemd(8)**, and the Winlink Express, macOS, Ubuntu, and Fedora
   installation guides. The website publishes these alongside their sources.
-- The CLI manual **linkwise(1)** has a localized overview followed by
-  the complete English text. The operating system and terminal determine
+  Consult the English edition for the latest changes to the command line,
+  station configuration and package layout.
+- The CLI manuals **linkwise(1)**, **linkwise-chat(1)**, **linkwise-mail(1)**
+  and **linkwise-pki(1)** have localized introductions in the downloadable
+  roff editions. Their command references are in English. Web pages link
+  to the current English manual and the downloadable source. The operating system and terminal determine
   shaping, font fallback, and bidirectional display for UTF-8 man pages.
 
 ## Build
 
-Use Node.js 22.19 or later. From the repository root, run:
+Use Node.js 22.19 or later. Building the website also requires `mandoc`
+on the build host. Run these commands from the repository root.
 
 ~~~sh
 node docs/i18n/manuals.mjs

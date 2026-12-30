@@ -1,12 +1,15 @@
 //! Host byte-stream transports. Session execution is supplied by a modem port;
 //! this layer never manufactures CONNECTED, ACKs, or BUFFER advancement.
 
+pub mod kiss;
+pub mod profile;
 pub mod reservation;
 pub mod session;
 pub mod tcp;
 
 use crate::api::{Command, CommandDecoder};
 use async_trait::async_trait;
+use profile::HostProfile;
 use std::{io, time::Duration};
 use tokio::{
     io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt},
@@ -71,7 +74,7 @@ pub async fn control<S>(
 where
     S: AsyncRead + AsyncWrite + Unpin,
 {
-    let result = control_stream(stream, port, notices, None, false).await;
+    let result = control_stream(stream, port, notices, None, false, HostProfile::default()).await;
     port.closed(Channel::Control).await;
     result
 }
@@ -82,12 +85,14 @@ async fn control_stream<S>(
     mut notices: mpsc::Receiver<Vec<u8>>,
     write_timeout: Option<Duration>,
     send_heartbeat: bool,
+    profile: HostProfile,
 ) -> io::Result<()>
 where
     S: AsyncRead + AsyncWrite + Unpin,
 {
     let (mut read, mut write) = tokio::io::split(stream);
     let mut decoder = CommandDecoder::default();
+    let mut attachment = profile::Attachment::new(profile);
     let mut input = [0; 1024];
     let mut notifications_open = true;
     let mut heartbeat = interval_at(
@@ -104,12 +109,9 @@ where
                 let count = count?;
                 if count == 0 { return Ok(()); }
                 let mut commands = Vec::new();
-                decoder.push(&input[..count], |command| commands.push(command));
+                profile.decode(&mut decoder, &input[..count], |command| commands.push(command));
                 for command in commands {
-                    let reply = match command {
-                        Ok(command) => port.command(command).await,
-                        Err(_) => Reply::Wrong,
-                    };
+                    let reply = attachment.dispatch(port, command).await;
                     write_bytes(&mut write, &reply.bytes()?, write_timeout).await?;
                 }
             }
@@ -200,7 +202,15 @@ mod tests {
         let (_, notices) = mpsc::channel(1);
         let server = tokio::spawn(async move {
             let port = Port::default();
-            control_stream(server, &port, notices, Some(Duration::from_secs(5)), true).await
+            control_stream(
+                server,
+                &port,
+                notices,
+                Some(Duration::from_secs(5)),
+                true,
+                HostProfile::default(),
+            )
+            .await
         });
         let start = Instant::now();
         for elapsed in [60, 120] {
@@ -244,6 +254,40 @@ mod tests {
         async fn closed(&self, _: Channel) {
             *self.closed.lock().unwrap() += 1;
         }
+    }
+
+    #[tokio::test]
+    async fn managed_profile_checks_identity_again_after_each_attachment() {
+        use reservation::{Capability, HostReservation};
+        use tokio::net::TcpStream;
+
+        tokio::time::timeout(Duration::from_secs(5), async {
+            let port = Port::default();
+            for digit in *b"ab" {
+                let mut prefix = [digit; 65];
+                prefix[64] = b'\n';
+                let owner = Capability::read_from(&prefix[..]).unwrap();
+                let host = HostReservation::bind_profile(&owner, HostProfile::VaracV1).await.unwrap();
+                let (command, data) = host.ports().unwrap();
+                let mut client = TcpStream::connect(("127.0.0.1", command)).await.unwrap();
+                let mut bytes = TcpStream::connect(("127.0.0.1", data)).await.unwrap();
+                client.write_all(&prefix).await.unwrap();
+                bytes.write_all(&prefix).await.unwrap();
+                let pair = host.accept(Instant::now() + Duration::from_secs(3)).await.unwrap();
+                let (_, notices) = mpsc::channel(1);
+                let (_, received) = mpsc::channel(1);
+                let request = async move {
+                    client.write_all(b"VERSION\rCHAT ON\rLISTEN ON\rCONNECT AA1AA BB2BB\rCHAT OFF\rMYCALL AA1AA AA1AA-T\rCHAT ON\r").await.unwrap();
+                    let expected = b"VERSION Linkwise bench VARAC-V1\rWRONG\rWRONG\rWRONG\rOK\rOK\rOK\r";
+                    let mut reply = vec![0; expected.len()];
+                    client.read_exact(&mut reply).await.unwrap();
+                    assert_eq!(reply, expected);
+                };
+                let (result, ()) = tokio::join!(pair.serve(&port, notices, received), request);
+                result.unwrap();
+            }
+            assert_eq!(*port.closed.lock().unwrap(), 4);
+        }).await.unwrap();
     }
 
     #[tokio::test]

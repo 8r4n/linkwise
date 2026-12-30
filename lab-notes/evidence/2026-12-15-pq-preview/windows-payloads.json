@@ -1,0 +1,132 @@
+[
+  {
+    "architecture": "arm64",
+    "asset": "linkwise-modem-0.1.1-windows-arm64.exe",
+    "binaries": {
+      "crypto.dll": {
+        "bytes": 2206720,
+        "direct_imports": [
+          "api-ms-win-crt-convert-l1-1-0.dll",
+          "api-ms-win-crt-environment-l1-1-0.dll",
+          "api-ms-win-crt-heap-l1-1-0.dll",
+          "api-ms-win-crt-runtime-l1-1-0.dll",
+          "api-ms-win-crt-stdio-l1-1-0.dll",
+          "api-ms-win-crt-string-l1-1-0.dll",
+          "api-ms-win-crt-time-l1-1-0.dll",
+          "api-ms-win-crt-utility-l1-1-0.dll",
+          "kernel32.dll",
+          "vcruntime140.dll",
+          "ws2_32.dll"
+        ],
+        "machine": "0xaa64",
+        "sha256": "c7338400a58c8f46ee6a12a51789b7c90b934ebf18a07ec12cc415e68d8f99ae"
+      },
+      "linkwise-modemd.exe": {
+        "bytes": 3241984,
+        "direct_imports": [
+          "advapi32.dll",
+          "api-ms-win-core-synch-l1-2-0.dll",
+          "bcryptprimitives.dll",
+          "kernel32.dll",
+          "kernel32.dll",
+          "ntdll.dll",
+          "ole32.dll",
+          "oleaut32.dll",
+          "ws2_32.dll"
+        ],
+        "machine": "0xaa64",
+        "sha256": "0e7a64966c553fad38f5e38f46106fa192c476d39cc093e5cb520b7606563341"
+      },
+      "linkwise.exe": {
+        "bytes": 11056128,
+        "direct_imports": [
+          "advapi32.dll",
+          "api-ms-win-core-synch-l1-2-0.dll",
+          "bcryptprimitives.dll",
+          "crypto.dll",
+          "kernel32.dll",
+          "ntdll.dll",
+          "ole32.dll",
+          "oleaut32.dll",
+          "user32.dll",
+          "ws2_32.dll"
+        ],
+        "machine": "0xaa64",
+        "sha256": "0e18bc305e566d6adef5a747fbd3ad386af9291256d3b3f83f92069d5ce74837"
+      }
+    },
+    "chat_provider_json_sha256": "4fcf9ea4a0b283b2a4e84ef84c5b1b67e494ceed2f975b6754ef683e84911fe3",
+    "lock_line_endings": "CRLF",
+    "manifest": {
+      "architecture": "arm64",
+      "aws_lc_revision": "3368c472b359e47089b28c3d66937eb55bcbe75e",
+      "cargo_lock_sha256": "75165c01769654fe912174ddd983dc5cf87af3eaf66f53aeb62905cc2c007ee6",
+      "cli_sha256": "0e18bc305e566d6adef5a747fbd3ad386af9291256d3b3f83f92069d5ce74837",
+      "provider": "crypto.dll",
+      "provider_sha256": "c7338400a58c8f46ee6a12a51789b7c90b934ebf18a07ec12cc415e68d8f99ae",
+      "version": 1
+    },
+    "sha256": "a6cb1d93c96332b70a85d62af8bf13014e23b7a9c1b55d27d3735d27f6aaf8a0",
+    "verified_inno_payload_hashes": 17
+  },
+  {
+    "architecture": "x86_64",
+    "asset": "linkwise-modem-0.1.1-windows-x86_64.exe",
+    "binaries": {
+      "aws_lc_fips_0_14_4_crypto.dll": {
+        "bytes": 2390528,
+        "direct_imports": [
+          "kernel32.dll",
+          "ws2_32.dll"
+        ],
+        "machine": "0x8664",
+        "sha256": "462f2947051577b7efed89eeede1e455253e03beacba7a64e7e6cc0f763a8e87"
+      },
+      "linkwise-modemd.exe": {
+        "bytes": 4575744,
+        "direct_imports": [
+          "advapi32.dll",
+          "api-ms-win-core-synch-l1-2-0.dll",
+          "bcryptprimitives.dll",
+          "kernel32.dll",
+          "kernel32.dll",
+          "ntdll.dll",
+          "ole32.dll",
+          "oleaut32.dll",
+          "ws2_32.dll"
+        ],
+        "machine": "0x8664",
+        "sha256": "66828d6fe6e266ea6f204f043379af0ebb098dbcaa8d5c5e5ffce51a71d11b3f"
+      },
+      "linkwise.exe": {
+        "bytes": 13797888,
+        "direct_imports": [
+          "advapi32.dll",
+          "api-ms-win-core-synch-l1-2-0.dll",
+          "aws_lc_fips_0_14_4_crypto.dll",
+          "bcryptprimitives.dll",
+          "kernel32.dll",
+          "ntdll.dll",
+          "ole32.dll",
+          "oleaut32.dll",
+          "user32.dll",
+          "ws2_32.dll"
+        ],
+        "machine": "0x8664",
+        "sha256": "047ec2c080279f14bd5a70bd19336b3b5185bbcab4a240c65553ce410de55a28"
+      }
+    },
+    "chat_provider_json_sha256": "816b44ccf440220df26392058ab9fba95431f7275c337e5fbe659deb115f1cfa",
+    "lock_line_endings": "CRLF",
+    "manifest": {
+      "architecture": "x64os",
+      "cargo_lock_sha256": "75165c01769654fe912174ddd983dc5cf87af3eaf66f53aeb62905cc2c007ee6",
+      "cli_sha256": "047ec2c080279f14bd5a70bd19336b3b5185bbcab4a240c65553ce410de55a28",
+      "provider": "aws_lc_fips_0_14_4_crypto.dll",
+      "provider_sha256": "462f2947051577b7efed89eeede1e455253e03beacba7a64e7e6cc0f763a8e87",
+      "version": 1
+    },
+    "sha256": "676d39d72c518ad1a47575aaf5aeb033e3c4a06662e0acce7c9fddcbb8bdfe53",
+    "verified_inno_payload_hashes": 17
+  }
+]

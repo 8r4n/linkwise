@@ -128,14 +128,22 @@ def test_imap_only(cli):
         print("IMAP parser and session checks passed without a modem connection.")
 
 
-def test(args):
+def test(args, *, ports=None):
     with contextlib.ExitStack() as stack:
         root = Path(stack.enter_context(tempfile.TemporaryDirectory()))
         mailboxes = (root / "caller", root / "listener")
-        ports = [BENCH["start_station"](stack, args.modem, args.profile, call, 500)
-                 for call in CALLS]
+        handoff = ports is not None
+        if handoff:
+            # A direct Pat session must release the daemon sockets itself.
+            base = ports[0][0]
+            if not args.pat or ports[0][1] != base + 1:
+                raise ValueError("handoff requires Pat and adjacent default command/DATA ports")
+            print("Direct Pat command and DATA ports", base, base + 1, flush=True)
+        else:
+            ports = [BENCH["start_station"](stack, args.modem, args.profile, call, 500)
+                     for call in CALLS]
         pat_env = None
-        if args.pat:
+        if args.pat and not handoff:
             # Pat uses adjacent local ports. Forward them to the modem's
             # independently allocated loopback sockets.
             command = socket.socket()
@@ -157,6 +165,7 @@ def test(args):
             for endpoint, target in zip((command, data), ports[0]):
                 endpoint.listen(1)
                 threading.Thread(target=proxy, args=(endpoint, target), daemon=True).start()
+        if args.pat:
             config = root / "pat.json"
             config.write_text(json.dumps({
                 "mycall": CALLS[0], "locator": "AA00aa",
@@ -184,8 +193,11 @@ def test(args):
             ]
         audio = [stack.enter_context(socket.create_connection(("127.0.0.1", p[2])))
                  for p in ports]
+        workers = []
         for source, destination in (audio, audio[::-1]):
-            threading.Thread(target=relay, args=(source, destination), daemon=True).start()
+            worker = threading.Thread(target=relay, args=(source, destination), daemon=True)
+            worker.start()
+            workers.append(worker)
 
         if args.mail_bridge:
             reader = mail_client(stack, args.cli, "imap", mailboxes[1], imaplib.IMAP4)
@@ -336,6 +348,13 @@ def test(args):
             assert reopened.check()[0] == "OK"
             assert reopened.unselect()[0] == "OK"
             print("SMTP submission arrived in the open IMAP inbox with its exact attachment.")
+        if handoff:
+            # Wait for both daemons to close the previous waveform before
+            # reconnecting the synthetic clients to the same listeners.
+            for worker in workers:
+                worker.join(timeout=8)
+                if worker.is_alive():
+                    raise TimeoutError("Pat waveform was still attached")
         print("Both modem ends disconnected cleanly.")
 
 
@@ -346,14 +365,24 @@ if __name__ == "__main__":
     parser.add_argument("profile", nargs="?")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--pat", help="use Pat instead of the Linkwise caller")
+    parser.add_argument("--varac-handoff", action="store_true",
+                        help="run synthetic chat before and after a direct --pat exchange")
     mode.add_argument("--mail-bridge", action="store_true",
                       help="submit via SMTP and read the attachment from a live IMAP inbox")
     mode.add_argument("--imap-only", action="store_true",
                       help="verify IMAP without opening a modem connection")
     args = parser.parse_args()
+    if args.varac_handoff and not args.pat:
+        parser.error("--varac-handoff requires --pat")
+    if args.varac_handoff and not __debug__:
+        parser.error("use Python with assertions enabled")
     if args.imap_only:
         test_imap_only(args.cli)
     elif not args.modem or not args.profile:
         parser.error("modem and profile are required for virtual BW500 testing")
+    elif args.varac_handoff:
+        backend = runpy.run_path(str(TOOLS / "test-varac-backend.py"))
+        with backend["pat_handoff"](args.modem, args.profile, CALLS) as ports:
+            test(args, ports=ports)
     else:
         test(args)

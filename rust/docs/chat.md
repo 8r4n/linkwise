@@ -1,14 +1,31 @@
-# Direct chat over Linkwise BW500
+# Direct chat over Linkwise
 
-`linkwise chat` is an interactive Rust terminal client for direct, connected
-VARA HF BW500 text. See the [qualification report](../../docs/testing/varac-chat.md)
-for the current stock VarAC and waveform results.
+`linkwise chat` opens a terminal for one direct call through a local
+modem. **Ordinary chat starts unencrypted.** The 0.1.1 preview installers
+include experimental encrypted native chat. Installation leaves it off.
+Use disposable identities, test text and isolated virtual links with
+radio hardware disconnected for encrypted chat tests.
+
+| Command | What to expect |
+| --- | --- |
+| `linkwise chat LOCAL` | Native v2, plaintext, no peer authentication. |
+| `linkwise chat --pki FILE LOCAL` | A version 1 profile signs v2 text and can require encryption. An enrolled version 2 profile requires encrypted v3. |
+| `linkwise chat --pki FILE --encrypt LOCAL` | Require encryption from the start using the selected profile. |
+| `linkwise chat --varac LOCAL` | Experimental plain text for a VarAC peer. The other operator runs VarAC. |
+
+Replace `LOCAL` with your modem callsign. Put options before the callsign.
+The default port pair is 8300 for commands and 8301 for DATA. To override
+it, append both distinct ports, for example `linkwise chat AA1AA 18300 18301`.
+Both sockets use IPv4 loopback. Chat needs a terminal for input and output.
+Use `linkwise chat --help`, `linkwise chat --varac --help` or
+`man 1 linkwise-chat` for the command reference.
 
 ## Start a station
 
-Use the [station setup guide](modem-setup.md) to configure BW500 and obtain
-the measurement profile. Start the daemon and the client in separate terminals
-on the same computer. Use the callsign from your station configuration.
+For ordinary chat, use the [station setup guide](modem-setup.md) to
+configure BW500 and obtain the measurement profile. Start the daemon
+and client in separate terminals on the same computer. Use the callsign
+from your station configuration.
 
 ~~~sh
 linkwise-modemd --serve-station station.json
@@ -17,9 +34,12 @@ linkwise chat YOURCALL
 
 The modem starts with listening off in chat. To receive a direct call, enter
 `/listen on`. To originate one, enter `/connect PEERCALL`. Once the peer
-window opens, type a line and press Enter. The status line shows the active
-peer and whether an outgoing line is pending. The modem acknowledgment
-confirms transport progress. It cannot confirm what the other operator sees.
+window opens, wait for `Chat v2 ready` before typing a line and pressing
+Enter. With `--pki`, wait for the verified peer notice and let `TX pending`
+clear. With `--encrypt`, check for `verified, encrypted`. Use the current
+client at both ends. Ordinary Linkwise calls now require v2. Earlier
+native clients cannot join. To call a VarAC operator, start the client in
+[VarAC text mode](#chat-with-a-varac-operator) before connecting.
 
 Use `/disconnect` to end the call or `/quit` (also Ctrl-C) to close the
 session and release the modem. When coordinating a direct bench call with
@@ -27,27 +47,212 @@ VarAC, use BW500 and select a regular operating frequency in VarAC to avoid
 its calling-frequency QSY exchange. Use virtual audio with CAT, PTT, CQ,
 beacons, and reporting disabled during a radio-free test.
 
+## How to confirm delivery
+
+On a native call, send a line such as `&IT&` or `<SFAB>`. Both appear as
+ordinary text. Only a file command can start a transfer. Numbering starts
+at one in each direction and resets on the next call.
+
+| Terminal indication | Meaning |
+| --- | --- |
+| Local echo and `TX pending` | Your station queued the line. |
+| `Modem acknowledged queued text #2` | The modem cleared your second line. Peer confirmation can arrive separately. |
+| `Peer received through #2` | The other application reports accepting your first two lines into the peer window. |
+| `Delivery unconfirmed` | No matching confirmation arrived before the call ended. The text may have arrived. |
+| `Incomplete incoming record discarded` | The incoming stream ended partway through a record. Its contents are discarded. |
+
+Your next reply automatically confirms all peer text accepted so far.
+If you have nothing to add, type `/ack` in the peer window. This sends
+one cumulative receipt when one is due. Silence generates no receipt
+traffic and a receipt never triggers another receipt. Let the modem
+finish before leaving. Disconnecting does not send an automatic receipt.
+
+A receipt says nothing about whether a person read the message. Plain
+receipts are unauthenticated. Both [signed and TLS calls](pki.md)
+verify the sender and bind receipts to that call. In strict v3, a receipt
+also commits to the sequence of accepted signed messages. After 256
+unconfirmed lines the sender must wait for the peer to reply or use
+`/ack`. See the [v2 format](chat-v2.md) and
+[strict v3 records](../../docs/architecture/experimental-pq-chat.md#session-and-record-format).
+
+## Chat with a VarAC operator
+
+Use the normal Linkwise modem on your station. The other operator uses
+VarAC with their own supported VARA HF modem. Agree on a regular operating
+channel and BW500 at both ends. The local modem needs the same callsign
+you pass to the terminal. A receive-only diagnostic socket cannot host a
+two-way call.
+
+~~~sh
+linkwise chat --varac YOURCALL
+~~~
+
+Replace `YOURCALL` with your station callsign. If your ordinary Linkwise
+command and DATA ports differ from 8300 and 8301, append both numbers in
+that order. This option selects the application behavior for the terminal.
+It needs no special modem profile or second pair of ports.
+
+1. To call, enter `/connect PEERCALL`. Wait for the peer window and
+   `Connected at BW500`, then type a short line and press Enter.
+2. To take a call, enter `/listen on` and have the VarAC operator call
+   your station. Let the caller send the first line. Listening starts off.
+3. Watch the queue indicator. An acknowledgment records modem progress.
+   Ask the peer to confirm receipt if the message matters. Use
+   `/disconnect` to drain and leave, or `/quit` to exit.
+
+**Peer mode is experimental.** The [earlier VarAC 16.1.8 trial](../../docs/testing/varac-chat.md#observed-text-round-trip)
+demonstrated two text round trips with Linkwise calling. Each needed
+another caller line to release a queued reply. With the other end calling,
+only the connection was confirmed. The [current automated test](../../tools/test-varac-peer.md)
+uses a synthetic peer. [Issue 127](https://github.com/8r4n/linkwise/issues/127)
+tracks fresh tests of real keyboard delivery, idle replies and reconnects.
+
+### What the terminal sends
+
+Enter submits one length-prefixed text record, up to 1,024 printable ASCII
+bytes. An invalid line stays in the draft. Edit it or clear it with Ctrl-U.
+Use `//` for a literal leading slash. No sign-on, typing, automatic reply
+or filler text is generated. The mode blocks Linkwise file transfers,
+certificates and encryption. Start ordinary chat without `--varac` for
+those Linkwise features and UTF-8 transmission.
+
+### What the terminal displays
+
+A matching sign-on appears as an unverified notice. A different callsign
+cannot change the active peer. The typing indicator clears on another
+record, after eight seconds or at disconnect. A frequency-change request
+is shown for manual coordination. The terminal cannot change the dial.
+File and PKI records are ignored with a local notice. Incoming text uses
+the ordinary bounded decoder and terminal display protections.
+
 ## Verify a station identity
 
-Start both Linkwise clients with `--pki FILE` for certificate-authenticated
-chat. Select encryption with `--encrypt` when permitted. The
-[shared PKI guide](pki.md) covers station credentials, protected radio mail
-and exporting a message with `/proof PATH`. Enroll a peer over
-[`/cert`](pki.md#exchange-certificates-in-chat) or from a
-[QSL postcard](pki.md#mail-a-qsl-card-with-public-certificates).
-Use `/encrypt` on both terminals to upgrade an active verified call. Chat
-holds new text as a draft until the upgrade completes. To require hybrid
-key exchange set the [same PQC profile](pki.md#require-hybrid-post-quantum-chat)
-on both stations.
+### Enrolled version 2 profile and strict chat v3
+
+Run `linkwise pki capabilities`. For strict chat require
+`experimental_pq_chat` and `strict_profile_requires_encryption` to be true
+and `encryption_default` to be false. This describes the build.
+Check each live session separately.
+
+Use the [encrypted chat guide](../../docs/install/encrypted-chat.md)
+and [offline enrollment procedure](../../docs/architecture/pq-enrollment.md)
+for two separately provisioned virtual stations. Each needs its own
+version 2 profile selecting `p256_mlkem768_mldsa65`, private key and
+private `LINKWISE_PQ_STATE` directory. Obtain the exact manifest digest
+through an independent trusted channel. Once enrolled, keep that state
+across restarts. Setting the variable blocks ordinary and version 1
+native chat in that shell. Explicit VarAC mode is separate.
+
+With the receiver's virtual modem on ports 18310 and 18311 and the
+caller's on 18300 and 18301, run each pair in its own enrolled terminal.
+Stop if a profile check fails.
+
+~~~sh
+linkwise pki check BB2BB.json &&
+  linkwise chat --pki BB2BB.json --encrypt BB2BB 18310 18311
+~~~
+
+~~~sh
+linkwise pki check AA1AA.json &&
+  linkwise chat --pki AA1AA.json --encrypt AA1AA 18300 18301
+~~~
+
+Enter `/listen on` at BB2BB, then `/connect BB2BB` at AA1AA. Both ends
+must show `Chat v3`, the expected verified peer and `verified, encrypted`.
+Confirm the TLS 1.3 notice with P-256 plus ML-KEM-768 and ML-DSA-65.
+Even without `--encrypt`, the strict profile requires encryption.
+There is no in-call upgrade or fallback. This hybrid key exchange
+retains P-256. The preview has no production approval or FIPS validation
+claim.
+
+The default width is 500 Hz. Only a strict profile accepts
+`--bandwidth 500`, `--bandwidth 2300` or `--bandwidth 2750`.
+Select the same width at both virtual modems and both clients.
+Strict chat excludes `--enroll`, `--secure-config`, file transfer and
+VarAC. An in-call offer or QSL card cannot enroll a strict peer.
+On failure, preserve the profile and trust state. Check the peer,
+clock, provider and revocation list before retrying.
+
+### Version 1 profiles and signed v2
+
+The [shared PKI guide](pki.md) covers version 1 credentials. Start both
+clients with `--pki FILE --enroll` for [certificate exchange](pki.md#exchange-certificates-in-chat)
+or import from a [QSL postcard](pki.md#mail-a-qsl-card-with-public-certificates).
+Verify the full certificate fingerprints independently. Relaunch without
+`--enroll` for text. Signed plaintext displays `|V` and remains readable.
+Use `--encrypt` at both ends for protection from the first line.
+The [earlier hybrid profile](pki.md#require-hybrid-post-quantum-chat)
+uses classical identities and the separate `pqc-chat` feature.
+
+In a verified signed call, use `/encrypt` at both terminals to upgrade
+when both profiles allow it. Wait for `verified, encrypted` and review
+the draft before pressing Enter. Earlier text remains exposed. A failed
+upgrade ends the call. The `|E` marker indicates encryption without
+identifying the key exchange.
+
+### Exchange a signed line
+
+Use two separately provisioned version 1 profiles with current certificates,
+independently checked peer identities and a current revocation list. Both
+must permit signed plaintext for this example. Use a separate test bench
+outside any strict launcher. Preserve the policy on enrolled stations.
+The [setup command](../../docs/install/encrypted-chat.md#guided-setup)
+creates strict version 2 credentials only.
+
+In BB2BB’s private working directory run the receiver, then enter
+`/listen on`.
+
+~~~sh
+linkwise pki check BB2BB-v1.json &&
+  linkwise chat --pki BB2BB-v1.json BB2BB 18310 18311
+~~~
+
+In the other terminal start AA1AA and enter `/connect BB2BB`.
+
+~~~sh
+linkwise pki check AA1AA-v1.json &&
+  linkwise chat --pki AA1AA-v1.json AA1AA 18300 18301
+~~~
+
+1. Check the expected peer at both ends. Wait for `verified, signed`.
+   From AA1AA send `Test log 042`. BB2BB should see AA1AA with `|V`.
+   This line is readable to anyone who captures it.
+2. At BB2BB enter `/proof message.json`, then `/ack`. AA1AA should see
+   `Peer received through #1`. This confirms application acceptance.
+3. After `/disconnect` and `/quit`, BB2BB runs
+   `linkwise pki verify-chat BB2BB-v1.json message.json`. Require a
+   successful exit, `verified_sender` equal to `AA1AA`, `recipient` equal
+   to `BB2BB` and the expected `message.text`. A signature authenticates
+   a station key. It cannot identify the person at the keyboard.
+
+For confidentiality from the first line set `allow_chat_encryption` to
+true in both version 1 profiles and add `--encrypt` before each callsign.
+Repeat the call. Wait for `verified, encrypted`, expect `|E` and verify a
+fresh proof. Check that `message.transcript.encrypted` is true. If a
+signature or identity check fails, stop the exchange and recheck the
+trusted certificates, clock and revocation list with the peer.
+
+### Keep a signed message or receipt
+
+In the selected peer window, use `/proof message.json` for the latest
+verified incoming text. In strict v3, `/receipt-proof receipt.json`
+saves the latest verified acknowledgment. It may include a reply.
+**Both files can reveal plaintext.** Use a private directory and a new
+filename for each export. Save before another message or call replaces
+the evidence. Run `linkwise pki verify-chat FILE PROOF` with the
+recipient's profile. Reconstructing the acknowledged prefix also needs
+the ordered signed messages. See the [proof history guide](../../docs/architecture/pq-proof-history.md)
+for archiving public keys before rotation.
 
 ## Terminal controls
 
 | Command or key | Effect |
 | --- | --- |
+| `/ack` | Confirm accepted native text when no reply is planned. Unavailable in VarAC mode. |
 | `/status` | Show the link and listen state in the current window. |
 | `/who` | Show your callsign and the current peer. In the Status window, show the active call. |
 | `/window N` or Alt+0–9 | Select a numbered window. Window 0 is status. An asterisk indicates activity in another window. |
-| Up/Down | Recall recent input. |
+| Up/Down | Recall up to 100 recent submissions across windows. Check the selected peer before sending. |
 | Page Up/Down | Navigate the current window's scrollback. |
 | Backspace or Ctrl-U | Delete the last character or clear the draft. |
 | `//text` | Send a literal leading slash. |
@@ -59,11 +264,10 @@ oldest retained peer window once the limit is reached. Messages wrap at word
 boundaries and reflow when you resize the terminal. Long words and URLs
 can span several rows.
 
-Chat writes a signed message to disk when you request a proof export. A
-message can contain up to 1,024 UTF-8 bytes. The CLI sends one line at a time
-and keeps a draft while the modem is still sending the previous line. Review
-a draft in its peer window before sending it. The client never replays an
-interrupted line.
+Native messages can contain up to 1,024 UTF-8 bytes without control
+characters. The CLI keeps a draft while the modem sends the previous
+line. Review a draft in its peer window before sending it. The client
+never replays an interrupted line.
 
 ## Presence
 
@@ -72,15 +276,16 @@ leaves, disconnects, or hits a call timeout. A PKI peer joins after
 verification. A locally requested orderly disconnect is shown as a leave.
 An unqualified modem disconnect is shown as a disconnect. The client uses
 connection notices and existing call deadlines, so a quiet peer stays
-connected. Each roster covers one direct BW500 call.
+connected. Each roster covers one direct call.
 
 ## Transfer a file
 
-Select the connected peer window and enter `/sendfile PATH`. The peer
-reviews the offer and enters `/accept 1` to save under the offered basename
-in the directory from which chat was started. Use `/accept 1 PATH` to
-save elsewhere or `/reject 1` to decline. Paths can contain spaces. Only
-one plain file transfer can run per connection. Each file is limited to
+In ordinary v2 chat without `--pki`, select the connected peer window
+and enter `/sendfile PATH`. The peer reviews the offer and enters
+`/accept 1` to save under the offered basename in the directory from
+which chat was started. Use `/accept 1 PATH` to save elsewhere or
+`/reject 1` to decline. Enter paths with spaces directly, without
+shell quotes. Only one plain transfer can run at a time. Each file is limited to
 32 KiB at the sender and after expansion, with a small allowance
 for gzip overhead on the wire.
 
@@ -96,8 +301,8 @@ aborts the call. The client does not automatically resume or resend.
 All file transfers require a build with the secure-transfer feature.
 Linkwise checks the AWS-LC provider's FIPS mode before hashing.
 Plain SHA-256 checks file integrity without authenticating the peer.
-Stock VarAC 16.1.8 advertises MD5 for files, so Linkwise declines those
-offers. Text chat with stock VarAC is still available.
+VarAC text mode ignores file offers. Neither version of authenticated
+chat accepts plain file offers.
 
 ## Use an encrypted file session
 
@@ -107,19 +312,23 @@ and peer pins on both stations. Each chat configuration must use the
 same local callsign and ports as the chat instance. Start both clients
 with `linkwise chat --secure-config FILE LOCAL [COMMAND_PORT DATA_PORT]`.
 
+This file configuration does not encrypt chat text. It can accompany a
+version 1 PKI profile. Strict v3 and VarAC text exclude it.
+
 The receiver enters `/receivefile --encrypt PATH` first and chooses the
 destination. The sender enters `/sendfile --encrypt PATH`. Each chat
 client uses its modem attachment for a dedicated mutually authenticated
 TLS 1.3 session. An active chat call closes before the transfer starts,
-and the chat terminal returns after the transfer. Reconnect to continue the conversation.
-While encrypted transfer is running, Ctrl-C interrupts it.
+and the terminal returns with listening off. Reconnect to continue
+the conversation. Ctrl-C interrupts a running encrypted transfer.
 
 The secure session requires the AWS-LC FIPS provider and authenticates
-the configured peer before sending the gzip stream. The receiver verifies the authenticated SHA-256 digest,
-enforces the configured size limit after decompression, and publishes
+the configured peer before sending the gzip stream. The receiver verifies
+the authenticated SHA-256 digest, enforces the configured size limit
+after decompression and publishes
 without overwriting. The filename is selected locally by each operator.
 Errors stop the transfer without trying plaintext. Both peers need the
-Linkwise chat encryption feature. Deployment validation depends on the
+`secure-transfer` feature. Deployment validation depends on the
 module version and operating environment described in the secure transfer
 guide. Use encryption on virtual audio or
 another transport where it is authorized. U.S. amateur-radio rules
@@ -138,19 +347,27 @@ profile=$(python3 tools/fetch-modem-profile.py)
 python3 tools/test-varac-chat.py rust/target/debug/linkwise rust/target/debug/linkwise-modemd "$profile"
 ~~~
 
-This exercises the same terminal program and BW500 modem code used by the
-client workflow. The bench sends short text and a reply spanning more than
-one modem delivery and checks acknowledgment, disconnect, and terminal restore.
+The [installed encrypted client checks](../../docs/install/encrypted-chat.md#try-both-roles-without-a-modem)
+exercise strict v3 separately.
+
+The ordinary v2 bench uses the terminal program and BW500 modem.
+It checks literal controls, a compressible reply, cumulative
+receipts, the final `/ack`, an unanswered line, reconnect and terminal
+restoration. For signed and encrypted checks, rebuild with
+`--features secure-transfer` and run
+`python3 tools/test-pki.py rust/target/debug/linkwise rust/target/debug/linkwise-modemd "$profile" --receipts-only`.
+The latter needs OpenSSL on PATH for temporary test credentials.
 
 ## Troubleshoot
 
 | Observation | Action |
 | --- | --- |
-| Modem setup fails | Confirm the callsign, BW500 mode, and both command and DATA ports. If overriding the defaults, pass both ports as `linkwise chat YOURCALL COMMAND_PORT DATA_PORT`. |
+| Modem setup fails | Confirm the callsign, selected bandwidth and both command and DATA ports. If overriding the defaults, pass both ports as `linkwise chat YOURCALL COMMAND_PORT DATA_PORT`. |
 | Modem is occupied | Exit the existing chat or mail RF client. One client holds the paired local ports at a time. SMTP and IMAP services can run independently of that RF session. |
-| Call times out | Check the peer's listen setting, the audio route, and the station configurations. The client aborts a call after 90 seconds. |
+| Call times out | Check the peer's listen setting, the audio route, and the station configurations. The client abandons an unanswered modem call after 90 seconds. |
+| Verification takes several minutes | The signed proof and TLS handshake can span many BW500 frames. A new DATA fragment or a decrease in the modem queue extends the idle deadline. Verification ends after 120 seconds without progress or 30 minutes in total. |
 | Stock VarAC reply stays queued after sign-on | In the tested Linkwise-originated call, a follow-up text line opened a new transmit turn and allowed the queued reply to arrive. |
-| Pending output followed by link loss | Delivery is unconfirmed. Reconnect and resend manually if appropriate. |
+| Pending output followed by link loss | The peer may already have the line. Check before resending manually. |
 | Disconnect takes too long | The client allows 120 seconds without transmit acknowledgment progress while draining, then 30 seconds for the modem to disconnect. It requests an abort if either deadline expires. |
 
 ## Stream audio from a KiwiSDR

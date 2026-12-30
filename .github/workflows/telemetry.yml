@@ -1,7 +1,7 @@
 name: Offline station telemetry
 on:
   pull_request:
-    paths: ['tools/station-evidence/**', 'rust/src/olm.rs', 'rust/src/olm/journal.rs', '.github/workflows/telemetry.yml']
+    paths: ['tools/capture-archive/**', 'tools/station-evidence/**', 'rust/src/olm.rs', 'rust/src/olm/journal.rs', '.github/workflows/telemetry.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -14,3 +14,4 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 -B -m unittest discover -s tools/station-evidence -v
+      - run: python3 -B -m unittest discover -s tools/capture-archive -v

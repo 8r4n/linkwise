@@ -134,7 +134,7 @@ pub(super) async fn serve(path: &Path) -> Result<(), String> {
         .begin(identity, 4096)
         .map_err(|error| error.to_string())?;
     let result = async {
-        let host = HostReservation::bind(&capability)
+        let host = HostReservation::bind_profile(&capability, station.host_profile)
             .await
             .map_err(|error| error.to_string())?;
         let (control_port, data_port) = host.ports().map_err(|error| error.to_string())?;

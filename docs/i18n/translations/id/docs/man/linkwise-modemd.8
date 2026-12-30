@@ -54,7 +54,7 @@ Validasi JSON stasiun dan profil bentuk gelombang BW500 yang dirujuk.
 Validasi konfigurasi, tunggu sampel rekaman, periksa format keluaran yang dilaporkan, lalu reservasi porta perintah dan data sementara. Pemeriksaan ini tidak memutar audio.
 .TP
 .BI "\-\-serve\-station " FILE
-Jalankan stasiun di latar depan. Dengan lebar pita, perangkat yang dikonfigurasi mengirim dan menerima melalui soket perintah dan data terpisah. Tanpa lebar pita, soket perintah mengembalikan diagnostik penerimaan dalam JSON. Pada Windows, winlink_test_audio_port memilih uji BW500 yang terisolasi. Lihat linkwise-station(5). Proses latar depan menangani SIGINT dan SIGTERM di Unix serta Ctrl-C dan Ctrl-Break di Windows. Layanan Windows menangani Stop dan Shutdown dari pengelola layanan. Stasiun dua arah aktif mencoba memutus modem dalam tiga detik lalu melepas sumber daya lokal. Mulai ulang layanan untuk menerapkan perubahan konfigurasi. Sistem operasi menangani SIGKILL dan SIGSTOP.
+Jalankan stasiun di latar depan. Dengan lebar pita, perangkat yang dikonfigurasi mengirim dan menerima melalui soket perintah dan data terpisah. Tanpa lebar pita, soket perintah mengembalikan diagnostik penerimaan dalam JSON. Hanya layanan Windows yang menggunakan winlink_test_audio_port untuk memilih uji BW500 yang terisolasi. Lihat linkwise-station(5). Proses latar depan menangani SIGINT dan SIGTERM di Unix serta Ctrl-C dan Ctrl-Break di Windows. Layanan Windows menangani Stop dan Shutdown dari pengelola layanan. Stasiun dua arah aktif mencoba memutus modem dalam tiga detik lalu melepas sumber daya lokal. Mulai ulang layanan untuk menerapkan perubahan konfigurasi. Sistem operasi menangani SIGKILL dan SIGSTOP.
 .TP
 .B \-\-simulate
 Jalankan pertukaran modem lokal dengan perangkat simulasi.

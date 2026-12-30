@@ -1,0 +1,23 @@
+name: Check preview request
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'release-requests/**'
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 3
+          persist-credentials: false
+      - name: Verify that only the release request is changing
+        env:
+          BEFORE: ${{ github.event.pull_request.base.sha }}
+        run: python3 -B tools/preview_request.py --require --before "$BEFORE"

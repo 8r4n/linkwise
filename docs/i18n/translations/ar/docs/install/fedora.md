@@ -2,14 +2,17 @@
 
 يوفر Linkwise مودمًا برمجيًا ثنائي الاتجاه وتشخيصًا للمحطة ومحاكاة محلية. راجع Station Setup لتوجيه الصوت وإعدادات الإرسال.
 
-لا يتضمن مثبّت النسخة الأولية ميزة `secure-transfer`. استخدم بناءً من المصدر لنقل الملفات باستخدام gzip/SHA-256، وبنية PKI المشتركة، والمحادثة والبريد المحميين، وبطاقات QSL للشهادات. يوضح [دليل PKI](../../../../../../rust/docs/pki.md) الإعداد ومتطلبات المحادثة الهجينة.
+يتضمن المثبّت الحالي [خيار تشفير الدردشة](../../../../../../docs/install/encrypted-chat.md) لاختبارات خاصة تعتمد على البرمجيات وحدها. التشفير معطّل افتراضيًا. تحقّق من الإصدار المثبّت باستخدام `linkwise pki capabilities` قبل تسجيل هويات اختبار تُستخدم مرة واحدة. قد تخلو الحزم القديمة من هذه الميزة التجريبية.
+
+الإصدار `v0.1.1-preview` يسبق [الإعداد الموجّه](../../../../../../docs/install/encrypted-chat.md#guided-setup). إذا كان الأمر `linkwise pki setup --help` متاحًا، فشغّل `linkwise pki setup demo` بحسابك العادي لتجربة المحادثة المشفّرة وإيصالات الاستلام الموقّعة في الذاكرة. لإنشاء طلب شهادة للمحطة، شغّل `linkwise pki setup`.
 
 ## التثبيت أو التحديث
 
 نفّذ `uname -m` لمعرفة معمارية الجهاز. نفّذ الأوامر التالية في مجلد التنزيل واستبدل اسم المثال باسم الحزمة المطابقة.
 
 ```sh
-sudo dnf install ./linkwise-modem-0.1.0-1.aarch64.rpm
+sudo dnf install ./linkwise-modem-0.1.1-1.aarch64.rpm
+linkwise pki capabilities
 linkwise-modemd --version
 linkwise-modemd --simulate
 ```
@@ -25,15 +28,20 @@ linkwise-modemd --simulate
 لمحطة سطح المكتب، احفظ الإعداد في `~/.config/linkwise/station.json` ثم نفّذ الأوامر التالية.
 
 ```sh
+linkwise-modemd --check-config "$HOME/.config/linkwise/station.json"
+linkwise-modemd --check-station "$HOME/.config/linkwise/station.json"
 systemctl --user enable --now linkwise-modem.service
-journalctl --user -u linkwise-modem.service
+journalctl --user -u linkwise-modem.service -n 50
 ```
 
 للمحطة المخصصة ضع ملفات الإعداد والقياس المملوكة للمسؤول في `/etc/linkwise`. تحتاج الخدمة إلى قراءتها والوصول مباشرة إلى مدخل ومخرج ALSA المحددين. استخدم خدمة واحدة لكل مجموعة أجهزة ومنافذ.
 
+> استخدم خدمة النظام للتشخيص في وضع الاستقبال فقط واحذف `bandwidth`. للتشغيل في الاتجاهين استخدم خدمة المستخدم. تابع [#166](https://github.com/8r4n/linkwise/issues/166)
+
 ```sh
+linkwise-modemd --check-config /etc/linkwise/station.json
 sudo systemctl enable --now linkwise-modem.service
-sudo journalctl -u linkwise-modem.service
+sudo journalctl -u linkwise-modem.service -n 50
 ```
 
 عند تحديد `bandwidth` يفتح المودم منفذي الأوامر والبيانات على استرجاع IPv4. في غياب الحقل يقدم منفذ الأوامر تشخيص الاستقبال بصيغة JSON. اقرأه باستخدام `nc 127.0.0.1 8300`.

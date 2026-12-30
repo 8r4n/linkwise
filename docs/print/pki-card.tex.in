@@ -1,0 +1,97 @@
+% Linkwise card. Keep any recovery source private. Compile twice with LuaLaTeX.
+% Define \LetterSheet before reading this file to select US Letter stock.
+\documentclass[11pt]{article}
+\ifdefined\LetterSheet
+  \usepackage[letterpaper,margin=0pt]{geometry}
+\else
+  \usepackage[paperwidth=6in,paperheight=4in,margin=0pt]{geometry}
+\fi
+\usepackage{fontspec}
+\setmainfont[Numbers=OldStyle]{TeX Gyre Schola}
+\newfontfamily\digits[Numbers={Lining,Monospaced}]{TeX Gyre Schola}
+\newfontface\code{lmmono10-regular.otf}
+\usepackage[protrusion=true,expansion=true]{microtype}
+\usepackage{booktabs,graphicx,xcolor,tikz}
+\definecolor{ink}{HTML}{1A1A1A}
+\definecolor{redink}{HTML}{7A1C1C}
+\definecolor{slate}{HTML}{2C3E50}
+\pagestyle{empty}
+\widowpenalty=10000 \clubpenalty=10000
+\renewcommand{\arraystretch}{1.25}
+\setlength\parindent{0pt}
+\setlength\parskip{0.65\baselineskip}
+\newcommand{\typeat}[2]{\fontsize{#1bp}{#2bp}\selectfont}
+\newcommand{\labeltype}{\digits\bfseries\typeat{8}{10}}
+\newcommand{\fine}{\digits\typeat{8.5}{11}}
+\newcommand{\headmark}{\textls[170]{\textsc{Linkwise}}}
+% The symbol comprises dark vector runs. All four quiet margins are included.
+\newcommand{\matrixmark}{\hbox{\pdfextension literal {q
+  @SCALE@ 0 0 @SCALE@ 0 0 cm 0.102 g
+  @PATH@
+  f Q}}}
+\newcommand{\face}{%
+  \node[anchor=base west,font=\bfseries\typeat{15}{16},text=slate] at (21,258) {\headmark};
+  \node[anchor=base east,font=\labeltype,text=redink] at (411,258) {\textls[105]{@KIND@}};
+  \draw[slate,line width=.7bp] (21,249)--(411,249);
+  \draw[slate,line width=.25bp] (21,246)--(411,246);
+  \node[anchor=base west,text=ink] at (20,209) {\resizebox{!}{@HEIGHT@bp}{\digits\bfseries @FROM@}};
+  \node[anchor=base west,font=\digits\typeat{11}{14},text=slate] at (21,190)
+       {\emph{to}\enspace\textbf{@TO@}};
+  \node[anchor=base east,font=\fine,text=slate] at (194,190) {@DATE@};
+  \draw[slate!80,line width=.45bp] (21,176)--(194,176);
+  \node[anchor=base west,font=\labeltype,text=redink] at (21,158) {\textls[80]{@ROLE@}};
+  \node[anchor=base west,font=\fine,text=slate] at (21,142) {SHA-256\enspace\textperiodcentered\enspace @HASHLABEL@};
+  \node[anchor=north west,align=left,font=\code\typeat{13}{16},text=ink] at (21,129)
+       {@PRINT@};
+  \draw[slate!65,line width=.38bp] (21,60)--(194,60);
+  \node[anchor=base west,font=\fine,text=slate] at (21,44) {@METHOD@};
+  \node[anchor=south west] at (215,39) {\matrixmark};
+  \draw[slate!70,line width=.4bp] (21,31)--(411,31);
+  \node[anchor=base west,font=\itshape\typeat{9.5}{12},text=slate] at (21,20)
+       {Confirm the full fingerprint with the sender by an independent channel.};
+  \node[anchor=base east,font=\labeltype,text=redink] at (411,20) {\textls[75]{@FLAG@}};
+}
+\newcommand{\vault}{%
+  \draw[redink,line width=1bp] (21,251)--(411,251);
+  \draw[redink,line width=.35bp] (21,248)--(411,248);
+  \node[anchor=base west,font=\bfseries\typeat{14}{15},text=redink] at (21,259) {\textls[110]{\textsc{Private recovery}}};
+  \node[anchor=base east,font=\labeltype,text=redink] at (411,260) {\textls[90]{RETAIN\enspace/\enspace DO NOT MAIL}};
+  \node[anchor=south west] at (20,43) {\matrixmark};
+  \node[anchor=base west,font=\labeltype,text=slate] at (229,226) {\textls[110]{LINKWISE\enspace/\enspace @ROLE@}};
+  \node[anchor=base west,text=ink] at (228,194) {\resizebox{!}{@HEIGHT@bp}{\digits\bfseries @FROM@}};
+  \node[anchor=base west,font=\digits\typeat{10.2}{12},text=redink] at (229,174) {Encrypted private key};
+  \node[anchor=base west,font=\fine,text=slate] at (229,159){age v1\enspace\textperiodcentered\enspace scrypt\enspace\textperiodcentered\enspace @DATE@};
+  \draw[slate!75,line width=.42bp] (229,146)--(411,146);
+  \node[anchor=base west,font=\labeltype,text=slate] at (229,130) {\textls[65]{PUBLIC KEY\enspace/\enspace SHA-256}};
+  \node[anchor=north west,align=left,font=\code\typeat{12}{13},text=ink] at (229,119) {@PRINT@};
+  \node[anchor=base west,font=\fine,text=redink] at (229,50) {Keep the passphrase elsewhere.};
+  \draw[redink,line width=.55bp] (21,37)--(411,37);
+  \node[anchor=base west,font=\itshape\typeat{9.8}{12},text=ink] at (21,22)
+    {Scan offline. Decrypt with age. Check the key against your own records.};
+  \node[anchor=base east,font=\labeltype,text=redink] at (411,22) {\textls[80]{@FLAG@}};
+}
+\newcommand{\address}{%
+  \node[anchor=base west,font=\bfseries\typeat{13}{15},text=slate] at (23,255) {\headmark};
+  \node[anchor=base west,font=\labeltype,text=redink] at (23,232)
+       {\textls[95]{RETURN ADDRESS}};
+  \foreach \y in {212,194,176}{\draw[slate!42,line width=.38bp](23,\y)--(180,\y);}
+  \draw[slate!65,line width=.5bp] (338,249)--(338,262)--(351,262)
+    (393,262)--(406,262)--(406,249) (338,197)--(338,184)--(351,184)
+    (393,184)--(406,184)--(406,197);
+  \node[font=\fine,text=slate] at (372,223){\textls[50]{Postage}};
+  \node[anchor=base west,font=\labeltype,text=redink] at (23,128)
+       {\textls[90]{FOR\enspace @TO@}};
+  \draw[slate!55,line width=.55bp] (121,60)--(121,155);
+  \foreach \y in {140,118,96,74}{\draw[slate!40,line width=.35bp](144,\y)--(404,\y);}
+  \node[anchor=base west,font=\fine,text=slate] at (23,109) {From\enspace @FROM@};
+  \node[anchor=base west,font=\fine,text=slate] at (23,93) {@DATE@};
+  \node[anchor=base west,font=\labeltype,text=redink] at (23,64) {\textls[70]{@FLAG@}};
+}
+\newcommand{\trimmarks}{%
+  \foreach \x/\dx in {0/-1,432/1}{\foreach \y/\dy in {0/-1,288/1}{
+    \draw[slate,line width=.4bp] (\x+\dx*4,\y)--(\x+\dx*15,\y)
+                                (\x,\y+\dy*4)--(\x,\y+\dy*15);}}}
+@SIDES@
+\begin{document}
+\color{ink}@RUN@
+\end{document}

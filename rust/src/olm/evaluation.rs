@@ -1,10 +1,12 @@
 //! Offline evaluator for the production station contracts.
 //!
 //! This module is compiled only by `station-evaluation`. It owns the synthetic
-//! world and paused clock. Policy selectors accept `StationObservation` alone,
-//! never a seed, future input schedule or scripted outcome. The ordinary MCP
+//! world and paused clock. Policy selectors see a ranking and, for the deadline
+//! study, a public queue estimate. They never receive a world. The ordinary MCP
 //! server does not expose evaluator controls. See the benchmark manifest and
 //! docs/testing/station-policy-evaluation.md for scope and reproduction.
+mod deadline;
+
 use super::{Candidate, Decision, Olm, Outcome};
 use crate::radio::SimulatedRadio;
 use chrono::{DateTime, TimeDelta, Utc};
@@ -271,7 +273,7 @@ impl World {
     }
 }
 
-/// The entire policy input. The latent world and evaluator controls are absent.
+/// The station ranking input. The latent world and evaluator controls are absent.
 #[derive(Deserialize)]
 struct StationObservation {
     ranking_id: Uuid,
@@ -357,6 +359,7 @@ async fn run_case(
     directory: &Path,
     start_at: DateTime<Utc>,
     manifest: &Value,
+    queue: Option<&deadline::Queue>,
 ) -> Result<CaseRun> {
     fs::create_dir_all(directory)?;
     world.inputs(directory, start_at, 0)?;
@@ -387,8 +390,20 @@ async fn run_case(
         let observation: StationObservation =
             serde_json::from_value(serde_json::to_value(service.rank(None, 0, 100).await?)?)?;
         rankings.push(observation.ranking_id);
-        let selected = select(policy, &observation);
-        trace.push(json!({"event":"observation","elapsed_ms":elapsed_ms,"evaluated_at":observation.evaluated_at,"ranker":observation.method,"decision":observation.decision,"forecast_warning":observation.forecast_warning.as_ref().map(|warning| if warning.contains("No such file") {"forecast_file_unavailable"}else{warning.as_str()}),"entries":observation.entries,"policy_selected":selected}));
+        let remaining = number(manifest, "attempt_budget")? as usize - counts.attempts;
+        let selected = if policy == deadline::CANDIDATE {
+            queue
+                .ok_or_else(|| invalid("deadline policy requires queue information"))?
+                .select(&observation, remaining)
+        } else {
+            select(policy, &observation)
+        };
+        let mut event = json!({"event":"observation","elapsed_ms":elapsed_ms,"evaluated_at":observation.evaluated_at,"ranker":observation.method,"decision":observation.decision,"forecast_warning":observation.forecast_warning.as_ref().map(|warning| if warning.contains("No such file") {"forecast_file_unavailable"}else{warning.as_str()}),"entries":observation.entries,"policy_selected":selected});
+        if let Some(queue) = queue {
+            event["queue"] = json!(queue);
+            event["remaining_attempts"] = json!(remaining);
+        }
+        trace.push(event);
         if let Some(channel) = selected {
             let prepared = service.prepare(observation.ranking_id, &channel).await?;
             let grant = service.authorize(prepared.prepared_id).await?;
@@ -516,24 +531,31 @@ fn paired_interval(pairs: &[(u64, String, [usize; 2])], seed_ids: &[u64]) -> Val
             .sum();
         per_seed.push(difference as f64 / FAMILIES.len() as f64);
     }
+    let (mean, lower, upper) = bootstrap(&per_seed, 20261213);
+    json!({"metric":"production-rank-v1 minus freshest-eligible-v1 deadline local client transfer rate","mean_difference":mean,"ci95_lower":lower,"ci95_upper":upper,"seed_clusters":seed_ids.len(),"scenario_pairs":pairs.len(),"replicates":10000,"resampling_seed":20261213,"method":"paired seed-cluster percentile bootstrap with all six families retained per sampled seed; order statistics250and9750 of10000","scope":"Synthetic seed realizations within six prespecified families; no field confidence claim"})
+}
+
+fn bootstrap(per_seed: &[f64], mut rng: u64) -> (f64, f64, f64) {
     let mean = per_seed.iter().sum::<f64>() / per_seed.len() as f64;
     let mut bootstrap = Vec::with_capacity(10000);
-    let mut rng = 20261213_u64;
     for _ in 0..10000 {
         let mut total = 0.0;
-        for _ in seed_ids {
+        for _ in per_seed {
             rng = noise(rng);
             total += per_seed[(rng % per_seed.len() as u64) as usize];
         }
         bootstrap.push(total / per_seed.len() as f64);
     }
     bootstrap.sort_by(f64::total_cmp);
-    json!({"metric":"production-rank-v1 minus freshest-eligible-v1 deadline local client transfer rate","mean_difference":mean,"ci95_lower":bootstrap[249],"ci95_upper":bootstrap[9749],"seed_clusters":seed_ids.len(),"scenario_pairs":pairs.len(),"replicates":10000,"resampling_seed":20261213,"method":"paired seed-cluster percentile bootstrap with all six families retained per sampled seed; order statistics250and9750 of10000","scope":"Synthetic seed realizations within six prespecified families; no field confidence claim"})
+    (mean, bootstrap[249], bootstrap[9749])
 }
 
 /// Run one split. The caller must use a current-thread Tokio runtime with time
 /// paused. The output directory must not exist. All station journals are retained.
 pub async fn run(manifest: &Value, split: Split, output: &Path) -> Result<Value> {
+    if manifest["version"] == 2 {
+        return deadline::run(manifest, split, output).await;
+    }
     validate(manifest)?;
     fs::create_dir(output)?;
     let manifest_bytes = serde_json::to_vec(manifest)?;
@@ -567,7 +589,7 @@ pub async fn run(manifest: &Value, split: Split, output: &Path) -> Result<Value>
                     .join(family)
                     .join(seed.to_string())
                     .join(policy);
-                let case = run_case(&world, policy, &path, start_at, manifest).await?;
+                let case = run_case(&world, policy, &path, start_at, manifest, None).await?;
                 total[index].add(&case.counts);
                 by_policy[index].add(&case.counts);
                 delivered[index] = case.counts.deadline_local_client_transfers;

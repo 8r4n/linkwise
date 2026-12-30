@@ -4,11 +4,13 @@ Description: Adapt the Linux audio backend to CPAL 0.18
  checked presentation timestamp operation and keep 48 kHz stream selection.
 Author: Linkwise contributors <linkwise.dev@gmail.com>
 Forwarded: not-needed
-Last-Update: 2026-12-04
+Last-Update: 2026-12-21
 
+diff --git a/rust/Cargo.toml b/rust/Cargo.toml
+index 1197db6..a115105 100644
 --- a/rust/Cargo.toml
 +++ b/rust/Cargo.toml
-@@ -32,7 +32,7 @@
+@@ -37,7 +37,7 @@ async-trait = "0.1"
  base64 = "0.22.1"
  flate2 = "1"
  chrono = { version = "0.4", default-features = false, features = ["clock", "serde"] }

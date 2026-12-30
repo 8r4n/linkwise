@@ -10,6 +10,7 @@ import { publishedRelease, repository, targets } from "../releases.mjs";
 import { deploymentBuilds, supportLinks } from "../project-content.mjs";
 import { loadMessages, pagePath } from "../../../docs/i18n/locales.mjs";
 import { websiteLabels } from "../../../docs/i18n/website-upgrade.mjs";
+import { manuals } from "../../../docs/i18n/manuals.mjs";
 import { catalog, translation } from "../../../docs/i18n/catalog.mjs";
 import { operatorRuns, operatorSections } from "../../../docs/i18n/operator.mjs";
 import { varacGuide } from "../../../docs/i18n/varac.mjs";
@@ -45,7 +46,6 @@ const seo = locale.code === "en" ? englishSeo[page] : undefined;
 const title = seo?.title ?? (page === "" ? varac.siteTitle : isProjectPage ? project[page] : meta.title);
 const description = seo?.description ?? (page === "" || isProjectPage ? project.overview : meta.lede || t.downloads.verify);
 const chatBench = base + "/reference/" + locale.code + "/docs/testing/varac-chat.md/";
-const manuals = ["linkwise.1", "linkwise-station.5", "linkwise-modemd.8"];
 const translations = page === "docs" ? catalog() : [];
 const install = (id) => {
   const source = "docs/install/" + id + ".md";
@@ -182,7 +182,7 @@ const software = page === "" ? {
   {page === "docs" && <article class="wrap section guide">
     <h1>{t.docs.title}</h1><p class="lede">{t.docs.lede}</p>
     <p><a href={link("guide")}>{t.guide.title}</a></p>
-    {translations.map(({ group, paths }) => <section>
+    {translations.map(({ group, paths }) => <section id={group}>
       <h2>{group === "manuals" ? t.ui.manuals : t.docs[group]}</h2>
       <ul>{paths.map(path => {
         const man = group === "manuals" && manuals.includes(path.split("/").at(-1));

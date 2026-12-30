@@ -37,6 +37,15 @@ assert.ok(wslGuide.includes(repository + "/blob/main/.github/workflows/rocky-wsl
 assert.ok(wslGuide.includes("(rocky-server.md#mail-access)"));
 const rockyGuide = await readFile(dist + "/install/rocky-server.md", "utf8");
 assert.ok(rockyGuide.includes(repository + "/blob/main/docs/architecture/station-integration-status.md"));
+assert.ok(rockyGuide.includes(repository + "/blob/main/packaging/README.md"));
+const chatGuide = await readFile(dist + "/install/encrypted-chat.md", "utf8");
+assert.ok(chatGuide.includes(repository + "/blob/main/docs/architecture/pq-enrollment.md"));
+assert.ok(chatGuide.includes(repository + "/blob/main/tools/test-pq-chat.md"));
+assert.ok(chatGuide.includes("pki capabilities"));
+assert.ok(chatGuide.includes("(pki-issuer.md)"));
+const issuerGuide = await readFile(dist + "/install/pki-issuer.md", "utf8");
+assert.ok(issuerGuide.includes("pki setup request"));
+assert.ok(issuerGuide.includes("pki setup enroll"));
 for (const [source, output] of projectMedia) {
   assert.ok((await stat(dist + "/" + output)).size > 0, output);
   assert.equal((await stat(dist + "/" + output)).size, (await stat("../" + source)).size, output);
@@ -285,6 +294,7 @@ for (const { code, dir = "ltr" } of locales) {
         assert.ok(html.includes(`href="${simulatorLink}?mission=${id}"`), path + id);
       }
     }
+    if (page === "docs") assert.ok(html.includes('id="manuals"'), path);
     if (page === "research") {
       for (const anchor of ["acquisition", "interference", "beacons"]) assert.ok(html.includes(`id="${anchor}"`), path);
       for (const name of ["modem-robustness-test-plan.pdf", "lab-notes.pdf", "beacon-range-rings.png", "beacon-frame-fields.png"]) {
@@ -296,6 +306,16 @@ for (const { code, dir = "ltr" } of locales) {
     const path = "/reference/" + code + "/" + source + "/";
     const html = await checkHtml(path, code, dir);
     assert.ok(html.includes(repository + "/blob/main/" + source), source);
+    if (source.startsWith("docs/man/")) {
+      const name = source.split("/").at(-1);
+      assert.ok(manuals.includes(name), source);
+      assert.ok(html.includes("/linkwise/manuals/" + code + "/" + name), path);
+      assert.ok(html.includes('class="manual-body"') && html.includes("<h2"), path);
+      if (code === "en") {
+        assert.match(html, /id="SYNOPSIS"/, path);
+        assert.ok(html.includes('class="manual-index"') && html.includes('href="#SYNOPSIS"'), path);
+      }
+    }
     const local = translation(code, source);
     if (code !== "en" && !local) {
       assert.ok(html.includes(t.ui.fallback), path);
@@ -305,6 +325,7 @@ for (const { code, dir = "ltr" } of locales) {
     }
   }
   for (const name of manuals) {
+    assert.ok(reference.includes("docs/man/" + name), name);
     const data = await readFile(dist + "/manuals/" + code + "/" + name, "utf8");
     const canonical = await readFile(new URL("../../docs/man/" + name, import.meta.url), "utf8");
     if (code === "en") assert.equal(data, canonical);
@@ -322,6 +343,7 @@ for (const { code, dir = "ltr" } of locales) {
   assert.ok(agents.includes("If installers are pending, use the browser simulator or build from source."), code);
   const agentLinks = new Set(Array.from(agents.matchAll(/\]\((https:\/\/[^)]+)\)/g), ([, url]) => url));
   const requiredAgentLinks = [
+    ...manuals.map(name => origin + "/reference/" + code + "/docs/man/" + name + "/"),
     ...agentSourceLinks, origin + simulatorPath, origin + articlePath, origin + "/releases.json",
     ...["capabilities", "demos", "learn", "research", "varac"].map(page => origin + pagePath(code, page)),
     ...["#station", "#build"].map(anchor => origin + pagePath(code, "capabilities") + anchor),

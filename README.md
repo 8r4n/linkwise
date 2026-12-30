@@ -63,15 +63,21 @@ Explore the [offline Cesium RF globe](globe/README.md) to replay simulated netwo
 
 ## Install the modem preview
 
-Check [Downloads](https://8r4n.github.io/linkwise/downloads/) or the
-[machine-readable release manifest](https://8r4n.github.io/linkwise/releases.json)
-for current installer availability. If installers are pending, use the hosted
-simulator or the pinned source quickstart above.
+[Download v0.1.1-preview and its SHA-256 checksums](https://github.com/8r4n/linkwise/releases/tag/v0.1.1-preview)
+for x64 or ARM64. The preview lacks publisher signing. Check the
+[platform tests and known limitations](lab-notes/2026-12-15-native-chat-release.md)
+before using it. The [downloads page](https://8r4n.github.io/linkwise/downloads/)
+and [release manifest](https://8r4n.github.io/linkwise/releases.json) list the latest complete set.
 
 Follow the installation guide for
 [macOS](docs/install/macos.md), [Windows](docs/install/windows.md),
 [Ubuntu](docs/install/ubuntu.md), or [Fedora](docs/install/fedora.md).
-Each installer includes the station setup guide. The preview supports
+The standard preview builds include the station setup guide and
+[optional encrypted chat](docs/install/encrypted-chat.md). Encryption
+is off by default. Installation creates no station keys. On builds
+after the 0.1.1 preview, run [`linkwise pki setup`](docs/install/encrypted-chat.md#guided-setup)
+to try a local demo or prepare an identity for isolated native chat.
+The preview supports
 station checks and local simulations. Live Winlink message transfer and
 radio PTT remain under development. See the
 [packaging instructions](packaging/README.md) to build installers.
@@ -79,18 +85,57 @@ radio PTT remain under development. See the
 For the Rocky Linux development image on Windows, see the
 [WSL 2 installation guide](docs/install/windows-wsl.md).
 
+## Command reference
+
+Start with `linkwise --help` or open a manual in your browser.
+New Unix packages install all six pages. The published
+0.1.1 preview predates the separate chat, mail and PKI pages. On Windows
+or with an older installer, use the links below.
+
+| To do this | Read online or run locally |
+| --- | --- |
+| Test a file round trip, decode audio, send bytes or use MCP | [`man 1 linkwise`](https://8r4n.github.io/linkwise/reference/en/docs/man/linkwise.1/) |
+| Call a peer, check receipts or use VarAC text mode | [`man 1 linkwise-chat`](https://8r4n.github.io/linkwise/reference/en/docs/man/linkwise-chat.1/) |
+| Import mail, attach a mail client or forward a queue | [`man 1 linkwise-mail`](https://8r4n.github.io/linkwise/reference/en/docs/man/linkwise-mail.1/) |
+| Check credentials, enroll keys, verify proofs or print a QSL card | [`man 1 linkwise-pki`](https://8r4n.github.io/linkwise/reference/en/docs/man/linkwise-pki.1/) |
+| Create and validate a station configuration | [`man 5 linkwise-station`](https://8r4n.github.io/linkwise/reference/en/docs/man/linkwise-station.5/) |
+| Start the modem, run simulations or diagnose a service | [`man 8 linkwise-modemd`](https://8r4n.github.io/linkwise/reference/en/docs/man/linkwise-modemd.8/) |
+
+From a checkout, run `man -l docs/man/linkwise.1` with GNU man or follow
+the [manual build and verification instructions](docs/testing/manuals.md).
+
 ## Chat, files, and protected mail
 
-The source build includes direct BW500 terminal chat and Open B2F mail
+The source build includes direct terminal chat at 500 Hz by default and Open B2F mail
 forwarding. The [VarAC and VARA HF BW500 guide](https://8r4n.github.io/linkwise/varac/)
 covers station setup and the results of mixed-peer amateur radio chat tests.
-The [chat guide](rust/docs/chat.md) covers presence notices,
-word wrapping, file offers, and the in-call `/encrypt` upgrade.
+For plain BW500 text with a VarAC operator, use
+[`linkwise chat --varac YOURCALL`](rust/docs/chat.md#chat-with-a-varac-operator).
+Mixed-client qualification remains in progress.
+Plain native Linkwise chat uses v2 at both ends. A reply or `/ack` confirms
+which messages reached the peer application. The [chat guide](rust/docs/chat.md)
+covers receipts, file offers, and the in-call `/encrypt` upgrade.
 The optional `secure-transfer` build adds gzip/SHA-256 file transfer,
 shared PKI for signed chat and protected mail, certificate enrollment,
 message proofs, and vector QSL cards for exchanging public certificates.
-The `pqc-chat` build adds optional hybrid P-256 + ML-KEM-768 key exchange
-for live TLS 1.3 chat.
+The `pqc-chat` feature adds hybrid P-256 and ML-KEM-768 agreement with
+classical authentication. The separate `experimental-pq-chat` feature
+adds the strict profile with ML-DSA-65 authentication.
+
+The standard Windows, Ubuntu, Fedora and macOS modem preview builds include
+[experimental encrypted chat](docs/install/encrypted-chat.md).
+**Encryption is off by default.** `linkwise chat LOCAL` starts plain chat.
+Use only isolated virtual links and disposable identities for the preview.
+Enroll both clients with the strict profile and run
+`linkwise chat --pki FILE --encrypt LOCAL`. Selecting a strict profile
+requires encryption even if you omit `--encrypt`.
+
+For signatures with readable content, see the worked examples for
+[signed chat and message proofs](rust/docs/chat.md#exchange-a-signed-line)
+and [signed mail with recipient verification](rust/docs/pki.md#radio-email).
+Both use version 1 profiles. For confidentiality follow the separate
+encryption steps for each application. Strict chat setup creates a
+version 2 chat identity and leaves mail configuration unchanged.
 
 Use the [shared PKI guide](rust/docs/pki.md) for CA pins, out-of-band
 fingerprint checks, QSL printing and automatic photo import, and mail

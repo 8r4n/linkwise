@@ -62,6 +62,23 @@ figcaption { padding: .65rem 1rem; }
 .state { display: inline-block; border: 1px solid var(--border); border-radius: 2rem; padding: .1rem .65rem; margin-bottom: .8rem; }
 .verified { color: var(--primary); }
 .guide { max-width: 800px; }
+.manual-links { gap: .4rem 1.2rem; margin-bottom: 1rem; }
+.manual-links [aria-current] { color: var(--foreground); text-decoration: none; font-weight: 700; }
+.manual-index { margin-block: 1rem; }
+.manual-index summary { color: var(--primary); cursor: pointer; }
+.manual-index ul { columns: 2 15rem; list-style: none; padding: 0; font-size: .85rem; }
+.manual-index li { break-inside: avoid; }
+.manual-body { overflow-wrap: anywhere; border-top: 1px solid var(--border); }
+.manual-body table.head, .manual-body table.foot { display: none; }
+.manual-body h2 { font-size: 1.3rem; letter-spacing: .035em; }
+.manual-body h3 { font-size: 1.2rem; margin-top: 1.4rem; letter-spacing: 0; }
+.manual-body a.permalink { color: inherit; text-decoration: none; }
+.manual-body a.permalink:hover { text-decoration: underline; }
+.manual-body dt { margin-top: 1rem; }
+.manual-body dd { margin-inline-start: 1.2rem; }
+.manual-body pre {
+  overflow-x: auto; line-height: 1.5; direction: ltr; text-align: left;
+}
 .guide h2 { margin-top: 1.7rem; }
 .guide li { margin-bottom: .65rem; }
 .guide video { width: 100%; border: 1px solid var(--border); border-radius: var(--radius); }

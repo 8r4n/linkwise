@@ -49,6 +49,11 @@ and a radio-free two-station walkthrough. The [station PKI guide](docs/pki.md)
 covers signed chat and radio mail, optional encryption, message proofs,
 and printable QSL cards for exchanging public certificates.
 
+The [experimental VarAC backend guide](docs/varac-backend.md) covers
+the opt-in BW500 endpoint, virtual handoff tests, station constraints
+and open client qualification. See also [passive replay comparison](docs/varac-compare.md)
+and the separate [KISS data transport](docs/kiss.md).
+
 ## Development
 
 Install the stable Rust toolchain, then run:

@@ -1,0 +1,8 @@
+{
+  "archive": "~/Linkwise-Qualification/deadline-study-20261214-14bdae1.tar.gz",
+  "archive_bytes": 3066377,
+  "data_files_verified": 5038,
+  "description": "Private archive of synthetic journals, executable, frozen study sources, verifier and run logs. Each file was read back and matched against its SHA-256.",
+  "manifest_sha256": "907de36aaf6a85b907fc5a54457fbf09cf352eed15749749422ec9613627e852",
+  "sha256": "f7ef2ef4d662938bbd0d9a6e67ed6167be974d5215f0759f2758cf8504d6336a"
+}

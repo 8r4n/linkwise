@@ -1,0 +1,257 @@
+{
+  "AA1AA": {
+    "attempts": 10,
+    "audited_s": {
+      "count": 10,
+      "maximum": 290.541,
+      "median": 289.8235,
+      "minimum": 289.501,
+      "p95_nearest_rank": 290.541
+    },
+    "client_peak_kib": {
+      "count": 10,
+      "maximum": 13324,
+      "median": 10456.0,
+      "minimum": 9056,
+      "p95_nearest_rank": 13324
+    },
+    "completed": 10,
+    "confirmed_s": {
+      "count": 10,
+      "maximum": 290.431,
+      "median": 289.6885,
+      "minimum": 289.386,
+      "p95_nearest_rank": 290.431
+    },
+    "max_late_s": {
+      "count": 10,
+      "maximum": 0.00429,
+      "median": 0.001589,
+      "minimum": 0.000932,
+      "p95_nearest_rank": 0.00429
+    },
+    "max_send_s": {
+      "count": 10,
+      "maximum": 0.001755,
+      "median": 0.00142,
+      "minimum": 0.001242,
+      "p95_nearest_rank": 0.001755
+    },
+    "modem_acks": 30,
+    "modem_peak_kib": {
+      "count": 10,
+      "maximum": 15244,
+      "median": 15048.0,
+      "minimum": 15032,
+      "p95_nearest_rank": 15244
+    },
+    "mutual_s": {
+      "count": 10,
+      "maximum": 161.97,
+      "median": 160.9965,
+      "minimum": 160.721,
+      "p95_nearest_rank": 161.97
+    },
+    "negative": [],
+    "queued_s": {
+      "count": 10,
+      "maximum": 260.888,
+      "median": 260.16,
+      "minimum": 259.814,
+      "p95_nearest_rank": 260.888
+    },
+    "receipt_wait_s": {
+      "count": 10,
+      "maximum": 29.603,
+      "median": 29.5475,
+      "minimum": 29.463,
+      "p95_nearest_rank": 29.603
+    },
+    "waveform_s": {
+      "count": 10,
+      "maximum": 287.545,
+      "median": 287.545,
+      "minimum": 287.545,
+      "p95_nearest_rank": 287.545
+    }
+  },
+  "BB2BB": {
+    "attempts": 10,
+    "audited_s": {
+      "count": 10,
+      "maximum": 291.048,
+      "median": 289.709,
+      "minimum": 289.212,
+      "p95_nearest_rank": 291.048
+    },
+    "client_peak_kib": {
+      "count": 10,
+      "maximum": 11284,
+      "median": 9462.0,
+      "minimum": 9100,
+      "p95_nearest_rank": 11284
+    },
+    "completed": 10,
+    "confirmed_s": {
+      "count": 10,
+      "maximum": 290.918,
+      "median": 289.581,
+      "minimum": 289.072,
+      "p95_nearest_rank": 290.918
+    },
+    "max_late_s": {
+      "count": 10,
+      "maximum": 0.003349,
+      "median": 0.00194,
+      "minimum": 0.001067,
+      "p95_nearest_rank": 0.003349
+    },
+    "max_send_s": {
+      "count": 10,
+      "maximum": 0.006312,
+      "median": 0.001422,
+      "minimum": 0.001171,
+      "p95_nearest_rank": 0.006312
+    },
+    "modem_acks": 30,
+    "modem_peak_kib": {
+      "count": 10,
+      "maximum": 15236,
+      "median": 15048.0,
+      "minimum": 15032,
+      "p95_nearest_rank": 15236
+    },
+    "mutual_s": {
+      "count": 10,
+      "maximum": 162.072,
+      "median": 160.791,
+      "minimum": 160.505,
+      "p95_nearest_rank": 162.072
+    },
+    "negative": [],
+    "queued_s": {
+      "count": 10,
+      "maximum": 261.487,
+      "median": 260.02,
+      "minimum": 259.569,
+      "p95_nearest_rank": 261.487
+    },
+    "receipt_wait_s": {
+      "count": 10,
+      "maximum": 29.763,
+      "median": 29.532,
+      "minimum": 29.431,
+      "p95_nearest_rank": 29.763
+    },
+    "waveform_s": {
+      "count": 10,
+      "maximum": 287.545,
+      "median": 287.545,
+      "minimum": 287.545,
+      "p95_nearest_rank": 287.545
+    }
+  },
+  "all": {
+    "attempts": 20,
+    "audited_s": {
+      "count": 20,
+      "maximum": 291.048,
+      "median": 289.7825,
+      "minimum": 289.212,
+      "p95_nearest_rank": 290.541
+    },
+    "client_peak_kib": {
+      "count": 20,
+      "maximum": 13324,
+      "median": 9778.0,
+      "minimum": 9056,
+      "p95_nearest_rank": 11284
+    },
+    "completed": 20,
+    "confirmed_s": {
+      "count": 20,
+      "maximum": 290.918,
+      "median": 289.6445,
+      "minimum": 289.072,
+      "p95_nearest_rank": 290.431
+    },
+    "max_late_s": {
+      "count": 20,
+      "maximum": 0.00429,
+      "median": 0.001844,
+      "minimum": 0.000932,
+      "p95_nearest_rank": 0.003349
+    },
+    "max_send_s": {
+      "count": 20,
+      "maximum": 0.006312,
+      "median": 0.001422,
+      "minimum": 0.001171,
+      "p95_nearest_rank": 0.001755
+    },
+    "modem_acks": 60,
+    "modem_peak_kib": {
+      "count": 20,
+      "maximum": 15244,
+      "median": 15048.0,
+      "minimum": 15032,
+      "p95_nearest_rank": 15244
+    },
+    "mutual_s": {
+      "count": 20,
+      "maximum": 162.072,
+      "median": 160.8975,
+      "minimum": 160.505,
+      "p95_nearest_rank": 161.97
+    },
+    "negative": [],
+    "queued_s": {
+      "count": 20,
+      "maximum": 261.487,
+      "median": 260.1165,
+      "minimum": 259.569,
+      "p95_nearest_rank": 260.888
+    },
+    "receipt_wait_s": {
+      "count": 20,
+      "maximum": 29.763,
+      "median": 29.5375,
+      "minimum": 29.431,
+      "p95_nearest_rank": 29.603
+    },
+    "waveform_s": {
+      "count": 20,
+      "maximum": 287.545,
+      "median": 287.545,
+      "minimum": 287.545,
+      "p95_nearest_rank": 287.545
+    }
+  },
+  "available_mib": {
+    "count": 147,
+    "maximum": 12798,
+    "median": 12705,
+    "minimum": 11774,
+    "p95_nearest_rank": 12759
+  },
+  "cpu_busy_pct": {
+    "count": 147,
+    "maximum": 81.98,
+    "median": 33.2,
+    "minimum": 20.34,
+    "p95_nearest_rank": 64.88
+  },
+  "exited": 20,
+  "host_windows": 147,
+  "load1": {
+    "count": 147,
+    "maximum": 3.55,
+    "median": 1.48,
+    "minimum": 0.66,
+    "p95_nearest_rank": 2.86
+  },
+  "peak_concurrency": 4,
+  "plan_sha256": "3d7b61295d71995a91b1b72145fbe6116809523e4e0528dae536790d4aa9a02f",
+  "registered_utc": "2026-12-15T11:53:18.826Z",
+  "started": 20
+}

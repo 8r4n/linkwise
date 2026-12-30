@@ -1,0 +1,177 @@
+{
+  "attempt_budget": 3,
+  "channels": [
+    "ALPHA/VARA-HF/PUBLIC/7100000/7101500/500",
+    "BETA/VARA-HF/PUBLIC/7200000/7201500/500",
+    "GAMMA/VARA-HF/PUBLIC/7300000/7301500/500"
+  ],
+  "cooldown_seconds": 20,
+  "deadline_ms": 25000,
+  "development_families": [
+    {
+      "connect_bp": [
+        8000,
+        8000,
+        8000
+      ],
+      "domain": 101,
+      "id": "balanced_lab",
+      "service_bytes_per_second": [
+        125,
+        150,
+        150
+      ],
+      "transfer_if_connected_bp": [
+        8500,
+        8500,
+        8500
+      ]
+    }
+  ],
+  "development_seeds": [
+    71001,
+    71002
+  ],
+  "estimates": {
+    "bytes_per_second": [
+      100,
+      200,
+      300
+    ],
+    "meaning": "Declared synthetic planning assumptions in channel order, independent of held-out outcomes. Estimated service milliseconds equal setup plus ceil(1000 * offered bytes / bytes per second).",
+    "setup_ms": 1500,
+    "source": "synthetic-operator-profile-v1"
+  },
+  "evaluation_time": "2026-12-14T00:00:00Z",
+  "experiment_id": "deadline-reserve-study-v1",
+  "forecast_reliability_bp": [
+    9000,
+    6500,
+    4000
+  ],
+  "generator_version": "size-dependent-service-v1",
+  "heldout_families": [
+    {
+      "connect_bp": [
+        9800,
+        6900,
+        5200
+      ],
+      "domain": 201,
+      "id": "trusted_primary",
+      "service_bytes_per_second": [
+        155,
+        160,
+        225
+      ],
+      "transfer_if_connected_bp": [
+        9700,
+        7000,
+        6500
+      ]
+    },
+    {
+      "connect_bp": [
+        7800,
+        9400,
+        7000
+      ],
+      "domain": 202,
+      "id": "narrow_backup",
+      "service_bytes_per_second": [
+        72,
+        176,
+        258
+      ],
+      "transfer_if_connected_bp": [
+        8600,
+        9100,
+        8300
+      ]
+    },
+    {
+      "connect_bp": [
+        8900,
+        8700,
+        9000
+      ],
+      "domain": 203,
+      "id": "inverted_service",
+      "service_bytes_per_second": [
+        178,
+        70,
+        112
+      ],
+      "transfer_if_connected_bp": [
+        9000,
+        9500,
+        9200
+      ]
+    },
+    {
+      "connect_bp": [
+        6700,
+        8100,
+        9500
+      ],
+      "domain": 204,
+      "id": "fresh_relay",
+      "service_bytes_per_second": [
+        90,
+        118,
+        250
+      ],
+      "transfer_if_connected_bp": [
+        7900,
+        8500,
+        9300
+      ]
+    }
+  ],
+  "heldout_seeds": [
+    71101,
+    71102,
+    71103,
+    71104,
+    71105,
+    71106,
+    71107,
+    71108,
+    71109,
+    71110,
+    71111,
+    71112,
+    71113,
+    71114,
+    71115,
+    71116
+  ],
+  "inventory_max_age_seconds": 120,
+  "object_sizes_bytes": [
+    900,
+    1800
+  ],
+  "observation_tick_ms": 1,
+  "policies": [
+    "production-rank-v1",
+    "freshest-eligible-v1",
+    "deadline-reserve-v1"
+  ],
+  "primary": "Difference in local client transfers by deadline per offer, candidate minus production. No retuning after development. Report negative and inconclusive findings.",
+  "queue": "One object offered and admitted at virtual zero per size, family and seed. Stop at first confirmed local transfer or after exhausting time or attempts. Count late transfers separately and retain every offer.",
+  "report_max_age_seconds": 120,
+  "scope": "Synthetic planning only. No forecast skill, RF, CMS, recipient or operational qualification claim. The earlier station benchmark is prior evidence and contributes no cases.",
+  "secondary": "Candidate minus freshest on the same endpoint. Report known and unknown connection and transfer counts, attempts, timeouts, late transfers and every family-size cell. No joint coverage claim.",
+  "selector": "Within ranked entries only, prefer highest production rank fitting the remaining deadline with one other eligible retry if attempts remain. Charge each estimate one observation tick and require estimated service strictly below the session cap. Next prefer highest rank fitting one attempt. If none fit, try the shortest estimate, breaking ties by rank. Wait and no-route decisions are binding.",
+  "session_limit_seconds": 20,
+  "switch_cost_bp": 200,
+  "uncertainty": {
+    "confidence_percent": 95,
+    "method": "paired seed-cluster percentile bootstrap retaining every family and both object sizes per draw, ordered estimates 250 and 9750",
+    "replicates": 10000,
+    "resampling_seed": 20261214
+  },
+  "version": 2,
+  "wait_step_ms": 5000,
+  "world_sampling": "Persistent per-channel outcomes shared across policies. SplitMix64 on seed xor (domain shifted 32) xor (object bytes shifted 16) xor (channel index shifted 48), then independent salts 11, 23 and 37 for connection, conditional transfer and setup. Synthetic service milliseconds equal 1000 + jitter modulo 2001 + ceil(1000 * bytes / private service rate). Only the evaluator receives private rates or results."
+}

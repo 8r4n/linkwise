@@ -3,10 +3,16 @@
 Linkwise provides a two-way software modem, station diagnostics, and local
 modem simulations. See Station Setup for audio routing and transmit settings.
 
-This preview installer omits the `secure-transfer` feature. Use a source
-build for gzip/SHA-256 file transfer, shared PKI, protected chat and mail,
-and QSL certificate postcards. See the [PKI guide](../../rust/docs/pki.md)
-for setup and hybrid chat requirements.
+The current project installer includes [optional encrypted chat](encrypted-chat.md)
+for private, software-only tests. Installation leaves chat unencrypted
+by default. Use `linkwise pki capabilities` to check your installed
+build before enrolling disposable test identities. Older packages
+may lack the experimental feature.
+
+The tagged `v0.1.1-preview` predates [guided setup](encrypted-chat.md#guided-setup).
+On builds with `linkwise pki setup --help`, run `linkwise pki setup demo`
+as your regular user to test encrypted text and signed receipts in memory.
+Use `linkwise pki setup` to prepare a separate station request.
 
 ## Install or update
 
@@ -18,9 +24,14 @@ for setup and hybrid chat requirements.
 3. Open Terminal and run:
 
    ```sh
+   /usr/local/bin/linkwise pki capabilities
    /usr/local/bin/linkwise-modemd --version
    /usr/local/bin/linkwise-modemd --simulate
    ```
+
+Upgrade `/usr/local/bin/linkwise` together with its matching library
+in `/usr/local/lib/linkwise`. Moving only the CLI can break its
+relative library lookup.
 
 The simulation runs locally without a radio. Development packages can be
 unsigned. If macOS rejects the package, ask the distributor for a signed
@@ -28,7 +39,12 @@ and notarized build.
 
 ## Set up your station
 
-Run `man 8 linkwise-modemd` for the command reference and
+Start with `man 1 linkwise` for client commands, audio and file transfer.
+New builds add `man 1 linkwise-chat` for the terminal, `man 1 linkwise-pki`
+for trust and QSL cards, and `man 1 linkwise-mail` for mail.
+The 0.1.1 preview predates those three pages. Read the
+[online command reference](https://8r4n.github.io/linkwise/docs/#manuals)
+if a page is missing. Use `man 8 linkwise-modemd` for the daemon and
 `man 5 linkwise-station` for the station configuration format.
 
 Open `/usr/local/share/doc/linkwise-modem/Station-setup.md` for instructions
@@ -59,10 +75,25 @@ sudo rm -f /usr/local/bin/linkwise /usr/local/bin/linkwise-modemd \
   /usr/local/share/doc/linkwise-modem/LICENSE \
   /usr/local/share/doc/linkwise-modem/THIRD-PARTY-NOTICES.txt \
   /usr/local/share/doc/linkwise-modem/Station-setup.md \
+  /usr/local/share/doc/linkwise-modem/encrypted-chat.md \
+  /usr/local/share/doc/linkwise-modem/pki-issuer.md \
+  /usr/local/share/doc/linkwise-modem/experimental-pq-chat.md \
+  /usr/local/share/doc/linkwise-modem/pq-enrollment.md \
+  /usr/local/share/doc/linkwise-modem/pq-proof-history.md \
+  /usr/local/share/doc/linkwise-modem/chat.md \
+  /usr/local/share/doc/linkwise-modem/pki.md \
+  /usr/local/share/doc/linkwise-modem/secure-transfer.md \
   /usr/local/share/man/man1/linkwise.1 \
+  /usr/local/share/man/man1/linkwise-chat.1 \
+  /usr/local/share/man/man1/linkwise-mail.1 \
+  /usr/local/share/man/man1/linkwise-pki.1 \
   /usr/local/share/man/man8/linkwise-modemd.8 \
   /usr/local/share/man/man5/linkwise-station.5
 sudo rm -rf "/Applications/Linkwise Station.app"
+if [ -d /usr/local/lib/linkwise ] && [ ! -L /usr/local/lib/linkwise ]; then
+  sudo rm -f /usr/local/lib/linkwise/libaws_lc_fips_*_crypto.dylib
+  sudo rmdir /usr/local/lib/linkwise
+fi
 sudo pkgutil --forget io.github.8r4n.linkwise.modem
 ```
 

@@ -1,0 +1,102 @@
+{
+  "builds": {
+    "bw500-level4.json": "7fe1eed44ca50f20cb7f64e1e70b9e21d8fe9c348a920609b9888bfdde82bb48",
+    "bw500-tone.json": "af152ebf4648a7d4eb8da0e207d391f10c70808bd200cdf4d4c55b54bd5bc783",
+    "linkwise": "306b388eba5f4a37a45e74e17c0e6379ad253200711f69e69e69b8ccee92aa8d",
+    "openssl": "de549676692349bd3fd319eaae4654494523c2c540a45d5b07ed6247781cd08c",
+    "retest-modemd": "e22dd072d5959a332ced70676d350b489b7a0cde09c0b9d56434a3e6c3c4bb89",
+    "test-pq-bw.py": "88e8c14e54e4d273e6ab4a7a5a7c1571432a63c9f7bb728a8b0bf7929dd38462",
+    "test-pq-chat.py": "8a8b5e1ad741184bfc57945cab75c718d181db73988b582434be91bff86e7dd9",
+    "test-varac-chat.py": "42cd48eee81d0271b3c523937e0085802d22bbfed10467628c6600d7cb108a1a",
+    "test-virtual-bw500.py": "7fc9862403e44d4649a8f35cfddc22691b52ceeee21403da59ae02515152e56b"
+  },
+  "cores": 4,
+  "openssl": "OpenSSL 3.5.10 1 Dec 2026 (Library: OpenSSL 3.5.10 1 Dec 2026)",
+  "platform": "aarch64",
+  "protocol": "3dd4af00bb7ddea3491f1e0f3dcf6f59c65004a6398d0eebf20339321a820ba7",
+  "python": "3.8.10",
+  "registered_utc": "2026-12-15T05:43:43.147Z",
+  "rounds": [
+    {
+      "caller": "AA1AA",
+      "trial": 1
+    },
+    {
+      "caller": "BB2BB",
+      "trial": 2
+    },
+    {
+      "caller": "AA1AA",
+      "trial": 3
+    },
+    {
+      "caller": "BB2BB",
+      "trial": 4
+    },
+    {
+      "caller": "AA1AA",
+      "trial": 5
+    },
+    {
+      "caller": "BB2BB",
+      "trial": 6
+    },
+    {
+      "caller": "AA1AA",
+      "trial": 7
+    },
+    {
+      "caller": "BB2BB",
+      "trial": 8
+    },
+    {
+      "caller": "AA1AA",
+      "trial": 9
+    },
+    {
+      "caller": "BB2BB",
+      "trial": 10
+    },
+    {
+      "caller": "AA1AA",
+      "trial": 11
+    },
+    {
+      "caller": "BB2BB",
+      "trial": 12
+    },
+    {
+      "caller": "AA1AA",
+      "trial": 13
+    },
+    {
+      "caller": "BB2BB",
+      "trial": 14
+    },
+    {
+      "caller": "AA1AA",
+      "trial": 15
+    },
+    {
+      "caller": "BB2BB",
+      "trial": 16
+    },
+    {
+      "caller": "AA1AA",
+      "trial": 17
+    },
+    {
+      "caller": "BB2BB",
+      "trial": 18
+    },
+    {
+      "caller": "AA1AA",
+      "trial": 19
+    },
+    {
+      "caller": "BB2BB",
+      "trial": 20
+    }
+  ],
+  "runner": "4d2075889487967bfd3aa2a956fae245e31c157c98305d6cec87688f4da4e907"
+}

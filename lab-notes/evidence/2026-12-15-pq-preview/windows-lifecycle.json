@@ -1,0 +1,170 @@
+{
+  "x64": {
+    "status": "passed",
+    "package": "Linkwise.Modem.Preview",
+    "version": "0.1.1",
+    "architecture": "x64",
+    "os": "Microsoft Windows Server 2025 Datacenter",
+    "build": "26100",
+    "workstation": false,
+    "elevated": true,
+    "mode": "direct-setup",
+    "runMode": "All",
+    "validationOnly": false,
+    "installationQualification": "passed",
+    "previousInstallerSha256": "d5626e7c7650270bf26a910980d83c12a8e4f53001b6f27d4fd525c8810e2352",
+    "upgrades": "passed",
+    "localInstaller": {
+      "sha256": "676D39D72C518AD1A47575AAF5AEB033E3C4A06662E0ACCE7C9FDDCBB8BDFE53",
+      "setupVersion": "0.1.1.0",
+      "signature": {
+        "file": "linkwise-modem-0.1.1-windows-x86_64.exe",
+        "status": "NotSigned",
+        "signer": null,
+        "timestamped": false
+      }
+    },
+    "artifact": "https://github.com/8r4n/linkwise/actions/runs/49541118200/artifacts/16881081938",
+    "artifact_digest": "sha256:c6a41cbbe617bc2bb58f9f7dd65d015eea8c1ce299af32545791b13497383955",
+    "cases": {
+      "fresh-silent": {
+        "status": "passed",
+        "capabilities": {
+          "encryption_default": false,
+          "experimental_pq_chat": true,
+          "strict_profile_requires_encryption": true
+        },
+        "uninstall_preserved_fixtures": true
+      },
+      "upgrade-stopped": {
+        "status": "passed",
+        "capabilities": {
+          "encryption_default": false,
+          "experimental_pq_chat": true,
+          "strict_profile_requires_encryption": true
+        },
+        "uninstall_preserved_fixtures": true
+      },
+      "upgrade-running": {
+        "status": "passed",
+        "capabilities": {
+          "encryption_default": false,
+          "experimental_pq_chat": true,
+          "strict_profile_requires_encryption": true
+        },
+        "uninstall_preserved_fixtures": true
+      },
+      "fresh-default": {
+        "status": "passed",
+        "capabilities": {
+          "encryption_default": false,
+          "experimental_pq_chat": true,
+          "strict_profile_requires_encryption": true
+        },
+        "uninstall_preserved_fixtures": true
+      }
+    },
+    "signatures": [
+      {
+        "file": "linkwise.exe",
+        "status": "NotSigned"
+      },
+      {
+        "file": "linkwise-modemd.exe",
+        "status": "NotSigned"
+      },
+      {
+        "file": "unins000.exe",
+        "status": "NotSigned"
+      },
+      {
+        "file": "aws_lc_fips_0_14_4_crypto.dll",
+        "status": "NotSigned"
+      }
+    ]
+  },
+  "arm64": {
+    "status": "passed",
+    "package": "Linkwise.Modem.Preview",
+    "version": "0.1.1",
+    "architecture": "arm64",
+    "os": "Microsoft Windows 11 Enterprise",
+    "build": "26200",
+    "workstation": true,
+    "elevated": true,
+    "mode": "direct-setup",
+    "runMode": "All",
+    "validationOnly": false,
+    "installationQualification": "passed",
+    "previousInstallerSha256": "e59b61350f918a43c5acddfce944a5a93278d9c8fc4a1e395496af5189c54fd8",
+    "upgrades": "passed",
+    "localInstaller": {
+      "sha256": "A6CB1D93C96332B70A85D62AF8BF13014E23B7A9C1B55D27D3735D27F6AAF8A0",
+      "setupVersion": "0.1.1.0",
+      "signature": {
+        "file": "linkwise-modem-0.1.1-windows-arm64.exe",
+        "status": "NotSigned",
+        "signer": null,
+        "timestamped": false
+      }
+    },
+    "artifact": "https://github.com/8r4n/linkwise/actions/runs/49541118200/artifacts/16880933533",
+    "artifact_digest": "sha256:b427c482702cfab0a6f4c6166cd0e62a48e37369d0354d8121be836754eb0b94",
+    "cases": {
+      "fresh-silent": {
+        "status": "passed",
+        "capabilities": {
+          "encryption_default": false,
+          "experimental_pq_chat": true,
+          "strict_profile_requires_encryption": true
+        },
+        "uninstall_preserved_fixtures": true
+      },
+      "upgrade-stopped": {
+        "status": "passed",
+        "capabilities": {
+          "encryption_default": false,
+          "experimental_pq_chat": true,
+          "strict_profile_requires_encryption": true
+        },
+        "uninstall_preserved_fixtures": true
+      },
+      "upgrade-running": {
+        "status": "passed",
+        "capabilities": {
+          "encryption_default": false,
+          "experimental_pq_chat": true,
+          "strict_profile_requires_encryption": true
+        },
+        "uninstall_preserved_fixtures": true
+      },
+      "fresh-default": {
+        "status": "passed",
+        "capabilities": {
+          "encryption_default": false,
+          "experimental_pq_chat": true,
+          "strict_profile_requires_encryption": true
+        },
+        "uninstall_preserved_fixtures": true
+      }
+    },
+    "signatures": [
+      {
+        "file": "linkwise.exe",
+        "status": "NotSigned"
+      },
+      {
+        "file": "linkwise-modemd.exe",
+        "status": "NotSigned"
+      },
+      {
+        "file": "unins000.exe",
+        "status": "NotSigned"
+      },
+      {
+        "file": "crypto.dll",
+        "status": "NotSigned"
+      }
+    ]
+  }
+}

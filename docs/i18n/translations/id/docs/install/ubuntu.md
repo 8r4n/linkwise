@@ -2,14 +2,17 @@
 
 Linkwise menyediakan modem perangkat lunak dua arah, diagnostik stasiun, dan simulasi lokal. Lihat Station Setup untuk jalur audio dan pengaturan transmisi.
 
-Penginstal pratinjau tidak menyertakan `secure-transfer`. Kompilasi sumber untuk transfer gzip/SHA-256, PKI bersama, obrolan dan surel terlindungi, serta kartu QSL berisi sertifikat. [Panduan PKI](../../../../../../rust/docs/pki.md) menjelaskan konfigurasi dan obrolan hibrida.
+Penginstal saat ini menyertakan [obrolan dengan enkripsi opsional](../../../../../../docs/install/encrypted-chat.md) untuk pengujian privat yang hanya menggunakan perangkat lunak. Secara bawaan, enkripsi tidak aktif. Periksa versi yang terpasang dengan `linkwise pki capabilities` sebelum mendaftarkan identitas uji sekali pakai. Paket lama mungkin belum menyertakan fitur eksperimental ini.
+
+[Penyiapan terpandu](../../../../../../docs/install/encrypted-chat.md#guided-setup) ditambahkan setelah `v0.1.1-preview`. Jika `linkwise pki setup --help` tersedia, jalankan `linkwise pki setup demo` dengan akun biasa untuk menguji percakapan terenkripsi dan tanda terima bertanda tangan di memori. Gunakan `linkwise pki setup` untuk membuat permintaan sertifikat stasiun.
 
 ## Instal atau perbarui
 
 Jalankan `dpkg --print-architecture` untuk mengetahui arsitektur. Jalankan perintah berikut di direktori unduhan dan ganti nama berkas dengan nama paket yang sesuai.
 
 ```sh
-sudo apt install ./linkwise-modem_0.1.0_arm64.deb
+sudo apt install ./linkwise-modem_0.1.1_arm64.deb
+linkwise pki capabilities
 linkwise-modemd --version
 linkwise-modemd --simulate
 ```
@@ -25,15 +28,20 @@ Gunakan `man 8 linkwise-modemd` untuk perintah dan `man 5 linkwise-station` untu
 Untuk stasiun desktop, simpan konfigurasi di `~/.config/linkwise/station.json`, lalu jalankan perintah berikut.
 
 ```sh
+linkwise-modemd --check-config "$HOME/.config/linkwise/station.json"
+linkwise-modemd --check-station "$HOME/.config/linkwise/station.json"
 systemctl --user enable --now linkwise-modem.service
-journalctl --user -u linkwise-modem.service
+journalctl --user -u linkwise-modem.service -n 50
 ```
 
 Untuk stasiun khusus, simpan konfigurasi dan profil milik administrator di `/etc/linkwise`. Layanan harus dapat membaca berkas dan mengakses langsung masukan serta keluaran ALSA yang diatur. Gunakan satu layanan saja untuk perangkat dan pasangan porta yang sama.
 
+> Gunakan layanan sistem hanya untuk diagnostik penerimaan dan hilangkan `bandwidth`. Untuk komunikasi dua arah, gunakan layanan pengguna. Lihat [#166](https://github.com/8r4n/linkwise/issues/166)
+
 ```sh
+linkwise-modemd --check-config /etc/linkwise/station.json
 sudo systemctl enable --now linkwise-modem.service
-sudo journalctl -u linkwise-modem.service
+sudo journalctl -u linkwise-modem.service -n 50
 ```
 
 Jika `bandwidth` diatur, kedua porta modem terbuka pada loopback IPv4. Jika kolom ini dihilangkan, porta perintah menampilkan diagnostik penerimaan JSON. Baca dengan `nc 127.0.0.1 8300`.

@@ -78,6 +78,14 @@ class WinGetManifestTests(unittest.TestCase):
         self.assertIn("InstallerType: inno", installer)
         self.assertIn("UpgradeBehavior: install", installer)
 
+    def test_preview_discloses_opt_in_and_runtime_only_for_tested_version(self):
+        key = wm.PACKAGE + ".locale.en-US.yaml"
+        locale = wm.render("0.1.1", [], False)[key]
+        self.assertIn("Experimental native encrypted chat", locale)
+        self.assertIn("Encryption is off by default", locale)
+        self.assertIn("ARM64 requires the Microsoft Visual C++ Redistributable", locale)
+        self.assertNotIn("encrypted chat", wm.render("0.1.0", [], False)[key])
+
     def test_fixture_is_separate_single_arch_and_never_downloads(self):
         with patch.object(wm, "release_stream", side_effect=AssertionError("network used")):
             dest = self.fixture(fixture_arch="arm64")

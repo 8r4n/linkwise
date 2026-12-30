@@ -26,7 +26,7 @@ linkwise\-station \- Linkwise 调制解调器台站配置
 BW500 JSON 测量配置文件的路径，文件最大为 128 KiB。相对路径基于台站配置文件所在的目录。500 Hz 双向运行必须指定此项，接收诊断可省略。
 .TP
 .B winlink_test_audio_port
-仅限 Windows。启用后，在指定的独立非零回环端口上提供无需射频的 BW500 波形套接字。省略 bandwidth，指定 bw500_profile，并将 DATA 数据端口设为命令端口加一。
+仅限 Windows 服务。启用后，在指定的独立非零回环端口上提供无需射频的 BW500 波形套接字。省略 bandwidth，指定 bw500_profile，并将 DATA 数据端口设为命令端口加一。
 .TP
 .B verify_bw500_fixture
 仅限 Windows。设为 true 后，接收诊断会统计与 BW500 第 2 级测试波形完全匹配的次数。使用隔离音频路径，并在验证采集后删除此设置。

@@ -23,9 +23,22 @@ on:
       - 'rust/**'
       - 'rust-toolchain.toml'
       - 'tools/package-modem.py'
+      - '.github/workflows/preview-request.yml'
+      - 'tools/preview_request.py'
+      - 'tools/test_preview_request.py'
+      - 'tools/build-windows-arm64-provider.ps1'
       - 'tools/modem_licenses.py'
       - 'tools/smoke-test-package.py'
       - 'tools/test-modem-cli.py'
+      - 'tools/test_pq_packages.py'
+      - 'tools/test-pq-chat.py'
+      - 'tools/test-pq-separated.py'
+      - 'tools/build-pq-fixture.sh'
+      - 'tools/test-pq-windows.py'
+      - 'tools/test-pq-console.py'
+      - 'tools/test-varac-chat.py'
+      - 'docs/architecture/pq-*.md'
+      - 'docs/architecture/experimental-pq-chat.md'
       - 'tools/test-windows-station.ps1'
       - 'tools/*winget*'
       - 'tools/test_windows_installer.py'
@@ -35,18 +48,30 @@ permissions:
 
 jobs:
   dependency-audit:
+    outputs:
+      request_tag: ${{ steps.request.outputs.tag }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
+          fetch-depth: 3
+      - name: Read a reviewed preview request from the main merge
+        id: request
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: python3 -B tools/preview_request.py --before "$BEFORE" >> "$GITHUB_OUTPUT"
+      - run: python3 -B tools/test_preview_request.py
       - run: cargo +stable install cargo-audit --version 0.22.2 --locked
       - run: cargo audit --file rust/Cargo.lock
       - run: python3 tools/modem_licenses.py
       - run: python3 tools/test_winget_manifest.py
       - run: python3 tools/test_winget_candidate.py
       - run: python3 tools/test_windows_installer.py
+      - run: python3 tools/test_pq_packages.py
+      - run: python3 -B tools/test_manuals.py
       - run: cargo test --locked --manifest-path rust/Cargo.toml --bin linkwise
       - run: cargo test --locked --manifest-path rust/Cargo.toml --test olm_station
 
@@ -71,13 +96,17 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
-          python-version: '3.13'
+          python-version: ${{ matrix.os == 'windows' && '3.14' || '3.13' }}
           architecture: ${{ matrix.arch }}
+      - uses: actions/setup-go@7a3fe6cf4cb3a834922a1244abfce67bcef6a0c5 # v6.2.0
+        with:
+          go-version: '1.27.4'
+          cache: false
       - name: Install Ubuntu build tools
         if: matrix.os == 'ubuntu'
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential libasound2-dev pkg-config dpkg-dev debhelper
+          sudo apt-get install -y build-essential cmake libclang-dev perl libasound2-dev pkg-config dpkg-dev debhelper
       - name: Test station shutdown deadline
         if: matrix.os == 'macos'
         run: cargo test --locked --manifest-path rust/Cargo.toml --features audio-device --bin linkwise-modemd
@@ -87,7 +116,9 @@ jobs:
           PACKAGE_FORMAT: ${{ matrix.format }}
         run: |
           python tools/package-modem.py "$PACKAGE_FORMAT" --output-dir installer-artifacts
-          python tools/smoke-test-package.py installer-artifacts/*."$PACKAGE_FORMAT"
+          bash tools/build-pq-fixture.sh "$RUNNER_TEMP/pq-openssl"
+          python tools/smoke-test-package.py installer-artifacts/*."$PACKAGE_FORMAT" \
+            --pq-openssl "$RUNNER_TEMP/pq-openssl/apps/openssl"
       - name: Build and test Windows installer
         if: matrix.os == 'windows'
         shell: pwsh
@@ -103,11 +134,55 @@ jobs:
             '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=`"$inno`""
           ) -Wait -PassThru
           if ($installer.ExitCode -ne 0) { throw "Inno Setup failed: $($installer.ExitCode)" }
-          python tools/package-modem.py exe --output-dir installer-artifacts --iscc (Join-Path $inno 'ISCC.exe')
+          $arch = '${{ matrix.arch }}'
+          if ($arch -eq 'x64') {
+            choco install nasm --no-progress --yes
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            $env:PATH = "$env:ProgramFiles\NASM;$env:PATH"
+            Get-Command nasm.exe
+          }
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+          $vs = & $vswhere -latest -products '*' -property installationPath
+          Import-Module (Join-Path $vs 'Common7\Tools\Microsoft.VisualStudio.DevShell.dll')
+          Enter-VsDevShell -VsInstallPath $vs -SkipAutomaticLocation -DevCmdArguments "-arch=$arch -host_arch=$arch"
+          $env:PATH = "$vs\Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja;$env:ProgramFiles\LLVM\bin;$env:PATH"
+          $env:LIBCLANG_PATH = Split-Path (Get-Command clang.exe).Source
+          if (!(Test-Path "$env:LIBCLANG_PATH\libclang.dll")) { throw 'Missing libclang.dll' }
+          Get-Command cl.exe, dumpbin.exe, cmake.exe, ninja.exe, perl.exe, go.exe, clang-cl.exe
+          $env:LINKWISE_TEST_PQ_FIXTURE = Join-Path $env:RUNNER_TEMP 'pq-fixture'
+          python -B tools/test-pq-windows.py --prepare
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ($arch -eq 'arm64') {
+            pwsh -NoProfile -File tools/build-windows-arm64-provider.ps1
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          $testBin = Join-Path $env:RUNNER_TEMP 'native-test-provider'
+          python tools/package-modem.py exe --windows-test-provider-dir $testBin --output-dir installer-artifacts --iscc (Join-Path $inno 'ISCC.exe')
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $packages = @(Get-ChildItem installer-artifacts -Filter '*.exe')
           if ($packages.Count -ne 1) { throw 'Expected one Linkwise installer' }
+          $oldPath = $env:PATH
+          # Exercise the native trust store with the same release flags and provider.
+          $env:RUSTFLAGS = '-C target-feature=+crt-static'
+          $env:CMAKE_GENERATOR = 'Ninja'
+          $env:AWS_LC_FIPS_SYS_USE_SYSTEM = '0'
+          $env:AWS_LC_FIPS_SYS_STATIC = '0'
+          $target = 'x86_64-pc-windows-msvc'
+          if ($arch -eq 'arm64') {
+            $target = 'aarch64-pc-windows-msvc'
+            $prefix = Join-Path $env:GITHUB_WORKSPACE 'rust/target/linkwise-aws-lc-arm64'
+            $env:AWS_LC_FIPS_SYS_USE_SYSTEM = '1'
+            $env:AWS_LC_FIPS_SYS_SYSTEM_DIR = $prefix
+            $env:AWS_LC_FIPS_SYS_SYSTEM_BINDINGS = Join-Path $prefix 'share/rust/aws_lc_bindings.rs'
+          }
+          $env:PATH = "$testBin;$env:PATH"
+          cargo test --release --locked --manifest-path rust/Cargo.toml --target $target --features audio-device,experimental-pq-chat --bin linkwise pki::trust::windows
+          # Collect both results on the disposable host. Either failure blocks upload.
+          $storageExit = $LASTEXITCODE
+          $env:PATH = $oldPath
           python tools/smoke-test-package.py $packages[0].FullName
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ($storageExit -ne 0) { exit $storageExit }
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: linkwise-${{ matrix.os }}-${{ matrix.arch }}
@@ -227,12 +302,14 @@ jobs:
           CONTAINER_PLATFORM: ${{ matrix.platform }}
         run: |
           docker run --rm --platform "$CONTAINER_PLATFORM" -v "$PWD:/src" -w /src fedora:45 bash -euc '
-            dnf install -y gcc alsa-lib-devel pkgconf-pkg-config rpm-build make selinux-policy-devel systemd-rpm-macros python3 sudo curl-minimal
+            dnf install -y gcc gcc-c++ cmake clang-libs golang perl-core alsa-lib-devel pkgconf-pkg-config rpm-build make selinux-policy-devel systemd-rpm-macros python3 sudo curl-minimal tar gzip
             curl --proto "=https" --tlsv1.2 -fsS https://sh.rustup.rs -o /tmp/rustup.sh
             sh /tmp/rustup.sh -y --profile minimal --default-toolchain none
             export PATH="$HOME/.cargo/bin:$PATH"
             python3 tools/package-modem.py rpm --output-dir installer-artifacts
-            python3 tools/smoke-test-package.py installer-artifacts/*.rpm
+            bash tools/build-pq-fixture.sh /opt/pq-openssl
+            python3 tools/smoke-test-package.py installer-artifacts/*.rpm \
+              --pq-openssl /opt/pq-openssl/apps/openssl
           '
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -242,15 +319,18 @@ jobs:
 
   publish-preview:
     if: >-
-      (startsWith(github.ref, 'refs/tags/v') && endsWith(github.ref, '-preview')) ||
-      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.release_tag != '')
-    needs: [native, fedora, winget-validation]
+      (github.event_name == 'push' && !github.event.deleted && startsWith(github.ref, 'refs/tags/v') && endsWith(github.ref, '-preview')) ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.release_tag != '') ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.dependency-audit.outputs.request_tag != '')
+    needs: [dependency-audit, native, fedora, winget-validation]
+    outputs:
+      tag: ${{ steps.publish.outputs.tag }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write
     env:
       GH_TOKEN: ${{ github.token }}
-      RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
+      RELEASE_TAG: ${{ inputs.release_tag || needs.dependency-audit.outputs.request_tag || github.ref_name }}
     steps:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
@@ -258,6 +338,7 @@ jobs:
           path: release-assets
           merge-multiple: true
       - name: Verify and publish installers
+        id: publish
         shell: bash
         run: |
           set -euo pipefail
@@ -280,20 +361,20 @@ jobs:
             [[ "$(tr -d '\r' < "$package.sha256")" == "$checksum" ]]
             assets+=("$package" "$package.sha256")
           done
-          # Manual publishing works from main without a pre-existing tag. Never move a tag.
-          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_REF" == refs/heads/main ]]; then
+          # Both reviewed requests and manual publishing can create a missing tag on main.
+          if [[ "$GITHUB_REF" == refs/heads/main ]]; then
             if [[ -z "$(git ls-remote --tags "https://github.com/${GITHUB_REPOSITORY}.git" "refs/tags/$RELEASE_TAG")" ]]; then
               gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/$RELEASE_TAG" -f "sha=$GITHUB_SHA" >/dev/null
             fi
           fi
-          actual=$(gh api "repos/$GITHUB_REPOSITORY/commits/$RELEASE_TAG" --jq .sha)
+          actual=$(gh api "repos/$GITHUB_REPOSITORY/commits/refs/tags/$RELEASE_TAG" --jq .sha)
           [[ "$actual" == "$GITHUB_SHA" ]]
-          # Publish only after every asset is attached to the draft.
+          # With assets gh stages a draft and publishes that same release after upload.
           gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --draft --prerelease --title "Linkwise modem $version preview" \
-            --notes "Preview installers for Windows, macOS, Ubuntu and Fedora. The hosted Windows installers are unsigned and require administrator elevation. Compare the SHA-256 with the supplied checksum. The modem preview omits secure transfer. See the Linkwise site for setup and compatibility." \
+            --prerelease --title "Linkwise modem $version preview" \
+            --notes "Preview installers for Windows, macOS, Ubuntu and Fedora. The hosted Windows installers are unsigned and require administrator elevation. Compare the SHA-256 with the supplied checksum. Standard installers include experimental native encrypted chat. Encryption is off by default. Use disposable identities and isolated virtual links only. Windows ARM64 requires the matching Microsoft Visual C++ runtime. Read the [encrypted chat guide](https://github.com/$GITHUB_REPOSITORY/blob/$RELEASE_TAG/docs/install/encrypted-chat.md) before testing. No production or FIPS approval." \
             "${assets[@]}"
-          gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --draft=false
+          echo "tag=$RELEASE_TAG" >> "$GITHUB_OUTPUT"
 
   winget-manifests:
     name: Validate public WinGet manifests on ${{ matrix.arch }} (install not run)
@@ -313,7 +394,7 @@ jobs:
       - name: Generate and validate both-architecture manifests against public downloads
         shell: pwsh
         env:
-          RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
+          RELEASE_TAG: ${{ needs.publish-preview.outputs.tag }}
         run: |
           if ($env:RELEASE_TAG -notmatch '^v(\d+\.\d+\.\d+)-preview$') { throw 'Unexpected tag' }
           $version = $Matches[1]

@@ -37,7 +37,17 @@ pub struct CommandDecoder {
 impl CommandDecoder {
     /// Several commands can share a chunk; a command can span any number of
     /// chunks. Oversized/non-ASCII lines are discarded through their next CR.
-    pub fn push(&mut self, bytes: &[u8], mut report: impl FnMut(Result<Command, Wrong>)) {
+    pub fn push(&mut self, bytes: &[u8], report: impl FnMut(Result<Command, Wrong>)) {
+        self.push_with(bytes, parse, report);
+    }
+
+    /// Share length limits, line recovery and character checks across profiles.
+    pub(crate) fn push_with(
+        &mut self,
+        bytes: &[u8],
+        parse: fn(&[u8]) -> Result<Command, Wrong>,
+        mut report: impl FnMut(Result<Command, Wrong>),
+    ) {
         for &byte in bytes {
             if byte == b'\r' {
                 report(if self.discarded {
@@ -68,7 +78,7 @@ fn call(value: &str) -> Option<String> {
     Some(crate::modem::setup::LinkSetup::decode(profile, &wire)?.caller)
 }
 
-fn parse(line: &[u8]) -> Result<Command, Wrong> {
+pub(crate) fn parse(line: &[u8]) -> Result<Command, Wrong> {
     let line = std::str::from_utf8(line)
         .map_err(|_| Wrong)?
         .to_ascii_uppercase();

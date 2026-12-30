@@ -6,10 +6,35 @@ modem simulations. See Station Setup for audio routing and transmit settings.
 For the Rocky Linux development image, see the
 [Windows WSL 2 guide](windows-wsl.md).
 
-This preview installer omits the `secure-transfer` feature. Use a source
-build for gzip/SHA-256 file transfer, shared PKI, protected chat and mail,
-and QSL certificate postcards. See the [PKI guide](../../rust/docs/pki.md)
-for setup and hybrid chat requirements.
+The standard installer includes [optional encrypted chat](encrypted-chat.md).
+**Encryption is off by default.** Installation does not enroll an identity or
+create credentials. The strict profile requires deliberate enrollment and
+selection. Keep experimental sessions on an isolated virtual bench.
+After installing, open Linkwise Modem PowerShell and check the client.
+
+~~~powershell
+& "$env:ProgramFiles\Linkwise Modem\linkwise.exe" pki capabilities
+~~~
+
+Expect `experimental_pq_chat` and `strict_profile_requires_encryption` to
+be true and `encryption_default` to be false. Preserve the provider DLL
+alongside the client. The installer records both file hashes in
+`docs\chat-provider.json`.
+
+The tagged `v0.1.1-preview` predates [guided setup](encrypted-chat.md#guided-setup).
+On a build that supports it, try the in-memory demo in an ordinary
+PowerShell window. Omit `demo` to open the station setup menu.
+
+~~~powershell
+$cli = "$env:ProgramFiles\Linkwise Modem\linkwise.exe"
+& $cli pki setup --help
+& $cli pki setup demo
+~~~
+
+The ARM64 preview provider imports `VCRUNTIME140.dll`. On a clean
+machine, install the matching [Microsoft Visual C++ Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist)
+if the runtime is absent. Keep the Microsoft runtime separate from
+the Linkwise provider DLL.
 
 ## Install or update
 
@@ -114,3 +139,13 @@ station callsign in Linkwise and Express. Keep the stock VARA process
 closed and disable its auto-launch if configured. Select BW500.
 To switch to native audio, use the wizard or remove
 `winlink_test_audio_port` and set `bandwidth` in the station configuration.
+
+## Command reference
+
+Use the installed `linkwise.exe --help` and `linkwise-modemd.exe --help`
+in PowerShell. For the interactive commands use `linkwise.exe chat --help`
+or `linkwise.exe chat --varac --help`. These commands display help without
+starting a station. The [online manuals](https://8r4n.github.io/linkwise/docs/#manuals)
+cover the client, daemon, station settings, chat, PKI and mail.
+They include platform-specific options. Replace bare executable names
+with the full path if the installation folder is outside `PATH`.

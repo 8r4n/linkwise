@@ -10,7 +10,7 @@ use base64::{Engine, engine::general_purpose::STANDARD};
 use flate2::{Compression, bufread::GzDecoder, write::GzEncoder};
 use tokio::time::Instant;
 
-use super::codec;
+use super::native;
 
 const SUFFIX: &str = ".VarAC_gzip";
 pub(super) const MAX_FILE: usize = 32 * 1024;
@@ -86,15 +86,13 @@ impl Offer {
         })
     }
 
-    fn record(&self) -> io::Result<Vec<u8>> {
+    fn record(&self) -> Vec<u8> {
         let digest = self
             .digest
             .iter()
             .map(|byte| format!("{byte:02X}"))
             .collect::<String>();
-        codec::encode_record(
-            format!("<SF:{}{SUFFIX}|{}|{digest}>", self.name, self.size).as_bytes(),
-        )
+        format!("<SF:{}{SUFFIX}|{}|{digest}>", self.name, self.size).into_bytes()
     }
 
     fn save(&self, body: &[u8], path: &Path) -> io::Result<()> {
@@ -160,8 +158,8 @@ fn validate_name(name: &str) -> io::Result<()> {
 }
 
 enum Active {
-    Outgoing { name: String, record: Vec<u8> },
-    WaitingReceipt(String),
+    Outgoing { name: String, base64: String },
+    WaitingReceipt { name: String, base64_len: usize },
     Incoming(Offer),
     Receiving { offer: Offer, path: PathBuf },
 }
@@ -207,11 +205,13 @@ impl Transfer {
     pub fn status(&self) -> String {
         match &self.active {
             Some(Active::Outgoing { name, .. }) => format!("File 1 awaiting approval: {name}"),
-            Some(Active::WaitingReceipt(name)) => format!(
-                "File 1: {name} | {} / {} record bytes queued, awaiting receipt",
-                self.offset,
-                self.wire.len()
-            ),
+            Some(Active::WaitingReceipt { name, base64_len }) => {
+                // The payload is the final field, both before and after framing.
+                let queued = base64_len.saturating_sub(self.wire.len() - self.offset);
+                format!(
+                    "File 1: {name} | {queued} / {base64_len} Base64 bytes queued, awaiting receipt"
+                )
+            }
             Some(Active::Incoming(offer)) => format!(
                 "File 1 offered: {} ({} gzip bytes, SHA-256). /accept 1 or /reject 1",
                 offer.name, offer.size
@@ -254,11 +254,10 @@ impl Transfer {
                 "compressed file exceeds the wire size limit",
             ));
         }
-        let record = codec::encode_record(format!("<SFB>{}", STANDARD.encode(&bytes)).as_bytes())?;
-        self.queue(offer.record()?);
+        self.queue(offer.record());
         self.active = Some(Active::Outgoing {
             name: offer.name,
-            record,
+            base64: STANDARD.encode(&bytes),
         });
         self.progress();
         Ok(self.status())
@@ -280,7 +279,7 @@ impl Transfer {
             Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
             Err(_) => {}
         }
-        self.queue(codec::encode_record(READY)?);
+        self.queue(READY.to_vec());
         let Some(Active::Incoming(offer)) = self.active.take() else {
             unreachable!()
         };
@@ -294,7 +293,7 @@ impl Transfer {
             return Err(io::Error::other("there is no incoming file offer"));
         }
         self.active = None;
-        self.queue(codec::encode_record(REJECTED)?);
+        self.queue(REJECTED.to_vec());
         self.progress();
         Ok("File 1 rejected.".into())
     }
@@ -304,7 +303,7 @@ impl Transfer {
             return None;
         }
         self.active = None;
-        self.queue(codec::encode_record(REJECTED).expect("valid reply"));
+        self.queue(REJECTED.to_vec());
         self.progress();
         Some("File 1 cancelled. Delivery may be unconfirmed.".into())
     }
@@ -318,13 +317,17 @@ impl Transfer {
         self.offset = 0;
     }
 
-    pub fn next_chunk(&mut self) -> Option<&[u8]> {
+    pub fn next_chunk(&mut self, tag: [u8; 8]) -> io::Result<Option<&[u8]>> {
         if self.offset == self.wire.len() {
-            return None;
+            return Ok(None);
+        }
+        // Frame the whole record exactly once, before splitting for the modem.
+        if self.offset == 0 {
+            self.wire = native::file_record(tag, &self.wire)?;
         }
         let start = self.offset;
         self.offset = (self.offset + MODEM_CHUNK).min(self.wire.len());
-        Some(&self.wire[start..self.offset])
+        Ok(Some(&self.wire[start..self.offset]))
     }
 
     pub fn receive(&mut self, record: &[u8]) -> Option<io::Result<String>> {
@@ -344,18 +347,18 @@ impl Transfer {
                     Ok(self.status())
                 }
                 Err(error) => {
-                    self.queue(codec::encode_record(REJECTED).expect("valid reply"));
+                    self.queue(REJECTED.to_vec());
                     self.progress();
                     Err(error)
                 }
             });
         }
         if record == REJECTED {
-            if matches!(self.active, Some(Active::WaitingReceipt(_)))
+            if matches!(self.active, Some(Active::WaitingReceipt { .. }))
                 && self.offset > 0
                 && self.offset < self.wire.len()
             {
-                // The peer decoder is in the middle of the outer VarAC record.
+                // The peer decoder is in the middle of the outer chat record.
                 self.abort_required = true;
             } else {
                 *self = Self::default();
@@ -366,11 +369,14 @@ impl Transfer {
             && matches!(self.active, Some(Active::Outgoing { .. }))
             && self.offset == self.wire.len()
         {
-            let Some(Active::Outgoing { name, record }) = self.active.take() else {
+            let Some(Active::Outgoing { name, base64 }) = self.active.take() else {
                 unreachable!()
             };
-            self.queue(record);
-            self.active = Some(Active::WaitingReceipt(name));
+            self.queue(format!("<SFB>{base64}").into_bytes());
+            self.active = Some(Active::WaitingReceipt {
+                name,
+                base64_len: base64.len(),
+            });
             self.progress();
             return Some(Ok(self.status()));
         }
@@ -385,19 +391,15 @@ impl Transfer {
             };
             self.deadline = None;
             let saved = offer.save(payload, &path);
-            return Some(
-                codec::encode_record(if saved.is_ok() { OK } else { REJECTED }).and_then(|reply| {
-                    self.queue(reply);
-                    self.progress();
-                    saved.map(|()| format!("Received file 1: {}", path.display()))
-                }),
-            );
+            self.queue(if saved.is_ok() { OK } else { REJECTED }.to_vec());
+            self.progress();
+            return Some(saved.map(|()| format!("Received file 1: {}", path.display())));
         }
         if record == OK
-            && let Some(Active::WaitingReceipt(_)) = &self.active
+            && let Some(Active::WaitingReceipt { .. }) = &self.active
             && self.offset == self.wire.len()
         {
-            let Some(Active::WaitingReceipt(name)) = self.active.take() else {
+            let Some(Active::WaitingReceipt { name, .. }) = self.active.take() else {
                 unreachable!()
             };
             self.deadline = None;
@@ -408,6 +410,31 @@ impl Transfer {
         }
         None
     }
+}
+
+#[test]
+fn queued_bytes_count_only_the_payload_across_chunk_boundaries() {
+    let total = 2 * MODEM_CHUNK;
+    let mut transfer = Transfer {
+        active: Some(Active::Outgoing {
+            name: "sample.bin".into(),
+            base64: "A".repeat(total),
+        }),
+        ..Transfer::default()
+    };
+    let status = |sent| {
+        format!("File 1: sample.bin | {sent} / {total} Base64 bytes queued, awaiting receipt")
+    };
+    assert_eq!(transfer.receive(READY).unwrap().unwrap(), status(0));
+    let mut sent = 0;
+    while let Some(chunk) = transfer.next_chunk([0; 8]).unwrap() {
+        // Only the test payload contains 'A'. Count the actual bytes queued.
+        sent += chunk.iter().filter(|&&byte| byte == b'A').count();
+        assert_eq!(transfer.status(), status(sent));
+        transfer.acknowledged();
+    }
+    assert_eq!(sent, total);
+    assert!(transfer.receive(OK).unwrap().is_ok());
 }
 
 #[cfg(all(test, feature = "secure-transfer"))]
@@ -424,28 +451,43 @@ mod tests {
         let path = dir.path().join("received.bin");
         let mut session = Transfer::default();
         assert!(session.receive(STOCK_OFFER).unwrap().is_err());
-        assert_eq!(session.next_chunk(), Some(b"6 <SFAB>".as_slice()));
+        assert_eq!(
+            session.next_chunk([1; 8]).unwrap().unwrap(),
+            native::file_record([1; 8], REJECTED).unwrap()
+        );
         session.acknowledged();
         session.receive(SHA_OFFER).unwrap().unwrap();
         session.accept(Some(&path)).unwrap();
-        assert_eq!(session.next_chunk(), Some(b"6 <SFRD>".as_slice()));
+        assert_eq!(
+            session.next_chunk([1; 8]).unwrap().unwrap(),
+            native::file_record([1; 8], READY).unwrap()
+        );
 
         let mut wrong = BODY.to_vec();
         wrong[12] = b'Z';
         assert!(session.receive(&wrong).unwrap().is_err());
         assert!(!path.exists());
-        assert_eq!(session.next_chunk(), Some(b"6 <SFAB>".as_slice()));
+        assert_eq!(
+            session.next_chunk([1; 8]).unwrap().unwrap(),
+            native::file_record([1; 8], REJECTED).unwrap()
+        );
         session.acknowledged();
 
         session.receive(SHA_OFFER).unwrap().unwrap();
         session.accept(Some(&path)).unwrap();
-        assert_eq!(session.next_chunk(), Some(b"6 <SFRD>".as_slice()));
+        assert_eq!(
+            session.next_chunk([1; 8]).unwrap().unwrap(),
+            native::file_record([1; 8], READY).unwrap()
+        );
         session.receive(BODY).unwrap().unwrap();
         assert_eq!(
             std::fs::read(path).unwrap(),
             [0, 1, 2, 3, 127, 128, 254, 255]
         );
-        assert_eq!(session.next_chunk(), Some(b"6 <SFOK>".as_slice()));
+        assert_eq!(
+            session.next_chunk([1; 8]).unwrap().unwrap(),
+            native::file_record([1; 8], OK).unwrap()
+        );
         session.acknowledged();
         assert!(!session.expired(Instant::now() + WAIT));
     }

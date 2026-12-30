@@ -86,6 +86,35 @@ a pinned profile with SHA-256
 | On-air receive | Two CRC-valid BW500 Level 3 DATA frames from live KiwiSDR streams. See below. |
 | On-air connected chat and other installed platforms | Pending. |
 
+### Select the host interface on both virtual stations
+
+The following commands exercise two Linkwise terminals. Use a Unix host
+with PTYs, Python 3.8 or later, the repository Rust toolchain and the
+[secure transfer prerequisites](../../rust/docs/secure-transfer.md).
+The file commands require the secure-transfer feature even for a plain
+file, because the client uses its cryptographic provider for SHA-256.
+Run at the repository root with the default Cargo output directory.
+
+~~~sh
+profile=$(python3 tools/fetch-modem-profile.py)
+cargo build --locked --manifest-path rust/Cargo.toml --bin linkwise-modemd
+cargo build --locked --manifest-path rust/Cargo.toml --bin linkwise --features secure-transfer
+cli=rust/target/debug/linkwise
+modem=rust/target/debug/linkwise-modemd
+python3 tools/test-varac-chat.py "$cli" "$modem" "$profile" --host-profile varac-v1
+python3 tools/test-varac-file-transfer.py "$cli" "$modem" "$profile" --host-profile varac-v1 plain
+~~~
+
+Use the provider library path from the build guide if the platform needs
+it at runtime. Omit the profile option to exercise the unchanged default.
+The chat test checks both directions, screen resizing, disconnect,
+reconnect and restoration of the terminals. The plain file test exercises
+rejection, retry, consent, receipt, exact file content, cancellation and
+subsequent text. The scripts report a failure on a missing response,
+timeout or byte mismatch. Neither runs a third-party chat application.
+For a real mail client between two chat sessions, see the
+[Pat handoff test](../../tools/test-varac-backend.md#optional-direct-pat-handoff).
+
 ## On-air receive
 
 On November 15, 2026 UTC, Linkwise received two BW500 Level 3 DATA

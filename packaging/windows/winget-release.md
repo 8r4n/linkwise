@@ -19,7 +19,7 @@ Use `--arch arm64` and the ARM64 previous installer on Windows on Arm. The defau
 
 If the station directory was absent at the start, the harness removes its verified, empty test directory between cases after checking that uninstall preserved both fixture files. A pre-existing directory is retained by default, even when empty. On a disposable host where that empty directory is known to be a test remnant, add `--cleanup-empty-test-station-directory` to permit its removal after each case. The pinned 0.1.0 installer may fail to seed an upgrade case if an earlier case leaves that directory in place. The harness refuses to clean up a nonempty, redirected or untrusted directory.
 
-The Windows [packager](../../tools/package-modem.py) supports trusted timestamped signing when a release runner has the signing certificate. Pass `--windows-signing-thumbprint` at build time and `--require-signed` to the candidate test. The latter verifies the downloaded Setup, both installed modem executables and the uninstaller. A signed release must use the same signed files for testing, publication and manifest generation. Keep the signing key on the trusted release system.
+The Windows [packager](../../tools/package-modem.py) supports trusted timestamped signing when a release runner has the signing certificate. Pass `--windows-signing-thumbprint` at build time and `--require-signed` to the candidate test. The latter verifies the downloaded Setup, both installed modem executables, the bundled provider DLL and the uninstaller. A signed release must use the same signed files for testing, publication and manifest generation. Keep the signing key on the trusted release system.
 
 ### Reading a desktop security warning
 
@@ -29,7 +29,7 @@ Microsoft distinguishes [packages from the approved community source](https://gi
 
 ## Publish and prepare the Microsoft pull request
 
-1. Merge the reviewed upstream changes. On the [Modem preview packages workflow](https://github.com/8r4n/linkwise/actions/workflows/modem-packages.yml), run from `main`. Set the optional `release_tag` to the version in Cargo, for example `v0.1.1-preview`. Leaving it blank runs tests only. Pushing that tag is also supported. The release job verifies eight installers and their checksums, publishes the GitHub prerelease and keeps existing tags unchanged.
+1. Merge the reviewed upstream changes. On the [Modem preview packages workflow](https://github.com/8r4n/linkwise/actions/workflows/modem-packages.yml), run from `main`. Set the optional `release_tag` to the version in Cargo, for example `v0.1.1-preview`. Leaving it blank runs tests only. Pushing that tag or merging a [reviewed preview request](../../tools/preview-request.md) is also supported. The release job verifies eight installers and their checksums, publishes the GitHub prerelease and keeps existing tags unchanged.
 2. The final jobs download both public Windows installers anonymously, verify their checksums, generate the three YAML manifests, and run manifest and download validation on both architectures using that two-entry manifest. These jobs do not install the package. Download the `winget-community-manifests` artifact and complete the separate interactive WinGet qualification above before submission. To regenerate the same files independently, run the following commands.
 
    ```powershell

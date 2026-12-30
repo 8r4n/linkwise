@@ -54,7 +54,7 @@ linkwise\-modemd \- 运行和诊断 Linkwise 软件调制解调器台站
 验证配置，等待采集样本，检查设备报告的输出格式，并临时保留控制和数据端口。此检查不播放音频。
 .TP
 .BI "\-\-serve\-station " FILE
-在前台运行台站。设置带宽后，使用配置的设备收发，并分别使用控制和数据套接字。未设置带宽时，控制套接字返回 JSON 接收诊断。在 Windows 上，winlink_test_audio_port 选择隔离的 BW500 波形测试。参阅 linkwise-station(5)。前台台站在 Unix 上处理 SIGINT 和 SIGTERM，在 Windows 上处理 Ctrl-C 和 Ctrl-Break。Windows 服务处理服务控制管理器的 Stop 和 Shutdown。正在运行的双向台站在三秒内尝试断开调制解调器，随后释放本地资源。修改配置后请重启服务。SIGKILL 和 SIGSTOP 由操作系统处理。
+在前台运行台站。设置带宽后，使用配置的设备收发，并分别使用控制和数据套接字。未设置带宽时，控制套接字返回 JSON 接收诊断。只有 Windows 服务使用 winlink_test_audio_port 来选择隔离的 BW500 波形测试。参阅 linkwise-station(5)。前台台站在 Unix 上处理 SIGINT 和 SIGTERM，在 Windows 上处理 Ctrl-C 和 Ctrl-Break。Windows 服务处理服务控制管理器的 Stop 和 Shutdown。正在运行的双向台站在三秒内尝试断开调制解调器，随后释放本地资源。修改配置后请重启服务。SIGKILL 和 SIGSTOP 由操作系统处理。
 .TP
 .B \-\-simulate
 使用模拟设备运行本地调制解调器交换。

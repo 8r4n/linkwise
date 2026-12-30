@@ -136,8 +136,9 @@ the aggregate difference, while the stale-to-fresh family slightly favors
 production. In the accurate-prior family, production uses fewer attempts,
 39 versus 62. These results establish a limitation in this declared workload.
 They do not justify replacing the installed policy globally.
-[Issue #71](https://github.com/8r4n/linkwise/issues/71) tracks a separate
-deadline-aware policy investigation with a new held-out plan.
+[Issue #71](https://github.com/8r4n/linkwise/issues/71) tracks the separate
+[deadline-aware policy comparison](deadline-study.md) with fresh seeds and
+independently reserved families.
 
 Independent verification reconciled all 955 held-out ranking observations,
 507 attempts and 3,954 raw journal records. The development verification

@@ -2,9 +2,9 @@ name: Linkwise website
 on:
   push:
     branches: [main]
-    paths: ['website/**', 'docs/**', 'rust/docs/**', 'rust/README.md', 'README.md', 'lab-notes/**', 'packaging/**', 'reference/**', 'tools/**/*.md', 'tools/hf-live/web/**', 'tools/hf-live/test_*.mjs', 'tools/hf-live/antenna-*.json', '.github/workflows/website.yml']
+    paths: ['website/**', 'docs/**', 'rust/docs/**', 'rust/README.md', 'README.md', 'lab-notes/**', 'packaging/**', 'reference/**', 'tools/**/*.md', 'tools/test_manuals.py', 'tools/hf-live/web/**', 'tools/hf-live/test_*.mjs', 'tools/hf-live/antenna-*.json', '.github/workflows/website.yml']
   pull_request:
-    paths: ['website/**', 'docs/**', 'rust/docs/**', 'rust/README.md', 'README.md', 'lab-notes/**', 'packaging/**', 'reference/**', 'tools/**/*.md', 'tools/hf-live/web/**', 'tools/hf-live/test_*.mjs', 'tools/hf-live/antenna-*.json', '.github/workflows/website.yml']
+    paths: ['website/**', 'docs/**', 'rust/docs/**', 'rust/README.md', 'README.md', 'lab-notes/**', 'packaging/**', 'reference/**', 'tools/**/*.md', 'tools/test_manuals.py', 'tools/hf-live/web/**', 'tools/hf-live/test_*.mjs', 'tools/hf-live/antenna-*.json', '.github/workflows/website.yml']
   release:
     types: [published]
   schedule:
@@ -30,6 +30,11 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: website/package-lock.json
+      - name: Check manual coverage and rendering
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends mandoc groff-base
+          python3 -B ../tools/test_manuals.py
       - run: npm ci
       - run: npm run build
         env:

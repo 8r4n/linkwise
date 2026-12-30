@@ -10,7 +10,7 @@ import unittest
 from unittest.mock import patch
 from uuid import UUID
 
-from telemetry import NAME, pending_name, project, publish
+from telemetry import NAME, audit_retention, pending_name, project, publish
 
 
 def utc(second):
@@ -47,6 +47,13 @@ class Telemetry(unittest.TestCase):
 
     def view(self, now=12, keep=10, limit=5):
         return project(self.root, utc(now), keep, limit)
+
+    def audit(self, now=12, keep=10, limit=5):
+        return subprocess.run(
+            [sys.executable, "-B", str(Path(__file__).with_name("telemetry.py")),
+             str(self.root), "--as-of", utc(now), "--keep-seconds", str(keep),
+             "--max-rows", str(limit), "--audit-retention", str(self.cache)],
+            capture_output=True, timeout=10)
 
     def test_allowlist_separation_unknown_and_failure(self):
         self.attempt()
@@ -247,3 +254,132 @@ publish(Path(sys.argv[1]), json.load(sys.stdin))
         self.assertNotEqual(unavailable.returncode, 0)
         self.assertIn(b"unavailable", unavailable.stderr)
         self.assertNotIn(b"private", unavailable.stderr)
+
+    @unittest.skipUnless(os.name == "posix", "POSIX snapshot")
+    def test_audit_replay_and_expiry_are_independent(self):
+        self.attempt(end=6)
+        self.attempt(2, 9)
+        publish(self.cache, self.view())
+        original = (self.cache / NAME).read_bytes()
+        before = self.audit(now=15)
+        self.assertEqual(before.returncode, 0)
+        expected = {"schema": "linkwise/telemetry-retention-audit/v1", "replay": "matched",
+                    "cached_rows": 2, "expired_rows": 0, "excess_rows": 0}
+        self.assertEqual(json.loads(before.stdout), expected)
+        at_boundary = self.audit(now=16)
+        self.assertEqual(at_boundary.returncode, 1)
+        self.assertEqual(json.loads(at_boundary.stdout), dict(expected, expired_rows=1))
+        self.assertEqual((self.cache / NAME).read_bytes(), original)
+        self.assertEqual(self.audit(now=11).stdout, b"")
+
+    @unittest.skipUnless(os.name == "posix", "POSIX snapshot")
+    def test_missing_source_keeps_expiry_counts_and_private_references(self):
+        self.attempt(end=6)
+        second = self.attempt(2, 9)
+        publish(self.cache, self.view())
+        path = self.cache / NAME
+        original = path.read_bytes()
+        self.assertIn(sha256(second.read_bytes()).hexdigest().encode(), original)
+        self.root.rename(self.root.with_name("private-location"))
+        result = self.audit(now=16)
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stderr, b"")
+        self.assertEqual(json.loads(result.stdout), {
+            "schema": "linkwise/telemetry-retention-audit/v1", "replay": "unavailable_or_invalid",
+            "cached_rows": 2, "expired_rows": 1, "excess_rows": 0})
+        self.assertFalse(self.root.exists())
+        self.assertEqual(path.read_bytes(), original)
+
+    @unittest.skipUnless(os.name == "posix", "POSIX snapshot")
+    def test_changed_source_or_gap_never_passes_audit(self):
+        target = self.attempt()
+        self.attempt(2, 9)
+        publish(self.cache, self.view())
+        target.write_text(target.read_text() + " ")
+        changed = self.audit()
+        self.assertEqual(changed.returncode, 1)
+        self.assertEqual(json.loads(changed.stdout)["replay"], "mismatch")
+        target.unlink()
+        gap = self.audit()
+        self.assertEqual(gap.returncode, 1)
+        self.assertEqual(json.loads(gap.stdout)["replay"], "unavailable_or_invalid")
+
+    @unittest.skipUnless(os.name == "posix", "POSIX snapshot")
+    def test_policy_change_does_not_extend_lifetime_or_double_count(self):
+        for i, end in enumerate((6, 8, 9), 1):
+            self.attempt(i, end)
+        publish(self.cache, self.view())
+        with patch("telemetry.project", side_effect=AssertionError("policy changed")):
+            for now, keep in ((16, 30), (12, 6)):
+                result = audit_retention(self.root, self.cache, utc(now), keep, 1)
+                self.assertEqual(result["replay"], "skipped_policy_change")
+                self.assertEqual((result["expired_rows"], result["excess_rows"]), (1, 1))
+        self.assertEqual(self.audit(limit=6).returncode, 1)
+
+    @unittest.skipUnless(os.name == "posix", "POSIX snapshot")
+    def test_audit_rejects_cache_damage_before_reading_any_source(self):
+        self.attempt()
+        self.attempt(2, 8, False)
+        publish(self.cache, self.view())
+        path = self.cache / NAME
+        original = path.read_bytes()
+        pending = self.cache / pending_name(sha256(original).hexdigest())
+        pending.write_bytes(original)
+        pending.chmod(0o600)
+        self.assertEqual(self.audit().returncode, 1)
+        self.assertEqual(pending.read_bytes(), original)
+        pending.unlink()
+        with patch("telemetry.project", side_effect=AssertionError("invalid cache")):
+            for change in (
+                lambda r: r.update(keep_seconds=True),
+                lambda r: r.update(capped=1),
+                lambda r: r.update(expired=50000),
+                lambda r: r["rows"][0].update(identity="private station"),
+                lambda r: r["rows"][0].update(outcome="completed"),
+                lambda r: r["rows"][0].update(ended_at=utc(2)),
+                lambda r: r["rows"][0].update(record_sha256="private digest"),
+                lambda r: r["rows"][0].update(record_sha256=r["rows"][1]["record_sha256"]),
+                lambda r: r["rows"].reverse(),
+                lambda r: r["groups"]["simulation"].update(total=True),
+            ):
+                data = json.loads(original)
+                change(data)
+                path.write_text(json.dumps(data))
+                with self.assertRaises(ValueError):
+                    audit_retention(self.root, self.cache, utc(12), 10, 5)
+        invalid = self.audit()
+        self.assertEqual(invalid.returncode, 1)
+        self.assertEqual(invalid.stdout, b"")
+        self.assertNotIn(str(path).encode(), invalid.stderr)
+
+    @unittest.skipUnless(os.name == "posix", "POSIX snapshot")
+    def test_refresh_preserves_digest_matched_pending_file_with_foreign_fields(self):
+        self.attempt()
+        publish(self.cache, self.view())
+        snapshot = self.cache / NAME
+        before = snapshot.read_bytes()
+        data = json.loads(before)
+        data["rows"][0]["recipient"] = "private address"
+        blob = json.dumps(data).encode()
+        pending = self.cache / pending_name(sha256(blob).hexdigest())
+        pending.write_bytes(blob)
+        pending.chmod(0o600)
+        with self.assertRaises(ValueError):
+            publish(self.cache, self.view(now=17))
+        self.assertEqual(pending.read_bytes(), blob)
+        self.assertEqual(snapshot.read_bytes(), before)
+
+    @unittest.skipUnless(os.name == "posix", "POSIX snapshot")
+    def test_previously_excluded_rows_are_not_counted_again(self):
+        for i, end in enumerate((2, 6, 9), 1):
+            self.attempt(i, end)
+        publish(self.cache, self.view(limit=1))
+        result = self.audit(now=18, limit=1)
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(json.loads(result.stdout)["cached_rows"], 1)
+        publish(self.cache, self.view(now=19, limit=1))
+        self.root.rename(self.root.with_name("missing"))
+        empty = self.audit(now=20, limit=1)
+        self.assertEqual(empty.returncode, 1)
+        self.assertEqual(json.loads(empty.stdout)["cached_rows"], 0)
+        self.assertEqual(json.loads(empty.stdout)["replay"], "unavailable_or_invalid")

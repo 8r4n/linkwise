@@ -5,12 +5,14 @@ Description: Limit Cargo resolution to the packaged Linux audio application
  rules explicitly select the audio feature and the two station programs.
 Author: Linkwise contributors
 Forwarded: not-needed
-Last-Update: 2026-12-04
+Last-Update: 2026-12-21
 
+diff --git a/rust/Cargo.toml b/rust/Cargo.toml
+index 189e234..4e2bdef 100644
 --- a/rust/Cargo.toml
 +++ b/rust/Cargo.toml
-@@ -26,23 +26,11 @@
- required-features = ["demo"]
+@@ -31,23 +31,11 @@ path = "src/bin/station-policy-bench.rs"
+ required-features = ["station-evaluation"]
  
  [dependencies]
 -aws-lc-rs = { version = "=1.19.0", default-features = false, features = ["fips"], optional = true }
@@ -28,12 +30,12 @@ Last-Update: 2026-12-04
 -image = { version = "0.25.9", default-features = false, features = ["jpeg", "png"], optional = true }
 -pdf-writer = { version = "0.14", optional = true }
 -qrcode = { version = "0.14", default-features = false, optional = true }
--rqrr = { version = "0.10.1", optional = true }
+-rqrr = { version = "0.11.0", optional = true }
 -axum = { version = "0.8", features = ["json"], optional = true }
  chrono = { version = "0.4", default-features = false, features = ["clock", "serde"] }
  cpal = { version = "0.15", optional = true }
  hound = "3.5"
-@@ -54,38 +42,21 @@
+@@ -59,48 +47,24 @@ serde_json = "1.0.157"
  sha2 = "0.10"
  thiserror = "2"
  tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "io-util", "process", "time", "sync", "signal"] }
@@ -41,8 +43,8 @@ Last-Update: 2026-12-04
  uuid = { version = "1", features = ["v4", "serde"] }
  mail-parser = "=0.11.4"
  mail-builder = "=0.4.4"
--crossterm = { version = "0.29", default-features = false, features = ["events", "windows"] }
-+crossterm = { version = "0.29", default-features = false, features = ["events"] }
+-crossterm = { version = "0.29", default-features = false, features = ["events", "windows", "use-dev-tty"] }
++crossterm = { version = "0.29", default-features = false, features = ["events", "use-dev-tty"] }
  unicode-segmentation = "1"
  unicode-width = { version = "0.2", default-features = false }
 -openssl = { version = "0.10", optional = true }
@@ -51,6 +53,9 @@ Last-Update: 2026-12-04
 -
 -[target.'cfg(target_os = "macos")'.dependencies]
 -libc = "0.2"
+-
+-[target.'cfg(all(unix, not(target_os = "android")))'.dependencies]
+-rustix = { version = "1.1", features = ["fs", "process"], optional = true }
 -
 -[target.'cfg(target_os = "android")'.dependencies]
 -rustix = { version = "1.1", features = ["fs"] }
@@ -67,15 +72,24 @@ Last-Update: 2026-12-04
 -tokio-openssl = { version = "0.6", optional = true }
 -
  [features]
--audio-device = ["dep:cpal", "dep:windows-service", "dep:windows-sys"]
--demo = ["dep:axum", "dep:tokio-stream"]
--rocky-mail-tls = ["dep:openssl", "dep:tokio-openssl"]
--pqc-chat = ["secure-transfer", "dep:openssl", "dep:openssl-sys", "dep:foreign-types"]
--mail-tls = ["dep:rustls", "rustls/ring", "rustls/tls12", "dep:tokio-rustls"]
--secure-transfer = ["dep:aws-lc-rs", "dep:rustls", "rustls/fips", "dep:tokio-rustls", "dep:webpki", "dep:x509-cert", "dep:cms", "dep:der", "dep:image", "dep:pdf-writer", "dep:qrcode", "dep:rqrr", "tokio/fs", "tokio/io-std"]
 +audio-device = ["dep:cpal"]
 +demo = []
 +rocky-mail-tls = []
 +pqc-chat = []
 +mail-tls = []
 +secure-transfer = []
++
+ station-evaluation = ["tokio/test-util"]
+-audio-device = ["dep:cpal", "dep:windows-service", "dep:windows-sys"]
+-demo = ["dep:axum", "dep:tokio-stream"]
+-rocky-mail-tls = ["dep:openssl", "dep:tokio-openssl"]
+-experimental-pq-chat = [
+-    "secure-transfer", "dep:rustix", "rustix/process", "dep:windows-sys",
+-    "windows-sys/Win32_Foundation", "windows-sys/Win32_Security_Authorization",
+-    "windows-sys/Win32_Storage_FileSystem", "windows-sys/Win32_System_SystemServices",
+-    "windows-sys/Win32_System_Threading", "windows-sys/Win32_System_WindowsProgramming",
+-]
+-pqc-chat = ["secure-transfer", "dep:openssl", "dep:openssl-sys", "dep:foreign-types"]
+-mail-tls = ["dep:rustls", "rustls/ring", "rustls/tls12", "dep:tokio-rustls"]
+-secure-transfer = ["dep:aws-lc-rs", "dep:rustls", "rustls/fips", "dep:tokio-rustls", "dep:webpki", "dep:x509-cert", "dep:cms", "dep:der", "dep:image", "dep:pdf-writer", "dep:qrcode", "dep:rqrr", "tokio/fs", "tokio/io-std"]
++experimental-pq-chat = []

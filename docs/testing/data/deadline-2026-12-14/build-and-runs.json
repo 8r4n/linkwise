@@ -1,0 +1,30 @@
+{
+  "base": "f054bf76c2de74126c9b80acee5ffd7e06aad3b9",
+  "cargo": "cargo 1.100.1 (3acc79c0c 2026-11-05)",
+  "cargo_lock_sha256": "645fbfad68957eb547d284326d746e7d2dd5f2a421f2c651ae7ec5ffcc676573",
+  "executable_sha256": "8663f10111bed0a62295e350d471613b483f4c747ccd08f338daccbb24cd8ac9",
+  "profile": "debug, CARGO_PROFILE_DEV_DEBUG=0, one build job, --locked --offline --features station-evaluation",
+  "python": "Python 3.8.10",
+  "revision": "14bdae1c3c8ddbb0a83c21bc2f2f160bf2ceb377",
+  "rustc": [
+    "rustc 1.100.1 (20ddd0171 2026-11-25)",
+    "binary: rustc",
+    "commit-hash: 20ddd01716a87c0fcf06ae4752d85a4abc15bcdf",
+    "commit-date: 2026-11-25",
+    "host: aarch64-unknown-linux-gnu",
+    "release: 1.100.1",
+    "LLVM version: 23.1.5"
+  ],
+  "splits": {
+    "development": {
+      "finished_utc": "2026-12-14T15:18:19Z",
+      "started_utc": "2026-12-14T15:18:15Z",
+      "stderr_bytes": 0
+    },
+    "heldout": {
+      "finished_utc": "2026-12-14T15:19:18Z",
+      "started_utc": "2026-12-14T15:18:24Z",
+      "stderr_bytes": 0
+    }
+  }
+}

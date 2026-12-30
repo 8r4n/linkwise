@@ -1,0 +1,904 @@
+[
+  [
+    {
+      "event": "fixtures",
+      "sha256": {
+        "linkwise": "dab188d4c7d1e6be8d6ba9fe96c8a06e35ffc3eee1304f6ad42e63b6745c3283",
+        "linkwise-modemd": "8af8afea327a405f468c525abb6ed16964fc956bbaa519d13eeed94643a724d6",
+        "AA1AA.pem": "2e6f76889fb16836b1e216e240727c88c1e4cecf2fcac6893d44d77a4be68541",
+        "BB2BB.pem": "dea1451e6f5c8b9729a0c6b89a9ac5adac5603f6f35ba1d241b1b234a861dc4a",
+        "ca.pem": "2dbdbf0a6c006878d27e24624c3afd32ca31aabc013731b4161806f668a5c86a",
+        "ca.crl": "15e456668f78996bbb8ebf08ad9d75bb1f37af569cbbe5e8e098282e2bdeda0b",
+        "bw500-level4.json": "7fe1eed44ca50f20cb7f64e1e70b9e21d8fe9c348a920609b9888bfdde82bb48",
+        "bw500-tone.json": "af152ebf4648a7d4eb8da0e207d391f10c70808bd200cdf4d4c55b54bd5bc783"
+      }
+    },
+    {
+      "event": "start",
+      "elapsed_s": 0.019,
+      "bursts": 0,
+      "samples": [
+        0,
+        0
+      ],
+      "peak_logged_levels": {
+        "AA1AA": {
+          "sent": 0,
+          "accepted": 0
+        },
+        "BB2BB": {
+          "sent": 0,
+          "accepted": 0
+        }
+      },
+      "waveform_s": 0.0,
+      "caller": "AA1AA",
+      "width": 500,
+      "paced": true,
+      "rate": 48000
+    },
+    {
+      "event": "mutual_verification",
+      "elapsed_s": 188.964,
+      "bursts": 91,
+      "samples": [
+        4348660,
+        3301056
+      ],
+      "peak_logged_levels": {
+        "AA1AA": {
+          "sent": 13,
+          "accepted": 13
+        },
+        "BB2BB": {
+          "sent": 13,
+          "accepted": 13
+        }
+      },
+      "waveform_s": 159.369
+    },
+    {
+      "event": "delivered",
+      "elapsed_s": 225.502,
+      "bursts": 108,
+      "samples": [
+        5601364,
+        3469248
+      ],
+      "peak_logged_levels": {
+        "AA1AA": {
+          "sent": 13,
+          "accepted": 13
+        },
+        "BB2BB": {
+          "sent": 13,
+          "accepted": 13
+        }
+      },
+      "waveform_s": 188.971,
+      "sender": "AA1AA",
+      "length": 24
+    },
+    {
+      "event": "delivered",
+      "elapsed_s": 265.498,
+      "bursts": 126,
+      "samples": [
+        5769556,
+        4756800
+      ],
+      "peak_logged_levels": {
+        "AA1AA": {
+          "sent": 13,
+          "accepted": 13
+        },
+        "BB2BB": {
+          "sent": 13,
+          "accepted": 13
+        }
+      },
+      "waveform_s": 219.299,
+      "sender": "BB2BB",
+      "length": 12
+    },
+    {
+      "event": "delivered",
+      "elapsed_s": 319.671,
+      "bursts": 151,
+      "samples": [
+        7489044,
+        5023392
+      ],
+      "peak_logged_levels": {
+        "AA1AA": {
+          "sent": 13,
+          "accepted": 13
+        },
+        "BB2BB": {
+          "sent": 13,
+          "accepted": 13
+        }
+      },
+      "waveform_s": 260.676,
+      "sender": "AA1AA",
+      "length": 1024
+    },
+    {
+      "event": "confirmed",
+      "elapsed_s": 356.416,
+      "bursts": 170,
+      "samples": [
+        7657236,
+        6333504
+      ],
+      "peak_logged_levels": {
+        "AA1AA": {
+          "sent": 13,
+          "accepted": 13
+        },
+        "BB2BB": {
+          "sent": 13,
+          "accepted": 13
+        }
+      },
+      "waveform_s": 291.474,
+      "sender": "AA1AA",
+      "sequence": 2
+    },
+    {
+      "event": "pass",
+      "child_maxrss": 17256
+    }
+  ],
+  [
+    {
+      "event": "fixtures",
+      "sha256": {
+        "linkwise": "dab188d4c7d1e6be8d6ba9fe96c8a06e35ffc3eee1304f6ad42e63b6745c3283",
+        "linkwise-modemd": "8af8afea327a405f468c525abb6ed16964fc956bbaa519d13eeed94643a724d6",
+        "AA1AA.pem": "3aa0420dc432cb7dc35b67ce76abece822c51b93a42b0ff7dcfc86bba690bfb1",
+        "BB2BB.pem": "03cd923468ad7f41923e3cb12b1b65667fb7d5f450e5c74081135d0743f386ee",
+        "ca.pem": "632b3675f861deb057b9e3d6b1b714a0e67b4058131975d184f0d96733e6ba62",
+        "ca.crl": "9e8aecdba4dd426c806af8afb77bd33137b45f6425e9f461a8cf600e64651890",
+        "bw500-level4.json": "7fe1eed44ca50f20cb7f64e1e70b9e21d8fe9c348a920609b9888bfdde82bb48",
+        "bw500-tone.json": "af152ebf4648a7d4eb8da0e207d391f10c70808bd200cdf4d4c55b54bd5bc783"
+      }
+    },
+    {
+      "event": "start",
+      "elapsed_s": 0.053,
+      "bursts": 0,
+      "samples": [
+        0,
+        0
+      ],
+      "peak_logged_levels": {
+        "BB2BB": {
+          "sent": 0,
+          "accepted": 0
+        },
+        "AA1AA": {
+          "sent": 0,
+          "accepted": 0
+        }
+      },
+      "waveform_s": 0.0,
+      "caller": "BB2BB",
+      "width": 500,
+      "paced": true,
+      "rate": 48000
+    },
+    {
+      "event": "mutual_verification",
+      "elapsed_s": 192.266,
+      "bursts": 91,
+      "samples": [
+        4348660,
+        3301056
+      ],
+      "peak_logged_levels": {
+        "BB2BB": {
+          "sent": 13,
+          "accepted": 13
+        },
+        "AA1AA": {
+          "sent": 13,
+          "accepted": 13
+        }
+      },
+      "waveform_s": 159.369
+    },
+    {
+      "event": "delivered",
+      "elapsed_s": 228.504,
+      "bursts": 108,
+      "samples": [
+        5601364,
+        3469248
+      ],
+      "peak_logged_levels": {
+        "BB2BB": {
+          "sent": 13,
+          "accepted": 13
+        },
+        "AA1AA": {
+          "sent": 13,
+          "accepted": 13
+        }
+      },
+      "waveform_s": 188.971,
+      "sender": "BB2BB",
+      "length": 24
+    },
+    {
+      "event": "delivered",
+      "elapsed_s": 269.664,
+      "bursts": 126,
+      "samples": [
+        5769556,
+        4756800
+      ],
+      "peak_logged_levels": {
+        "BB2BB": {
+          "sent": 13,
+          "accepted": 13
+        },
+        "AA1AA": {
+          "sent": 13,
+          "accepted": 13
+        }
+      },
+      "waveform_s": 219.299,
+      "sender": "AA1AA",
+      "length": 12
+    },
+    {
+      "event": "delivered",
+      "elapsed_s": 323.864,
+      "bursts": 148,
+      "samples": [
+        7423444,
+        4957824
+      ],
+      "peak_logged_levels": {
+        "BB2BB": {
+          "sent": 13,
+          "accepted": 13
+        },
+        "AA1AA": {
+          "sent": 13,
+          "accepted": 13
+        }
+      },
+      "waveform_s": 257.943,
+      "sender": "BB2BB",
+      "length": 1024
+    },
+    {
+      "event": "confirmed",
+      "elapsed_s": 359.837,
+      "bursts": 166,
+      "samples": [
+        7591636,
+        6245376
+      ],
+      "peak_logged_levels": {
+        "BB2BB": {
+          "sent": 13,
+          "accepted": 13
+        },
+        "AA1AA": {
+          "sent": 13,
+          "accepted": 13
+        }
+      },
+      "waveform_s": 288.271,
+      "sender": "BB2BB",
+      "sequence": 2
+    },
+    {
+      "event": "pass",
+      "child_maxrss": 17244
+    }
+  ],
+  [
+    {
+      "event": "fixtures",
+      "sha256": {
+        "linkwise": "dab188d4c7d1e6be8d6ba9fe96c8a06e35ffc3eee1304f6ad42e63b6745c3283",
+        "linkwise-modemd": "8af8afea327a405f468c525abb6ed16964fc956bbaa519d13eeed94643a724d6",
+        "AA1AA.pem": "8387f671cd99c03d645d5a126159a3c735bb7ede28ef244b54fa8e4eb3036123",
+        "BB2BB.pem": "c61473ac85b62b879aa80b2354daccbfeee190af10310b9adcba82b30779b061",
+        "ca.pem": "c71f354217b289632a7bcd82d4f8d0927b7d03e8532682c907de023864b49ba9",
+        "ca.crl": "c2167ea4d7e3291747237e0969342a6641321d2cd8a4d28b9a1d1c7dfe32cd2c",
+        "bw500-tone.json": "af152ebf4648a7d4eb8da0e207d391f10c70808bd200cdf4d4c55b54bd5bc783"
+      }
+    },
+    {
+      "event": "start",
+      "elapsed_s": 0.085,
+      "bursts": 0,
+      "samples": [
+        0,
+        0
+      ],
+      "peak_logged_levels": {
+        "AA1AA": {
+          "sent": 0,
+          "accepted": 0
+        },
+        "BB2BB": {
+          "sent": 0,
+          "accepted": 0
+        }
+      },
+      "waveform_s": 0.0,
+      "caller": "AA1AA",
+      "width": 2300,
+      "paced": true,
+      "rate": 48000
+    },
+    {
+      "event": "mutual_verification",
+      "elapsed_s": 126.14,
+      "bursts": 69,
+      "samples": [
+        3160277,
+        2238336
+      ],
+      "peak_logged_levels": {
+        "AA1AA": {
+          "sent": 14,
+          "accepted": 14
+        },
+        "BB2BB": {
+          "sent": 14,
+          "accepted": 14
+        }
+      },
+      "waveform_s": 112.471
+    },
+    {
+      "event": "delivered",
+      "elapsed_s": 144.836,
+      "bursts": 80,
+      "samples": [
+        3842741,
+        2357280
+      ],
+      "peak_logged_levels": {
+        "AA1AA": {
+          "sent": 14,
+          "accepted": 14
+        },
+        "BB2BB": {
+          "sent": 14,
+          "accepted": 14
+        }
+      },
+      "waveform_s": 129.167,
+      "sender": "AA1AA",
+      "length": 24
+    },
+    {
+      "event": "delivered",
+      "elapsed_s": 164.246,
+      "bursts": 92,
+      "samples": [
+        3961685,
+        3074592
+      ],
+      "peak_logged_levels": {
+        "AA1AA": {
+          "sent": 14,
+          "accepted": 14
+        },
+        "BB2BB": {
+          "sent": 14,
+          "accepted": 14
+        }
+      },
+      "waveform_s": 146.589,
+      "sender": "BB2BB",
+      "length": 12
+    },
+    {
+      "event": "delivered",
+      "elapsed_s": 191.069,
+      "bursts": 106,
+      "samples": [
+        4855253,
+        3209952
+      ],
+      "peak_logged_levels": {
+        "AA1AA": {
+          "sent": 14,
+          "accepted": 14
+        },
+        "BB2BB": {
+          "sent": 14,
+          "accepted": 14
+        }
+      },
+      "waveform_s": 168.025,
+      "sender": "AA1AA",
+      "length": 1024
+    },
+    {
+      "event": "confirmed",
+      "elapsed_s": 210.704,
+      "bursts": 118,
+      "samples": [
+        4974197,
+        3927264
+      ],
+      "peak_logged_levels": {
+        "AA1AA": {
+          "sent": 14,
+          "accepted": 14
+        },
+        "BB2BB": {
+          "sent": 14,
+          "accepted": 14
+        }
+      },
+      "waveform_s": 185.447,
+      "sender": "AA1AA",
+      "sequence": 2
+    },
+    {
+      "event": "pass",
+      "child_maxrss": 24792
+    }
+  ],
+  [
+    {
+      "event": "fixtures",
+      "sha256": {
+        "linkwise": "dab188d4c7d1e6be8d6ba9fe96c8a06e35ffc3eee1304f6ad42e63b6745c3283",
+        "linkwise-modemd": "8af8afea327a405f468c525abb6ed16964fc956bbaa519d13eeed94643a724d6",
+        "AA1AA.pem": "f3234ee6b48e5d9ef521ed27fc2573b471c4d0849495829a69772decd771d64d",
+        "BB2BB.pem": "a1a9698d16fec0a0fceb56bba728186a2906dca01888e9fe2643d0ee65634327",
+        "ca.pem": "67bdd5784963f264497594bcd5596018a37e75324caae1dee2b6f99630605705",
+        "ca.crl": "f3720650aa000d9c220b39e1cfc6207369563b31f91688532d0ce015131f370d",
+        "bw500-tone.json": "af152ebf4648a7d4eb8da0e207d391f10c70808bd200cdf4d4c55b54bd5bc783"
+      }
+    },
+    {
+      "event": "start",
+      "elapsed_s": 0.029,
+      "bursts": 0,
+      "samples": [
+        0,
+        0
+      ],
+      "peak_logged_levels": {
+        "BB2BB": {
+          "sent": 0,
+          "accepted": 0
+        },
+        "AA1AA": {
+          "sent": 0,
+          "accepted": 0
+        }
+      },
+      "waveform_s": 0.0,
+      "caller": "BB2BB",
+      "width": 2300,
+      "paced": true,
+      "rate": 48000
+    },
+    {
+      "event": "mutual_verification",
+      "elapsed_s": 124.816,
+      "bursts": 69,
+      "samples": [
+        3160277,
+        2238336
+      ],
+      "peak_logged_levels": {
+        "BB2BB": {
+          "sent": 14,
+          "accepted": 14
+        },
+        "AA1AA": {
+          "sent": 14,
+          "accepted": 14
+        }
+      },
+      "waveform_s": 112.471
+    },
+    {
+      "event": "delivered",
+      "elapsed_s": 143.114,
+      "bursts": 80,
+      "samples": [
+        3842741,
+        2357280
+      ],
+      "peak_logged_levels": {
+        "BB2BB": {
+          "sent": 14,
+          "accepted": 14
+        },
+        "AA1AA": {
+          "sent": 14,
+          "accepted": 14
+        }
+      },
+      "waveform_s": 129.167,
+      "sender": "BB2BB",
+      "length": 24
+    },
+    {
+      "event": "delivered",
+      "elapsed_s": 161.787,
+      "bursts": 92,
+      "samples": [
+        3961685,
+        3074592
+      ],
+      "peak_logged_levels": {
+        "BB2BB": {
+          "sent": 14,
+          "accepted": 14
+        },
+        "AA1AA": {
+          "sent": 14,
+          "accepted": 14
+        }
+      },
+      "waveform_s": 146.589,
+      "sender": "AA1AA",
+      "length": 12
+    },
+    {
+      "event": "delivered",
+      "elapsed_s": 188.096,
+      "bursts": 106,
+      "samples": [
+        4855253,
+        3209952
+      ],
+      "peak_logged_levels": {
+        "BB2BB": {
+          "sent": 14,
+          "accepted": 14
+        },
+        "AA1AA": {
+          "sent": 14,
+          "accepted": 14
+        }
+      },
+      "waveform_s": 168.025,
+      "sender": "BB2BB",
+      "length": 1024
+    },
+    {
+      "event": "confirmed",
+      "elapsed_s": 207.119,
+      "bursts": 118,
+      "samples": [
+        4974197,
+        3927264
+      ],
+      "peak_logged_levels": {
+        "BB2BB": {
+          "sent": 14,
+          "accepted": 14
+        },
+        "AA1AA": {
+          "sent": 14,
+          "accepted": 14
+        }
+      },
+      "waveform_s": 185.447,
+      "sender": "BB2BB",
+      "sequence": 2
+    },
+    {
+      "event": "pass",
+      "child_maxrss": 23724
+    }
+  ],
+  [
+    {
+      "event": "fixtures",
+      "sha256": {
+        "linkwise": "dab188d4c7d1e6be8d6ba9fe96c8a06e35ffc3eee1304f6ad42e63b6745c3283",
+        "linkwise-modemd": "8af8afea327a405f468c525abb6ed16964fc956bbaa519d13eeed94643a724d6",
+        "AA1AA.pem": "ba79c8770833f95ff47d4f2876fcaa398c099186869606c3f87581e232fc6768",
+        "BB2BB.pem": "861f4b3f03e3761ad683bbba23cc06330f9ea8300ef28ea8d29cc467618cc57c",
+        "ca.pem": "069cec12f353ff7cc4c2d74a87702e2444932023ce47a17cb885ae23ed0eec72",
+        "ca.crl": "fc4ee30285ea51ac44f06ba73a664b583800b047d24d38d096a2e19e1639c478",
+        "bw500-tone.json": "af152ebf4648a7d4eb8da0e207d391f10c70808bd200cdf4d4c55b54bd5bc783"
+      }
+    },
+    {
+      "event": "start",
+      "elapsed_s": 0.003,
+      "bursts": 0,
+      "samples": [
+        0,
+        0
+      ],
+      "peak_logged_levels": {
+        "AA1AA": {
+          "sent": 0,
+          "accepted": 0
+        },
+        "BB2BB": {
+          "sent": 0,
+          "accepted": 0
+        }
+      },
+      "waveform_s": 0.0,
+      "caller": "AA1AA",
+      "width": 2750,
+      "paced": true,
+      "rate": 48000
+    },
+    {
+      "event": "mutual_verification",
+      "elapsed_s": 128.518,
+      "bursts": 69,
+      "samples": [
+        3168086,
+        2246145
+      ],
+      "peak_logged_levels": {
+        "AA1AA": {
+          "sent": 14,
+          "accepted": 14
+        },
+        "BB2BB": {
+          "sent": 14,
+          "accepted": 14
+        }
+      },
+      "waveform_s": 112.796
+    },
+    {
+      "event": "delivered",
+      "elapsed_s": 147.849,
+      "bursts": 80,
+      "samples": [
+        3850550,
+        2365089
+      ],
+      "peak_logged_levels": {
+        "AA1AA": {
+          "sent": 14,
+          "accepted": 14
+        },
+        "BB2BB": {
+          "sent": 14,
+          "accepted": 14
+        }
+      },
+      "waveform_s": 129.492,
+      "sender": "AA1AA",
+      "length": 24
+    },
+    {
+      "event": "delivered",
+      "elapsed_s": 167.173,
+      "bursts": 92,
+      "samples": [
+        3969494,
+        3082401
+      ],
+      "peak_logged_levels": {
+        "AA1AA": {
+          "sent": 14,
+          "accepted": 14
+        },
+        "BB2BB": {
+          "sent": 14,
+          "accepted": 14
+        }
+      },
+      "waveform_s": 146.914,
+      "sender": "BB2BB",
+      "length": 12
+    },
+    {
+      "event": "delivered",
+      "elapsed_s": 193.374,
+      "bursts": 106,
+      "samples": [
+        4863062,
+        3217761
+      ],
+      "peak_logged_levels": {
+        "AA1AA": {
+          "sent": 14,
+          "accepted": 14
+        },
+        "BB2BB": {
+          "sent": 14,
+          "accepted": 14
+        }
+      },
+      "waveform_s": 168.35,
+      "sender": "AA1AA",
+      "length": 1024
+    },
+    {
+      "event": "confirmed",
+      "elapsed_s": 212.729,
+      "bursts": 118,
+      "samples": [
+        4982006,
+        3935073
+      ],
+      "peak_logged_levels": {
+        "AA1AA": {
+          "sent": 14,
+          "accepted": 14
+        },
+        "BB2BB": {
+          "sent": 14,
+          "accepted": 14
+        }
+      },
+      "waveform_s": 185.772,
+      "sender": "AA1AA",
+      "sequence": 2
+    },
+    {
+      "event": "pass",
+      "child_maxrss": 26356
+    }
+  ],
+  [
+    {
+      "event": "fixtures",
+      "sha256": {
+        "linkwise": "dab188d4c7d1e6be8d6ba9fe96c8a06e35ffc3eee1304f6ad42e63b6745c3283",
+        "linkwise-modemd": "8af8afea327a405f468c525abb6ed16964fc956bbaa519d13eeed94643a724d6",
+        "AA1AA.pem": "d5b83044d0456742f98c98d99323ecf188def5146f55c651e072426a6b541251",
+        "BB2BB.pem": "bfba44c4869bd7e0446baff42c502c5b4d5b43212786f76ef7d8ec024236fe73",
+        "ca.pem": "04b4f8131f2e7d91b8fa5719a9ec94544b6b3bc554a38d213b3b84002ff5c55d",
+        "ca.crl": "9e99613f0143ee335aa87b09e94eff0cc9402a0fd9d0f3772ee29cc41d2226a2",
+        "bw500-tone.json": "af152ebf4648a7d4eb8da0e207d391f10c70808bd200cdf4d4c55b54bd5bc783"
+      }
+    },
+    {
+      "event": "start",
+      "elapsed_s": 0.015,
+      "bursts": 0,
+      "samples": [
+        0,
+        0
+      ],
+      "peak_logged_levels": {
+        "BB2BB": {
+          "sent": 0,
+          "accepted": 0
+        },
+        "AA1AA": {
+          "sent": 0,
+          "accepted": 0
+        }
+      },
+      "waveform_s": 0.0,
+      "caller": "BB2BB",
+      "width": 2750,
+      "paced": true,
+      "rate": 48000
+    },
+    {
+      "event": "mutual_verification",
+      "elapsed_s": 128.764,
+      "bursts": 69,
+      "samples": [
+        3168086,
+        2246145
+      ],
+      "peak_logged_levels": {
+        "BB2BB": {
+          "sent": 14,
+          "accepted": 14
+        },
+        "AA1AA": {
+          "sent": 14,
+          "accepted": 14
+        }
+      },
+      "waveform_s": 112.796
+    },
+    {
+      "event": "delivered",
+      "elapsed_s": 147.807,
+      "bursts": 80,
+      "samples": [
+        3850550,
+        2365089
+      ],
+      "peak_logged_levels": {
+        "BB2BB": {
+          "sent": 14,
+          "accepted": 14
+        },
+        "AA1AA": {
+          "sent": 14,
+          "accepted": 14
+        }
+      },
+      "waveform_s": 129.492,
+      "sender": "BB2BB",
+      "length": 24
+    },
+    {
+      "event": "delivered",
+      "elapsed_s": 167.22,
+      "bursts": 92,
+      "samples": [
+        3969494,
+        3082401
+      ],
+      "peak_logged_levels": {
+        "BB2BB": {
+          "sent": 14,
+          "accepted": 14
+        },
+        "AA1AA": {
+          "sent": 14,
+          "accepted": 14
+        }
+      },
+      "waveform_s": 146.914,
+      "sender": "AA1AA",
+      "length": 12
+    },
+    {
+      "event": "delivered",
+      "elapsed_s": 193.644,
+      "bursts": 106,
+      "samples": [
+        4863062,
+        3217761
+      ],
+      "peak_logged_levels": {
+        "BB2BB": {
+          "sent": 14,
+          "accepted": 14
+        },
+        "AA1AA": {
+          "sent": 14,
+          "accepted": 14
+        }
+      },
+      "waveform_s": 168.35,
+      "sender": "BB2BB",
+      "length": 1024
+    },
+    {
+      "event": "confirmed",
+      "elapsed_s": 213.024,
+      "bursts": 118,
+      "samples": [
+        4982006,
+        3935073
+      ],
+      "peak_logged_levels": {
+        "BB2BB": {
+          "sent": 14,
+          "accepted": 14
+        },
+        "AA1AA": {
+          "sent": 14,
+          "accepted": 14
+        }
+      },
+      "waveform_s": 185.772,
+      "sender": "BB2BB",
+      "sequence": 2
+    },
+    {
+      "event": "pass",
+      "child_maxrss": 26900
+    }
+  ]
+]

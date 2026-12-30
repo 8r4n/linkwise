@@ -2,14 +2,17 @@
 
 Linkwise দ্বিমুখী সফটওয়্যার মডেম, স্টেশন ডায়াগনস্টিক ও স্থানীয় সিমুলেশন দেয়। অডিও রাউটিং ও প্রেরণের সেটিংয়ের জন্য Station Setup দেখুন।
 
-প্রিভিউ ইনস্টলারে `secure-transfer` নেই। gzip/SHA-256 ফাইল স্থানান্তর, যৌথ PKI, সুরক্ষিত চ্যাট ও মেল এবং সার্টিফিকেটসহ QSL কার্ডের জন্য সোর্স থেকে বিল্ড করুন। কনফিগারেশন ও হাইব্রিড চ্যাটের শর্ত [PKI নির্দেশিকায়](../../../../../../rust/docs/pki.md) আছে।
+বর্তমান ইনস্টলারে কেবল সফটওয়্যার দিয়ে ব্যক্তিগত পরীক্ষার জন্য [চ্যাট এনক্রিপশনের বিকল্প](../../../../../../docs/install/encrypted-chat.md) রয়েছে। শুরুতে এনক্রিপশন বন্ধ থাকে। একবার ব্যবহারযোগ্য পরীক্ষামূলক পরিচয় নিবন্ধনের আগে `linkwise pki capabilities` দিয়ে ইনস্টল করা সংস্করণ যাচাই করুন। পুরোনো প্যাকেজে এই পরীক্ষামূলক সুবিধা নাও থাকতে পারে।
+
+`v0.1.1-preview` সংস্করণে [ধাপে ধাপে সেটআপ](../../../../../../docs/install/encrypted-chat.md#guided-setup) নেই। `linkwise pki setup --help` কাজ করলে সাধারণ ব্যবহারকারী হিসেবে `linkwise pki setup demo` চালিয়ে মেমরিতে এনক্রিপ্ট করা চ্যাট ও স্বাক্ষরিত প্রাপ্তিস্বীকার পরীক্ষা করুন। স্টেশনের সার্টিফিকেটের অনুরোধ তৈরি করতে `linkwise pki setup` চালান।
 
 ## ইনস্টল বা আপডেট
 
 আর্কিটেকচার জানতে `uname -m` চালান। ডাউনলোড ডিরেক্টরিতে নিচের কমান্ডগুলো চালিয়ে উদাহরণের বদলে মেলে এমন প্যাকেজের ফাইলের নাম ব্যবহার করুন।
 
 ```sh
-sudo dnf install ./linkwise-modem-0.1.0-1.aarch64.rpm
+sudo dnf install ./linkwise-modem-0.1.1-1.aarch64.rpm
+linkwise pki capabilities
 linkwise-modemd --version
 linkwise-modemd --simulate
 ```
@@ -25,15 +28,20 @@ DNF প্রয়োজনীয় সিস্টেম লাইব্র�
 ডেস্কটপ স্টেশনের কনফিগারেশন `~/.config/linkwise/station.json`-এ সেভ করে নিচের কমান্ড চালান।
 
 ```sh
+linkwise-modemd --check-config "$HOME/.config/linkwise/station.json"
+linkwise-modemd --check-station "$HOME/.config/linkwise/station.json"
 systemctl --user enable --now linkwise-modem.service
-journalctl --user -u linkwise-modem.service
+journalctl --user -u linkwise-modem.service -n 50
 ```
 
 নির্দিষ্ট স্টেশনের জন্য প্রশাসকের মালিকানাধীন কনফিগারেশন ও প্রোফাইল `/etc/linkwise`-এ রাখুন। সেবাকে ফাইল পড়তে এবং কনফিগার করা ALSA ইনপুট ও আউটপুট সরাসরি ব্যবহার করতে দিতে হবে। একই ডিভাইস ও পোর্ট জোড়ার জন্য একটি সেবা চালান।
 
+> সিস্টেম পরিষেবাটি শুধু গ্রহণের অবস্থা যাচাই করতে ব্যবহার করুন এবং `bandwidth` বাদ দিন। দ্বিমুখী যোগাযোগের জন্য ব্যবহারকারীর পরিষেবা চালান। দেখুন [#166](https://github.com/8r4n/linkwise/issues/166)
+
 ```sh
+linkwise-modemd --check-config /etc/linkwise/station.json
 sudo systemctl enable --now linkwise-modem.service
-sudo journalctl -u linkwise-modem.service
+sudo journalctl -u linkwise-modem.service -n 50
 ```
 
 `bandwidth` দিলে মডেম IPv4 লুপব্যাকে দুই পোর্ট খোলে। ক্ষেত্রটি না থাকলে কমান্ড পোর্ট JSON-এ রিসিভ ডায়াগনস্টিক দেয়। `nc 127.0.0.1 8300` দিয়ে পড়ুন।

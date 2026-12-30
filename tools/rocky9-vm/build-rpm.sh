@@ -52,7 +52,8 @@ printf 'Pinned builder: %s\n' "$LINKWISE_BUILD_IMAGE"
 cat /etc/rocky-release
 uname -m
 test "$(uname -m)" = "$LINKWISE_TARGET_ARCH"
-dnf -y install curl-minimal gcc gcc-c++ make python3 pkgconf-pkg-config alsa-lib-devel openssl-devel \
+dnf -y install curl-minimal gcc gcc-c++ make cmake golang perl clang-libs python3 \
+    pkgconf-pkg-config alsa-lib-devel openssl-devel \
     rpm-build rpm-sign gnupg2 checkpolicy policycoreutils-devel selinux-policy-devel \
     systemd-rpm-macros sudo
 export RUSTUP_TOOLCHAIN="1.100.0-${LINKWISE_TARGET_ARCH}-unknown-linux-gnu"

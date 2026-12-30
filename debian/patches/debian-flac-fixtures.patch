@@ -5,12 +5,13 @@ Description: Decode optional FLAC replay fixtures with the distribution decoder
  original timing, frame, and CRC assertions.
 Author: Linkwise maintainers <linkwise.dev@gmail.com>
 Forwarded: not-needed
+Last-Update: 2026-12-21
 
 diff --git a/rust/Cargo.toml b/rust/Cargo.toml
-index 06d871c..1f43464 100644
+index d2ad661..1197db6 100644
 --- a/rust/Cargo.toml
 +++ b/rust/Cargo.toml
-@@ -50,7 +50,6 @@ unicode-segmentation = "1"
+@@ -55,7 +55,6 @@ unicode-segmentation = "1"
  unicode-width = { version = "0.2", default-features = false }
  
  [dev-dependencies]

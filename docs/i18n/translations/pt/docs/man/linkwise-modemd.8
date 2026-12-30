@@ -54,7 +54,7 @@ Valida o JSON da estação e os perfis de forma de onda BW500 referenciados.
 Valida a configuração, aguarda amostras de captura, verifica o formato de saída anunciado e reserva temporariamente as portas de comando e dados. A verificação não reproduz áudio.
 .TP
 .BI "\-\-serve\-station " FILE
-Executa a estação em primeiro plano. Com uma largura de banda, transmite e recebe nos dispositivos configurados por sockets separados de comando e dados. Sem largura de banda, o socket de comando retorna diagnósticos de recepção em JSON. No Windows, winlink_test_audio_port seleciona o teste BW500 isolado. Veja linkwise-station(5). Em primeiro plano são tratados SIGINT e SIGTERM no Unix e Ctrl-C e Ctrl-Break no Windows. O serviço Windows trata Stop e Shutdown do gerenciador de serviços. Uma estação bidirecional ativa tenta desconectar o modem em três segundos e libera os recursos locais. Reinicie o serviço para aplicar mudanças. O sistema operacional trata SIGKILL e SIGSTOP.
+Executa a estação em primeiro plano. Com uma largura de banda, transmite e recebe nos dispositivos configurados por sockets separados de comando e dados. Sem largura de banda, o socket de comando retorna diagnósticos de recepção em JSON. Somente o serviço do Windows usa winlink_test_audio_port para selecionar o teste BW500 isolado. Veja linkwise-station(5). Em primeiro plano são tratados SIGINT e SIGTERM no Unix e Ctrl-C e Ctrl-Break no Windows. O serviço Windows trata Stop e Shutdown do gerenciador de serviços. Uma estação bidirecional ativa tenta desconectar o modem em três segundos e libera os recursos locais. Reinicie o serviço para aplicar mudanças. O sistema operacional trata SIGKILL e SIGSTOP.
 .TP
 .B \-\-simulate
 Executa uma troca local com dispositivos simulados.

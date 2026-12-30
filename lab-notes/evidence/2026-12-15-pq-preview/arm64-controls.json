@@ -1,0 +1,57 @@
+{
+  "hashes": {
+    "linkwise": "255a1c2470bbced7898dc3776e95aec107b3fa17ca188be2d360b9925a5237a9",
+    "linkwise-modemd": "6399c4094eace55a4dbaf9790859172309b8be2b0e387d37cdc734e4f9dc4463",
+    "openssl": "de549676692349bd3fd319eaae4654494523c2c540a45d5b07ed6247781cd08c",
+    "peer": "e7840c789cc2b2c9f290f72d318e05e8269567a6e20c5c2594e3d020f9db49bc"
+  },
+  "results": {
+    "missing.log": [
+      "PASS default chat between two fresh terminals uses unencrypted v2",
+      "OpenSSL 3.5.10 1 Dec 2026 (Library: OpenSSL 3.5.10 1 Dec 2026)",
+      "PASS generated ML-DSA-65 credentials, independent certificate and CRL checks",
+      "PASS AA1AA to BB2BB, strict handshake, encrypted text, receipts, proof checks and clean shutdown, DATA bytes 13977/10383",
+      "PASS both station profiles, encryption requests and strict launcher refused before command or DATA attachment",
+      "PASS strict AA1AA refused mixed session, draft retained, caller/responder DATA 1439/0 bytes",
+      "PASS strict BB2BB refused mixed session, draft retained, caller/responder DATA 17/0 bytes"
+    ],
+    "openssl.log": [
+      "OpenSSL 3.5.10 1 Dec 2026 (Library: OpenSSL 3.5.10 1 Dec 2026)",
+      "PASS generated ML-DSA-65 credentials, independent certificate and CRL checks",
+      "PASS OpenSSL responder, full mutual strict TLS, exporters, text, reply and receipt, DATA bytes 13981/10288",
+      "PASS OpenSSL caller, full mutual strict TLS, exporters, text, reply and receipt, DATA bytes 10406/13860",
+      "PASS OpenSSL responder, refused wrong binding, DATA bytes 7013/6861",
+      "PASS OpenSSL caller, refused wrong binding, DATA bytes 6979/6831",
+      "PASS OpenSSL responder, refused wrong role, DATA bytes 10512/10288",
+      "PASS OpenSSL caller, refused wrong role, DATA bytes 10406/10391",
+      "PASS OpenSSL responder, refused wrong ack, DATA bytes 10512/10288",
+      "PASS OpenSSL caller, refused wrong ack, DATA bytes 10406/10391"
+    ],
+    "qr.log": [
+      "Signing certificates only. Encrypted mail was not tested.",
+      "QSL: both paper sizes and QR photo imports verified, including separate CAs and automatic receipt"
+    ],
+    "refusal.log": [
+      "OpenSSL 3.5.10 1 Dec 2026 (Library: OpenSSL 3.5.10 1 Dec 2026)",
+      "PASS generated ML-DSA-65 credentials, independent certificate and CRL checks",
+      "Checking alpn",
+      "PASS alpn handshake refused, draft retained, zero responder DATA",
+      "Checking version",
+      "PASS version handshake refused, draft retained, zero responder DATA",
+      "Checking group",
+      "PASS group handshake refused, draft retained, zero responder DATA",
+      "Checking cipher",
+      "PASS cipher handshake refused, draft retained, zero responder DATA",
+      "Checking tag",
+      "PASS tag handshake refused, draft retained, zero responder DATA",
+      "Checking overflow",
+      "PASS overflow handshake refused, draft retained, zero responder DATA",
+      "Checking cut-hello",
+      "PASS cut-hello handshake refused, draft retained, zero responder DATA",
+      "PASS fragmented, checked both DATA streams and proof outcome",
+      "PASS corrupt, checked both DATA streams and proof outcome",
+      "PASS cut-data, checked both DATA streams and proof outcome",
+      "PASS replay, checked both DATA streams and proof outcome"
+    ]
+  }
+}

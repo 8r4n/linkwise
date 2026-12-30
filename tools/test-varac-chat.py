@@ -5,13 +5,15 @@ from contextlib import ExitStack
 import errno
 import fcntl
 import importlib.util
+import os
 from pathlib import Path
 import pty
-import os
+import re
 import signal
 import socket
 import struct
 import subprocess
+import sys
 import termios
 import threading
 
@@ -22,6 +24,30 @@ bench = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(bench)
 
 
+def terminal_settings(fd, baseline, endpoint):
+    """Observe terminal settings without reading input or writing attributes."""
+    attrs = termios.tcgetattr(fd)
+    # XNU sets PENDIN on return to canonical mode. FIONREAD asks the line
+    # discipline to process pending input, including an empty queue. Never
+    # mask that flag or any other difference in the final comparison.
+    if (sys.platform == "darwin" and attrs[3] & termios.PENDIN
+            and not baseline[3] & termios.PENDIN and attrs[3] & termios.ICANON):
+        print(f"{endpoint}: Darwin PENDIN after canonical restore, querying input count",
+              flush=True)
+        fcntl.ioctl(fd, termios.FIONREAD, struct.pack("i", 0))
+        attrs = termios.tcgetattr(fd)
+    return attrs
+
+
+def check_restored(actual, baseline, endpoint):
+    if actual != baseline:
+        names = ("iflag", "oflag", "cflag", "lflag", "ispeed", "ospeed")
+        fields = [f"{name} xor {a ^ b:#x}" for name, a, b in zip(names, actual, baseline)
+                  if a != b]
+        cc = [i for i, (a, b) in enumerate(zip(actual[6], baseline[6])) if a != b]
+        raise AssertionError(f"{endpoint} terminal mismatch: {fields}, cc indices {cc}")
+
+
 class Chat:
     def __init__(self, stack, cli, callsign, ports, options=()):
         self.pty, slave = pty.openpty()
@@ -29,6 +55,7 @@ class Chat:
         stack.callback(os.close, slave)
         fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 24, 85, 0, 0))
         self.baseline = termios.tcgetattr(slave)
+        self.master_baseline = termios.tcgetattr(self.pty)
         self.slave = slave
         self.process = subprocess.Popen(
             [cli, "chat", *options, callsign, *map(str, ports[:2])],
@@ -44,6 +71,17 @@ class Chat:
         self.eof = False
         threading.Thread(target=self.read, daemon=True).start()
         self.expect("Attached to Linkwise modem")
+        # Negative control on the actual raw terminal. An unchanged or
+        # accidentally disabled comparison must fail before any chat input.
+        raw = terminal_settings(slave, self.baseline, "active slave")
+        if raw[3] & termios.ICANON:
+            raise AssertionError("chat did not enter raw mode")
+        try:
+            check_restored(raw, self.baseline, "active slave")
+        except AssertionError:
+            pass
+        else:
+            raise AssertionError("restoration check accepted a raw terminal")
 
     def stop(self):
         if self.process.poll() is None:
@@ -81,18 +119,32 @@ class Chat:
                 raise AssertionError(f"Missing {text!r} in terminal tail {self.output[-2000:]!r}")
             del self.output[:index + len(needle)]
 
+    def rows(self, *texts):
+        """Match in order within one redraw, so old notices cannot confirm new text."""
+        pattern = re.compile(b".*?".join(re.escape(t.encode()) for t in texts), re.DOTALL)
+
+        def ready():
+            start = self.output.rfind(b"\x1b[2J")
+            return self.eof or pattern.search(self.output, max(0, start))
+
+        with self.changed:
+            if not self.changed.wait_for(ready, 75) or self.eof:
+                raise AssertionError(f"missing {texts!r} in terminal tail {self.output[-1500:]!r}")
+
     def quit(self):
         self.enter("/quit")
         assert self.process.wait(timeout=10) == 0
         try:
-            restored = termios.tcgetattr(self.slave)
+            restored = terminal_settings(self.slave, self.baseline, "slave")
         except termios.error as error:
             # Darwin can revoke the slave on session exit. The master still
             # exposes the terminal settings shared by both descriptors.
             if error.args[0] != errno.ENOTTY:
                 raise
-            restored = termios.tcgetattr(self.pty)
-        assert restored == self.baseline
+            restored = terminal_settings(self.pty, self.master_baseline, "master")
+            check_restored(restored, self.master_baseline, "master")
+        else:
+            check_restored(restored, self.baseline, "slave")
 
 
 def relay(source, destination):
@@ -108,10 +160,13 @@ def main():
     parser.add_argument("cli")
     parser.add_argument("modem")
     parser.add_argument("profile")
+    parser.add_argument("--host-profile", choices=("linkwise-v1", "varac-v1"),
+                        help="select the virtual modem profile at both Linkwise endpoints")
     args = parser.parse_args()
     local, peer = "KN6MQS-15", "BB2BB"
     with ExitStack() as stack:
-        ports = [bench.start_station(stack, args.modem, args.profile, call, 500)
+        ports = [bench.start_station(stack, args.modem, args.profile, call, 500,
+                                     host_profile=args.host_profile)
                  for call in (local, peer)]
         audio = [stack.enter_context(socket.create_connection(("127.0.0.1", p[2]))) for p in ports]
         for source, target in (audio, audio[::-1]):
@@ -126,17 +181,26 @@ def main():
         b.expect("Connected at BW500")
         a.expect(f"{peer} joined the chat")
         b.expect(f"{local} joined the chat")
+        for terminal in (a, b):
+            terminal.expect("Chat v2 ready")
         a.enter("/who")
         a.expect(f"You: {local}")
         a.expect(f"Peer: {peer} (connected)")
 
-        a.enter("Linkwise first message")
-        b.expect(f"<{local:9}   > Linkwise first message")
-        a.expect("Modem acknowledged queued text")
+        # Each former control string must arrive as one ordinary line.
+        # Check each modem acknowledgment after its own message, in one redraw.
+        lines = ("&IT&", "<SFAB>", "Linkwise first message quoting &IT& and <SFAB>")
+        for seq, text in enumerate(lines, 1):
+            a.enter(text)
+            b.expect(f"<{local:9}   > {text}")
+            a.rows(f"<{local:9}   > {text}", f"Modem acknowledged queued text #{seq}")
         b.enter("A longer reply " + "radio " * 40 + "END-OF-REPLY")
+        a.rows("Peer received through #3")
         a.expect(f"<{peer:9}   > A longer reply")
         a.expect("END-OF-REPLY")
-        b.expect("Modem acknowledged queued text")
+        b.rows("END-OF-REPLY", "Modem acknowledged queued text #1")
+        a.enter("/ack")
+        b.expect("Peer received through #1")
         for columns, first_row in [
             (120, "A longer reply" + " radio" * 15),
             (40, "A longer reply radio"),
@@ -149,6 +213,9 @@ def main():
             a.expect(expected + "\x1b[")
             a.expect("END-OF-REPLY")
         a.resize(85)
+        # Wait for the restored 24-row screen. A keystroke arriving alongside
+        # SIGWINCH can be swallowed by the terminal's resize handling.
+        a.expect("\x1b[23;1H> ")
         a.enter("/disconnect")
         a.expect(f"{peer} left the chat")
         b.expect(f"{local} disconnected")
@@ -158,15 +225,16 @@ def main():
         a.enter("/listen on")
         a.expect(" | listen on | ")
         b.enter(f"/connect {local}")
-        b.expect("Connected at BW500")
-        a.expect("Connected at BW500")
-        a.expect(f"{peer} joined the chat")
-        b.expect(f"{local} joined the chat")
+        # A ready notice in the old scrollback cannot prove a fresh handshake.
+        b.rows(f"{local} disconnected", "Chat v2 ready", f" | connected {local} | listen on")
+        a.rows(f"{peer} left the chat", "Chat v2 ready", f" | connected {peer} | listen on")
         b.enter("Text after reconnect")
         b.expect(f"<{peer:9}   > Text after reconnect")
         b.enter("/disconnect")
         a.expect(f"<{peer:9}   > Text after reconnect")
-        b.expect(f"{local} left the chat")
+        # The peer displayed the text but had no opportunity to answer or /ack.
+        b.rows(f"<{peer:9}   > Text after reconnect", "Modem acknowledged queued text #1",
+               f"{local} left the chat", "Delivery unconfirmed. Nothing will be resent.")
         a.expect(f"{peer} disconnected")
         for terminal in (a, b):
             terminal.quit()
