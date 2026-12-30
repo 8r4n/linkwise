@@ -288,6 +288,15 @@ async fn main() {
                     }
                     Arc::new(SimulatedRadio::bench())
                 }
+                #[cfg(all(feature = "attended-ptt", target_os = "linux"))]
+                "attended" => Arc::new(
+                    linkwise::radio::attended::Attended::connect()
+                        .await
+                        .unwrap_or_else(|e| {
+                            eprintln!("attended startup refused: {e}");
+                            std::process::exit(2);
+                        }),
+                ),
                 "rigctld" => Arc::new(RigctldRadio::from_env()),
                 other => {
                     eprintln!("unsupported LINKWISE_RADIO_BACKEND: {other}");

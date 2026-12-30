@@ -10,7 +10,7 @@ const PERMIT: Duration = Duration::from_secs(5);
 const BURST: Duration = Duration::from_secs(1);
 const FREQUENCY: u64 = 7_098_500;
 
-#[derive(Debug, serde::Serialize, schemars::JsonSchema)]
+#[derive(Debug, serde::Serialize, serde::Deserialize, schemars::JsonSchema)]
 pub struct BenchStatus {
     pub session_id: String,
     pub phase: String,
@@ -19,7 +19,7 @@ pub struct BenchStatus {
     pub max_key_up_ms: u64,
 }
 
-#[derive(Debug, serde::Serialize, schemars::JsonSchema)]
+#[derive(Debug, serde::Serialize, serde::Deserialize, schemars::JsonSchema)]
 pub struct BenchPermit {
     pub session_id: String,
     pub transmit_permit_id: String,

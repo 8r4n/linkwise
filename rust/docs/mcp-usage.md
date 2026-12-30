@@ -165,7 +165,7 @@ Use the revision containing this section. The earlier pinned quickstart
 predates the bench tools. The bench process supplies one fixed simulated
 radio and one startup session. It has no Hamlib connection, serial port,
 audio playback or RF output. It rejects a simultaneous OLM profile.
-The default simulator and the physical backend still deny key-up.
+The default simulator and the rigctld backend still deny key-up.
 
 From the checkout root, with Rust 1.88 or newer and a native linker, run
 the following tests. The second command launches the actual stdio executable
@@ -224,6 +224,36 @@ inhibition, power, antenna match, RF timing, emission or hardware release.
 See the [qualification worksheet](../../tools/ic7200-qualification/bench.md)
 for the independent measurements.
 
+## Attended IC-7200
+
+The Linux-only `attended-ptt` feature adds a separate `attended` backend
+for the [local supervisor](../../tools/attended-ptt/README.md). **Key-up
+on this route operates a real transmitter.** The engineering build
+has no commissioned settings. Neither the simulator nor the rigctld
+route can create or consume the supervisor's authorization.
+
+The supplied [foreground client](../../tools/attended-ptt/client.py)
+launches the approved binary with `LINKWISE_RADIO_BACKEND=attended`,
+`LINKWISE_ATTENDED_SOCKET` set to the local one-session Unix socket and
+a private `LINKWISE_AUDIT_PATH`. Both `LINKWISE_RADIO_WRITES` and
+`LINKWISE_OLM_CONFIG` must be absent. The supervisor verifies the local
+MCP process and the selected radio. It rejects arbitrary CAT writes.
+Only the local terminal can arm or review an attempt.
+
+1. Read `link_get_ptt_session` and match `attended` to the approved purpose,
+   frame ID and digest. Read `radio_get_state` for the session revision.
+2. Reserve one permit with `link_request_ptt_permit`. Key-up requires both
+   IDs within five seconds. Its reply describes the initial assertion.
+3. While keyed, answer the current session's `heartbeat_nonce` using
+   `link_attended_heartbeat` with `session_id` and `nonce`. The client polls
+   at approximately 75 ms. Each challenge expires in 500 ms and is
+   consumed once. No heartbeat can extend the burst deadline.
+4. Read the final `phase`, `fault`, `audio_complete`, `ptt_released` and
+   `rf_verified` separately. CI-V release alone cannot establish RF
+   cessation. A concurrent stop can interrupt the transport. Treat
+   missing or conflicting evidence as unknown and use the local stop.
+   Never reconnect to retry the attempt.
+
 ## Tool reference
 
 | Tool | Purpose | Inputs / important behavior |
@@ -234,9 +264,10 @@ for the independent measurements.
 | `radio_get_control` | Read one control. | `{ "control_id": "<exact ID from catalog>" }`. Returns a tagged `ControlValue`. |
 | `radio_set_control` | Request a policy-checked write. | `{ "control_id": "<exact writable ID>", "value": <tagged ControlValue>, "expected_state_revision": <latest revision or null> }`. Physical writes need server-side configuration and can still be denied. |
 | `radio_get_ptt_state` | Observe PTT and route/watchdog metadata. | No arguments. `watchdog_active` is currently false. |
-| `link_get_ptt_session` | Read local inhibit flags and any simulated lease. | No arguments. Does not access hardware. |
-| `link_request_ptt_permit` | Reserve one simulated burst. | Requires `session_id` and `expected_state_revision`. |
-| `radio_ptt_request` | Request release or simulated assertion. | Key-down needs no permit. Only the explicit bench simulator can assert. |
+| `link_get_ptt_session` | Read local inhibit flags and session. | No arguments. Does not refresh the heartbeat. |
+| `link_request_ptt_permit` | Reserve one permitted burst. | Requires `session_id` and `expected_state_revision`. |
+| `radio_ptt_request` | Request release or one authorized assertion. | Key-down needs no permit. |
+| `link_attended_heartbeat` | Answer one current challenge. | Denied outside the attended backend. |
 
 Every tool returns an `ApiResult` envelope with `status`, optional `data`,
 `warnings`, `errors`, timestamps, and request/correlation IDs. For writes,
@@ -253,8 +284,8 @@ PTT request shape, for clarity:
 }
 ```
 
-`action` is `key_up` or `key_down`. Only the simulated bench consumes
-the two IDs. A physical key-up request is always denied.
+`action` is `key_up` or `key_down`. The bench simulator and attended backend
+use separate session and permit identities. Raw rigctld key-up is denied.
 
 Common non-`ok` statuses include:
 
@@ -343,7 +374,7 @@ control is writable and the configured policy permits the value):
 - The default backend is the in-memory simulator. It supports only its
   documented frequency, mode, and RF-power operations; it has no hardware
   route and always denies key-up.
-- Physical CAT writes are disabled unless `LINKWISE_RADIO_WRITES=true` and
+- Hamlib CAT writes are disabled unless `LINKWISE_RADIO_WRITES=true` and
   station-profile values are configured. Frequency, mode, and RF-power
   writes require their applicable limits. Additional Hamlib controls also
   require their exact ID in `LINKWISE_ENABLED_HAMLIB_CONTROLS`.
@@ -351,7 +382,7 @@ control is writable and the configured policy permits the value):
   local state revision, and verifies write readback. A revision is maintained
   by this Linkwise process and may not detect a change made by another
   controller.
-- `radio_ptt_request` denies physical key-up. Its request
+- The default build denies physical key-up. Its request
   fields do not constitute authorization. `radio_get_ptt_state` currently
   reports `watchdog_active: false`; do not use this prototype to transmit.
 - Tool descriptions, annotations, or an AI prompt do not enforce safety.
