@@ -34,3 +34,9 @@ init_write_pid_socket(linkwise_modem_t)
 
 # PID 1 can inherit its named notification socket from early boot.
 kernel_dgram_send(linkwise_modem_t)
+
+# Systemd creates a private runtime home for the daemon's audio leases.
+type linkwise_modem_run_t;
+files_pid_file(linkwise_modem_run_t)
+allow linkwise_modem_t linkwise_modem_run_t:dir { add_name create getattr search write };
+allow linkwise_modem_t linkwise_modem_run_t:file { create getattr lock open read write };

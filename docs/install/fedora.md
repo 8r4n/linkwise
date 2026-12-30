@@ -71,10 +71,12 @@ service and disable automatic startup, use
 
 ### System service for receive diagnostics
 
-The packaged system unit sets `HOME=/nonexistent`. Native two-way startup
-needs a writable `$HOME/.linkwise/audio-leases` directory. The audio check
-does not exercise this lock. Use the desktop service or a foreground
-process for two-way audio pending [issue #166](https://github.com/8r4n/linkwise/issues/166).
+The current system unit uses a private runtime directory at
+`/run/linkwise-modem` for audio locks. Check the installed unit with
+`systemctl cat linkwise-modem.service`. If an older unit still sets
+`HOME=/nonexistent`, use the desktop service or a foreground process
+with a writable home for two-way audio. The audio check skips the lock.
+Use only one service or account per device.
 
 For a dedicated receive-only station, put administrator-owned
 `station.json` and any profile under `/etc/linkwise`. Omit `bandwidth`.
