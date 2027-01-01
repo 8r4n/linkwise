@@ -1,0 +1,125 @@
+crate	version	manifest	manifest_license	linked
+adler2	2.0.1	/usr/share/cargo/registry/adler2-2.0.1/Cargo.toml	0BSD OR MIT OR Apache-2.0	1
+alsa-sys	0.3.1	/usr/share/cargo/registry/alsa-sys-0.3.1/Cargo.toml	MIT	1
+alsa	0.10.0	/usr/share/cargo/registry/alsa-0.10.0/Cargo.toml	Apache-2.0/MIT	1
+async-trait	0.1.95	/usr/share/cargo/registry/async-trait-0.1.95/Cargo.toml	MIT OR Apache-2.0	0
+autocfg	1.5.2	/usr/share/cargo/registry/autocfg-1.5.2/Cargo.toml	Apache-2.0 OR MIT	0
+base64	0.23.1	/usr/share/cargo/registry/base64-0.23.1/Cargo.toml	MIT OR Apache-2.0	1
+bitflags	2.13.2	/usr/share/cargo/registry/bitflags-2.13.2/Cargo.toml	MIT OR Apache-2.0	1
+block-buffer	0.10.4	/usr/share/cargo/registry/block-buffer-0.10.4/Cargo.toml	MIT OR Apache-2.0	1
+block-buffer	0.12.3	/usr/share/cargo/registry/block-buffer-0.12.3/Cargo.toml	MIT OR Apache-2.0	1
+bytes	1.12.2	/usr/share/cargo/registry/bytes-1.12.2/Cargo.toml	MIT	1
+cfg-if	1.0.5	/usr/share/cargo/registry/cfg-if-1.0.5/Cargo.toml	MIT OR Apache-2.0	1
+chrono	0.4.46	/usr/share/cargo/registry/chrono-0.4.46/Cargo.toml	MIT OR Apache-2.0	1
+claxon	0.4.3	/usr/share/cargo/registry/claxon-0.4.3/Cargo.toml	Apache-2.0	0
+const-oid	0.10.3	/usr/share/cargo/registry/const-oid-0.10.3/Cargo.toml	Apache-2.0 OR MIT	1
+cpal	0.15.3	/usr/share/cargo/registry/cpal-0.15.3/Cargo.toml	Apache-2.0	1
+cpufeatures	0.2.17	/usr/share/cargo/registry/cpufeatures-0.2.17/Cargo.toml	MIT OR Apache-2.0	1
+cpufeatures	0.3.2	/usr/share/cargo/registry/cpufeatures-0.3.2/Cargo.toml	MIT OR Apache-2.0	1
+crc32fast	1.5.6	/usr/share/cargo/registry/crc32fast-1.5.6/Cargo.toml	MIT OR Apache-2.0	1
+crossterm	0.29.0	/usr/share/cargo/registry/crossterm-0.29.0/Cargo.toml	MIT	1
+crypto-common	0.1.7	/usr/share/cargo/registry/crypto-common-0.1.7/Cargo.toml	MIT OR Apache-2.0	1
+crypto-common	0.2.2	/usr/share/cargo/registry/crypto-common-0.2.2/Cargo.toml	MIT OR Apache-2.0	1
+darling	0.24.1	/usr/share/cargo/registry/darling-0.24.1/Cargo.toml	MIT	0
+darling_core	0.24.1	/usr/share/cargo/registry/darling_core-0.24.1/Cargo.toml	MIT	0
+darling_macro	0.24.1	/usr/share/cargo/registry/darling_macro-0.24.1/Cargo.toml	MIT	0
+dasp_sample	0.11.0	/usr/share/cargo/registry/dasp_sample-0.11.0/Cargo.toml	MIT OR Apache-2.0	1
+digest	0.10.7	/usr/share/cargo/registry/digest-0.10.7/Cargo.toml	MIT OR Apache-2.0	1
+digest	0.11.3	/usr/share/cargo/registry/digest-0.11.3/Cargo.toml	MIT OR Apache-2.0	1
+document-features	0.2.12	/usr/share/cargo/registry/document-features-0.2.12/Cargo.toml	MIT OR Apache-2.0	0
+dyn-clone	1.0.20	/usr/share/cargo/registry/dyn-clone-1.0.20/Cargo.toml	MIT OR Apache-2.0	1
+equivalent	1.0.3	/usr/share/cargo/registry/equivalent-1.0.3/Cargo.toml	Apache-2.0 OR MIT	1
+errno	0.3.15	/usr/share/cargo/registry/errno-0.3.15/Cargo.toml	MIT OR Apache-2.0	1
+fastrand	2.5.0	/usr/share/cargo/registry/fastrand-2.5.0/Cargo.toml	Apache-2.0 OR MIT	1
+filedescriptor	0.8.3	/usr/share/cargo/registry/filedescriptor-0.8.3/Cargo.toml	MIT	1
+flate2	1.2.0	/usr/share/cargo/registry/flate2-1.2.0/Cargo.toml	MIT OR Apache-2.0	1
+fs2	0.4.3	/usr/share/cargo/registry/fs2-0.4.3/Cargo.toml	MIT/Apache-2.0	1
+futures-channel	0.3.34	/usr/share/cargo/registry/futures-channel-0.3.34/Cargo.toml	MIT OR Apache-2.0	1
+futures-core	0.3.34	/usr/share/cargo/registry/futures-core-0.3.34/Cargo.toml	MIT OR Apache-2.0	1
+futures-executor	0.3.34	/usr/share/cargo/registry/futures-executor-0.3.34/Cargo.toml	MIT OR Apache-2.0	1
+futures-io	0.3.34	/usr/share/cargo/registry/futures-io-0.3.34/Cargo.toml	MIT OR Apache-2.0	1
+futures-macro	0.3.34	/usr/share/cargo/registry/futures-macro-0.3.34/Cargo.toml	MIT OR Apache-2.0	0
+futures-sink	0.3.34	/usr/share/cargo/registry/futures-sink-0.3.34/Cargo.toml	MIT OR Apache-2.0	1
+futures-task	0.3.34	/usr/share/cargo/registry/futures-task-0.3.34/Cargo.toml	MIT OR Apache-2.0	1
+futures-util	0.3.34	/usr/share/cargo/registry/futures-util-0.3.34/Cargo.toml	MIT OR Apache-2.0	1
+futures	0.3.34	/usr/share/cargo/registry/futures-0.3.34/Cargo.toml	MIT OR Apache-2.0	1
+generic-array	0.14.9	/usr/share/cargo/registry/generic-array-0.14.9/Cargo.toml	MIT	1
+gethostname	0.4.3	/usr/share/cargo/registry/gethostname-0.4.3/Cargo.toml	Apache-2.0	1
+getrandom	0.4.4	/usr/share/cargo/registry/getrandom-0.4.4/Cargo.toml	MIT OR Apache-2.0	1
+hashbrown	0.17.2	/usr/share/cargo/registry/hashbrown-0.17.2/Cargo.toml	MIT OR Apache-2.0	1
+hashify	0.2.9	/usr/share/cargo/registry/hashify-0.2.9/Cargo.toml	Apache-2.0 OR MIT	0
+hound	3.5.1	/usr/share/cargo/registry/hound-3.5.1/Cargo.toml	Apache-2.0	1
+hybrid-array	0.4.16	/usr/share/cargo/registry/hybrid-array-0.4.16/Cargo.toml	MIT OR Apache-2.0	1
+iana-time-zone	0.1.65	/usr/share/cargo/registry/iana-time-zone-0.1.65/Cargo.toml	MIT OR Apache-2.0	1
+ident_case	1.0.1	/usr/share/cargo/registry/ident_case-1.0.1/Cargo.toml	MIT/Apache-2.0	0
+indexmap	2.15.0	/usr/share/cargo/registry/indexmap-2.15.0/Cargo.toml	Apache-2.0 OR MIT	1
+itoa	1.0.19	/usr/share/cargo/registry/itoa-1.0.19/Cargo.toml	MIT OR Apache-2.0	1
+libc	0.2.192	/usr/share/cargo/registry/libc-0.2.192/Cargo.toml	MIT OR Apache-2.0	1
+linux-raw-sys	0.12.1	/usr/share/cargo/registry/linux-raw-sys-0.12.1/Cargo.toml	Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT	1
+litrs	1.1.0	/usr/share/cargo/registry/litrs-1.1.0/Cargo.toml	MIT OR Apache-2.0	0
+lock_api	0.4.14	/usr/share/cargo/registry/lock_api-0.4.14/Cargo.toml	MIT OR Apache-2.0	1
+log	0.4.34	/usr/share/cargo/registry/log-0.4.34/Cargo.toml	MIT OR Apache-2.0	1
+mail-builder	0.4.4	/usr/share/cargo/registry/mail-builder-0.4.4/Cargo.toml	(Apache-2.0 OR MIT) AND BSD-3-Clause	1
+mail-parser	0.11.4	/usr/share/cargo/registry/mail-parser-0.11.4/Cargo.toml	(Apache-2.0 OR MIT) AND BSD-3-Clause	1
+memchr	2.8.4	/usr/share/cargo/registry/memchr-2.8.4/Cargo.toml	Unlicense OR MIT	1
+miniz_oxide	0.9.1	/usr/share/cargo/registry/miniz_oxide-0.9.1/Cargo.toml	MIT OR Zlib OR Apache-2.0	1
+mio	1.2.6	/usr/share/cargo/registry/mio-1.2.6/Cargo.toml	MIT	1
+num-complex	0.4.6	/usr/share/cargo/registry/num-complex-0.4.6/Cargo.toml	MIT OR Apache-2.0	1
+num-integer	0.1.47	/usr/share/cargo/registry/num-integer-0.1.47/Cargo.toml	MIT OR Apache-2.0	1
+num-traits	0.2.19	/usr/share/cargo/registry/num-traits-0.2.19/Cargo.toml	MIT OR Apache-2.0	1
+once_cell	1.21.4	/usr/share/cargo/registry/once_cell-1.21.4/Cargo.toml	MIT OR Apache-2.0	1
+parking_lot	0.12.5	/usr/share/cargo/registry/parking_lot-0.12.5/Cargo.toml	MIT OR Apache-2.0	1
+parking_lot_core	0.9.12	/usr/share/cargo/registry/parking_lot_core-0.9.12/Cargo.toml	MIT OR Apache-2.0	1
+pastey	0.2.4	/usr/share/cargo/registry/pastey-0.2.4/Cargo.toml	MIT OR Apache-2.0	0
+pin-project-lite	0.2.19	/usr/share/cargo/registry/pin-project-lite-0.2.19/Cargo.toml	Apache-2.0 OR MIT	1
+pkg-config	0.3.34	/usr/share/cargo/registry/pkg-config-0.3.34/Cargo.toml	MIT OR Apache-2.0	0
+primal-check	0.3.4	/usr/share/cargo/registry/primal-check-0.3.4/Cargo.toml	MIT OR Apache-2.0	1
+proc-macro2	1.0.113	/usr/share/cargo/registry/proc-macro2-1.0.113/Cargo.toml	MIT OR Apache-2.0	0
+quote	1.0.47	/usr/share/cargo/registry/quote-1.0.47/Cargo.toml	MIT OR Apache-2.0	0
+ref-cast-impl	1.0.27	/usr/share/cargo/registry/ref-cast-impl-1.0.27/Cargo.toml	MIT OR Apache-2.0	0
+ref-cast	1.0.27	/usr/share/cargo/registry/ref-cast-1.0.27/Cargo.toml	MIT OR Apache-2.0	1
+rmcp-macros	3.9.0	/usr/share/cargo/registry/rmcp-macros-3.9.0/Cargo.toml	Apache-2.0	0
+rmcp	3.9.0	/usr/share/cargo/registry/rmcp-3.9.0/Cargo.toml	Apache-2.0	1
+rustfft	6.4.0	/usr/share/cargo/registry/rustfft-6.4.0/Cargo.toml	MIT OR Apache-2.0	1
+rustix	1.1.6	/usr/share/cargo/registry/rustix-1.1.6/Cargo.toml	Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT	1
+schemars	1.2.3	/usr/share/cargo/registry/schemars-1.2.3/Cargo.toml	MIT	1
+schemars_derive	1.2.3	/usr/share/cargo/registry/schemars_derive-1.2.3/Cargo.toml	MIT	0
+scopeguard	1.2.0	/usr/share/cargo/registry/scopeguard-1.2.0/Cargo.toml	MIT OR Apache-2.0	1
+serde	1.0.230	/usr/share/cargo/registry/serde-1.0.230/Cargo.toml	MIT OR Apache-2.0	1
+serde_core	1.0.230	/usr/share/cargo/registry/serde_core-1.0.230/Cargo.toml	MIT OR Apache-2.0	1
+serde_derive	1.0.230	/usr/share/cargo/registry/serde_derive-1.0.230/Cargo.toml	MIT OR Apache-2.0	0
+serde_derive_internals	0.30.0	/usr/share/cargo/registry/serde_derive_internals-0.30.0/Cargo.toml	MIT OR Apache-2.0	0
+serde_json	1.0.157	/usr/share/cargo/registry/serde_json-1.0.157/Cargo.toml	MIT OR Apache-2.0	1
+sha2	0.10.9	/usr/share/cargo/registry/sha2-0.10.9/Cargo.toml	MIT OR Apache-2.0	1
+sha2	0.11.3	/usr/share/cargo/registry/sha2-0.11.3/Cargo.toml	MIT OR Apache-2.0	1
+signal-hook-mio	0.2.5	/usr/share/cargo/registry/signal-hook-mio-0.2.5/Cargo.toml	MIT OR Apache-2.0	1
+signal-hook-registry	1.4.9	/usr/share/cargo/registry/signal-hook-registry-1.4.9/Cargo.toml	MIT OR Apache-2.0	1
+signal-hook	0.3.18	/usr/share/cargo/registry/signal-hook-0.3.18/Cargo.toml	Apache-2.0/MIT	1
+simd-adler32	0.3.10	/usr/share/cargo/registry/simd-adler32-0.3.10/Cargo.toml	MIT	1
+slab	0.4.12	/usr/share/cargo/registry/slab-0.4.12/Cargo.toml	MIT	1
+smallvec	1.16.7	/usr/share/cargo/registry/smallvec-1.16.7/Cargo.toml	MIT OR Apache-2.0	1
+socket2	0.6.7	/usr/share/cargo/registry/socket2-0.6.7/Cargo.toml	MIT OR Apache-2.0	1
+strength_reduce	0.2.4	/usr/share/cargo/registry/strength_reduce-0.2.4/Cargo.toml	MIT OR Apache-2.0	1
+strsim	0.11.1	/usr/share/cargo/registry/strsim-0.11.1/Cargo.toml	MIT	0
+syn	2.0.119	/usr/share/cargo/registry/syn-2.0.119/Cargo.toml	MIT OR Apache-2.0	0
+syn	3.0.12	/usr/share/cargo/registry/syn-3.0.12/Cargo.toml	MIT OR Apache-2.0	0
+tempfile	3.27.0	/usr/share/cargo/registry/tempfile-3.27.0/Cargo.toml	MIT OR Apache-2.0	1
+thiserror-impl	1.0.69	/usr/share/cargo/registry/thiserror-impl-1.0.69/Cargo.toml	MIT OR Apache-2.0	0
+thiserror-impl	2.0.27	/usr/share/cargo/registry/thiserror-impl-2.0.27/Cargo.toml	MIT OR Apache-2.0	0
+thiserror	1.0.69	/usr/share/cargo/registry/thiserror-1.0.69/Cargo.toml	MIT OR Apache-2.0	1
+thiserror	2.0.27	/usr/share/cargo/registry/thiserror-2.0.27/Cargo.toml	MIT OR Apache-2.0	1
+tokio-macros	2.7.2	/usr/share/cargo/registry/tokio-macros-2.7.2/Cargo.toml	MIT	0
+tokio-util	0.7.20	/usr/share/cargo/registry/tokio-util-0.7.20/Cargo.toml	MIT	1
+tokio	1.54.2	/usr/share/cargo/registry/tokio-1.54.2/Cargo.toml	MIT	1
+tracing-attributes	0.1.32	/usr/share/cargo/registry/tracing-attributes-0.1.32/Cargo.toml	MIT	0
+tracing-core	0.1.37	/usr/share/cargo/registry/tracing-core-0.1.37/Cargo.toml	MIT	1
+tracing	0.1.45	/usr/share/cargo/registry/tracing-0.1.45/Cargo.toml	MIT	1
+transpose	0.2.3	/usr/share/cargo/registry/transpose-0.2.3/Cargo.toml	MIT OR Apache-2.0	1
+typenum	1.20.1	/usr/share/cargo/registry/typenum-1.20.1/Cargo.toml	MIT OR Apache-2.0	1
+unicode-ident	1.0.27	/usr/share/cargo/registry/unicode-ident-1.0.27/Cargo.toml	(MIT OR Apache-2.0) AND Unicode-3.0	0
+unicode-segmentation	1.14.0	/usr/share/cargo/registry/unicode-segmentation-1.14.0/Cargo.toml	MIT OR Apache-2.0	1
+unicode-width	0.2.3	/usr/share/cargo/registry/unicode-width-0.2.3/Cargo.toml	MIT OR Apache-2.0	1
+uuid	1.30.0	/usr/share/cargo/registry/uuid-1.30.0/Cargo.toml	Apache-2.0 OR MIT	1
+version_check	0.9.5	/usr/share/cargo/registry/version_check-0.9.5/Cargo.toml	MIT/Apache-2.0	0
+zlib-rs	0.6.10	/usr/share/cargo/registry/zlib-rs-0.6.10/Cargo.toml	Zlib	0
+zmij	1.0.23	/usr/share/cargo/registry/zmij-1.0.23/Cargo.toml	MIT	1

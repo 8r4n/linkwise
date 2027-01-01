@@ -1,0 +1,71 @@
+{
+  "architecture": "x86_64",
+  "source_rpm": "linkwise-modem-0.1.1~preview^20261215.7397860-4~stage1.fc46.src.rpm",
+  "source_sha256": "8f5b5c757cb9b1068274d6aece2c872ded5f6fbb8ecae02c9ae9c081c178c682",
+  "staged_rpms": {
+    "linkwise-modem-0.1.1~preview^20261215.7397860-4~stage1.fc46.x86_64.rpm": "8acc6db07750e243eae2a45f4e977e6ce46705e0c28b5cbd52d48163c06517ab",
+    "linkwise-modem-debuginfo-0.1.1~preview^20261215.7397860-4~stage1.fc46.x86_64.rpm": "22266f0e1e76a28f61636a17540f6ea4574b67eff795983c0d3656c919909b28",
+    "linkwise-modem-debugsource-0.1.1~preview^20261215.7397860-4~stage1.fc46.x86_64.rpm": "1cf2925d2da9d0c9492f8ded35493c92b721de603d0264472d5ed1cdc36bebc1",
+    "linkwise-modem-selinux-0.1.1~preview^20261215.7397860-4~stage1.fc46.noarch.rpm": "8b0b670d1d9bafca6d4fc93e27499859213a9b28a8e17b7f2de8153557ff3ce8"
+  },
+  "providers": [
+    "rust-hashify-devel-0.2.9-1.fc46.noarch",
+    "rust-dasp_sample-devel-0.11.0-1.fc46.noarch",
+    "rust-hound-devel-3.5.1-1.fc46.noarch",
+    "rust-claxon-devel-0.4.3-1.fc46.noarch",
+    "rust-rmcp-macros-devel-3.9.0-1.fc46.noarch",
+    "rust-cpal-devel-0.15.3-1.fc46.noarch",
+    "rust-rmcp-devel-3.9.0-1.fc46.noarch",
+    "rust-mail-parser-devel-0.11.4-1.fc46.noarch",
+    "rust-mail-builder-devel-0.4.4-1.fc46.noarch"
+  ],
+  "test_names_and_outcomes_sha256": "16f26bfe19b5d4c24b1573a5082e893777caa26df3c6f17168b15805ed00c2e5",
+  "test_totals": [
+    "268 passed 0 failed 22 ignored"
+  ],
+  "installed_lint": {
+    "dasp_sample": "3 packages and 0 specfiles checked; 0 errors, 0 warnings, 15 filtered, 0 badness",
+    "hashify": "3 packages and 0 specfiles checked; 0 errors, 1 warnings, 15 filtered, 0 badness",
+    "hound": "2 packages and 0 specfiles checked; 0 errors, 0 warnings, 9 filtered, 0 badness",
+    "rmcp-macros": "3 packages and 0 specfiles checked; 0 errors, 0 warnings, 15 filtered, 0 badness"
+  },
+  "lint_warnings": [
+    "linkwise-modem-selinux.noarch: W: dangerous-command-in-%pre cp",
+    "linkwise-modem-selinux.noarch: W: dangerous-command-in-%postun rm",
+    "linkwise-modem-selinux.noarch: W: dangerous-command-in-%posttrans rm",
+    "linkwise-modem-selinux.noarch: W: dangerous-command-in-%post rm"
+  ],
+  "systemd_and_policy_sha256": {
+    "usr/lib/systemd/system/linkwise-modem.service": "73f2eae7843e99bd230ff6b5fca97d9a1082f2efd0464ae53bb5583e22801ec7",
+    "usr/lib/systemd/user/linkwise-modem.service": "1a3db60666f85b2a75e93773c0497119d544ccbde670f95537f694a429cc4f35",
+    "usr/share/selinux/packages/linkwise-modem/linkwise_modem.pp": "122055b51ea40558049df0085efcdd730bb023cc3d4940edab6533dd76a406c5",
+    "usr/share/selinux/packages/linkwise-modem/linkwise_modem_ports.cil": "f27fbb42dfb1c4a99285930f0a98c9c3e1371bfd1fa78332e7f42a3764080fd8"
+  },
+  "mcp": {
+    "protocol": "2025-11-25",
+    "ptt_asserted": false,
+    "radio_get_state": "ok",
+    "tools": [
+      "link_abort_session",
+      "link_get_history",
+      "link_get_metrics",
+      "link_get_session",
+      "link_get_status",
+      "link_prepare_candidate",
+      "link_rank_gateways",
+      "link_replay_ranking",
+      "link_request_session_authorization",
+      "link_start_session",
+      "radio_get_capabilities",
+      "radio_get_control",
+      "radio_get_controls",
+      "radio_get_ptt_state",
+      "radio_get_state",
+      "radio_ptt_request",
+      "radio_set_control",
+      "winlink_get_gateway_channels",
+      "winlink_get_inventory_summary",
+      "winlink_refresh_inventory"
+    ]
+  }
+}
