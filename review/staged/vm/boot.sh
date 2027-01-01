@@ -32,7 +32,7 @@ echo "$image  os.qcow2"|sha256sum -c -
 docker run --rm -v "$PWD/kit:/kit" quay.io/fedora/fedora:rawhide bash -euc '
     dnf -y install dnf5-plugins
     cd /kit/deps
-    dnf -y download --arch="$(uname -m),noarch" glibc glibc-common glibc-langpack-en glibc-gconv-extra glibc-minimal-langpack libgcc selinux-policy selinux-policy-targeted alsa-lib
+    dnf -y download {glibc,glibc-common,glibc-langpack-en,glibc-gconv-extra,glibc-minimal-langpack,libgcc,alsa-lib}."$(uname -m)" selinux-policy.noarch selinux-policy-targeted.noarch
     rpmkeys --import ../fedora46.asc
     rpmkeys --checksig *.rpm
 '
@@ -40,6 +40,7 @@ docker run --rm -v "$PWD/kit:/kit" quay.io/fedora/fedora:rawhide bash -euc '
 cat >user-data <<'EOF'
 #!/bin/bash
 set -ex
+trap 'echo LW_BOOTSTRAP_FAILURE; systemctl --no-block poweroff' ERR
 mkdir -p /mnt/kit
 mount -o ro /dev/disk/by-label/LWTEST /mnt/kit
 systemd-run --unit=linkwise-qa --property=StandardOutput=journal+console --property=StandardError=journal+console /bin/bash /mnt/kit/guest.sh

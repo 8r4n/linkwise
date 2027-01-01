@@ -1,11 +1,11 @@
 #!/bin/bash
 # Only in a fresh no-network guest, started by vm/boot.sh.
 set -euo pipefail
-test "$(hostname -s)" = linkwise-test
-test "$(systemd-detect-virt)" = kvm || test "$(systemd-detect-virt)" = qemu
 cd /mnt/kit
 trap 'rc=$?; echo "QA exit $rc at line $LINENO"; if ((rc));then journalctl -b -u linkwise-modem.service -n 15 --no-pager; journalctl -b _SYSTEMD_USER_UNIT=linkwise-modem.service -n 15 --no-pager; tail -25 /var/log/audit/audit.log|grep AVC || :;fi; systemctl --no-block poweroff' EXIT
 set -x
+test "$(hostname -s)" = linkwise-test
+systemd-detect-virt --vm
 test "$(getenforce)" = Enforcing
 systemctl is-active auditd
 sha256sum -c checksums
