@@ -1,0 +1,35 @@
+name: Exercise staged Linkwise RPM payloads offline
+on:
+  push:
+    branches: [codex/fedora-staged-20270101]
+    paths: ['.github/workflows/fedora-staged-payload.yml', 'review/staged/payload/**']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  installed:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {arch: x86_64, runner: ubuntu-24.04}
+          - {arch: aarch64, runner: ubuntu-24.04-arm}
+    name: Payload ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          sparse-checkout: review/staged
+      - name: Check the actual native RPMs and compare simulated MCP with the pinned baseline
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(uname -m)" = "${{ matrix.arch }}"
+          bash review/staged/payload/run.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: payload-${{ matrix.arch }}
+          path: ${{ runner.temp }}/check/report/

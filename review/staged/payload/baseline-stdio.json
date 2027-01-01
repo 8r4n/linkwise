@@ -1,0 +1,27 @@
+{
+  "protocol": "2025-11-25",
+  "ptt_asserted": false,
+  "radio_get_state": "ok",
+  "tools": [
+    "link_abort_session",
+    "link_get_history",
+    "link_get_metrics",
+    "link_get_session",
+    "link_get_status",
+    "link_prepare_candidate",
+    "link_rank_gateways",
+    "link_replay_ranking",
+    "link_request_session_authorization",
+    "link_start_session",
+    "radio_get_capabilities",
+    "radio_get_control",
+    "radio_get_controls",
+    "radio_get_ptt_state",
+    "radio_get_state",
+    "radio_ptt_request",
+    "radio_set_control",
+    "winlink_get_gateway_channels",
+    "winlink_get_inventory_summary",
+    "winlink_refresh_inventory"
+  ]
+}
