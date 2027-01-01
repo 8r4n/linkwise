@@ -1,0 +1,29 @@
+[package]
+summary = "PCM sample types and conversions"
+license-files.include = ["LICENSE-APACHE", "LICENSE-APACHE-2.0.txt", "LICENSE-MIT"]
+doc-files.include = ["README-dasp.md"]
+description = "PCM sample types and conversions for Rust."
+preamble = """
+# The crate omits the project licenses and references a README outside
+# its archive. Install these files from the matching upstream revision,
+# retaining the short Apache notice and the complete Apache terms.
+"""
+
+[[package.extra-sources]]
+number = 2
+file = "https://raw.githubusercontent.com/RustAudio/dasp/97c3bb9b2363c0b46ac1633858bf1054fd02a980/LICENSE-APACHE"
+
+[[package.extra-sources]]
+number = 3
+file = "https://raw.githubusercontent.com/RustAudio/dasp/97c3bb9b2363c0b46ac1633858bf1054fd02a980/LICENSE-MIT"
+
+[[package.extra-sources]]
+number = 4
+file = "https://www.apache.org/licenses/LICENSE-2.0.txt#/LICENSE-APACHE-2.0.txt"
+
+[[package.extra-sources]]
+number = 5
+file = "https://raw.githubusercontent.com/RustAudio/dasp/97c3bb9b2363c0b46ac1633858bf1054fd02a980/README.md#/README-dasp.md"
+
+[scripts]
+prep.pre = ["install -pm0644 %{SOURCE2} LICENSE-APACHE", "install -pm0644 %{SOURCE3} LICENSE-MIT", "install -pm0644 %{SOURCE4} LICENSE-APACHE-2.0.txt", "install -pm0644 %{SOURCE5} README-dasp.md"]

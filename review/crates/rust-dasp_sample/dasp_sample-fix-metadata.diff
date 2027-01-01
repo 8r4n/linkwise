@@ -1,0 +1,10 @@
+--- dasp_sample-0.11.0/Cargo.toml	2020-05-29T18:54:43+00:00
++++ dasp_sample-0.11.0/Cargo.toml	2020-05-29T18:54:43+00:00
+@@ -17,7 +17,6 @@
+ authors = ["mitchmindtree <mitchell.nordine@gmail.com>"]
+ description = "An abstraction for audio PCM DSP samples, along with useful conversions and operations."
+ homepage = "https://github.com/rustaudio/sample"
+-readme = "../README.md"
+ keywords = ["dsp", "bit-depth", "sample", "pcm", "audio"]
+ license = "MIT OR Apache-2.0"
+ repository = "https://github.com/rustaudio/sample.git"
