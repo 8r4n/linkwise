@@ -1,0 +1,8 @@
+[package]
+summary = "Perfect hash lookup macros for Rust"
+description = "Perfect hash lookup macros for Rust."
+doc-files.exclude = ["README.md"]
+preamble = "# Keep README.md installed as source because include_str! reads it."
+[scripts]
+prep.pre = ["rm -r benches"]
+check.post = ["%cargo_test -f force-32bit"]

@@ -1,0 +1,24 @@
+--- hashify-0.2.9/Cargo.toml	2006-07-24T01:21:28+00:00
++++ hashify-0.2.9/Cargo.toml	2006-07-24T01:21:28+00:00
+@@ -49,11 +49,6 @@
+ name = "test"
+ path = "tests/test.rs"
+ 
+-[[bench]]
+-name = "phf_bench"
+-path = "benches/phf_bench.rs"
+-harness = false
+-
+ [dependencies.indexmap]
+ version = "2.13.0"
+ 
+@@ -67,9 +62,6 @@
+ version = "2.0"
+ features = ["full"]
+ 
+-[dev-dependencies.criterion]
+-version = "0.5"
+-
+ [dev-dependencies.phf]
+ version = "0.11.3"
+ features = ["macros"]

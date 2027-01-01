@@ -1,0 +1,3 @@
+crate(hashify) = 0.2.9
+crate(hashify/default) = 0.2.9
+crate(hashify/force-32bit) = 0.2.9
