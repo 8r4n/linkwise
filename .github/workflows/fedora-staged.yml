@@ -1,0 +1,62 @@
+name: Fedora installed crate audit and staged Linkwise
+on:
+  push:
+    branches: [codex/fedora-staged-20270101]
+    paths:
+      - '.github/workflows/fedora-staged.yml'
+      - 'review/staged/*.sh'
+      - 'review/staged/*.txt'
+      - 'review/staged/*.rpm'
+      - 'review/staged/*.spec'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    name: ${{ matrix.lane }} ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [lint, staged]
+        arch: [x86_64, aarch64]
+        include:
+          - {arch: x86_64, runner: ubuntu-24.04}
+          - {arch: aarch64, runner: ubuntu-24.04-arm}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          sparse-checkout: review
+          persist-credentials: false
+      - name: Verify all nine exact source RPMs and artifact digests
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(uname -m)" = "${{ matrix.arch }}"
+          bash review/staged/fetch.sh
+      - name: Prepare disposable Rawhide
+        run: |
+          docker build --pull --build-arg "BUILDER_UID=$(id -u)" -t rawhide - <<'DOCKERFILE'
+          FROM quay.io/fedora/fedora:rawhide
+          ARG BUILDER_UID
+          RUN dnf -y install createrepo_c gcc patch cpio diffutils rpm-build redhat-rpm-config dnf5-plugins rpmlint fedora-license-data shadow-utils cargo-rpm-macros cargo tar gzip mock sudo selinux-policy-devel systemd-rpm-macros rust2rpm-helper alsa-lib \
+              && dnf clean all \
+              && useradd --create-home --groups mock --uid "$BUILDER_UID" builder \
+              && echo 'builder ALL=(root) NOPASSWD: /usr/libexec/mock/mock' > /etc/sudoers.d/mock-builder \
+              && chmod 0440 /etc/sudoers.d/mock-builder
+          USER builder
+          WORKDIR /work
+          DOCKERFILE
+      - name: Run package checks with network disconnected after dependency resolution
+        env:
+          LANE: ${{ matrix.lane }}
+        run: bash review/staged/build.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: ${{ matrix.lane }}-${{ matrix.arch }}
+          path: |
+            ${{ runner.temp }}/stage/logs/
+            ${{ runner.temp }}/stage/out/
+            ${{ runner.temp }}/stage/dynamic/
