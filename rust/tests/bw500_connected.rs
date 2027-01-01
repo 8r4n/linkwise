@@ -323,11 +323,24 @@ fn virtual_responder_climbs_to_level_seven_and_recovers_the_rejected_suffix() {
         if let Some(reply) = answer {
             assert_eq!(frame.next_receive_level, None);
             let answer = if reply == Reply::IncreaseOne {
-                Message::DataReply {
+                // Expanded replies belong to a query. An unsolicited one
+                // cannot retire this retry. It must leave the first full
+                // over outstanding, including its original query parity.
+                let expanded = Message::DataReply {
                     responder: false,
                     step: reply,
                 }
                 .synthesize_on(CALLED, Hz500)
+                .unwrap();
+                send_audio(&mut cable, &expanded);
+                let query = receive_audio(&mut cable);
+                assert!(
+                    Message::Bw500FinalQueryShort
+                        .find(CALLED, &query, 0)
+                        .is_some(),
+                    "expected a short query for the still-unacknowledged first over"
+                );
+                Some(expanded)
             } else {
                 reply.synthesize(CALLED, false)
             };
