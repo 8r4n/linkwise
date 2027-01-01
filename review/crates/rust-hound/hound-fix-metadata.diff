@@ -1,0 +1,8 @@
+--- hound-3.5.1/Cargo.toml	2023-09-25T20:36:48+00:00
++++ hound-3.5.1/Cargo.toml	2023-09-25T20:36:48+00:00
+@@ -22,5 +22,3 @@
+ categories = ["multimedia::encoding", "multimedia::audio"]
+ license = "Apache-2.0"
+ repository = "https://github.com/ruuda/hound"
+-[dev-dependencies.cpal]
+-version = "0.2.12"

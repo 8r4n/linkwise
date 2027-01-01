@@ -1,0 +1,24 @@
+[package]
+summary = "WAV encoder and decoder"
+cargo-toml-patch-comments = ["Drop CPAL 0.2, used only by the playback example."]
+description = "WAV encoder and decoder for Rust."
+preamble = """
+# Upstream https://static.crates.io/crates/hound/hound-3.5.1.crate
+# Redistribution rights for testsamples/ are unclear. Removing the files
+# only from the binary package would still distribute them in the SRPM.
+# See https://bugzilla.redhat.com/show_bug.cgi?id=2447797
+# Run python3 repack.py /private/cache/hound-3.5.1.crate .
+%define crates_source %{crate}-%{version}-clean.tar.gz
+"""
+
+[[package.extra-sources]]
+number = 2
+file = "repack.py"
+
+[scripts]
+prep.pre = ["rm -r examples rust-toolchain.toml"]
+
+[tests]
+run = "lib"
+skip = ["read::", "s24_wav_write", "new_append_does_not_corrupt_files"]
+comments = ["Skip tests that read the excluded audio files."]

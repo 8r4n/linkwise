@@ -11,8 +11,6 @@ c165f737dd09314fe5b8a332a3803bdc1fd0b7876e2863a80a057c323fc34495  rust-claxon/so
 08932c72ddd4925f2f2cfa5794160ee106f8dd6b1bf25313b5c5699d531500f0  rust-dasp_sample/rust-dasp_sample.spec
 1d11c76d344cb1d1c8f8ddd294c549ab5624fa2e203dc6fa85a9ff8d56528f72  rust-hashify/rust-hashify-0.2.9-1.fc46.src.rpm
 4249529017d191926e0958f685249a96c979d87f2875d77aa1fe2387f43e6eef  rust-hashify/rust-hashify.spec
-af14ebeaae49df1a9aa4a2eeabb57fde2997fa864281c8466337b71a7a1b8c3e  rust-hound/rust-hound-3.5.1-2.fc46.src.rpm
-d76901d039b067ddd0c3b9be4e9c47b9f875cddc794f400d5729004be52210e9  rust-hound/rust-hound.spec
 76e4a4b1a2966330c551cf8908c880d0c30aabebbdba2832b9b3fa58070167c3  rust-mail-builder/rust-mail-builder-0.4.4-2.fc46.src.rpm
 2f0fef3055657c035aaa78dde5e618680775002c244b1e18bcd1515c6f2bd59a  rust-mail-builder/rust-mail-builder.spec
 d5d72b130ffebde18b58eeab18a44a5f8bede0ee0f0f82c67d616b864268abb8  rust-mail-parser/rust-mail-parser-0.11.4-2.fc46.src.rpm
@@ -21,3 +19,12 @@ d556d286c8c17e2b64fd9a0472ee9c1bb541df9ecde80a15099a10b33b1ad150  rust-mail-pars
 ef05c6e30b28edbd07f77e70db9647b9f359237d85fa6b9b122434ac0f8650de  rust-rmcp-macros/rust-rmcp-macros.spec
 2472c080b5eb51c5e823b76dc6ed45266df59876c5ba354beb444c75d88cd0dd  rust-rmcp/rust-rmcp-3.9.0-1.fc46.src.rpm
 538ca2a65cbfc0a774611a2efd3564f3979985fcd034de6098befaf2ced293e2  rust-rmcp/rust-rmcp.spec
+7e38c778ba5773790b25417c2ecb436c0d42dff2edeb1e403c1dadb9e21b759e  rust-hound/hound-fix-metadata.diff
+82f3a76688f3d8188faec6fcac38e32a72962dfe00da7a4fade075d2e3a7c498  rust-hound/README.md
+fa81015e6bbe6c9fb715d2bd092f3b5446389edc28d74319cb401f4ab2095b63  rust-hound/regenerate.sh
+22d156d7cc7a6ca7c470b9f70009367edfa0d1acd3730910eede85a6bbda7b89  rust-hound/repack.py
+b97eed5b268b364a4b5958a0019903546046fc19005666477a9dc22cd312b1be  rust-hound/roundtrip.sh
+2252458f9e20dc4f23162147787d3b04d5a68643a62aec3a79c444ad22ccde6e  rust-hound/rust2rpm.toml
+39aa8a8a4f2787edd01e005410073025a55e75264501ef8b4990bbc1b185215c  rust-hound/rust-hound-3.5.1-1.fc46.src.rpm
+169cb689f5238fc7f9ae7eaa90c8db3f3c21e18a5781269cd188b0b9d7116e7d  rust-hound/rust-hound.spec
+3140bb6eeb63e86d793cbf2b024ff6857f539a8e606887aff59aeb87db861cb8  rust-hound/sources.sha256
