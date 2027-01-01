@@ -1,0 +1,57 @@
+--- cpal-0.15.3/Cargo.toml	1970-01-01T00:00:01+00:00
++++ cpal-0.15.3/Cargo.toml	1970-01-01T00:00:01+00:00
+@@ -24,53 +24,11 @@
+ license = "Apache-2.0"
+ repository = "https://github.com/rustaudio/cpal"
+ 
+-[[example]]
+-name = "android"
+-crate-type = ["cdylib"]
+-path = "examples/android.rs"
+-
+-[[example]]
+-name = "beep"
+-
+-[[example]]
+-name = "enumerate"
+-
+-[[example]]
+-name = "feedback"
+-
+-[[example]]
+-name = "record_wav"
+-
+-[[example]]
+-name = "synth_tones"
+-
+ [dependencies.dasp_sample]
+ version = "0.11"
+ 
+-[dev-dependencies.anyhow]
+-version = "1.0"
+-
+-[dev-dependencies.clap]
+-version = "4.0"
+-features = ["derive"]
+-
+-[dev-dependencies.hound]
+-version = "3.5"
+-
+-[dev-dependencies.ringbuf]
+-version = "0.3"
+-
+-[features]
+-asio = [
+-]
+-oboe-shared-stdcxx = []
+-
+ [target."cfg(any(target_os = \"linux\", target_os = \"dragonfly\", target_os = \"freebsd\", target_os = \"netbsd\"))".dependencies.alsa]
+-version = "0.9"
+-
+-[target."cfg(any(target_os = \"linux\", target_os = \"dragonfly\", target_os = \"freebsd\", target_os = \"netbsd\"))".dependencies.jack]
+-version = "0.11"
+-optional = true
++version = "0.10"
+ 
+ [target."cfg(any(target_os = \"linux\", target_os = \"dragonfly\", target_os = \"freebsd\", target_os = \"netbsd\"))".dependencies.libc]
+ version = "0.2"

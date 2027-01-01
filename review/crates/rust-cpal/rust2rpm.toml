@@ -1,0 +1,11 @@
+[package]
+summary = "Cross-platform audio I/O library"
+
+[scripts]
+prep.pre = ["# Build the Linux ALSA backend. JACK 0.11 and example-only ringbuf 0.3", "# are unavailable. No examples are needed by the library tests.", "rm -r examples Cross.toml Dockerfile"]
+
+[tests]
+run = "lib"
+comments = ["Exercise the ALSA library without a physical audio device."]
+[requires]
+build = ["pkgconfig(alsa)"]
