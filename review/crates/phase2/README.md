@@ -8,7 +8,7 @@ These candidates use [Phase 1](https://github.com/8r4n/linkwise/actions/runs/530
 | [mail-parser 0.11.4](https://bugzilla.redhat.com/show_bug.cgi?id=2606773) | hashify 0.2.9 | All features, 25 library tests, one API test, nine corpus exclusions and a generated message check. |
 | [rmcp 3.9.0](https://bugzilla.redhat.com/show_bug.cgi?id=2606776) | rmcp-macros 3.9.0 | 283 library tests plus 47 tests across five integration targets and a downstream stdio compilation check. |
 
-CPAL uses automatic platform filtering followed by the ALSA 0.10 adaptation. The JACK backend and example dependencies are omitted. The mail parser preserves the BSD-3-Clause notice for the embedded decoding tables. Its source archive omits resources/ because redistribution rights are unclear. The rmcp profile retains server macros and stdio, drops the workspace hook installer, pins the matching macro version and uses rstest 0.26. Client, HTTP, auth, other transports and doctests are outside that profile.
+CPAL uses automatic platform filtering followed by the ALSA 0.10 adaptation. The JACK backend and example dependencies are omitted. The mail parser preserves the BSD-3-Clause notice for the embedded decoding tables. Its source archive omits resources/ because redistribution rights are unclear. The rmcp profile retains server macros and stdio, drops the workspace hook installer, pins the matching macro version and uses the Rawhide rstest 0.29 series. Client, HTTP, auth, other transports and doctests are outside that profile.
 
 ## Reproduce a submission
 
