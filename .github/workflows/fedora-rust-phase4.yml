@@ -1,0 +1,145 @@
+name: Verify Phase 4 Claxon candidate and unchanged Hound review
+on:
+  push:
+    branches: [codex/fedora-rust-phase4-20261231]
+    paths:
+      - 'review/crates/rust-claxon/**'
+      - 'review/crates/rust-hound/**'
+      - 'review/crates/SHA256SUMS'
+      - '.github/workflows/fedora-rust-phase4.yml'
+permissions:
+  contents: read
+
+jobs:
+  rawhide:
+    name: ${{ matrix.crate }} Rawhide ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        crate: [claxon, hound]
+        arch: [x86_64, aarch64]
+        include:
+          - {arch: x86_64, runner: ubuntu-24.04}
+          - {arch: aarch64, runner: ubuntu-24.04-arm}
+    runs-on: ${{ matrix.runner }}
+    env:
+      CRATE: ${{ matrix.crate }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          sparse-checkout: review/crates
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Verify public review inputs and stage the exact SRPM
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = "${{ matrix.arch }}"
+          work="$RUNNER_TEMP/linkwise-rpm"
+          mkdir -p "$work"/{logs,SRPMS}
+          (cd review/crates && sha256sum -c SHA256SUMS) | tee "$work/logs/review.log"
+          cp review/crates/rust-$CRATE/*.src.rpm "$work/SRPMS/"
+          (cd "$work" && sha256sum SRPMS/*.src.rpm > logs/srpm.sha256)
+
+      - name: Prepare Rawhide source packaging, Mock and lint tools
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/linkwise-rpm"
+          docker build --pull --build-arg "BUILDER_UID=$(id -u)" -t linkwise-rawhide-build - <<'DOCKERFILE' 2>&1 | tee "$work/logs/buildroot.log"
+          FROM quay.io/fedora/fedora:rawhide
+          ARG BUILDER_UID
+          RUN dnf -y install cpio diffutils rpm-build redhat-rpm-config dnf5-plugins rpmlint fedora-license-data shadow-utils cargo-rpm-macros cargo flac tar gzip mock sudo \
+              && dnf clean all \
+              && useradd --create-home --groups mock --uid "$BUILDER_UID" builder \
+              && echo 'builder ALL=(root) NOPASSWD: /usr/libexec/mock/mock' > /etc/sudoers.d/mock-builder \
+              && chmod 0440 /etc/sudoers.d/mock-builder
+          USER builder
+          WORKDIR /work
+          DOCKERFILE
+
+      - name: Compare SRPM contents with the reviewed spec and sources
+        run: |
+          set -euo pipefail
+          docker run --rm --network none -e CRATE -v "$GITHUB_WORKSPACE/review/crates/rust-$CRATE:/source:ro" linkwise-rawhide-build bash -euo pipefail -c '
+            cd "$(mktemp -d)"
+            rpm --define "_pkgverify_level digest" -K /source/*.src.rpm
+            rpm2cpio /source/*.src.rpm > source.cpio
+            cpio --quiet -idm < source.cpio
+            rm source.cpio
+            cmp "rust-$CRATE.spec" "/source/rust-$CRATE.spec"
+            cmp "$CRATE-fix-metadata.diff" "/source/$CRATE-fix-metadata.diff"
+            cmp repack.py /source/repack.py
+            sha256sum -c /source/sources.sha256
+            test "$(find . -type f | wc -l)" = 4
+            tar tzf "$CRATE"-*-clean.tar.gz > members
+            if [[ $CRATE == claxon ]]; then
+              test "$(wc -l < members)" = 32
+              echo "870bfec662b7030313754479149914b9e0b04d837a9fab4c9619e1ad5b49d28e  claxon-0.4.3-clean.tar.gz" | sha256sum -c -
+            else
+              test "$(wc -l < members)" = 18
+            fi
+            if grep -E "(^|/)testsamples(/|$)" members; then exit 1; fi
+          ' 2>&1 | tee "$RUNNER_TEMP/linkwise-rpm/logs/srpm.log"
+
+      - name: Rebuild in a clean Rawhide Mock root and lint the RPMs
+        env:
+          TARGET_ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/linkwise-rpm"
+          cd "$work"
+          mkdir -p mock-results
+          srpms=(SRPMS/*.src.rpm)
+          [[ ${#srpms[@]} -eq 1 && -f "${srpms[0]}" ]]
+          input="/srpms/${srpms[0]##*/}"
+          docker run -d --name linkwise-mock --cap-add SYS_ADMIN --security-opt apparmor=unconfined \
+            -v "$GITHUB_WORKSPACE/review/crates/rust-$CRATE:/source:ro" -v "$work/SRPMS:/srpms:ro" -v "$work/mock-results:/results" \
+            linkwise-rawhide-build sleep infinity
+          trap 'docker rm -f linkwise-mock >/dev/null' EXIT
+          run_mock() {
+            docker exec linkwise-mock sudo -n /usr/libexec/mock/mock \
+              -r "fedora-rawhide-$TARGET_ARCH" --isolation=simple --no-bootstrap-chroot \
+              --disable-plugin=root_cache --resultdir=/results --define "_smp_build_ncpus 2" "$@"
+          }
+          # The disposable root starts empty. Only dependency installation gets network access.
+          run_mock --installdeps "$input" 2>&1 | tee logs/mock-builddeps.log
+          docker network disconnect bridge linkwise-mock
+          run_mock --offline --no-clean --rebuild "$input" 2>&1 | tee logs/rebuild.log
+          sha256sum --check logs/srpm.sha256
+          case "$CRATE" in
+            claxon) passed=33; filtered=0 ;;
+            hound) passed=17; filtered=24 ;;
+            *) exit 1 ;;
+          esac
+          grep -F "test result: ok. $passed passed; 0 failed; 0 ignored; 0 measured; $filtered filtered out" mock-results/build.log
+          docker exec -e CRATE linkwise-mock bash -euo pipefail -c '
+            binaries=(/results/*.noarch.rpm)
+            (( ${#binaries[@]} == 2 ))
+            rpm --define "_pkgverify_level digest" -K "${binaries[@]}"
+            rpm -qp --provides "${binaries[@]}" > /results/provides.txt
+            grep -F "crate($CRATE)" /results/provides.txt
+            grep -F "crate($CRATE/default)" /results/provides.txt
+            bash /source/roundtrip.sh /results/rust-"$CRATE"-devel-*.rpm
+            rpmlint /srpms/*.src.rpm "${binaries[@]}"
+          ' 2>&1 | tee logs/rpmlint.log
+          # Check both installed subpackages in the disposable Rawhide container.
+          docker exec -u 0 linkwise-mock bash -euo pipefail -c '
+            rpm --define "_pkgverify_level digest" -Uvh /results/*.noarch.rpm
+          ' 2>&1 | tee logs/install.log
+          docker exec -e CRATE linkwise-mock bash -euo pipefail -c '
+            pkgs=("rust-$CRATE-devel" "rust-$CRATE+default-devel")
+            rpm -q "${pkgs[@]}"
+            rpm -V "${pkgs[@]}"
+            rpmlint "${pkgs[@]}"
+          ' 2>&1 | tee logs/installed-lint.log
+          grep -E "2 packages and 0 specfiles checked; 0 errors" logs/installed-lint.log
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: rust-${{ matrix.crate }}-review-${{ matrix.arch }}
+          path: |
+            ${{ runner.temp }}/linkwise-rpm/SRPMS/*.src.rpm
+            ${{ runner.temp }}/linkwise-rpm/mock-results/
+            ${{ runner.temp }}/linkwise-rpm/logs/
