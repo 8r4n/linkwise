@@ -1,0 +1,196 @@
+# Experimental Fedora registry build. The reviewed vendored revision stays separate.
+%bcond check 1
+%global upstream_version 0.1.1
+%global commit 7397860c25f155d8bd78f3eb72bc49a360f09408
+
+%global review_sources https://raw.githubusercontent.com/8r4n/linkwise/b260a65b0e009b5ec67f3c7e2fa7aa5700eaea65/sources
+
+%global modem_license (0BSD OR Apache-2.0 OR MIT) AND Apache-2.0 AND (Apache-2.0 OR Apache-2.0 WITH LLVM-exception OR MIT) AND (Apache-2.0 OR MIT) AND (Apache-2.0 OR MIT OR Zlib) AND BSD-2-Clause-Views AND BSD-3-Clause AND MIT AND (MIT OR Unlicense) AND Unicode-3.0
+
+Name:           linkwise-modem
+Version:        %{upstream_version}~preview^20261215.%{sub %{commit} 1 7}
+Release:        4~stage1%{?dist}
+Summary:        Software modem and station tools for HF radio
+# Validate the linked crates and embedded code against this provisional
+# expression in native-notices.py before accepting any new resolution.
+License:        %{modem_license}
+URL:            https://github.com/8r4n/linkwise
+Source0:        %{review_sources}/linkwise-%{upstream_version}.tar.gz
+Source2:        %{review_sources}/distro-source.py
+Source4:        native-notices.py
+Source5:        %{review_sources}/Nick-Galbreath-BSD-3-Clause.txt
+Source6:        %{review_sources}/Install.md
+# Data tables in unicode-segmentation and unicode-width derive from the UCD.
+Source7:        %{review_sources}/Unicode-3.0.txt
+Source8:        %{review_sources}/SELinux.md
+Patch0:         crossterm-linux.patch
+Patch1:         audio-profile.patch
+Patch2:         linkwise-runtime.patch
+
+BuildRequires:  cargo-rpm-macros >= 24
+BuildRequires:  rust2rpm-helper
+BuildRequires:  gcc
+BuildRequires:  make
+BuildRequires:  pkgconfig(alsa)
+BuildRequires:  python3
+BuildRequires:  selinux-policy-devel
+BuildRequires:  systemd-rpm-macros
+Requires:       (%{name}-selinux = %{version}-%{release} if selinux-policy-targeted)
+
+%description
+Linkwise provides a native Rust HF modem, audio diagnostics, a station
+daemon, and a command-line client. An isolated virtual-audio mode supports
+testing without a radio. Native audio operation uses ALSA.
+
+%package selinux
+Summary:        SELinux policy for the Linkwise station daemon
+License:        Apache-2.0
+BuildArch:      noarch
+Requires:       %{name} = %{version}-%{release}
+%{?selinux_requires_min}
+
+%description selinux
+This policy confines the station service and labels its configuration
+directory and TCP ports 8300 and 8301.
+
+%prep
+%autosetup -N -n linkwise-%{upstream_version}
+%patch -P0 -p1
+%patch -P2 -p1
+install -Dpm0644 %{SOURCE5} packaging/fedora/Nick-Galbreath-BSD-3-Clause.txt
+install -Dpm0644 %{SOURCE7} packaging/fedora/Unicode-3.0.txt
+install -pm0644 %{SOURCE8} SELinux.md
+install -pm0644 %{SOURCE6} Install.md
+sed 's|](modem-runtime.md|](https://github.com/8r4n/linkwise/blob/%{commit}/rust/docs/modem-runtime.md|' rust/docs/modem-setup.md > Station-setup.md
+cd rust
+rust2rpm-helper filter-dependencies Cargo.toml -o Cargo.toml.filtered
+mv Cargo.toml.filtered Cargo.toml
+# Metadata and license queries resolve dormant optional dependencies too.
+# Keep only the modem profile in this disposable build tree.
+%patch -P1 -p1
+%cargo_prep
+
+%generate_buildrequires
+cd rust
+%cargo_generate_buildrequires -f audio-device
+
+%build
+%make_build -C packaging/selinux -f %{_datadir}/selinux/devel/Makefile linkwise_modem.pp
+cd rust
+# Fedora removes the upstream lock. Resolve the test graph as well so the
+# notice checker can use --locked against this registry throughout the build.
+cargo generate-lockfile --offline
+%cargo_build -f audio-device
+%cargo_license_summary -f audio-device
+%cargo_license -f audio-device
+target=$(rustc -vV | sed -n 's/^host: //p')
+PYTHONPATH=../tools python3 %{SOURCE4} "$target" "%{modem_license}" "%{cargo_registry}"
+
+%install
+install -Dpm0755 -t %{buildroot}%{_bindir} rust/target/rpm/linkwise rust/target/rpm/linkwise-modemd
+for page in docs/man/*; do
+    install -Dpm0644 "$page" "%{buildroot}%{_mandir}/man${page##*.}/${page##*/}"
+done
+install -Dpm0644 packaging/systemd/linkwise-modem.service %{buildroot}%{_unitdir}/linkwise-modem.service
+install -Dpm0644 packaging/systemd/linkwise-modem-user.service %{buildroot}%{_userunitdir}/linkwise-modem.service
+install -d %{buildroot}%{_sysconfdir}/linkwise
+install -Dpm0644 -t %{buildroot}%{_datadir}/selinux/packages/%{name} packaging/selinux/linkwise_modem.pp packaging/selinux/linkwise_modem_ports.cil
+
+%if %{with check}
+%check
+cd rust
+%cargo_test -f audio-device
+python3 ../tools/test-modem-cli.py "$PWD/target/rpm/linkwise"
+target/rpm/linkwise-modemd --simulate
+%endif
+
+%post
+%systemd_post linkwise-modem.service
+%systemd_user_post linkwise-modem.service
+
+%preun
+%systemd_preun linkwise-modem.service
+%systemd_user_preun linkwise-modem.service
+
+%postun
+%systemd_postun_with_restart linkwise-modem.service
+%systemd_user_postun_with_restart linkwise-modem.service
+
+%pre selinux
+%selinux_relabel_pre
+
+%post selinux
+%selinux_modules_install -s targeted %{_datadir}/selinux/packages/%{name}/linkwise_modem.pp %{_datadir}/selinux/packages/%{name}/linkwise_modem_ports.cil
+
+%postun selinux
+%selinux_modules_uninstall -s targeted linkwise_modem_ports linkwise_modem
+
+# On final erase there is no incoming policy package to run posttrans.
+# After the targeted module goes away, its old labels can appear as
+# unlabeled_t. Leave valid site labels alone and consult local fcontexts.
+if [ "$1" -eq 0 ] && [ "${SELINUXTYPE:-}" = targeted ] && selinuxenabled; then
+    config=%{_sysconfdir}/linkwise
+    if [ -d "$config" ] && [ ! -L "$config" ]; then
+        find -P "$config" -xdev \
+            \( -context '*:linkwise_modem_etc_t:*' -o -context '*:unlabeled_t:*' \) \
+            -exec restorecon -F -i -- {} + || \
+            echo "linkwise-modem: check retained labels under $config" >&2
+    fi
+fi
+
+%posttrans selinux
+%selinux_relabel_post
+
+%files
+%license LICENSE rust/LICENSE.dependencies rust/THIRD-PARTY-NOTICES.txt
+%license rust/LICENSE.sources.tsv
+%doc Install.md Station-setup.md
+%dir %{_sysconfdir}/linkwise
+%{_bindir}/linkwise
+%{_bindir}/linkwise-modemd
+%{_unitdir}/linkwise-modem.service
+%{_userunitdir}/linkwise-modem.service
+%{_mandir}/man1/linkwise.1*
+%{_mandir}/man1/linkwise-chat.1*
+%{_mandir}/man1/linkwise-mail.1*
+%{_mandir}/man1/linkwise-pki.1*
+%{_mandir}/man5/linkwise-station.5*
+%{_mandir}/man8/linkwise-modemd.8*
+
+%files selinux
+%license LICENSE
+%doc SELinux.md
+%{_datadir}/selinux/packages/%{name}/
+
+%changelog
+* Fri Jan 01 2027 Linkwise Developers <linkwise.dev@gmail.com> - 0.1.1~preview^20261215.7397860-4~stage1
+- Stage the nine reviewed sources with revision 4 runtime changes.
+
+* Sat Dec 26 2026 Linkwise Developers <linkwise.dev@gmail.com> - 0.1.1~preview^20261215.7397860-4
+- Give the system daemon a private, labeled runtime home for audio locks.
+- Restore retained configuration labels after final policy removal.
+
+* Mon Dec 21 2026 Linkwise Developers <linkwise.dev@gmail.com> - 0.1.1~preview^20261215.7397860-3
+- Document the SELinux policy and clarify its description.
+- Index vendored crate declarations, target dependencies and notice paths.
+
+* Mon Dec 21 2026 Linkwise Developers <linkwise.dev@gmail.com> - 0.1.1~preview^20261215.7397860-2
+- Pin all eight review inputs to public, immutable download URLs.
+
+* Mon Dec 21 2026 Linkwise Developers <linkwise.dev@gmail.com> - 0.1.1~preview^20261215.7397860-1
+- Refresh the Linux audio snapshot and ship the chat, mail and PKI manuals.
+
+* Fri Dec 11 2026 Linkwise Developers <linkwise.dev@gmail.com> - 0.1.0~preview^20261211.9e46508-5
+- Update serde_json to 1.0.157 for three December security advisories.
+
+* Fri Dec 11 2026 Linkwise Developers <linkwise.dev@gmail.com> - 0.1.0~preview^20261204.fdccaf5-4
+- Attribute Unicode character data in the bundled text processing libraries.
+
+* Fri Dec 11 2026 Linkwise Developers <linkwise.dev@gmail.com> - 0.1.0~preview^20261204.fdccaf5-3
+- Restore the installation and station setup guides.
+
+* Fri Dec 11 2026 Linkwise Developers <linkwise.dev@gmail.com> - 0.1.0~preview^20261204.fdccaf5-2
+- Publish the source archives and build helpers at immutable URLs.
+
+* Fri Dec 04 2026 Linkwise Developers <linkwise.dev@gmail.com> - 0.1.0~preview^20261204.fdccaf5-1
+- Package the upstream snapshot with targeted SELinux policy.
