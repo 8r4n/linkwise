@@ -1,0 +1,156 @@
+name: Verify Phase 2 Fedora Rust review SRPMs
+on:
+  push:
+    branches: [codex/fedora-rust-phase2-20261231]
+    paths:
+      - 'review/crates/rust-mail-parser/**'
+      - 'review/crates/rust-cpal/**'
+      - 'review/crates/rust-rmcp/**'
+      - 'review/crates/phase2/**'
+      - 'review/crates/SHA256SUMS'
+      - '.github/workflows/fedora-rust-phase2.yml'
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  rawhide:
+    name: ${{ matrix.crate }} Rawhide ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        crate: [cpal, mail-parser, rmcp]
+        arch: [x86_64, aarch64]
+        include:
+          - {arch: x86_64, runner: ubuntu-24.04}
+          - {arch: aarch64, runner: ubuntu-24.04-arm}
+    runs-on: ${{ matrix.runner }}
+    env:
+      CRATE: ${{ matrix.crate }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          sparse-checkout: review/crates
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Verify public review inputs and stage the exact SRPM
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = "${{ matrix.arch }}"
+          work="$RUNNER_TEMP/linkwise-rpm"
+          mkdir -p "$work"/{logs,SRPMS}
+          (cd review/crates && sha256sum -c SHA256SUMS) | tee "$work/logs/review.log"
+          cp review/crates/rust-$CRATE/*.src.rpm "$work/SRPMS/"
+          (cd "$work" && sha256sum SRPMS/*.src.rpm > logs/srpm.sha256)
+
+      - name: Verify matching Phase 1 prerequisite artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          bash review/crates/phase2/stage.sh "$CRATE" "$(uname -m)" "$RUNNER_TEMP/linkwise-rpm" | tee "$RUNNER_TEMP/linkwise-rpm/logs/phase1.log"
+
+      - name: Prepare Rawhide source packaging, Mock and lint tools
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/linkwise-rpm"
+          docker build --pull --build-arg "BUILDER_UID=$(id -u)" -t linkwise-rawhide-build - <<'DOCKERFILE' 2>&1 | tee "$work/logs/buildroot.log"
+          FROM quay.io/fedora/fedora:rawhide
+          ARG BUILDER_UID
+          RUN dnf -y install cpio diffutils patch alsa-lib-devel pkgconf-pkg-config gcc rpm-build redhat-rpm-config dnf5-plugins rpmlint fedora-license-data shadow-utils cargo-rpm-macros cargo tar gzip mock sudo \
+              && dnf clean all \
+              && useradd --create-home --groups mock --uid "$BUILDER_UID" builder \
+              && echo 'builder ALL=(root) NOPASSWD: /usr/libexec/mock/mock' > /etc/sudoers.d/mock-builder \
+              && chmod 0440 /etc/sudoers.d/mock-builder
+          USER builder
+          WORKDIR /work
+          DOCKERFILE
+
+      - name: Compare SRPM contents with the reviewed spec and sources
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/linkwise-rpm/dynamic"
+          docker run --rm --network none -e CRATE -v "$RUNNER_TEMP/linkwise-rpm/dynamic:/dynamic" \
+            -v "$GITHUB_WORKSPACE/review/crates/rust-$CRATE:/source:ro" linkwise-rawhide-build bash -euo pipefail -c '
+            cd "$(mktemp -d)"
+            rpm --define "_pkgverify_level digest" -K /source/*.src.rpm
+            rpm2cpio /source/*.src.rpm > source.cpio
+            cpio --quiet -idm < source.cpio
+            rm source.cpio
+            cmp "rust-$CRATE.spec" "/source/rust-$CRATE.spec"
+            for f in /source/*.diff; do cmp "${f##*/}" "$f"; done
+            if [[ "$CRATE" == mail-parser ]]; then
+              cmp repack.py /source/repack.py
+              cmp Nick-Galbreath-BSD-3-Clause.txt /source/Nick-Galbreath-BSD-3-Clause.txt
+              tar tzf mail-parser-*-clean.tar.gz > /tmp/members
+              test "$(wc -l < /tmp/members)" = 54
+              if grep -E "(^|/)resources(/|$)" /tmp/members; then exit 1; fi
+            fi
+            sha256sum -c /source/sources.sha256
+            test "$(find . -type f | wc -l)" = "$((1 + $(wc -l < /source/sources.sha256)))"
+            # -br --nodeps writes all static and generated requirements and
+            # returns 11 when the buildreqs RPM is ready for the resolver.
+            status=0
+            rpmbuild -br --nodeps --define "_topdir $PWD/top" --define "_sourcedir $PWD" \
+              "rust-$CRATE.spec" || status=$?
+            test "$status" = 11
+            cp top/SRPMS/*.buildreqs.nosrc.rpm /dynamic/
+            rpm -qp --requires /dynamic/*.rpm
+          ' 2>&1 | tee "$RUNNER_TEMP/linkwise-rpm/logs/srpm.log"
+
+      - name: Rebuild in a clean Rawhide Mock root and lint the RPMs
+        env:
+          TARGET_ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/linkwise-rpm"
+          cd "$work"
+          mkdir -p mock-results
+          srpms=(SRPMS/*.src.rpm)
+          [[ ${#srpms[@]} -eq 1 && -f "${srpms[0]}" ]]
+          input="/srpms/${srpms[0]##*/}"
+          reqs=(dynamic/*.buildreqs.nosrc.rpm)
+          [[ ${#reqs[@]} == 1 && -s "${reqs[0]}" ]]
+          docker run -d --name linkwise-mock --cap-add SYS_ADMIN --security-opt apparmor=unconfined \
+            -v "$GITHUB_WORKSPACE/review/crates/rust-$CRATE:/source:ro" -v "$work/SRPMS:/srpms:ro" -v "$work/mock-results:/results" \
+            -v "$work/prereq:/prereq:ro" -v "$work/dynamic:/dynamic:ro" -v "$GITHUB_WORKSPACE/review/crates/phase2:/checks:ro" linkwise-rawhide-build sleep infinity
+          trap 'docker rm -f linkwise-mock >/dev/null' EXIT
+          run_mock() {
+            docker exec linkwise-mock sudo -n /usr/libexec/mock/mock \
+              -r "fedora-rawhide-$TARGET_ARCH" --isolation=simple --no-bootstrap-chroot \
+              --disable-plugin=root_cache --resultdir=/results --define "_smp_build_ncpus 2" "$@"
+          }
+          # The disposable root starts empty. Only dependency installation gets network access.
+          prereqs=(prereq/*.noarch.rpm)
+          run_mock --install "${prereqs[@]/#//}" 2>&1 | tee logs/mock-prereq.log
+          run_mock --no-clean --installdeps "/${reqs[0]}" 2>&1 | tee logs/mock-builddeps.log
+          docker network disconnect bridge linkwise-mock
+          run_mock --offline --no-clean --no-cleanup-after --rebuild "$input" 2>&1 | tee logs/rebuild.log
+          sha256sum --check logs/srpm.sha256
+          docker exec linkwise-mock bash /checks/verify.sh "$CRATE" 2>&1 | tee logs/verification.log
+          # Install all rebuilt subpackages in the disposable buildroot without docs.
+          # Copy the resulting registry for an unprivileged downstream Cargo check.
+          docker exec -u 0 linkwise-mock bash -euo pipefail -c '
+            roots=(/var/lib/mock/*/root)
+            [[ ${#roots[@]} == 1 && -d "${roots[0]}/usr/share" ]]
+            for pkg in /prereq/*.noarch.rpm; do
+              nevra=$(rpm -qp --qf "%{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}" "$pkg")
+              rpm --root "${roots[0]}" -q "$nevra"
+            done
+            rpm --root "${roots[0]}" --define "_pkgverify_level digest" -Uvh --excludedocs /results/*.noarch.rpm
+            cp -a "${roots[0]}/usr/share/cargo/registry" /tmp/phase2-registry
+          ' 2>&1 | tee logs/install.log
+          docker exec linkwise-mock bash /checks/consumer.sh "$CRATE" 2>&1 | tee logs/consumer.log
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: rust-${{ matrix.crate }}-review-${{ matrix.arch }}
+          path: |
+            ${{ runner.temp }}/linkwise-rpm/SRPMS/*.src.rpm
+            ${{ runner.temp }}/linkwise-rpm/prereq/
+            ${{ runner.temp }}/linkwise-rpm/dynamic/
+            ${{ runner.temp }}/linkwise-rpm/mock-results/
+            ${{ runner.temp }}/linkwise-rpm/logs/
