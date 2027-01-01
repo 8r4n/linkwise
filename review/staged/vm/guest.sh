@@ -9,14 +9,14 @@ systemd-detect-virt --vm
 test "$(getenforce)" = Enforcing
 systemctl is-active auditd
 sha256sum -c checksums
-rpmkeys --import fedora46.asc
-rpmkeys --checksig deps/*.rpm
+rpmkeys --import fedora45.asc fedora46.asc
+rpmkeys --checksig deps/*.rpm kernel-modules-*.rpm
 rpm -Uvh deps/*.rpm
 rpm -q glibc alsa-lib selinux-policy-targeted
 test ! -e /etc/linkwise
 if compgen -G '/dev/snd/pcm*'; then exit 1;fi
 test "$(uname -r)" = "7.2.11-300.fc45.$(uname -m)"
-install -Dpm0644 snd-dummy.ko.xz "/usr/lib/modules/$(uname -r)/kernel/sound/drivers/snd-dummy.ko.xz"
+rpm -ivh kernel-modules-*.rpm
 depmod -a
 modprobe snd-dummy pcm_devs=1 pcm_substreams=2
 udevadm settle

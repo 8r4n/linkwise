@@ -34,19 +34,15 @@ for url in https://dl.fedoraproject.org/pub/fedora/linux/releases https://mirror
     curl -fsSL --retry 2 --max-time 180 "$url/45/Everything/$arch/os/Packages/k/$modules" -o "kit/$modules" && break
 done
 docker run --rm -v "$PWD/kit:/kit" quay.io/fedora/fedora:rawhide bash -euc '
-    dnf -y install dnf5-plugins cpio
+    dnf -y install dnf5-plugins
     rpmkeys --import /kit/fedora45.asc
     rpmkeys --checksig /kit/kernel-modules-*.rpm
-    cd /tmp
-    rpm2cpio /kit/kernel-modules-*.rpm | cpio --quiet -id "*/snd-dummy.ko.xz"
-    cp $(find . -name snd-dummy.ko.xz) /kit/
-    rm /kit/kernel-modules-*.rpm
     cd /kit/deps
     dnf -y download {glibc,glibc-common,glibc-langpack-en,glibc-gconv-extra,glibc-minimal-langpack,libgcc,alsa-lib}."$(uname -m)" selinux-policy.noarch selinux-policy-targeted.noarch
     rpmkeys --import ../fedora46.asc
     rpmkeys --checksig *.rpm
 '
-(cd kit; sha256sum */*.rpm snd-dummy.ko.xz > checksums; cat checksums) |tee logs/packages.txt
+(cd kit; sha256sum */*.rpm kernel-modules-*.rpm > checksums; cat checksums) |tee logs/packages.txt
 cat >user-data <<'EOF'
 #!/bin/bash
 set -ex
