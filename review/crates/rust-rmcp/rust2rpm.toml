@@ -1,0 +1,12 @@
+[package]
+summary = "Rust Model Context Protocol SDK for stdio servers"
+doc-files = ["CHANGELOG.md"]
+
+[scripts]
+prep.pre = ["# Remove the upstream workspace-only git hook installer.", "rm build.rs", "# Ship only the test targets declared by the server profile.", "mv tests all-tests", "mkdir tests", "for test in async_rw_max_line_length deserialization result_type_wire stdio_response_concurrency tool_macro_annotations; do", "    mv \"all-tests/test_$test.rs\" tests/", "done", "mv all-tests/test_deserialization tests/", "rm -r all-tests"]
+
+[features]
+enable = ["transport-io"]
+[tests]
+run = ["lib","test:test_async_rw_max_line_length","test:test_deserialization","test:test_result_type_wire","test:test_stdio_response_concurrency","test:test_tool_macro_annotations"]
+comments = ["Exercise the default server and offline stdio tests."]

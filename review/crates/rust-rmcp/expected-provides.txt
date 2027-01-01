@@ -1,0 +1,9 @@
+crate(rmcp) = 3.9.0
+crate(rmcp/base64) = 3.9.0
+crate(rmcp/default) = 3.9.0
+crate(rmcp/macros) = 3.9.0
+crate(rmcp/schemars) = 3.9.0
+crate(rmcp/server) = 3.9.0
+crate(rmcp/transport-async-rw) = 3.9.0
+crate(rmcp/transport-io) = 3.9.0
+crate(rmcp/uuid) = 3.9.0
