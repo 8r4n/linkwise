@@ -15,9 +15,18 @@ rpm -Uvh deps/*.rpm
 rpm -q glibc alsa-lib selinux-policy-targeted
 test ! -e /etc/linkwise
 if compgen -G '/dev/snd/pcm*'; then exit 1;fi
+test "$(uname -r)" = "7.2.11-300.fc45.$(uname -m)"
+install -Dpm0644 snd-dummy.ko.xz "/usr/lib/modules/$(uname -r)/kernel/sound/drivers/snd-dummy.ko.xz"
+depmod -a
+modprobe snd-dummy pcm_devs=1 pcm_substreams=2
+udevadm settle
+cat /proc/asound/cards
+grep -q Dummy /proc/asound/cards
+test "$(grep -cE "^[[:space:]]*[0-9]+ \[" /proc/asound/cards)" = 1
 cat >>/etc/asound.conf <<'ALSA'
 pcm.linkwisetest {
- type null
+ type plug
+ slave.pcm "hw:Dummy,0"
  hint {
   show on
   description "Isolated guest test PCM"
@@ -25,7 +34,7 @@ pcm.linkwisetest {
 }
 ALSA
 restorecon /etc/asound.conf
-useradd -m tester
+useradd -m -G audio tester
 uid=$(id -u tester)
 loginctl enable-linger tester
 systemctl start user@"$uid".service

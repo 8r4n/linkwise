@@ -4,7 +4,7 @@ base=$PWD/review/staged
 arch=$(uname -m)
 mkdir -p "$RUNNER_TEMP/guest"/{logs,kit/{r3,r4,deps}}
 cd "$RUNNER_TEMP/guest"
-cp "$base"/vm/{guest.sh,station.json,fedora46.asc} kit/
+cp "$base"/vm/{guest.sh,station.json,fedora46.asc,fedora45.asc} kit/
 read -r image id3 hash3 < <(awk -v a="$arch" '$1==a {print $2,$3,$4}' "$base/vm/images.txt")
 read -r id4 hash4 < <(awk -v a="$arch" '$1==a && $2=="linkwise" {print $4,$5}' "$base/inputs.txt")
 getrpms(){
@@ -29,14 +29,24 @@ for url in https://dl.fedoraproject.org/pub/fedora/linux/releases https://mirror
     curl -fsSL --retry 2 --max-time 240 "$url/45/Cloud/$arch/images/$file" -o os.qcow2 && echo "$image  os.qcow2"|sha256sum -c - && break
 done
 echo "$image  os.qcow2"|sha256sum -c -
+modules=kernel-modules-7.2.11-300.fc45.$arch.rpm
+for url in https://dl.fedoraproject.org/pub/fedora/linux/releases https://mirrors.kernel.org/fedora/releases; do
+    curl -fsSL --retry 2 --max-time 180 "$url/45/Everything/$arch/os/Packages/k/$modules" -o "kit/$modules" && break
+done
 docker run --rm -v "$PWD/kit:/kit" quay.io/fedora/fedora:rawhide bash -euc '
-    dnf -y install dnf5-plugins
+    dnf -y install dnf5-plugins cpio
+    rpmkeys --import /kit/fedora45.asc
+    rpmkeys --checksig /kit/kernel-modules-*.rpm
+    cd /tmp
+    rpm2cpio /kit/kernel-modules-*.rpm | cpio --quiet -id "*/snd-dummy.ko.xz"
+    cp $(find . -name snd-dummy.ko.xz) /kit/
+    rm /kit/kernel-modules-*.rpm
     cd /kit/deps
     dnf -y download {glibc,glibc-common,glibc-langpack-en,glibc-gconv-extra,glibc-minimal-langpack,libgcc,alsa-lib}."$(uname -m)" selinux-policy.noarch selinux-policy-targeted.noarch
     rpmkeys --import ../fedora46.asc
     rpmkeys --checksig *.rpm
 '
-(cd kit; sha256sum */*.rpm > checksums; cat checksums) |tee logs/packages.txt
+(cd kit; sha256sum */*.rpm snd-dummy.ko.xz > checksums; cat checksums) |tee logs/packages.txt
 cat >user-data <<'EOF'
 #!/bin/bash
 set -ex
