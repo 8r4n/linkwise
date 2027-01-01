@@ -21,7 +21,8 @@ License:        Apache-2.0
 URL:            https://github.com/ruuda/claxon
 Source:         %{crates_source}
 Source2:        repack.py
-Patch2:         %{crate}-linux.patch
+# Manually created patch for downstream crate metadata changes
+Patch:          claxon-fix-metadata.diff
 
 BuildRequires:  cargo-rpm-macros >= 24
 

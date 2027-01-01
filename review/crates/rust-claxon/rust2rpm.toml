@@ -18,10 +18,6 @@ preamble = """
 number = 2
 file = "repack.py"
 
-[[package.extra-patches]]
-number = 2
-file = "%{crate}-linux.patch"
-
 [scripts]
 prep.pre = [
     "# The corpus suite, examples and benchmarks use legacy development crates.",

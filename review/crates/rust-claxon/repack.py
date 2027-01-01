@@ -1,54 +1,62 @@
 #!/usr/bin/env python3
-"""Produce a fixture-free Source0 from one checksum-pinned crates.io archive."""
+"""Reproduce the approved, recording-free Claxon Source0 with Python and GNU gzip."""
 import argparse
-import gzip
 import hashlib
 from pathlib import Path
 import subprocess
 import tarfile
 from tempfile import TemporaryDirectory
 
-PIN = {
-    "hound-3.5.1": ("testsamples", "62adaabb884c94955b19907d60019f4e145d091c75345379e70d1ee696f7854f"),
-    "claxon-0.4.3": ("testsamples", "4bfbf56724aa9eca8afa4fcfadeb479e722935bb2a0900c2d37e0cc477af0688"),
-    "mail-parser-0.11.4": ("resources", "f2c0e7e0704500930be5b6c629f30d23fd1dde4d1800e138e04b3fa302e64d51"),
-}
+NAME = "claxon-0.4.3"
+UPSTREAM = "4bfbf56724aa9eca8afa4fcfadeb479e722935bb2a0900c2d37e0cc477af0688"
+APPROVED = "870bfec662b7030313754479149914b9e0b04d837a9fab4c9619e1ad5b49d28e"
+
+
+def approved_header(member):
+    member.uid = member.gid = member.mtime = 0
+    member.uname = member.gname = ""
+    block = bytearray(member.tobuf(format=tarfile.GNU_FORMAT))
+    if len(block) != tarfile.BLOCKSIZE:
+        raise ValueError("Unexpected extended header")
+    # Older Python wrote octal zero for both device fields of regular files.
+    # Newer Python writes NULs. Match the reviewed GNU tar and its header sum.
+    block[329:345] = b"0000000\0" * 2
+    block[148:156] = b" " * 8
+    block[148:156] = b"%06o\0 " % sum(block)
+    return block
 
 
 def repack(source, directory):
-    name = source.stem
-    omit, digest = PIN[name]
-    if source.suffix != ".crate" or hashlib.sha256(source.read_bytes()).hexdigest() != digest:
-        raise ValueError(f"Unverified archive {source}")
     if source.parent.resolve() == directory.resolve():
-        raise ValueError("Keep the private cache separate from SOURCES")
+        raise ValueError("Keep the original archive outside the RPM sources directory")
     directory.mkdir(parents=True, exist_ok=True)
-    dest = directory / (name + "-clean.tar.gz")
-    removed = 0
+    dest = directory / (NAME + "-clean.tar.gz")
     with TemporaryDirectory(dir=directory) as tmp:
         plain = Path(tmp) / "clean.tar"
-        compressed = Path(tmp) / "clean.tar.gz"
-        with tarfile.open(source) as src, tarfile.open(plain, "w", format=tarfile.GNU_FORMAT) as out:
-            for m in src:
-                parts = Path(m.name).parts
-                if len(parts) < 2 or parts[0] != name or ".." in parts or not m.isfile():
-                    raise ValueError(m.name)
-                if parts[1] == omit:
-                    removed += 1
-                    continue
-                m.uid = m.gid = m.mtime = 0
-                m.uname = m.gname = ""
-                out.addfile(m, src.extractfile(m))
-        if not removed:
-            raise ValueError(f"Expected {omit} in the original archive")
-        with compressed.open("wb") as output:
-            if omit == "resources":
-                with gzip.GzipFile(filename="", mode="wb", fileobj=output, mtime=0) as stream:
-                    stream.write(plain.read_bytes())
-            else:
-                subprocess.run(["gzip", "-n", "-9", "-c", plain], stdout=output, check=True)
+        compressed = Path(tmp) / dest.name
+        with source.open("rb") as data:
+            if hashlib.sha256(data.read()).hexdigest() != UPSTREAM:
+                raise ValueError("Unexpected upstream Claxon checksum")
+            data.seek(0)
+            with tarfile.open(fileobj=data, mode="r:gz") as src, plain.open("wb") as out:
+                for member in src:
+                    parts = Path(member.name).parts
+                    if len(parts) < 2 or parts[0] != NAME or ".." in parts or not member.isfile():
+                        raise ValueError(member.name)
+                    if parts[1] == "testsamples":
+                        continue
+                    out.write(approved_header(member))
+                    with src.extractfile(member) as f:
+                        out.write(f.read())
+                    out.write(bytes(-member.size % tarfile.BLOCKSIZE))
+                out.write(bytes(2 * tarfile.BLOCKSIZE))
+                out.write(bytes(-out.tell() % tarfile.RECORDSIZE))
+        with compressed.open("wb") as out:
+            subprocess.run(["gzip", "-n", "-9", "-c", plain], stdout=out, check=True)
+        if hashlib.sha256(compressed.read_bytes()).hexdigest() != APPROVED:
+            raise ValueError("Clean archive differs from the approved Source0")
         compressed.replace(dest)
-    print(f"{dest.name} excluded {removed} entries under {omit}/")
+    print(f"{dest.name} matches the approved Source0")
 
 
 if __name__ == "__main__":
