@@ -1,0 +1,10 @@
+[package]
+summary = "Procedural macros for the Rust Model Context Protocol SDK"
+description = "Procedural macros for the Rust Model Context Protocol SDK."
+doc-files = ["CHANGELOG.md"]
+preamble = "# Keep README.md installed as source because include_str! reads it."
+[tests]
+run = "lib"
+comments = ["Run the library tests with default features and again with local enabled."]
+[scripts]
+check.post = ["%cargo_test -f local -- --lib"]
