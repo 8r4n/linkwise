@@ -1,0 +1,17 @@
+[package]
+summary = "MIME message builder for Rust"
+description = "Build MIME messages with text, HTML and file attachments in Rust."
+# README.md is included at compile time, even on systems without documentation.
+doc-files = ["CHANGELOG.md"]
+license-files = ["LICENSES/"]
+
+[[package.extra-sources]]
+number = 2
+file = "Nick-Galbreath-BSD-3-Clause.txt"
+comments = ["Preserve the BSD terms for the embedded base64 implementation."]
+
+[scripts]
+prep.pre = [
+    "# Keep hostname-based Message-IDs using Rawhide's gethostname 0.4.3.",
+    "install -pm0644 %{SOURCE2} LICENSES/Nick-Galbreath-BSD-3-Clause.txt",
+]

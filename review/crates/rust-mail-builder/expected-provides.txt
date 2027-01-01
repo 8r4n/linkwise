@@ -1,0 +1,3 @@
+crate(mail-builder) = 0.4.4
+crate(mail-builder/default) = 0.4.4
+crate(mail-builder/gethostname) = 0.4.4

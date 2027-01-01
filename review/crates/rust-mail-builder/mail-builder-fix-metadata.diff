@@ -1,0 +1,20 @@
+--- mail-builder-0.4.4/Cargo.toml	1970-01-01T00:00:01+00:00
++++ mail-builder-0.4.4/Cargo.toml	1970-01-01T00:00:01+00:00
+@@ -30,7 +30,7 @@
+     "e-mail",
+ ]
+ categories = ["email"]
+-license = "Apache-2.0 OR MIT"
++license = "(Apache-2.0 OR MIT) AND BSD-3-Clause"
+ repository = "https://github.com/stalwartlabs/mail-builder"
+ 
+ [features]
+@@ -55,7 +55,7 @@
+ path = "examples/simple_message.rs"
+ 
+ [dependencies.gethostname]
+-version = "1.0.0"
++version = "0.4.3"
+ optional = true
+ 
+ [dev-dependencies.mail-parser]
