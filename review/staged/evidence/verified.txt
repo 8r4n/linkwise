@@ -1,0 +1,25 @@
+lint-x86_64 53171574429 18413569381 sha256:7c6458c1483589a6b235e195f01b09830b4b97f040aab1c3fe73542827344238
+Verified 9 reviewed SRPM hashes, 11 installed RPMs and the nodocs consumer
+staged-x86_64 53171574429 18414871753 sha256:a0e7b730458b1f3044b3d49bd8e7b64e107c7b4df42a4359fc85aaaed595528c
+All 290 outcomes match the revision 4 baseline
+payload-x86_64 53173403295 18414762023 sha256:60ed50a21804467a542791605f69c634e93659abca72d704c6e4b8a6ec7d46a6
+Payload SHA-256 and MCP passed for 20 tools
+enforcing-x86_64 53174119109 18414674128 sha256:0d53955eff559fa7f910ad61cf7904644d5343099c88e01ba9227ab83a88af0b
+Enforcing lifecycle passed
+live-staged-x86_64 53174894037 18416245477 sha256:b25276e136dfa72ad3b91922d1d5b8d850e30d6038ecf54fd2bb0e601d87e02b
+Enforcing staged RPM test passed
+lint-aarch64 53171574429 18414537832 sha256:ae9f4494586db0505e0a926e3f287e14cf42517acb322288a79e4e4f32d15b91
+Verified 9 reviewed SRPM hashes, 11 installed RPMs and the nodocs consumer
+staged-aarch64 53171574429 18415381574 sha256:dd9296a808587a9223ef1a1cdddca231ce4e6745ec18068a6d2fa3b121f335ce
+All 290 outcomes match the revision 4 baseline
+payload-aarch64 53173403295 18415595799 sha256:972fa4f0715f47432dedf583944b764b1a3f9da5e91877d8ee329b45603dc7f0
+Payload SHA-256 and MCP passed for 20 tools
+enforcing-aarch64 53174119109 18421176554 sha256:63db47bf3b2c1a1e510c0be7e717249a5fa2436985e2c45e4cb7efb1fd7c2d82
+Enforcing lifecycle passed
+live-staged-aarch64 53174894037 18418688407 sha256:40d7ae9ce777a3bdb3aaa05454861874c09908dab41e1b0c4f828ba0bb7e8c4b
+Enforcing staged RPM test passed
+Cross-architecture match out.tests
+Cross-architecture match out.policy
+Cross-architecture match out.scripts
+Cross-architecture match LICENSE.dependencies
+Cross-architecture match LICENSE.sources.tsv
