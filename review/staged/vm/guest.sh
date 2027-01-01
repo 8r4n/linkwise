@@ -88,20 +88,26 @@ erase(){
     cmp station.json /home/tester/.config/linkwise/station.json
     matchpathcon -V /etc/linkwise /etc/linkwise/station.json
 }
-install_pair r3
-install -m0644 station.json /etc/linkwise/station.json
-restorecon /etc/linkwise/station.json
-run_system
-run_user
-install_pair r4
-us is-active "$svc"
-us stop "$svc"
-run_system
-run_user
-erase
-rm /etc/linkwise/station.json
-rmdir /etc/linkwise
-install_pair r4
+if [[ -d staged ]]; then
+    install_pair staged
+    rpm -q --qf '%{RELEASE}\n' linkwise-modem | grep -Fx '4~stage1.fc46'
+    linkwise-modemd --simulate | grep -F 'SIMULATION ONLY:'
+else
+    install_pair r3
+    install -m0644 station.json /etc/linkwise/station.json
+    restorecon /etc/linkwise/station.json
+    run_system
+    run_user
+    install_pair r4
+    us is-active "$svc"
+    us stop "$svc"
+    run_system
+    run_user
+    erase
+    rm /etc/linkwise/station.json
+    rmdir /etc/linkwise
+    install_pair r4
+fi
 install -m0644 station.json /etc/linkwise/station.json
 run_system
 test ! -e /run/linkwise-modem

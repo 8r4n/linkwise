@@ -1,4 +1,4 @@
-name: Enforcing Linkwise RPM lifecycle
+name: Enforcing staged Linkwise installation
 on:
   push:
     branches: [codex/fedora-staged-20270101]
@@ -8,6 +8,8 @@ permissions:
   contents: read
 jobs:
   guest:
+    env:
+      PROFILE: staged
     name: Enforcing ${{ matrix.arch }}
     strategy:
       fail-fast: false
@@ -22,7 +24,7 @@ jobs:
         with:
           persist-credentials: false
           sparse-checkout: review/staged
-      - name: Exercise reviewed RPMs in a disposable offline Fedora Cloud guest
+      - name: Exercise staged RPMs in a disposable offline Fedora Cloud guest
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -31,5 +33,5 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: enforcing-${{ matrix.arch }}
+          name: live-staged-${{ matrix.arch }}
           path: ${{ runner.temp }}/guest/logs/

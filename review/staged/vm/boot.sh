@@ -12,8 +12,19 @@ getrpms(){
     echo "$3  $1.zip"|sha256sum -c -
     unzip -qj "$1.zip" "mock-results/linkwise-modem-0*.$arch.rpm" 'mock-results/linkwise-modem-selinux*.noarch.rpm' -d "kit/$1"
 }
-getrpms r3 "$id3" "$hash3"
-getrpms r4 "$id4" "$hash4"
+case "${PROFILE:-review}" in
+    review)
+        getrpms r3 "$id3" "$hash3"
+        getrpms r4 "$id4" "$hash4"
+        ;;
+    staged)
+        read -r id sha < <(awk -v a="$arch" '$1==a {print $2,$3}' "$base/payload/builds.txt")
+        gh api "repos/8r4n/linkwise/actions/artifacts/$id/zip" > staged.zip
+        echo "$sha  staged.zip" | sha256sum -c -
+        unzip -qj staged.zip "out/linkwise-modem-0*-4~stage1.fc46.$arch.rpm" 'out/linkwise-modem-selinux-*-4~stage1.fc46.noarch.rpm' -d kit/staged
+        ;;
+    *) exit 2 ;;
+esac
 unset GH_TOKEN
 if [[ $arch == aarch64 ]];then
     packages='qemu-system-arm qemu-efi-aarch64 btrfs-progs'
