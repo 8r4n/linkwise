@@ -1,0 +1,6 @@
+crate(mail-parser) = 0.11.4
+crate(mail-parser/default) = 0.11.4
+crate(mail-parser/encoding_rs) = 0.11.4
+crate(mail-parser/full_encoding) = 0.11.4
+crate(mail-parser/rkyv) = 0.11.4
+crate(mail-parser/serde) = 0.11.4

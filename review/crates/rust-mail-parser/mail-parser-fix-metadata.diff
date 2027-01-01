@@ -1,0 +1,11 @@
+--- mail-parser-0.11.4/Cargo.toml	2006-07-24T01:21:28+00:00
++++ mail-parser-0.11.4/Cargo.toml	2006-07-24T01:21:28+00:00
+@@ -34,7 +34,7 @@
+     "email",
+     "parser-implementations",
+ ]
+-license = "Apache-2.0 OR MIT"
++license = "(Apache-2.0 OR MIT) AND BSD-3-Clause"
+ repository = "https://github.com/stalwartlabs/mail-parser"
+ resolver = "2"
+ 

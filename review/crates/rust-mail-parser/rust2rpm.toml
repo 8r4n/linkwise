@@ -1,0 +1,26 @@
+[package]
+summary = "MIME message parser for Rust"
+doc-files = ["CHANGELOG.md"]
+license-files = ["LICENSES/"]
+preamble = """
+# Remove the mail corpus from the SRPM because redistribution rights are unclear.
+# https://static.crates.io/crates/mail-parser/mail-parser-0.11.4.crate
+# python3 repack.py /private/cache/mail-parser-0.11.4.crate .
+%define crates_source %{crate}-%{version}-clean.tar.gz
+"""
+[[package.extra-sources]]
+number = 3
+file = "repack.py"
+[[package.extra-sources]]
+number = 2
+file = "Nick-Galbreath-BSD-3-Clause.txt"
+comments = ["Preserve the terms for the embedded base64 implementation."]
+
+[scripts]
+prep.pre = ["rm -f flamegraph.sh", "install -pm0644 %{SOURCE2} LICENSES/Nick-Galbreath-BSD-3-Clause.txt"]
+
+[features]
+enable-all = true
+[tests]
+comments = ["Skip nine tests requiring the excluded mail corpus."]
+skip = ["parse_addresses", "parse_content_fields", "parse_dates", "parse_message_ids", "parse_comma_separated_text", "parse_received", "parse_unstructured", "parse_maildir", "parse_full_messages"]
