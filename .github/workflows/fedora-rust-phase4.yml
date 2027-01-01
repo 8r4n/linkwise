@@ -131,7 +131,7 @@ jobs:
             pkgs=("rust-$CRATE-devel" "rust-$CRATE+default-devel")
             rpm -q "${pkgs[@]}"
             rpm -V "${pkgs[@]}"
-            rpmlint "${pkgs[@]}"
+            rpmlint --installed "${pkgs[@]}"
           ' 2>&1 | tee logs/installed-lint.log
           grep -E "2 packages and 0 specfiles checked; 0 errors" logs/installed-lint.log
 
