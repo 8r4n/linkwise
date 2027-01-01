@@ -16,7 +16,7 @@ getrpms r3 "$id3" "$hash3"
 getrpms r4 "$id4" "$hash4"
 unset GH_TOKEN
 if [[ $arch == aarch64 ]];then
-    packages='qemu-system-arm qemu-efi-aarch64'
+    packages='qemu-system-arm qemu-efi-aarch64 btrfs-progs'
     qemu=(qemu-system-aarch64 -machine virt -bios /usr/share/qemu-efi-aarch64/QEMU_EFI.fd)
 else
     packages=qemu-system-x86
@@ -34,15 +34,20 @@ for url in https://dl.fedoraproject.org/pub/fedora/linux/releases https://mirror
     curl -fsSL --retry 2 --max-time 180 "$url/45/Everything/$arch/os/Packages/k/$modules" -o "kit/$modules" && break
 done
 docker run --rm -v "$PWD/kit:/kit" quay.io/fedora/fedora:rawhide bash -euc '
-    dnf -y install dnf5-plugins
+    dnf -y install dnf5-plugins cpio tar
     rpmkeys --import /kit/fedora45.asc
     rpmkeys --checksig /kit/kernel-modules-*.rpm
+    cd /tmp
+    rpm2cpio /kit/kernel-modules-*.rpm | cpio --quiet -idm "*/kernel/sound/*"
+    test -s lib/modules/*/kernel/sound/drivers/snd-dummy.ko.xz
+    tar cf /kit/alsa.tar lib
+    rm /kit/kernel-modules-*.rpm
     cd /kit/deps
     dnf -y download {glibc,glibc-common,glibc-langpack-en,glibc-gconv-extra,glibc-minimal-langpack,libgcc,alsa-lib}."$(uname -m)" selinux-policy.noarch selinux-policy-targeted.noarch
     rpmkeys --import ../fedora46.asc
     rpmkeys --checksig *.rpm
 '
-(cd kit; sha256sum */*.rpm kernel-modules-*.rpm > checksums; cat checksums) |tee logs/packages.txt
+(cd kit; sha256sum */*.rpm alsa.tar > checksums; cat checksums) |tee logs/packages.txt
 cat >user-data <<'EOF'
 #!/bin/bash
 set -ex
@@ -54,14 +59,39 @@ EOF
 printf 'instance-id: linkwise-qa\nlocal-hostname: linkwise-test\n' >meta-data
 genisoimage -quiet -output seed.iso -volid cidata -joliet -rock user-data meta-data
 genisoimage -quiet -output kit.iso -volid LWTEST -joliet -rock kit
+disk=os.qcow2
+fmt=qcow2
+cpus=2
 if [[ -c /dev/kvm ]] && sudo test -w /dev/kvm; then
     sudo setfacl -m u:"$(id -un)":rw /dev/kvm
     qemu+=(-accel kvm -cpu host)
 else
-    qemu+=(-accel tcg,thread=multi -cpu max)
+    qemu+=(-accel tcg,thread=multi)
+    if [[ $arch == aarch64 ]]; then
+        # Coldplug on the hosted software emulator exceeded the default device
+        # deadline. Change only the disposable guest's device discovery limit.
+        cpus=4
+        qemu+=(-cpu max,sve=off)
+        disk=cloud.raw
+        fmt=raw
+        qemu-img convert -O raw os.qcow2 "$disk"
+        loop=$(sudo losetup -Pf --show "$disk")
+        sudo udevadm settle
+        mkdir system
+        sudo mount -t btrfs -o subvol=root "${loop}p2" system
+        sudo mkdir -p system/etc/systemd/system.conf.d
+        printf '[Manager]\nDefaultDeviceTimeoutSec=600s\n' | sudo tee system/etc/systemd/system.conf.d/90-tcg.conf
+        sudo sed -E '/^[^#[:space:]]+[[:space:]]+\/(home|var|boot|boot\/efi)[[:space:]]/s/^(\S+\s+\S+\s+\S+\s+)/\1x-systemd.device-timeout=600s,/' system/etc/fstab > fstab
+        sudo tee system/etc/fstab <fstab >/dev/null
+        sudo cat system/etc/fstab
+        sudo umount system
+        sudo losetup -d "$loop"
+    else
+        qemu+=(-cpu max)
+    fi
 fi
 echo "${qemu[*]}"|tee logs/acceleration.txt
-timeout 2400 "${qemu[@]}" -smp 2 -m 3584 -display none -monitor none -no-reboot -nic none -serial stdio \
-    -drive if=virtio,file=os.qcow2,format=qcow2 -drive if=virtio,file=seed.iso,format=raw,readonly=on \
+timeout 6900 "${qemu[@]}" -smp "$cpus" -m 4096 -device virtio-rng-pci -display none -monitor none -no-reboot -nic none -serial stdio \
+    -drive if=virtio,file="$disk",format="$fmt" -drive if=virtio,file=seed.iso,format=raw,readonly=on \
     -drive if=virtio,file=kit.iso,format=raw,readonly=on 2>&1 |tee logs/serial.log
 grep -aF "LW_LIFECYCLE_VERIFIED $arch" logs/serial.log
